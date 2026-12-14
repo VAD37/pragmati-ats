@@ -26,7 +26,8 @@ def keyword_only(base: str, job: str) -> int | None:
 def main(argv: list[str]) -> int:
     base, tenant = argv[1].rstrip("/"), argv[2]
     seed = json.loads((ROOT / "fixtures" / "seed" / f"{tenant}.json").read_text())
-    want = {j["id"]: len(j.get("preloaded", [])) for j in seed["jobs"]}
+    bench = {b["file"] for b in seed.get("bench_rolloffs", [])}  # internal bench CVs show in the bench pane, not in cv_count
+    want = {j["id"]: len([f for f in j.get("preloaded", []) if f not in bench]) for j in seed["jobs"]}
     ua = {"User-Agent": "ats-seed-check/1"}
     code = os.environ.get("ATS_OPS_CODE") or os.environ.get("E2E_OPS_CODE")
     cookie = ""

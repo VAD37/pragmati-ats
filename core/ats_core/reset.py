@@ -113,13 +113,17 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     with db.tx() as cur:
         cur.execute("SELECT * FROM jobs ORDER BY id")
         jobs = cur.fetchall()
+    rolloffs = ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []
+    rolloff_files = {b["file"] for b in rolloffs}
     for job in jobs:
-        files = [(f, cv_bytes(tenant, f), meta.get(f)) for f in job["preloaded"]]
+        # a bench roll-off file listed in a standard job's preloads is ingested once, by the roll-off feed below (it carries the bench metadata)
+        skip = rolloff_files if job["confidentiality"] == "standard" else set()
+        files = [(f, cv_bytes(tenant, f), meta.get(f)) for f in job["preloaded"] if f not in skip]
         if files:
             rid = engine.create_run(job["id"], [f[0] for f in files], emit_upload=False)
             engine.run_sync(rid, job, files)
         if job["confidentiality"] == "standard":
-            for b in (ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []):
+            for b in rolloffs:
                 m = {**{k: v for k, v in meta.get(b["file"], {}).items() if k == "display_name"}, "source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
                      "bench_rolloff_date": b["rolloff_date"], "skills": b.get("skills", [])}
                 engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)

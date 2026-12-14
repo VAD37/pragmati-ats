@@ -78,7 +78,12 @@ Sources: `reports/holistic-fit.md`, `reports/fit2.json`. Spend: $0.60 for iterat
 
 - **Iteration 1.** Fit ranked better but gained more from gaming: +2.75 against +1.48, worst copy +25.
 - **Iteration 2.** Added a `keyword_block` cap and skills-only caps. The stuffing gate now passes. Band agreement still fails because fit scores run higher than the strict silver labels.
-- **Iteration 3 (running now, about $1).** Calibrate the fit score on the 168 dev CVs, then re-check every gate. **Switch only if all gates pass and every demo fixture keeps its band.** Otherwise the checklist stays the default, and fit stays available behind `scoring.sort_by: fit`.
+- **Iteration 3 ($0.96, 1,590 dev calls): no switch.**
+  - Calibration was fitted on 1,669 silver dev pairs (168 CVs). Both the quantile map and the isotonic map came out as the identity.
+  - The gap is disagreement on single pairs, not a scale shift, so no map that keeps the order can close it.
+  - Re-checked gates: (a) 0.808 vs 0.07 pass; (b) Spearman 0.812 vs 0.794 pass; (b) band agreement 0.731 vs 0.872 **fail**; (c) +1.40 / +11 vs +0.65 / +4 pass. `keyword_block` false positives on originals: 0.48%.
+  - **The checklist stays the default for the freeze.** Fit stays available behind `scoring.sort_by: fit`.
+  - Next lever after the showcase: a prompt that anchors fit to the band definitions. It needs a new paid measurement.
 
 ## 5. Cost of the scoring decision
 
