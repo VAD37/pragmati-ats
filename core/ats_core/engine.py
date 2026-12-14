@@ -286,6 +286,10 @@ class Engine:
                     flags.append("duplicate")
                 cur.execute("SELECT max(created_at) AS at FROM cv_documents WHERE candidate_id=%s", (cid,))
                 prev = (cur.fetchone() or {}).get("at")
+                if src == "external_agency" and cand["source_type"] != "external_agency":  # an agency sends someone we already hold: a person decides, ownership stays
+                    if "duplicate" not in flags:
+                        flags.append("duplicate")
+                    dup_note = "already in the pool before this agency submission"
                 if prev and now - prev <= timedelta(days=RE_APPLY_DAYS):
                     if "duplicate" not in flags:
                         flags.append("duplicate")

@@ -28,7 +28,7 @@ def lines_for(cur, cv_ids: list[int]) -> dict[int, list[Line]]:
 
 def lock_for(cur, candidate_id: int, own_pod: str | None, message: str) -> dict | None:
     """Lock shown to a viewer in `own_pod`: only submittals held by OTHER pods count. Never names a client."""
-    cur.execute("SELECT status, pod_id FROM submittals WHERE candidate_id=%s", (candidate_id,))
+    cur.execute("SELECT status, pod_id FROM candidate_submittals(%s)", (candidate_id,))  # past pod RLS: only status and pod id
     best = None
     for r in cur.fetchall():
         st = LOCKERS.get(r["status"])

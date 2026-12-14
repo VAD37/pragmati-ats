@@ -5,6 +5,7 @@ import json
 import logging
 import os
 
+from ats_core import criteria_lint
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
 from ats_core.engine import Engine
@@ -101,6 +102,7 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
         for p in seed.get("pods", []):
             cur.execute("INSERT INTO pods VALUES (%s,%s,%s)", (p["id"], p["name"], p["client_name"]))
         for j in seed.get("jobs", []):
+            criteria_lint.assert_criteria(j["criteria"], j["id"])  # protected-attribute criteria never get seeded
             cur.execute(
                 "INSERT INTO jobs(id,title,unit,pod_id,confidentiality,criteria,preloaded,demo_batch) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                 (j["id"], j["title"], j.get("unit"), j.get("pod_id"), j.get("confidentiality", "standard"), J(j["criteria"]),

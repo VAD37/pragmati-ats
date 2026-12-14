@@ -4,7 +4,7 @@ from ats_core.views import LOCKERS, RANK_STATUS
 
 
 def recompute(cur, candidate_id: int) -> str:
-    cur.execute("SELECT status FROM submittals WHERE candidate_id=%s", (candidate_id,))
+    cur.execute("SELECT status FROM candidate_submittals(%s)", (candidate_id,))  # past pod RLS: any pod's hold counts
     best = "AVAILABLE"
     top = 0
     for r in cur.fetchall():

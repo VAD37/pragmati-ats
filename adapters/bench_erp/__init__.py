@@ -39,6 +39,12 @@ def in_lock_window(t: datetime) -> bool:
     return (t.hour, t.minute) >= (1, 0) and (t.hour, t.minute) < (1, 30)
 
 
+def seconds_to_window_end(t: datetime) -> int:
+    t = t.astimezone(ICT)
+    end = t.replace(hour=1, minute=30, second=0, microsecond=0)
+    return max(int((end - t).total_seconds()), 0) + 60  # one minute past 01:30 ICT
+
+
 def build(ctx: dict) -> dict:
     router = APIRouter(prefix="/mock/bench-erp")
 
@@ -81,9 +87,12 @@ def build(ctx: dict) -> dict:
                 async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as c:
                     r = await c.post("/mock/bench-erp/placements", content=payload, headers=headers)
             try:
-                return r.status_code, r.json()
+                ans = r.json()
             except Exception:  # noqa: BLE001
-                return r.status_code, {}
+                ans = {}
+            if r.status_code == 423 and not ans.get("retry_after_s"):
+                ans = {**ans, "retry_after_s": seconds_to_window_end(now_ict())}  # core schedules the next try after the lock window
+            return r.status_code, ans
 
     class Bench:
         def list_rolloffs(self):

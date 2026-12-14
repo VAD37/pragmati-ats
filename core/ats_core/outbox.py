@@ -11,7 +11,8 @@ from ats_core.db import DB, J
 from ats_core.ports import port_by_name
 from ats_core.telemetry import emit
 
-MAX_ATTEMPTS = 6
+MAX_ATTEMPTS = 13  # with delay() below the last try is ~6 h after the first, then the row goes to the dead-letter list
+MAX_DELAY_S = 3600
 
 
 def secret() -> bytes:
@@ -38,8 +39,9 @@ def body_of(payload: dict) -> bytes:
 
 
 def delay(attempts: int) -> float:
-    base = float(os.environ.get("OUTBOX_BASE_DELAY_S", "2"))
-    return min(base * (2 ** attempts), 300)
+    """Seconds before the next try after `attempts` failures: 30 s, 1 m, 2 m ... doubling, capped at 1 h (13 tries span about 6 h)."""
+    base = float(os.environ.get("OUTBOX_BASE_DELAY_S", "30"))
+    return min(base * (2 ** max(attempts - 1, 0)), MAX_DELAY_S)
 
 
 class Outbox:
@@ -80,10 +82,14 @@ class Outbox:
             else:
                 n = it["attempts"] + 1
                 dead = n >= MAX_ATTEMPTS
+                wait = delay(n)
+                after = (answer or {}).get("retry_after_s") if isinstance(answer, dict) else None  # the downstream's own closed window, via the adapter
+                if isinstance(after, (int, float)) and after > 0:
+                    wait = max(wait, float(after))  # never retry inside the window
                 cur.execute("UPDATE outbox SET status=%s, attempts=%s, next_at=now() + make_interval(secs => %s), last_error=%s WHERE id=%s",
-                            ("dead" if dead else "pending", n, delay(n), err, it["id"]))
+                            ("dead" if dead else "pending", n, wait, err, it["id"]))
                 emit(cur, "outbox.retry", {"outbox_id": it["id"], "kind": it["kind"], "attempts": n, "error": err, "dead": dead,
-                                        "max": MAX_ATTEMPTS, "next_s": round(delay(n))})
+                                        "max": MAX_ATTEMPTS, "next_s": round(wait)})
 
     async def loop(self):
         while True:
@@ -92,3 +98,15 @@ class Outbox:
             except Exception:  # noqa: BLE001, S110
                 pass
             await asyncio.sleep(1.0)
+
+
+def dead_letters(cur) -> list[dict]:
+    cur.execute("SELECT id, kind, port, attempts, last_error, created_at, next_at, payload->>'candidate_id' AS candidate_id"
+                " FROM outbox WHERE status='dead' ORDER BY id DESC LIMIT 200")
+    return [{**r, "created_at": r["created_at"].isoformat(), "next_at": r["next_at"].isoformat()} for r in cur.fetchall()]
+
+
+def retry_dead(cur, outbox_id: int) -> bool:
+    """Put a dead letter back in the queue with a fresh attempt count. The idempotency key stays, so the receiver still dedupes."""
+    cur.execute("UPDATE outbox SET status='pending', attempts=0, next_at=now(), last_error=NULL WHERE id=%s AND status='dead' RETURNING id", (outbox_id,))
+    return cur.fetchone() is not None

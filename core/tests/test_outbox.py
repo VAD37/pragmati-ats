@@ -32,6 +32,10 @@ def test_bench_erp_lock_window_and_outbox_retry(sa):
     with sa.app_.state.db.tx() as cur:
         cur.execute("SELECT status, attempts FROM outbox WHERE idempotency_key='k-outbox-1'")
         assert cur.fetchone() == {"status": "pending", "attempts": 1}
+    with sa.app_.state.db.tx() as cur:  # the next try is scheduled after the 01:30 window (at 01:10 that is 20+ minutes away)
+        cur.execute("SELECT extract(epoch FROM next_at - now()) AS s FROM outbox WHERE idempotency_key='k-outbox-1'")
+        assert 20 * 60 <= cur.fetchone()["s"] <= 25 * 60
+        cur.execute("UPDATE outbox SET next_at=now() WHERE idempotency_key='k-outbox-1'")
     sa.post("/mock/bench-erp/_control", json={"now": "2026-12-14T09:00:00+07:00"})
     asyncio.run(ob.run_once())
     with sa.app_.state.db.tx() as cur:

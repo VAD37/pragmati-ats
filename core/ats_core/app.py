@@ -13,11 +13,23 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from ats_core import allowance, degraded, export, locks, metrics, outbox, security, support, views
+from ats_core import (
+    allowance,
+    criteria_lint,
+    degraded,
+    export,
+    locks,
+    metrics,
+    outbox,
+    security,
+    submittals,
+    support,
+    views,
+)
 from ats_core import guest as guestmod
 from ats_core import reset as resetmod
 from ats_core.config import ROOT, Tenant, automated_ai, load_tenant
-from ats_core.db import DB, set_setting, setting
+from ats_core.db import CURRENT_POD, DB, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI
 from ats_core.ports import load_adapters
@@ -50,6 +62,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     tevents.TENANT["support_name"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("support_name") or "Support"
     tevents.TENANT["hiring_manager"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("hiring_manager") or "Hiring manager"
     ai_mode = os.environ.get("ATS_AI", "mock")
+    criteria_lint.assert_rules(tenant.rules)  # a rule that caps a candidate may only read whitelisted fact kinds
+    pod_roles = frozenset((tenant.get("pod_isolation") or {}).get("roles") or [])  # roles limited to one pod, in the DB (app.pod)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -58,6 +72,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         if not os.environ.get("APP_SECRET_KEY"):
             log.error("APP_SECRET_KEY is not set: role cookies use a per-process key and reset on every restart")
         db = DB(database_url)
+        db.pod_roles = pod_roles
         db.migrate()
         resetmod.sync_rls_tiers(db, tenant)
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
@@ -110,6 +125,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         """Signed cookie only. No cookie, a bad signature or an unknown role is a read-only `viewer`."""
         r = security.verify_role(request.cookies.get("ats_role"))
         return r if r in tenant.roles else security.VIEWER
+
+    def pod_list() -> list[dict]:
+        with app.state.db.tx(None) as cur:
+            cur.execute("SELECT id, name FROM pods ORDER BY id")
+            return cur.fetchall()
+
+    def pod_of(request: Request) -> str | None:
+        if role_of(request) not in pod_roles:
+            return None
+        return request.cookies.get("ats_pod") or next((p["id"] for p in pod_list()), None)
+
+    @app.middleware("http")
+    async def pod_context(request: Request, call_next):
+        # the session's pod rides a contextvar into db.tx(), which sets app.pod per transaction (RLS does the rest)
+        CURRENT_POD.set(await asyncio.to_thread(pod_of, request) if pod_roles else None)
+        return await call_next(request)
 
     def need(*roles):
         def dep(request: Request) -> str:
@@ -165,8 +196,14 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/session")
     def get_session(request: Request):
-        return {"role": role_of(request), "roles": tenant.roles, "ops_roles": [r for r in tenant.roles if security.needs_ops_code(r)],
-                "ops_configured": bool(os.environ.get("ATS_OPS_CODE"))}
+        return session_view(role_of(request), pod_of(request))
+
+    def session_view(role: str, pod: str | None) -> dict:
+        v = {"role": role, "roles": tenant.roles, "ops_roles": [r for r in tenant.roles if security.needs_ops_code(r)],
+             "ops_configured": bool(os.environ.get("ATS_OPS_CODE"))}
+        if pod_roles:  # pod names only; the client behind a pod never leaves the server
+            v.update({"pod": pod, "pod_roles": sorted(pod_roles), "pods": pod_list()})
+        return v
 
     @app.post("/api/session")
     async def post_session(request: Request, response: Response):
@@ -181,9 +218,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(403, "Ops code not configured on this server")
             if not security.ops_code_ok(body.get("ops_code")):
                 raise HTTPException(403, "ops code required for this role")
+        pod = None
+        if r in pod_roles:
+            pods_ = [p["id"] for p in pod_list()]
+            pod = body.get("pod") or request.cookies.get("ats_pod") or (pods_[0] if pods_ else None)
+            if pod not in pods_:
+                raise HTTPException(400, "unknown pod")
+            response.set_cookie("ats_pod", pod, httponly=True, samesite="lax", path="/")
         response.set_cookie("ats_role", security.sign_role(r), httponly=True, samesite="lax", path="/", secure=security.is_https(request))
-        return {"role": r, "roles": tenant.roles, "ops_roles": [x for x in tenant.roles if security.needs_ops_code(x)],
-                "ops_configured": bool(os.environ.get("ATS_OPS_CODE"))}
+        return session_view(r, pod)
 
     @app.get("/api/core/manifest")
     def manifest():
@@ -269,10 +312,25 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         ups = form.getlist("files[]") + form.getlist("files")
         if not ups:
             raise HTTPException(400, "no files")
-        files = [(u.filename, await u.read(), (await _meta(s)).get(u.filename)) for u in ups]
+        src, _agency = _source(form)
+        seed_meta = await _meta(s)
+        files = [(u.filename, await u.read(), {**(seed_meta.get(u.filename) or {}), **src}) for u in ups]
         with s.db.tx(role) as cur:
             j = job_or_404(cur, job_id)
         return {"run_id": launch(s, j, files, role)}
+
+    SOURCES = ("internal_bench", "external_direct", "external_agency")
+
+    def _source(form) -> tuple[dict, str | None]:
+        """Upload source from the form. Nothing given: the seed's per-file meta (or direct) stands. An agency upload names the agency."""
+        st_, agency = (form.get("source_type") or "").strip(), (form.get("agency") or "").strip()
+        if not st_:
+            return {}, None
+        if st_ not in SOURCES:
+            raise HTTPException(400, f"source_type must be one of {', '.join(SOURCES)}")
+        if st_ == "external_agency" and not agency:
+            raise HTTPException(400, "agency name is required for an agency upload")
+        return {"source_type": st_, "agency": agency if st_ == "external_agency" else None}, agency
 
     async def _meta(s):
         with s.db.tx() as cur:
@@ -508,15 +566,24 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     async def submittal_status(sid: int, request: Request, role: str = Depends(need(*tenant.permission("submittal_status")))):
         body = await request.json()
         status = body.get("status")
-        if status not in ("SUBMITTED", "INTERVIEW_FINAL", "OFFER_ACCEPTED", "PLACED", "CANCELLED"):
-            raise HTTPException(400, "bad status")
+        if status not in submittals.SETTABLE:
+            raise HTTPException(400, f"status must be one of {', '.join(sorted(submittals.SETTABLE))}")
         with st(request).db.tx(role) as cur:
-            cur.execute("UPDATE submittals SET status=%s WHERE id=%s RETURNING *", (status, sid))
+            cur.execute("SELECT * FROM submittals WHERE id=%s FOR UPDATE", (sid,))
             s = cur.fetchone()
-            if not s:
+            if not s:  # pod RLS hides other pods' submittals: not yours reads the same as not found
                 raise HTTPException(404, "submittal not found")
-            if status == "PLACED":
-                cur.execute("UPDATE submittals SET status='CANCELLED' WHERE candidate_id=%s AND id<>%s AND status NOT IN ('PLACED')", (s["candidate_id"], sid))
+            why = submittals.verdict(s["status"], status)
+            if why not in ("ok", "noop"):
+                raise HTTPException(409, why)
+            if why == "ok" and status == "PLACED":
+                cur.execute("SELECT id FROM candidate_submittals(%s) WHERE status='PLACED' AND id<>%s", (s["candidate_id"], sid))
+                if cur.fetchone():
+                    raise HTTPException(409, "already placed with another pod")
+            if why == "ok":
+                cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (status, sid))
+            if status == "PLACED":  # a repeat of PLACED re-runs the cancel and the keyed enqueue: both no-ops the second time
+                cur.execute("SELECT cancel_other_submittals(%s, %s)", (s["candidate_id"], sid))
                 outbox.enqueue(cur, "placement", "HireEventPort",
                                {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
                                f"placement-{s['candidate_id']}-{sid}")
@@ -529,6 +596,20 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur_state = degraded.sync(cur)
             m = degraded.shares(cur)
             return {"current": cur_state, "windows": degraded.windows(cur), "incidents": degraded.incidents(cur), **m}
+
+    @app.get("/api/inspector/outbox/dead")
+    def outbox_dead(request: Request, role: str = Depends(need("fde", "admin"))):
+        with st(request).db.tx(role) as cur:
+            return {"max_attempts": outbox.MAX_ATTEMPTS, "items": outbox.dead_letters(cur)}
+
+    @app.post("/api/inspector/outbox/{oid}/retry")
+    async def outbox_retry(oid: int, request: Request, role: str = Depends(need("fde"))):
+        s = st(request)
+        with s.db.tx(role) as cur:
+            if not outbox.retry_dead(cur, oid):
+                raise HTTPException(409, "not a dead letter")
+        await s.outbox.run_once()
+        return {"ok": True}
 
     @app.post("/api/ai/probe")
     async def probe(request: Request, role: str = Depends(need("fde"))):
@@ -616,6 +697,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             rows = s.engine.fallback_rows(cur, job_id)
         if not rows:
             raise HTTPException(409, "nothing to re-score")
+        est_cv = tenant.est_cost_per_cv()
+        n_cred = sum(1 for r in rows if r["reason"] == "ai_quota")  # incident rows are credited, the rest count against the allowance
+        with s.db.tx(role) as cur:
+            left, cleft = max(0.0, allowance.cap(cur, tenant) - allowance.month_spent(cur)), allowance.credited_left(cur, tenant)
+        if (len(rows) - n_cred) * est_cv > left or n_cred * est_cv > cleft:
+            return JSONResponse({"detail": "estimate is over what is left of the AI allowance", "est_cost_usd": round(len(rows) * est_cv, 4),
+                                 "allowance_left_usd": round(left, 4), "credited_left_usd": round(cleft, 4)}, status_code=409)
         rid = s.engine.create_run(job_id, [f"cv-{r['id']}" for r in rows], role, emit_upload=False)
         with s.db.tx(role) as cur:
             cur.execute("UPDATE runs SET kind='rescore' WHERE id=%s", (rid,))

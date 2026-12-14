@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 import psycopg
 from psycopg.rows import dict_row
@@ -14,6 +15,8 @@ from psycopg_pool import ConnectionPool
 from ats_core.config import migrations_dir
 
 SYSTEM_ROLE = "admin"
+NO_POD = "__none__"  # a pod-scoped role with no pod sees nothing
+CURRENT_POD: ContextVar[str | None] = ContextVar("ats_pod", default=None)  # set per request by the app; read by tx()
 
 
 def database_url() -> str:
@@ -26,6 +29,7 @@ def database_url() -> str:
 class DB:
     def __init__(self, url: str | None = None, max_size: int = 12):
         self.url = url or database_url()
+        self.pod_roles: frozenset[str] = frozenset()  # roles whose reads and writes are limited to one pod (tenant config)
         self.pool = ConnectionPool(self.url, min_size=1, max_size=max_size, kwargs={"row_factory": dict_row}, open=True)
 
     def close(self):
@@ -39,6 +43,8 @@ class DB:
             if role is not None:
                 cur.execute("SET LOCAL ROLE ats_app")
                 cur.execute("SELECT set_config('app.role', %s, true)", (role,))
+                pod = (CURRENT_POD.get() or NO_POD) if role in self.pod_roles else ""
+                cur.execute("SELECT set_config('app.pod', %s, true)", (pod,))
             yield cur
 
     def migrate(self):

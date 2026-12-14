@@ -10,6 +10,8 @@ import pymupdf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT.parent / "core"))
+from ats_core.criteria_lint import lint_criteria  # noqa: E402
 FAMILIES = {"backend", "frontend", "fullstack", "data", "devops", "security", "credit", "teller", "management", "other"}
 errors: list[str] = []
 
@@ -40,6 +42,8 @@ def main():
         for j in seed["jobs"]:
             need(j["confidentiality"] in ("standard", "exec_band_L9"), f"{j['id']} confidentiality")
             c = j["criteria"]
+            for f in lint_criteria(c, j["id"]):  # protected-attribute criteria never ship in a seed
+                errors.append(f["message"])
             need(c["role_family"] in FAMILIES, f"{j['id']} role_family {c['role_family']}")
             for it in c["must_haves"] + c["nice_to_haves"]:
                 need(isinstance(it["keywords"], list) and it["keywords"] and all(isinstance(k, str) for k in it["keywords"]),
