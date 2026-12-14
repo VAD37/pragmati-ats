@@ -154,9 +154,10 @@ function HealthTab({ allowance, persona, onRequest, refresh }: { allowance: Allo
       {allowance && (
         <div className="card stack" style={{ padding: 'var(--prg-space-3)' }} aria-label="Allowance">
           <strong>Allowance {allowance.month}</strong>
-          <span className="num">{usd(allowance.spent_usd)} of {usd(allowance.cap_usd)}</span>
+          <span className="num">{usd(allowance.spent_usd)} of {usd(allowance.cap_usd)}{allowance.warned && <span className="badge badge-lock" style={{ marginLeft: 8 }}>Warning level {usd(allowance.warn_usd ?? 0)} reached</span>}</span>
+          {allowance.credited_cap_usd != null && <span className="muted num">Credited re-scores {usd(allowance.credited_usd ?? 0)} of {usd(allowance.credited_cap_usd)}</span>}
           {allowance.requests.map((r) => (
-            <div key={r.id} className="row"><span className="grow num">{r.ticket?.id ?? r.id} · {usd(r.amount_usd)} · “{r.reason}”</span><span className="badge">{r.status}</span>
+            <div key={r.id} className="row"><span className="grow num">{r.ticket?.id ?? r.id} · {usd(r.amount_usd)} · “{r.reason}”</span><span className="badge">{r.status}</span>{r.billing_line && <span className="muted">{r.billing_line}</span>}
               {persona === 'fde' && r.status === 'pending' && <><button className="btn btn-primary btn-sm" onClick={() => decide(r.id, true)}>Approve request</button><button className="btn btn-ghost btn-sm" onClick={() => decide(r.id, false)}>Decline</button></>}</div>
           ))}
           {persona === 'admin' && pending.length === 0 && <div><button className="btn btn-secondary" onClick={onRequest}>{DEG.requestMore}</button></div>}

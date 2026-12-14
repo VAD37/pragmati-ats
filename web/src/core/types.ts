@@ -30,8 +30,8 @@ export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' |
 export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }
 export interface Degraded { cause: DegradedCause; since: string; ticket: Ticket | null; message_key?: string }
 export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null; degraded?: Degraded | null }
-export interface AllowanceRequest { id: number | string; amount_usd: number; reason: string; status: 'pending' | 'approved' | 'declined' | string; note?: string | null; ticket: (Ticket & { last_update?: string | null }) | null }
-export interface Allowance { month: string; spent_usd: number; cap_usd: number; requests: AllowanceRequest[] }
+export interface AllowanceRequest { id: number | string; amount_usd: number; reason: string; status: 'pending' | 'approved' | 'declined' | string; note?: string | null; billing_line?: string; ticket: (Ticket & { last_update?: string | null }) | null }
+export interface Allowance { month: string; spent_usd: number; cap_usd: number; requests: AllowanceRequest[]; warn_usd?: number | null; warned?: boolean; credited_usd?: number; credited_cap_usd?: number; max_request_usd?: number; max_month_usd?: number }
 export interface HealthWindow { id?: string | number; cause: string; started_at: string; ended_at?: string | null; ticket?: Ticket | null; cvs_affected?: number; minutes?: number }
 export interface HealthIncident { ref?: string; kind?: string; id?: string | null; status?: string; opened_at?: string; notes?: unknown }
 export interface InspectorHealth {
@@ -68,12 +68,13 @@ export interface MustHave { id: string; text: string; verdict: Verdict; line_ids
 export interface Score { score: number; band: Band; bucket: string; reason: string; rule_version: string; parts: ScorePart[]; must_haves: MustHave[]; screened_by: string }
 export interface Line { id: string; text: string }
 export interface Evidence {
-  cv_id: string; job_id: string; display_name: string; score: Score;
+  cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
   extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null };
   lines: Line[]; masked_lines: Line[]; pii_counts: Record<string, number>; flags: string[];
   original_band: Band; overridden_band: Band | null; injection_span?: string | null;
   override?: { band: Band; reason: string | null; by_role: string; at: string } | null;
 }
+export interface ErasureReceipt { receipt: string; candidate_ref: string; erased_at: string; erased_by: string; record_sha256: string; n_docs: number }
 export interface GuestAnswer { action: string; reason: string | null; at: string }
 export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[]; answers?: (GuestAnswer & { ref: string })[] }
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }

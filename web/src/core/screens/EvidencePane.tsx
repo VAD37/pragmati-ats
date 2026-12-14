@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
-import type { Band, Evidence, ScorePart } from '../types';
+import type { Band, ErasureReceipt, Evidence, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, IngestBadge, Tabs } from '../components/ui';
 import { isKw, partLabel, round5, spanLabel } from '../util';
@@ -47,7 +47,9 @@ function Masked({ text }: { text: string }) {
 }
 
 export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, onChanged }: { cvId: string; jobId: string; shortlisted: boolean; onShortlist: (on: boolean) => void; onClose: () => void; onChanged: () => void }) {
-  const { toast } = useApp();
+  const { toast, session } = useApp();
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [receipt, setReceipt] = useState<ErasureReceipt | null>(null);
   const [ev, setEv] = useState<Evidence | null>(null);
   const [err, setErr] = useState(false);
   const [tab, setTab] = useState<'evidence' | 'ai'>('evidence');
@@ -76,6 +78,15 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     catch { toast(`Band change did not save. ${S.nothingLost}`, 'err'); }
     setBusy(false);
   };
+
+  const erase = async () => {
+    if (ev?.candidate_id == null) return;
+    setBusy(true);
+    try { setReceipt(await api.eraseCandidate(ev.candidate_id)); onChanged(); }
+    catch { toast(`Erasure did not run. ${S.nothingLost}`, 'err'); setEraseOpen(false); }
+    setBusy(false);
+  };
+  const canErase = (session.role === 'fde' || session.role === 'admin') && ev?.candidate_id != null && !ev.flags.includes('erased');
 
   if (err) return <aside className="pane-inspector"><ErrorState what={S.evidenceErr} onRetry={load} /></aside>;
   if (!ev) return <aside className="pane-inspector" aria-busy><div className="stack" style={{ padding: 'var(--prg-gutter)' }}>{[0, 1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 56, margin: 0 }} />)}</div></aside>;
@@ -144,6 +155,13 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
               {need20 && reason.length > 0 && !reasonOk && <span className="field-err num">{reason.trim().length}/20 characters</span>}
               <div><button className="btn btn-primary" disabled={busy || band === current || !reasonOk} onClick={save}>{S.saveBand}</button></div>
             </div>
+            {canErase && (
+              <div className="card stack" style={{ padding: 'var(--prg-space-3)', borderColor: 'var(--prg-band-d-border)' }}>
+                <span className="field-label">Danger</span>
+                <span className="muted">{S.eraseBody}</span>
+                <div><button className="btn btn-danger" onClick={() => setEraseOpen(true)}>{S.eraseAction}</button></div>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -156,6 +174,23 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           </>
         )}
       </div>
+      {eraseOpen && (
+        <div className="scrim"><div className="modal w440" role="dialog" aria-label={S.eraseAction}>
+          <header><h2>{receipt ? S.eraseDone : S.eraseTitle}</h2></header>
+          <div className="body stack">
+            {receipt ? (<>
+              <span>{S.eraseReceipt}</span>
+              <span className="mono num">{receipt.receipt} · {receipt.candidate_ref}</span>
+              <span className="mono muted" style={{ wordBreak: 'break-all' }}>SHA-256 {receipt.record_sha256}</span>
+            </>) : <span>{S.eraseConfirm}</span>}
+          </div>
+          <footer>
+            {receipt
+              ? <button className="btn btn-primary" onClick={() => { setEraseOpen(false); setReceipt(null); onClose(); }}>{S.back}</button>
+              : <><button className="btn btn-secondary" onClick={() => setEraseOpen(false)}>{S.back}</button><button className="btn btn-danger" disabled={busy} onClick={() => void erase()}>{S.eraseAction}</button></>}
+          </footer>
+        </div></div>
+      )}
     </aside>
   );
 }

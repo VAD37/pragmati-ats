@@ -223,3 +223,19 @@ table.grid { width: 100%; border-collapse: collapse; font-size: var(--prg-text-t
 .badge-kw-c { border-color: var(--prg-band-c-border, var(--prg-border-strong)); }
 .badge-kw-d { border-color: var(--prg-band-d-border, var(--prg-border-strong)); }
 .grid .muted-col-kw { opacity: 1; }
+
+/* ---- phones (guest links get opened from Slack, Zalo, iMessage) ---- */
+@media (max-width: 640px) {
+  .guest { overflow-x: clip; }
+  .guest-strip { height: auto; min-height: 40px; padding: var(--prg-space-2) var(--prg-gutter); line-height: 1.35; }
+  .guest-head { padding-top: var(--prg-space-3); }
+  .guest-body { grid-template-columns: minmax(0, 1fr); padding-bottom: 96px; }
+  .guest-body > * { min-width: 0; grid-column: 1 / -1; overflow-wrap: anywhere; }
+  .guest-list { flex-wrap: nowrap; overflow-x: auto; }
+  .guest-pick { flex: none; }
+  .guest .badge { white-space: normal; max-width: 100%; height: auto; }
+  .guest-bar { height: auto; min-height: 56px; flex-direction: column; align-items: stretch; gap: var(--prg-space-2); padding: var(--prg-space-2) var(--prg-gutter); }
+  .guest-bar .row { display: flex; gap: var(--prg-space-2); }
+  .guest-bar .row .btn { flex: 1 1 0; min-height: 44px; padding-left: var(--prg-space-2); padding-right: var(--prg-space-2); white-space: normal; }
+  .modal.w440 { width: calc(100vw - 2 * var(--prg-space-3)); max-width: 440px; }
+}

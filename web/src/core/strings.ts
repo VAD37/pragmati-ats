@@ -81,6 +81,12 @@ export const S = {
   rankedErr: 'The ranked list did not load.',
   evidenceErr: 'Evidence did not load.',
   nothingLost: 'Nothing was lost.',
+  eraseAction: 'Erase candidate',
+  eraseTitle: 'Erase this candidate?',
+  eraseBody: 'Candidate asked to be removed (Decree 13). Text, name and file are deleted; the score and the log stay.',
+  eraseConfirm: 'This deletes the CV text, name, file and contact for this person in every job. Scores and the log stay against a tombstone. It cannot be undone.',
+  eraseDone: 'Erased',
+  eraseReceipt: 'Receipt for the candidate:',
   uploadErr: 'Upload did not finish. Nothing was lost. Retry',
   // evidence
   maskedBefore: 'Personal details hidden before the AI read it',

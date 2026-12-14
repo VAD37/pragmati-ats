@@ -1,6 +1,6 @@
 import type {
   AiCall, Allowance, AllowanceRequest, Estimate, InspectorHealth, NeedsConfirm, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
-  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter,
+  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter, ErasureReceipt,
 } from './types';
 
 export class ApiError extends Error {
@@ -54,6 +54,7 @@ export const api = {
   demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),
   run: (id: string) => get<Run>(`/api/runs/${id}`),
   evidence: (cv: string, job: string) => get<Evidence>(`/api/cvs/${cv}?job_id=${encodeURIComponent(job)}`),
+  eraseCandidate: (id: number) => post<ErasureReceipt>(`/api/candidates/${id}/erase`),
   override: (cv: string, job_id: string, band: string, reason: string) => post<{ ok: boolean }>(`/api/cvs/${cv}/override`, { job_id, band, reason }),
   createShortlist: (job_id: string, cv_ids: string[]) => post<Shortlist>('/api/shortlists', { job_id, cv_ids }),
   shortlist: (id: string) => get<Shortlist>(`/api/shortlists/${id}`),

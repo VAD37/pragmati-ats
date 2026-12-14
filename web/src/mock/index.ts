@@ -267,6 +267,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     return { run_id: id };
   }
   if ((m = /^\/api\/runs\/([^/]+)$/.exec(pathname))) { const r = runOf(m[1]); if (r.status === 'done' && !state.events.some((e) => e.props.run_id === m![1] && e.name === 'run.finished')) ev('run.finished', { run_id: m[1], cost_usd: r.cost_usd }, 'cost_per_run'); return r; }
+  if ((m = /^\/api\/candidates\/(\d+)\/erase$/.exec(pathname))) return { receipt: 'ER-0001', candidate_ref: `cand-${m[1]}`, erased_at: new Date().toISOString(), erased_by: 'fde', record_sha256: 'a'.repeat(64), n_docs: 1 };
   if ((m = /^\/api\/cvs\/([^/]+)\/override$/.exec(pathname))) { state.overrides[m[1]] = b.band as Band; ev('band.overridden', { cv_id: m[1], band: b.band }, 'override_rate'); return { ok: true }; }
   if ((m = /^\/api\/cvs\/([^/]+)$/.exec(pathname))) return evidenceOf(m[1]);
   if (pathname === '/api/shortlists') { const id = `sl-${Object.keys(state.shortlists).length + 1}`; state.shortlists[id] = { job_id: String(b.job_id), cv_ids: b.cv_ids as string[] }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => (b.cv_ids as string[]).includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id); ev('shortlist.added', { n: (b.cv_ids as string[]).length }); return { id, job_id: b.job_id, items: [] }; }

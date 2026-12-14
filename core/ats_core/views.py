@@ -59,6 +59,10 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
     crit = criteria_of(job["criteria"])
     rows, facts, last_rule = [], {}, "v1"
+    erased = {}
+    if any("erased" in d["flags"] for d in docs):  # an erased person keeps the stored score; the text it was computed from is gone
+        cur.execute("SELECT cv_id, score, band, bucket, reason FROM scores WHERE job_id=%s", (job["id"],))
+        erased = {r["cv_id"]: r for r in cur.fetchall()}
     for d in docs:
         if d["extraction"] is None:
             continue

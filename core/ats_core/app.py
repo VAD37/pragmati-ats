@@ -17,6 +17,7 @@ from ats_core import (
     allowance,
     criteria_lint,
     degraded,
+    erasure,
     export,
     locks,
     metrics,
@@ -192,6 +193,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/tenant.js")
     def tenant_js():
         js = f'document.documentElement.dataset.tenant="{tenant.theme}";' if tenant.theme else "/* default theme */"
+        brand = ((tenant.get("ui") or {}).get("brand") or {}).get("productName")
+        if brand:  # the tab title is the tenant's brand from the first paint, never another vendor's name
+            js += f"document.title={json.dumps(brand)};"
         return Response(js, media_type="application/javascript")
 
     @app.get("/api/session")
@@ -393,7 +397,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             ex = d["extraction"] or {}
             flags = list(d["flags"])
             emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
-            return {"cv_id": cv_id, "job_id": jid, "display_name": d["display_name"], "score": sc["detail"],
+            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc["detail"],
                     "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
                                    "cost_usd": ex.get("cost_usd"), "fallback_reason": ex.get("fallback_reason")},
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
@@ -401,6 +405,23 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span,
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
+
+    @app.post("/api/candidates/{cid}/erase")
+    async def erase_candidate(cid: int, request: Request, role: str = Depends(need_ops())):
+        body = {}
+        with contextlib.suppress(Exception):
+            body = await request.json()
+        s = st(request)
+        try:
+            with s.db.tx(role) as cur:
+                return erasure.erase(cur, tenant, s.engine, cid, role, body.get("confirm_name") if isinstance(body, dict) else None)
+        except erasure.ErasureError as e:
+            raise HTTPException(e.status, e.msg) from None
+
+    @app.get("/api/erasure-receipts")
+    def erasure_receipts(request: Request, role: str = Depends(need_ops())):
+        with st(request).db.tx(role) as cur:
+            return erasure.receipts(cur)
 
     @app.post("/api/cvs/{cv_id}/override")
     async def override(cv_id: int, request: Request, role: str = Depends(writer)):
@@ -438,13 +459,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
         latest = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
         prefix = tenant.guest.get("ref_prefix", "Candidate")
-        held = {p["ref"] for p in guestmod.profiles(cur, tenant, sid, True, notify=False)[0] if p.get("held")}
+        held = {p["ref"]: p.get("held_reason") for p in guestmod.profiles(cur, tenant, sid, True, notify=False)[0] if p.get("held")}
         items = []
         for pos, i in enumerate(ids, 1):
             if i in by:
                 ref = f"{prefix} #{pos:02d}"
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
-                              "held": ref in held, "held_reason": guestmod.HELD_REASON if ref in held else None})
+                              "held": ref in held, "held_reason": held.get(ref)})
         return {"id": sid, "job_id": sl["job_id"], "items": items, "links": links,
                 "answers": [{"ref": k, **v} for k, v in latest.items()]}
 

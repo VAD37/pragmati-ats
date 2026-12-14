@@ -75,6 +75,7 @@ def _doc(cur, cv_id: int, d: dict) -> ParsedDoc:
 
 
 HELD_TEXT = "Held back for a privacy check — the sender has been notified"
+ERASED_TEXT = "Removed at the candidate's request"
 HELD_REASON = "Privacy check failed: the blind profile still showed personal details, so it was not sent."
 
 
@@ -99,6 +100,9 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
     out, masked_fields, pii_total = [], set(), 0
     for r in rows:
         ref = f"{prefix} #{r['position']:02d}"
+        if "erased" in (r["flags"] or []):  # the candidate asked to be removed: the link stays valid, the person is gone
+            out.append({**_held(ref), "erased": True, "held_text": ERASED_TEXT, "held_reason": ERASED_TEXT, "residual_pii_scan": "PASS"})
+            continue
         sc = build(Score, r["detail"])
         kw = (r["cv_id"] in keyword_ids) if keyword_ids is not None else (r["detail"].get("screened_by") == "rules_only")
         lv = live.get(r["cv_id"])  # the live row the recruiter list shows: tenant rules, FAILED-assessment cap, overrides

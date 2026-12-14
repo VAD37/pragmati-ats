@@ -23,7 +23,7 @@ ui:
     nav_2: Talent Pool
     nav_3: Shortlists & Review Links
     nav_4: Payroll Handoff
-    isolation: Vietnam Sovereign VPC · RLS Active
+    isolation: Demo host · AI via Anthropic API · PII masked before every call
     send_shortlist: Send to Risk Committee
     create_link: Create review link
     shortlist_title: Send {n} candidates to Risk Committee
