@@ -1,0 +1,72 @@
+{
+ "title": "Software Engineer, Mobile (Android)",
+ "role_family": "mobile",
+ "required_years": 2,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "Native Android",
+   "keywords": [
+    "kotlin",
+    "android"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "Jetpack / Clean Architecture",
+   "keywords": [
+    "jetpack|compose|clean architecture|mvvm"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "Mobile analytics, A/B tests",
+   "keywords": [
+    "a/b|firebase|feature flag|analytics sdk|amplitude|mixpanel"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "AI coding assistants",
+   "keywords": [
+    "copilot|cursor|chatgpt|llm|ai-assisted"
+   ]
+  }
+ ],
+ "skills": [
+  "kotlin",
+  "java",
+  "git",
+  "ci/cd"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Fintech/crypto",
+   "keywords": [
+    "fintech|crypto|banking"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Kotlin Multiplatform",
+   "keywords": [
+    "multiplatform|kmm|flutter|react native"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Mobile CI/CD",
+   "keywords": [
+    "fastlane|gradle|github actions"
+   ]
+  },
+  {
+   "id": "n4",
+   "text": "Mandarin",
+   "keywords": [
+    "mandarin|chinese"
+   ]
+  }
+ ]
+}

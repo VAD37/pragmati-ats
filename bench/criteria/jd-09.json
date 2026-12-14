@@ -1,0 +1,81 @@
+{
+ "title": "Core Banking Integration Developer (Java / .NET)",
+ "role_family": "backend",
+ "required_years": 3,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "Java (Spring) or .NET",
+   "keywords": [
+    "java|c#|.net|asp.net"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "ISO 8583 plus REST and SOAP",
+   "keywords": [
+    "iso 8583|iso8583|soap|rest|restful"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "Oracle SQL and PL/SQL",
+   "keywords": [
+    "oracle|pl/sql|plsql"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "Bank security rules",
+   "keywords": [
+    "encryption|audit|security"
+   ]
+  },
+  {
+   "id": "m5",
+   "text": "Vietnamese and English",
+   "keywords": [
+    "english|developed|implemented|designed|responsible|managed|built|worked"
+   ]
+  }
+ ],
+ "skills": [
+  "java",
+  "spring boot",
+  "c#",
+  ".net",
+  "oracle",
+  "sql",
+  "rest api"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Core banking",
+   "keywords": [
+    "t24|temenos|core banking"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Napas, card switch, SWIFT",
+   "keywords": [
+    "napas|swift|card switch"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "ISO 20022",
+   "keywords": [
+    "iso 20022|iso20022"
+   ]
+  },
+  {
+   "id": "n4",
+   "text": "Oracle tuning",
+   "keywords": [
+    "performance tuning|oracle tuning"
+   ]
+  }
+ ]
+}

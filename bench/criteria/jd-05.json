@@ -1,0 +1,78 @@
+{
+ "title": "Fullstack Engineer - Square (APAC Remote)",
+ "role_family": "fullstack",
+ "required_years": 3,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "Java or Go, high-concurrency",
+   "keywords": [
+    "java|golang"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "MySQL, Redis, Kafka",
+   "keywords": [
+    "mysql",
+    "redis",
+    "kafka"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "React or Vue",
+   "keywords": [
+    "react|vue"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "AI coding tools",
+   "keywords": [
+    "copilot|cursor|chatgpt|llm|ai-assisted"
+   ]
+  }
+ ],
+ "skills": [
+  "java",
+  "golang",
+  "mysql",
+  "redis",
+  "kafka",
+  "react",
+  "vue",
+  "javascript",
+  "typescript"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Live streaming",
+   "keywords": [
+    "rtmp|hls|webrtc|streaming"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Moderation/recommendation",
+   "keywords": [
+    "recommendation|moderation"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Cross-platform",
+   "keywords": [
+    "android|ios|react native|flutter"
+   ]
+  },
+  {
+   "id": "n4",
+   "text": "Web3",
+   "keywords": [
+    "web3|blockchain|solidity|ethereum"
+   ]
+  }
+ ]
+}

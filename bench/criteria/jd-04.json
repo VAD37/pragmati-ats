@@ -1,0 +1,97 @@
+{
+ "title": "Senior / Staff Engineer, Frontend Liquidity Platform",
+ "role_family": "frontend",
+ "required_years": 5,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "React, JavaScript, TypeScript",
+   "keywords": [
+    "react",
+    "javascript",
+    "typescript"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "Complex client-side state",
+   "keywords": [
+    "redux|rxjs|state management|mobx"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "REST plus real-time feeds",
+   "keywords": [
+    "rest|restful",
+    "websocket|real-time|realtime|socket"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "Frontend performance",
+   "keywords": [
+    "web performance|performance optimi|lighthouse|core web vitals|lazy load|bundle size|code splitting"
+   ]
+  },
+  {
+   "id": "m5",
+   "text": "Automated testing",
+   "keywords": [
+    "jest|cypress|vitest|playwright|unit test|e2e|test automation|mocha|karma"
+   ]
+  },
+  {
+   "id": "m6",
+   "text": "Fluent English and Chinese",
+   "keywords": [
+    "chinese|mandarin|中文"
+   ]
+  }
+ ],
+ "skills": [
+  "react",
+  "typescript",
+  "javascript",
+  "node.js",
+  "git",
+  "ci/cd"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Micro-frontends",
+   "keywords": [
+    "single-spa|micro-frontend|micro frontend|microfrontend"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Data grids",
+   "keywords": [
+    "ag grid|ag-grid"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Webpack",
+   "keywords": [
+    "webpack|vite"
+   ]
+  },
+  {
+   "id": "n4",
+   "text": "Trading or financial",
+   "keywords": [
+    "trading|financial|fintech"
+   ]
+  },
+  {
+   "id": "n5",
+   "text": "AI tools",
+   "keywords": [
+    "copilot|cursor|llm|ai-assisted"
+   ]
+  }
+ ]
+}

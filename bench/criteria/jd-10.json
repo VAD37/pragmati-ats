@@ -1,0 +1,78 @@
+{
+ "title": "Mid-level Fullstack Engineer (Node.js / React)",
+ "role_family": "fullstack",
+ "required_years": 2,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "Node.js with TypeScript",
+   "keywords": [
+    "node.js|nodejs|express|nestjs",
+    "typescript"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "React with TypeScript",
+   "keywords": [
+    "react",
+    "typescript"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "SQL database",
+   "keywords": [
+    "postgresql|postgres|mysql"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "REST API design and Git",
+   "keywords": [
+    "rest|restful|api",
+    "git"
+   ]
+  }
+ ],
+ "skills": [
+  "node.js",
+  "typescript",
+  "react",
+  "postgresql",
+  "mysql",
+  "git",
+  "rest api"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Next.js",
+   "keywords": [
+    "next.js|nextjs"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Docker and AWS",
+   "keywords": [
+    "docker",
+    "aws"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Jest or Cypress",
+   "keywords": [
+    "jest|cypress"
+   ]
+  },
+  {
+   "id": "n4",
+   "text": "E-commerce",
+   "keywords": [
+    "e-commerce|ecommerce|delivery"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "title": "Senior Backend Engineer, Spend",
+ "role_family": "backend",
+ "required_years": 5,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "Java, Kotlin, Go or Python backend",
+   "keywords": [
+    "java|kotlin|golang|python"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "Spring Boot / REST API design",
+   "keywords": [
+    "spring|springboot|rest|restful|api"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "Distributed systems fundamentals",
+   "keywords": [
+    "distributed|microservices|kafka|rabbitmq"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "AWS or GCP plus Kubernetes",
+   "keywords": [
+    "aws|gcp|google cloud",
+    "kubernetes|k8s"
+   ]
+  }
+ ],
+ "skills": [
+  "java",
+  "kotlin",
+  "golang",
+  "python",
+  "spring boot",
+  "kubernetes",
+  "aws",
+  "gcp",
+  "microservices",
+  "kafka",
+  "postgresql"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Observability",
+   "keywords": [
+    "grafana|prometheus|splunk"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Payments or fintech",
+   "keywords": [
+    "payment|fintech|banking"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Mentoring",
+   "keywords": [
+    "mentor|mentoring"
+   ]
+  }
+ ]
+}

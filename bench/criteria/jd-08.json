@@ -1,0 +1,86 @@
+{
+ "title": "Senior Java Backend Engineer (US Payments Client Pod)",
+ "role_family": "backend",
+ "required_years": 5,
+ "must_haves": [
+  {
+   "id": "m1",
+   "text": "Java 11+ and Spring Boot",
+   "keywords": [
+    "java",
+    "spring|springboot"
+   ]
+  },
+  {
+   "id": "m2",
+   "text": "Microservices and REST APIs",
+   "keywords": [
+    "microservices|microservice",
+    "rest|restful|api"
+   ]
+  },
+  {
+   "id": "m3",
+   "text": "Kafka",
+   "keywords": [
+    "kafka"
+   ]
+  },
+  {
+   "id": "m4",
+   "text": "English for US client calls",
+   "keywords": [
+    "english|developed|implemented|designed|responsible|managed|built|worked"
+   ]
+  },
+  {
+   "id": "m5",
+   "text": "PostgreSQL or Oracle; Docker and Kubernetes",
+   "keywords": [
+    "postgresql|postgres|oracle",
+    "docker",
+    "kubernetes|k8s"
+   ]
+  }
+ ],
+ "skills": [
+  "java",
+  "spring boot",
+  "microservices",
+  "kafka",
+  "postgresql",
+  "oracle",
+  "docker",
+  "kubernetes"
+ ],
+ "nice_to_haves": [
+  {
+   "id": "n1",
+   "text": "Payments",
+   "keywords": [
+    "payment|card"
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "AWS or GCP",
+   "keywords": [
+    "aws|gcp|google cloud"
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Redis",
+   "keywords": [
+    "redis"
+   ]
+  },
+  {
+   "id": "n4",
+   "text": "Agile/Scrum",
+   "keywords": [
+    "agile|scrum"
+   ]
+  }
+ ]
+}
