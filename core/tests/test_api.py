@@ -143,13 +143,13 @@ def test_pod_lock_never_names_client(sa):
 
 
 def test_failed_assessment_rule(sa):
-    for j in sa.get("/api/jobs").json():
-        rows = sa.get(f"/api/jobs/{j['id']}/ranked").json()["rows"]
-        flagged = [r for r in rows if "assessment_failed" in r["flags"]]
-        for r in flagged:
-            assert r["bucket"] != "best_fit"
-        if flagged and len(rows) > len(flagged):
-            assert "assessment_failed" not in rows[0]["flags"]
+    rid = sa.post("/api/jobs/si-java/demo-batch").json()["run_id"]  # the FAILED Codility CV is in the live batch
+    wait_run(sa, rid)
+    rows = sa.get("/api/jobs/si-java/ranked").json()["rows"]
+    flagged = [r for r in rows if "assessment_failed" in r["flags"]]
+    assert flagged, "fixture with a FAILED assessment must be flagged"
+    assert all(r["bucket"] != "best_fit" for r in flagged)
+    assert "assessment_failed" not in rows[0]["flags"]
 
 
 def test_bench_toggle(sa):
