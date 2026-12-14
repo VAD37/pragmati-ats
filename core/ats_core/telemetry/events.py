@@ -16,7 +16,7 @@ ICT = timezone(timedelta(hours=7))
 TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager"}
 MAX_LEN = 90
 GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "identity.hidden"}
-WARN = {"ai.fallback", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown"}
+WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown"}
 COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished"}
 COST_COLUMN = COST | {"ai.fallback"}
 
@@ -132,6 +132,8 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{KIND.get(x.get('kind'), 'Safety')} guard shown to {a}"
         if name == "ai.fallback":
             return f"{cv} scored by keyword rules: {REASON.get(x.get('reason'), 'AI was not used')}"
+        if name == "ai.quota":
+            return "AI provider limit reached — keyword rules active"
         if name == "ai.off":
             return f"{a} paused AI on this site: {x.get('reason') or 'no reason given'}"
         if name == "ai.on":

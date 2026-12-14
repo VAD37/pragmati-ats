@@ -28,7 +28,7 @@ from ats_core.pipeline import (AnthropicAI, Criteria, PipelineCtx, cache_key, ex
 from ats_core.pipeline.extract import DEFAULT_MODEL, DictCache  # noqa: E402
 from ats_core.pipeline.mask import find_pii  # noqa: E402
 from ats_core.pipeline.score import band_of  # noqa: E402
-from bench.engines.common import LOCAL, DiskCache, api_key, log_spend  # noqa: E402
+from bench.engines.common import LOCAL, DiskCache, KeyedCache, LedgerMixin, api_key, ledger, log_spend, mask_version  # noqa: E402
 from bench.engines.jdaware import JDAware, fam_match, score_from_verdicts  # noqa: E402
 from ats_core.pipeline import rules as _rules  # noqa: E402
 
@@ -47,7 +47,9 @@ def jl(p):
     return [json.loads(x) for x in open(p, encoding="utf-8")]
 
 
-class TimedAI(AnthropicAI):
+class TimedAI(LedgerMixin, AnthropicAI):
+    tool = "bench:e1"
+
     def __init__(self, cache: DiskCache, **kw):
         super().__init__(**kw)
         self.cache = cache
@@ -72,7 +74,9 @@ class TimedAI(AnthropicAI):
         return raw
 
 
-class CoreAI(AnthropicAI):
+class CoreAI(LedgerMixin, AnthropicAI):
+    tool = "bench:core"
+
     """The product adapter with the call latency stored beside the cached reply (so reruns can still report cold latency)."""
 
     def __init__(self, cache: DiskCache, **kw):
@@ -128,6 +132,34 @@ def pick_ids(split_name: str) -> set[str]:
     return set(sp[split_name])
 
 
+def ctx_for(engine, cv, c):
+    """(crit hash, prompt version, model) that, with the cv id and raw-text sha, key the bench cache."""
+    from ats_core.pipeline import PROMPT_VERSION, criteria_hash
+    from bench.engines import jdaware
+    if engine == "e1":
+        return "-", "extract_v1", DEFAULT_MODEL
+    if engine == "core":
+        return criteria_hash(c), PROMPT_VERSION, DEFAULT_MODEL
+    return jdaware.crit_hash(c), jdaware.PROMPT_VERSION, MODEL[engine]
+
+
+def legacy_key(engine, m, c):
+    """The old masked-text key, used only to promote entries written before the new keying."""
+    from ats_core.pipeline import assess_key
+    from ats_core.pipeline.extract import prompt_doc
+    from bench.engines import jdaware
+    if engine == "e1":
+        return cache_key(m, "extract_v1", DEFAULT_MODEL)
+    if engine == "core":
+        return assess_key(m, c, DEFAULT_MODEL)
+    text = "\n".join(f"{ln.id}\t{ln.text}" for ln in prompt_doc(m).lines)
+    return jdaware.sha(text, jdaware.crit_hash(c), jdaware.PROMPT_VERSION, MODEL[engine])
+
+
+def engine_cache(st, engine):
+    return st["cache"] if engine in ("core", "e1") else st["jd"].cache
+
+
 def masked_of(cv):
     m = mask(parse_file("cv.txt", cv["text"].encode()))
     if any(find_pii("\n".join(ln.text for ln in m.lines)).values()):
@@ -142,6 +174,9 @@ def sd(s):
 def run_cv(engine, cv, crits, st):
     """-> rows {jd: {score, band, bucket, reason}}, calls [{cost, cold_ms, run_ms, hit, fallback, ai}]"""
     m = masked_of(cv)
+    if engine != "e0":
+        cache = engine_cache(st, engine)
+        cache.set_ctx(cv["id"], cv["text"], *ctx_for(engine, cv, next(iter(crits.values()))))
     if engine in ("e0", "e1"):
         ex = extract(m, st["ctx"])
         cold_cost, cold_ms = ex.cost_usd, ex.latency_ms
@@ -155,6 +190,7 @@ def run_cv(engine, cv, crits, st):
         from ats_core.pipeline import assess, assess_key
         rows, calls = {}, []
         for jd, c in crits.items():
+            st["cache"].set_ctx(cv["id"], cv["text"], *ctx_for(engine, cv, c))
             a = assess(m, c, st["ctx"])
             rows[jd] = sd(score(a, c, m.lines))
             cold_cost, cold_ms = a.cost_usd, a.latency_ms
@@ -166,6 +202,7 @@ def run_cv(engine, cv, crits, st):
         return rows, calls
     rows, calls = {}, []
     for jd, c in crits.items():
+        st["jd"].cache.set_ctx(cv["id"], cv["text"], *ctx_for(engine, cv, c))
         r = st["jd"].call(m, c)
         if r["data"] is None:  # fall back to the rules-only score for this pair
             ex = extract(m, st["ctx0"])
@@ -175,6 +212,31 @@ def run_cv(engine, cv, crits, st):
         calls.append({"cost": r["cost"], "cold_ms": r["cold_ms"], "run_ms": r["run_ms"], "hit": r["hit"], "fallback": r["error"],
                       "ai": r["data"] is not None, "fresh": not r["hit"] and r["data"] is not None})
     return rows, calls
+
+
+def preflight(args, engine, cvs, crits, st):
+    """Count hits / stale (mask changed) / misses before any request; --dry-run stops here; over $1 needs --confirm-spend."""
+    cache = engine_cache(st, engine)
+    n = {"hit": 0, "stale": 0, "miss": 0}
+    for cv in cvs:
+        m = masked_of(cv)
+        for c in ([next(iter(crits.values()))] if engine == "e1" else crits.values()):
+            new = cache.set_ctx(cv["id"], cv["text"], *ctx_for(engine, cv, c))
+            n[cache.status(new, legacy_key(engine, m, c))] += 1
+    calls = n["miss"] + (n["stale"] if args.refresh_masked else 0)
+    per = cache.avg_cost(0.004 if "haiku" in MODEL[engine] else 0.02)
+    est = round(calls * per, 4)
+    print(f"preflight {engine} {args.split}: {len(cvs)} CVs, cached {n['hit']}, stale-mask {n['stale']}, new {n['miss']}; "
+          f"{calls} calls ~${est:.2f}; mask version {mask_version()}; ledger ${ledger.total_usd():.2f} of ${ledger.cap_usd():.2f} cap")
+    if n["stale"] and not args.refresh_masked:
+        print(f"  {n['stale']} cached replies were produced under another mask version: reused as is, nothing re-paid. "
+              f"--refresh-masked would re-call them (~${n['stale'] * per:.2f}).")
+    if args.dry_run:
+        raise SystemExit(0)
+    try:
+        ledger.require_confirm(est, args.confirm_spend)
+    except ledger.NeedsConfirm as e:
+        raise SystemExit(str(e)) from e
 
 
 def run(args):
@@ -195,16 +257,18 @@ def run(args):
         workers = 8
         import anthropic
         if engine == "core":
-            cache = DiskCache(LOCAL / "extract_cache_core")
+            cache = KeyedCache(LOCAL / "extract_cache_core", args.refresh_masked)
             st["cache"] = cache
             st["ctx"] = PipelineCtx(ai=CoreAI(cache, model=DEFAULT_MODEL, timeout=90), ai_enabled=True, fault=None, cache=cache, model=DEFAULT_MODEL)
         elif engine == "e1":
-            cache = DiskCache(LOCAL / "extract_cache")
+            cache = KeyedCache(LOCAL / "extract_cache", args.refresh_masked)
             st["cache"] = cache
             st["ctx"] = PipelineCtx(ai=TimedAI(cache, model=DEFAULT_MODEL, timeout=90), ai_enabled=True, fault=None, cache=cache, model=DEFAULT_MODEL)
         else:
-            st["jd"] = JDAware(MODEL[engine], LOCAL / f"extract_cache_{engine}", anthropic.Anthropic(max_retries=0))
+            st["jd"] = JDAware(MODEL[engine], LOCAL / f"extract_cache_{engine}", anthropic.Anthropic(max_retries=0), cache=KeyedCache(LOCAL / f"extract_cache_{engine}", args.refresh_masked), tool=engine)
     cvs = [pool[i] for i in sorted(labels)]
+    if engine != "e0":
+        preflight(args, engine, cvs, crits, st)
     t0 = time.monotonic()
     with ThreadPoolExecutor(workers) as ex_:
         results = list(ex_.map(lambda c: run_cv(engine, c, crits, st), cvs))
@@ -379,7 +443,13 @@ if __name__ == "__main__":
     ap.add_argument("--ai", choices=["mock", "anthropic"], help="legacy alias: mock=e0, anthropic=e1")
     ap.add_argument("--split", choices=["dev", "test", "all", "dev60"], default="dev")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="count cached/new calls and estimate the cost; send nothing")
+    ap.add_argument("--confirm-spend", action="store_true", help="required when the estimate is over $1")
+    ap.add_argument("--refresh-masked", action="store_true", help="re-call (and pay for) replies cached under an older mask version")
     a = ap.parse_args()
     if a.ai:
         a.engine = "e0" if a.ai == "mock" else "e1"
-    run(a)
+    try:
+        run(a)
+    except ledger.CapExceeded as e:
+        raise SystemExit(f"STOPPED: {e}") from e

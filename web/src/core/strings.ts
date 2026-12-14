@@ -118,6 +118,7 @@ export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').re
 export const FAULT_WORD: Record<string, string> = { ai_timeout: 'AI timeout', low_confidence: 'low confidence' };
 
 export const INSPECTOR = {
+  quota: 'AI provider limit reached — keyword rules active',
   statusReal: 'AI on · real calls',
   statusMock: 'AI on · mock replies',
   statusOff: (since: string) => `AI off${since ? ` since ${since} ICT` : ''} · keyword rules`,

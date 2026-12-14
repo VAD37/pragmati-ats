@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import re
 import time
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,8 @@ from ats_core.telemetry import emit
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
 CONCURRENCY = 4
+QUOTA_NOTE_S = 600  # same window as the provider-limit circuit breaker in pipeline/extract.py
+log = logging.getLogger(__name__)
 
 
 def nonul(x):
@@ -210,6 +213,10 @@ class Engine:
                 emit(cur, "extraction.cached", {**base, "cv_id": cv_id, "cost_usd": 0, "cached": True, "model": ex.model})
             if ex.fallback_reason:
                 emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason, "cost_usd": 0})
+                if ex.fallback_reason == "ai_quota" and time.time() - float(setting(cur, "quota_noted_at", 0) or 0) > QUOTA_NOTE_S:
+                    set_setting(cur, "quota_noted_at", time.time())  # one Inspector event per circuit-breaker window, not one per CV
+                    emit(cur, "ai.quota", {**base, "cost_usd": 0})
+                    log.error("AI provider usage limit reached: scoring by keyword rules until it clears")
         return cv_id
 
     # ---- runs -----------------------------------------------------------------------------

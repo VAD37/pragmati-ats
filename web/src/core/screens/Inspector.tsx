@@ -3,7 +3,7 @@ import { api, fire } from '../api';
 import type { InspectorEvent, InspectorRun, Metrics } from '../types';
 import { FAULT_WORD, INSPECTOR as I, S } from '../strings';
 import { useApp } from '../state';
-import { Modal, Tabs } from '../components/ui';
+import { Banner, Modal, Tabs } from '../components/ui';
 import { INSPECTOR_TAB_KEY } from '../components/Shell';
 import { ictTime, pct, usd } from '../util';
 
@@ -15,7 +15,7 @@ const cost4 = (n: number) => `$${n.toFixed(4)}`;
 
 /** Cost cell per logs.md: blank when null; cached and no-AI words; 4 decimals otherwise. */
 function costCell(e: InspectorEvent): string {
-  if (e.name === 'ai.fallback') return '$0.00 (no AI)';
+  if (e.name === 'ai.fallback' || e.name === 'ai.quota') return '$0.00 (no AI)';
   if (e.cached) return '$0.00 (cached)';
   if (e.cost_usd == null) return '';
   return cost4(e.cost_usd);
@@ -166,6 +166,7 @@ export function Inspector() {
 
   const latest = runs.length ? runs[0] : null;
   const aiOffEv = events.find((e) => e.name === 'ai.off');
+  const quotaEv = events.find((e) => e.name === 'ai.quota' && Date.now() - Date.parse(e.ts) < 10 * 60 * 1000);
   const status = aiOff ? I.statusOff(aiOffEv ? ictTime(aiOffEv.ts).slice(0, 5) : '') : health?.ai_mode === 'mock' ? I.statusMock : I.statusReal;
   const bvb = m?.roi.build_vs_buy ?? cfg.cost.build_vs_buy ?? {};
   const faultWord = fault ? FAULT_WORD[fault] ?? fault : null;
@@ -180,6 +181,7 @@ export function Inspector() {
           <span className="grow" />
           <span className="muted">{I.only(cfg.ui.brand.productName)}</span>
         </div>
+        {quotaEv && <Banner kind="warn">{I.quota}</Banner>}
         <Tabs value={tab} onChange={setTab} tabs={[{ id: 'events', label: S.tabEvents }, { id: 'metrics', label: 'Metrics' }, { id: 'controls', label: S.tabControls }]} />
         <div className="body">
           <div className="tiles" aria-label="Headline numbers">

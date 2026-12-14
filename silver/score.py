@@ -9,6 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from common import pii_hits  # noqa: E402
 
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
+import ai_ledger as ledger  # noqa: E402
+
 ROOT = os.path.dirname(HERE)
 D = os.path.join(ROOT, ".agents/local/silver")
 DEFAULT_MODEL = "claude-fable-5-2"
@@ -164,8 +167,18 @@ class Scorer:
 
     def call(self, messages):
         t0 = time.time()
-        r = self.client.messages.create(model=self.a.model, max_tokens=16000, system=self.sys_blocks,
-                                        messages=messages, output_config={"effort": self.a.effort})
+        # reserve before the request; the estimate counts the output we expect (EST_OUT_TOKENS), not the 16000 ceiling
+        res = ledger.reserve(ledger.estimate_usd(self.a.model, len(self.sys_text) // 4 + len(str(messages)), EST_OUT_TOKENS + 1000),
+                             "silver-label", self.a.model, "fable labelling")
+        try:
+            r = self.client.messages.create(model=self.a.model, max_tokens=16000, system=self.sys_blocks,
+                                            messages=messages, output_config={"effort": self.a.effort})
+        except BaseException:
+            res.release()
+            raise
+        u = r.usage
+        res.commit(u.input_tokens, u.output_tokens, usd(self.a.model, u.input_tokens, getattr(u, "cache_creation_input_tokens", 0) or 0,
+                                                        getattr(u, "cache_read_input_tokens", 0) or 0, u.output_tokens))
         return r, time.time() - t0
 
     def score_one(self, rec):
@@ -226,7 +239,8 @@ def dry_run(pool, sys_text, model):
     print(f"DRY RUN model={model} cvs={n}")
     print(f"  system prompt ~{sysq} tok (cached); CV text ~{cvq // max(n, 1)} tok avg; output assumed {EST_OUT_TOKENS} tok/CV")
     print(f"  prices $/M: in {pi} out {po} cache-read {pcr} cache-write {pcw}")
-    print(f"  ESTIMATED TOTAL ~${total:.2f}  (~${total / max(n, 1):.3f}/CV)")
+    print(f"  ESTIMATED TOTAL ~${total:.2f}  (~${total / max(n, 1):.3f}/CV); ledger ${ledger.total_usd():.2f} of ${ledger.cap_usd():.2f} cap")
+    return total
 
 
 def check(a, jd_ids, jd_nm):
@@ -267,6 +281,7 @@ def main():
     ap.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh", "max"])
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--confirm-spend", action="store_true", help="required when the estimate is over $1")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--ids")
     ap.add_argument("--rescore", type=int)
@@ -300,6 +315,10 @@ def main():
         dry_run(todo or pool, sys_text, a.model); print(f"  cap --max-usd {a.max_usd}"); return
     if not todo:
         print("nothing to score"); return
+    try:
+        ledger.require_confirm(dry_run(todo, sys_text, a.model), a.confirm_spend)
+    except ledger.NeedsConfirm as e:
+        sys.exit(str(e))
     clean = []
     for r in todo:
         h = pii_hits(r["text"])
@@ -343,4 +362,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ledger.CapExceeded as e:
+        sys.exit(f"STOPPED: {e}")

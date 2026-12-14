@@ -10,7 +10,7 @@ from ats_core.pipeline import Criteria, rules
 from ats_core.pipeline.extract import cost_usd, prompt_doc, render_data
 from ats_core.pipeline.score import JUNIOR_CAP, WRONG_CAP, _round, _weights, band_of
 
-from .common import DiskCache, sha
+from .common import DiskCache, ledger, sha
 
 PROMPT = Path(__file__).with_name("prompts") / "jd_aware_v2.md"
 PROMPT_VERSION = "jd_aware_v2"
@@ -68,9 +68,9 @@ def render_user(masked, c: Criteria) -> str:
 
 
 class JDAware:
-    def __init__(self, model: str, cache_dir: Path, client, timeout: float = 90):
-        self.model, self.client, self.timeout = model, client, timeout
-        self.cache = DiskCache(cache_dir)
+    def __init__(self, model: str, cache_dir: Path, client, timeout: float = 90, cache: DiskCache | None = None, tool: str = "jdaware"):
+        self.model, self.client, self.timeout, self.tool = model, client, timeout, tool
+        self.cache = cache or DiskCache(cache_dir)
         self.system = PROMPT.read_text(encoding="utf-8")
 
     def call(self, masked, c: Criteria) -> dict:
@@ -84,21 +84,25 @@ class JDAware:
             return {**got, "hit": True, "cold_ms": got.get("cold_latency_ms", 0), "run_ms": int((time.monotonic() - t0) * 1000), "error": None}
         err = None
         for attempt in range(2):
+            res = ledger.reserve(ledger.estimate_usd(self.model, len(self.system) + len(render_user(sent, c)), 3000), f"bench:{self.tool}",
+                                 self.model, "jd-aware verdicts")  # raises CapExceeded: not caught below, the run stops
             try:
                 resp = self.client.messages.create(
                     model=self.model, max_tokens=3000, system=self.system,
                     messages=[{"role": "user", "content": render_user(sent, c)}],
                     output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
                     timeout=self.timeout)
+                tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+                res.commit(tin, tout, cost_usd(self.model, tin, tout))  # paid as soon as the reply exists
                 body = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
                 data = json.loads(body)
-                tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
                 ms = int((time.monotonic() - t0) * 1000)
                 self.cache.tl.lat = ms
                 payload = {"data": data, "tin": tin, "tout": tout, "cost": cost_usd(self.model, tin, tout)}
                 self.cache.put(key, payload)
                 return {**payload, "hit": False, "cold_ms": ms, "run_ms": ms, "error": None}
             except Exception as e:  # noqa: BLE001
+                res.release()
                 err = type(e).__name__
                 if getattr(e, "status_code", 0) in range(400, 429) or getattr(e, "status_code", 0) in (431, 451):
                     break  # a 4xx other than 429 fails the same way again: no retry

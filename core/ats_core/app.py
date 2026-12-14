@@ -39,6 +39,9 @@ def make_ai(tenant: Tenant):
 _reset_lock = threading.Lock()
 
 
+log = logging.getLogger("ats.app")
+
+
 def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None) -> FastAPI:
     tenant = tenant or load_tenant()
     tevents.TENANT["name"] = tenant.name
@@ -53,6 +56,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         db.migrate()
         resetmod.sync_rls_tiers(db, tenant)
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
+        log.info("AI mode=%s model=%s tenant budget hard stop $%.2f (AI_BUDGET_USD): new CVs use keyword rules once spent; "
+                 "a provider usage-limit 400 maps to ai_quota with a 10 minute breaker", ai_mode, tenant.model, tenant.budget_usd)
         app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
         app.state.ports = load_adapters(tenant.adapters, {"tenant": tenant, "get_app": lambda: app})
         for r in app.state.ports.routers:
