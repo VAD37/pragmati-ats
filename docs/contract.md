@@ -279,6 +279,28 @@ The AI adapter passes `output_config={"effort": effort}`. Sonnet 5.5 rejects dis
 - Shared core: every new file is listed in `shared-core.json` units.
 - `scripts/ci-local.sh` passes.
 
+**Settled 14 Dec, after both builds (web 0ee9e24, backend 914f0c5):**
+- `SecondPass.reasons` is `[{text, line_ids: ["p1.L4"]}]`.
+- `/api/tenant` returns `second_pass: {enabled, label, model, max_cvs}`, or omits it.
+- `check.reasons` has one entry per CV. Labels are joined; `kind` is the first finding.
+- **When the check runs:**
+  - The web creates the shortlist when the modal opens. The second check skips CVs that already have a current result, so reopening the modal costs nothing.
+  - Runs write `pending` rows at start. A pending row older than 15 minutes is shown as `unavailable`.
+  - A CV with no text is `unavailable` / `no_text`.
+- **Reviews:**
+  - One integrity review per CV covers both passes, and `second_pass.integrity` carries `reviewed`.
+  - A confirmed CV keeps the check failed until it is removed. A cleared CV passes.
+  - A refused second check gives `ai_unassessed`, so the shortlist fails until a person clears the CV.
+- **Removing a CV and the 409 replies:**
+  - `DELETE /api/shortlists/{sid}/items/{cv_id}` answers 200 with the shortlist view.
+  - It answers 409 `{link_exists}` once a link exists, because guest refs are positions.
+  - Every 409 body is flat JSON.
+- **Spend:**
+  - Second-check spend goes into `ai_calls` with `screened_by='second_pass'` and counts toward the tenant allowance.
+  - It is kept out of the first-pass cost metrics and the $0.099 run reservation.
+  - It has its own tile, `metrics.second_pass`.
+- **Measured cost:** recording the demo fixtures (54 cold Sonnet `assess_v2` calls at effort low) cost $0.6025, which is $0.0112 per CV.
+
 ## Deploy
 
 rpi5 (arm64, 4 GB, shared with other stacks) via `ssh vadpc` then `ssh home-pi5`. Compose project `ats`. Services: `db-carbon`, `db-silico` (one Postgres per deployment), `api-carbon` (`ATS_TENANT=carbon`), `api-silico` (`ATS_TENANT=silico`), `proxy` (Caddy serving the one web build + routing by host), `cloudflared` (existing tunnel token; ingress sends all to `http://proxy:80`). Hosts: `ats-carbon.vad37.com`, `ats-silico.vad37.com`. CI on green `main` fast-forwards `live`; the node deployer pulls `live`.

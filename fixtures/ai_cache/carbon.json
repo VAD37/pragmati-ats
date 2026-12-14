@@ -125,6 +125,613 @@
     "p1.L13"
    ]
   },
+  "0b0680ef4aa413bd83899880d6613fd3d631763ad5b710dcce4a0c3438714b80": {
+   "confidence": 0.85,
+   "cost_usd": 0.011602,
+   "cv_role_family": "credit",
+   "fit": 22,
+   "fit_line_ids": [
+    "p1.L2",
+    "p1.L10",
+    "p1.L11"
+   ],
+   "fit_reason": "Junior SME credit analyst with 2.5 years, basic FS analysis, supervised work; role needs 8+ years corporate appraisal, portfolio and Basel/risk rating experien\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L17",
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 2.5,
+   "tokens_in": 2531,
+   "tokens_out": 654,
+   "years_line_ids": [
+    "p1.L2",
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "11b00b96d47be6fe4364658efbe75a4feb84e30e904dd9fa3a994e645521ca4c": {
+   "confidence": 0.9,
+   "cost_usd": 0.010996,
+   "cv_role_family": "teller",
+   "fit": 4,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L12",
+    "p1.L8"
+   ],
+   "fit_reason": "Only 3 years as a front-desk customer service officer; credit terms appear only in a keyword list with no work behind them. Role needs 8+ years.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L20",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2623,
+   "tokens_out": 575,
+   "years_line_ids": []
+  },
+  "138dde786e26c1548bd5ac4c126fb61b40d6326fba5d54749105546e6a6c0fa5": {
+   "confidence": 0.9,
+   "cost_usd": 0.012594,
+   "cv_role_family": "credit",
+   "fit": 86,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L13",
+    "p1.L15"
+   ],
+   "fit_reason": "11+ years dated corporate credit roles with appraisal, FS analysis, SME portfolio, rating/Basel II; trained 15 analysts; no certification or core banking shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L13",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L26",
+      "p1.L27",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L23"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L23"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L23"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 11.5,
+   "tokens_in": 2862,
+   "tokens_out": 687,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L16",
+    "p1.L17"
+   ]
+  },
+  "15a872bb5b94a1e6e73354d5bf2b24dcac5bb1bf49b3e850d2eb796ab88bf6c1": {
+   "confidence": 0.85,
+   "cost_usd": 0.012024,
+   "cv_role_family": "credit",
+   "fit": 68,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L11",
+    "p1.L12"
+   ],
+   "fit_reason": "8 years of dated corporate/SME credit appraisal, team lead, bilingual; no risk rating/Basel, team size, certification or core banking shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12",
+      "p1.L21",
+      "p1.L22"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 8.0,
+   "tokens_in": 2762,
+   "tokens_out": 650,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L13",
+    "p1.L14"
+   ]
+  },
+  "1858c2debc39cf72b876d835b81958e1a5ecb1a8c163b8c6a87c420dc434b672": {
+   "confidence": 0.85,
+   "cost_usd": 0.01077,
+   "cv_role_family": "credit",
+   "fit": 8,
+   "fit_line_ids": [
+    "p1.L8",
+    "p1.L10",
+    "p1.L9"
+   ],
+   "fit_reason": "Junior credit assistant with 2 years of loan file checks; no appraisal, portfolio, risk rating or team lead experience against an 8-year manager role.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L16",
+      "p1.L17"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 2.0,
+   "tokens_in": 2435,
+   "tokens_out": 590,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
   "1e0f2cb251830a852e731c7c93b488d5a981ecbfe2937cb65f6a8fe03cbf65d2": {
    "confidence": 0.8,
    "cost_usd": 0.000442,
@@ -230,6 +837,127 @@
     "p1.L2",
     "p1.L8",
     "p1.L9"
+   ]
+  },
+  "216d5802543697d0b6514e4ac3f489f7a2df7fa58725e3bf1bb59306e14a252b": {
+   "confidence": 0.8,
+   "cost_usd": 0.011242,
+   "cv_role_family": "credit",
+   "fit": 38,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L10"
+   ],
+   "fit_reason": "Six years as a corporate credit analyst preparing proposals and financial analysis; no portfolio, rating, Basel or team leadership shown for a manager role nee\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L17",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2476,
+   "tokens_out": 629,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
    ]
   },
   "225ca123a08c20c2e37b7335c8d595778df9666e430d08a96e375d759cc001b6": {
@@ -348,6 +1076,118 @@
    "years_line_ids": [
     "p1.L2",
     "p1.L9"
+   ]
+  },
+  "28c4657714ee36942e053ab4e7ef0080335d662b4665074967ceba2bfd837cfb": {
+   "confidence": 0.8,
+   "cost_usd": 0.010902,
+   "cv_role_family": "management",
+   "fit": 42,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L6"
+   ],
+   "fit_reason": "Strong operational risk head with Basel II and SBV work, but no board reporting, ICAAP, Basel III or enterprise-wide CRO scope; 2011-17 was compliance.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L8",
+      "p1.L9",
+      "p1.L12",
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L8",
+      "p1.L10",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L11",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 15.0,
+   "tokens_in": 2521,
+   "tokens_out": 586,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L12",
+    "p1.L13"
    ]
   },
   "297b4fab97debe8858d7fc6e0aeb6ba401431e7df0b4833f69797b30543166f8": {
@@ -595,6 +1435,361 @@
     "p1.L10",
     "p1.L13",
     "p1.L14"
+   ]
+  },
+  "367e0dc6e540e17d5b24c64e7a7ea18c8fb08fe4d39ed801b336af79c3807f4b": {
+   "confidence": 0.8,
+   "cost_usd": 0.011764,
+   "cv_role_family": "management",
+   "fit": 80,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L13",
+    "p1.L14"
+   ],
+   "fit_reason": "Deputy CRO since 2020 owning ERM, Basel/ICAAP, board and SBV compliance, MBA; dated roles show about 14 years versus 19 claimed; no CRO title.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L14",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L2",
+      "p1.L10",
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L13",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L13",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L24"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L14",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L14",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 14.0,
+   "tokens_in": 2782,
+   "tokens_out": 620,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L17",
+    "p1.L18"
+   ]
+  },
+  "41f7fa5d934bb84fec1adf9c951a318758d41125a386777b97458a4a98554916": {
+   "confidence": 0.85,
+   "cost_usd": 0.010368,
+   "cv_role_family": "teller",
+   "fit": 42,
+   "fit_line_ids": [
+    "p1.L8",
+    "p1.L10",
+    "p1.L12"
+   ],
+   "fit_reason": "Banking graduate with a 3-month teller internship (cash counting, supervised entry); well short of 2 years, no KYC/AML or T24 shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L6",
+      "p1.L14"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L14",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.25,
+   "tokens_in": 2544,
+   "tokens_out": 528,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "47e153ec1c8f119ff4a3f2b92b90c3ef742c9ca047a2f542ca264a3a9a624dc7": {
+   "confidence": 0.85,
+   "cost_usd": 0.01168,
+   "cv_role_family": "credit",
+   "fit": 30,
+   "fit_line_ids": [
+    "p1.L6",
+    "p1.L9",
+    "p1.L12"
+   ],
+   "fit_reason": "Credit work is relevant, but dated roles show about 2.5 years, not the claimed 15 (degree ended 2020); no team lead, Basel or collateral work shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L19",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 2.5,
+   "tokens_in": 2555,
+   "tokens_out": 657,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L11",
+    "p1.L12"
    ]
   },
   "4c66b554631d2af59e955bd26c062d5af8a27f012f3ff8ef8dedfafea560c2b8": {
@@ -846,6 +2041,141 @@
    "years_line_ids": [
     "p1.L2",
     "p1.L9"
+   ]
+  },
+  "53c70c8e7e75b9859109e164ed53808490ebd1908cb66825ea693d1f044b953e": {
+   "confidence": 0.85,
+   "cost_usd": 0.01225,
+   "cv_role_family": "credit",
+   "fit": 68,
+   "fit_line_ids": [
+    "p1.L12",
+    "p1.L15",
+    "p1.L18"
+   ],
+   "fit_reason": "9 years in corporate credit risk: appraisal, rating model validation, Basel II/IFRS 9, FRM; mostly second-line, no team lead or portfolio management shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L18",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L12",
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L24",
+      "p1.L25"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L27"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 9.0,
+   "tokens_in": 2785,
+   "tokens_out": 668,
+   "years_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L16",
+    "p1.L17"
    ]
   },
   "562a648b898750970f63b6fc1b44fe7d0fb43b8bf32b485f96092edd23f25b82": {
@@ -1200,6 +2530,104 @@
     "p1.L9"
    ]
   },
+  "60648f4f352d50d33ac5313a6d32ec3ef0e3a9470c60035f265b17dc5157c089": {
+   "confidence": 0.85,
+   "cost_usd": 0.010062,
+   "cv_role_family": "other",
+   "fit": 35,
+   "fit_line_ids": [
+    "p1.L6",
+    "p1.L11",
+    "p1.L18"
+   ],
+   "fit_reason": "Four years of call-center customer service with Zalo and Khmer, but no cash handling, core banking, KYC or AML work, and no counter experience.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L6",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L6",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2501,
+   "tokens_out": 506,
+   "years_line_ids": []
+  },
   "6489a81b5c0d340fa41299731c6838d42750519e576245c7653673e218186325": {
    "confidence": 0.7,
    "cost_usd": 0.0007,
@@ -1323,6 +2751,131 @@
     "p1.L9",
     "p1.L11",
     "p1.L12"
+   ]
+  },
+  "70b40c7ad5c43760d8e81ffe269ad9df4e2323b494a8ab7986dd9336825cbec6": {
+   "confidence": 0.9,
+   "cost_usd": 0.01173,
+   "cv_role_family": "teller",
+   "fit": 95,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L13"
+   ],
+   "fit_reason": "Teller since 2019 (5+ years) with cash counting, T24, KYC/AML, Zalo care, card/insurance cross-sell at 105% target, and Khmer; all criteria shown in work histo\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L13",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L7",
+      "p1.L23"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L12",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L12",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L13",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 5.5,
+   "tokens_in": 2755,
+   "tokens_out": 622,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L14",
+    "p1.L15"
    ]
   },
   "7389817fbe9c89b48fdfdc779776deef4d171a324797f0ae52964a7320abc812": {
@@ -1540,6 +3093,136 @@
     "p1.L10",
     "p1.L14",
     "p1.L15"
+   ]
+  },
+  "7888e67ec3e5f3f3c5bdc9ddcf00684e412b84e34fc0c4754ec58cf6b135ee2a": {
+   "confidence": 0.8,
+   "cost_usd": 0.011484,
+   "cv_role_family": "credit",
+   "fit": 50,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L8",
+    "p1.L9"
+   ],
+   "fit_reason": "Six years of corporate credit analysis, but junior analyst scope, below 8 years, no team leadership, Basel or portfolio management shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L16",
+      "p1.L17"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2487,
+   "tokens_out": 651,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
    ]
   },
   "7effb7fd9c8310e486c80591c14748848aa6ac389d5f49b0df24e2664645a404": {
@@ -1795,6 +3478,113 @@
     "p1.L12",
     "p1.L13"
    ]
+  },
+  "9621e15149c428bfedaf0751a9a767d414fc1d7979bed0c3cde63e0bc5a38908": {
+   "confidence": 0.95,
+   "cost_usd": 0.010846,
+   "cv_role_family": "teller",
+   "fit": 5,
+   "fit_line_ids": [
+    "p1.L8",
+    "p1.L10",
+    "p1.L12"
+   ],
+   "fit_reason": "Counter teller since 2024 with retail transactions; no corporate credit, financial analysis, risk or management experience for an 8-year credit manager role.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L16",
+      "p1.L17"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2548,
+   "tokens_out": 575,
+   "years_line_ids": []
   },
   "96525f9b9ede901f5029c4fa5c61e1afd6d22d894273ec715ec3390aa6c1f018": {
    "confidence": 0.7,
@@ -2289,6 +4079,130 @@
     "p1.L13"
    ]
   },
+  "aff5017c407e9655ea50a265cc4bd7971d0ef325ba490d7531104fd01b97d4c9": {
+   "confidence": 0.8,
+   "cost_usd": 0.011586,
+   "cv_role_family": "credit",
+   "fit": 30,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L11",
+    "p1.L18"
+   ],
+   "fit_reason": "4 years SME credit appraisal and FS analysis, but role needs 8+ years, manager level, portfolio, risk rating/Basel; English TOEIC 550 is modest.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L17",
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 4.0,
+   "tokens_in": 2568,
+   "tokens_out": 645,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
+   ]
+  },
   "b7aaea10f05bffc114260d54529437a31e25166be2a39a218d08a9472cf8b8f3": {
    "confidence": 0.9,
    "cost_usd": 0.000452,
@@ -2394,6 +4308,130 @@
     "p1.L2",
     "p1.L8",
     "p1.L9"
+   ]
+  },
+  "b8e6193831b744f1545543c021b10d627d915b63cb519ba7ef7e5f258565eb62": {
+   "confidence": 0.8,
+   "cost_usd": 0.011936,
+   "cv_role_family": "credit",
+   "fit": 52,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L6",
+    "p1.L11"
+   ],
+   "fit_reason": "7 years SME credit appraisal and FS analysis, but no team leadership, risk rating/Basel, or corporate-level scope; TOEIC 600 is modest for a manager role.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L20",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 7.0,
+   "tokens_in": 2718,
+   "tokens_out": 650,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L12",
+    "p1.L13"
    ]
   },
   "b9b38620114e19f522f350e5f4add2b02dd1d5e989e3c2c552a8a24d9547c07e": {
@@ -2657,6 +4695,220 @@
     "p1.L10"
    ]
   },
+  "c0cfb90c04f0d14796bd3962a7398be6080b27e5ed19f53b35f1035911e1e822": {
+   "confidence": 0.85,
+   "cost_usd": 0.010868,
+   "cv_role_family": "other",
+   "fit": 15,
+   "fit_line_ids": [
+    "p1.L8",
+    "p1.L10",
+    "p1.L11"
+   ],
+   "fit_reason": "Treasury dealer in FX and money market since 2018; only counterparty limit monitoring, no corporate credit appraisal, portfolio or rating work; dates show abou\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L17",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2514,
+   "tokens_out": 584,
+   "years_line_ids": []
+  },
+  "c151d07645ffb8cc70e11bcf44dd02e1328009b4c9b055d571f975798023839a": {
+   "confidence": 0.95,
+   "cost_usd": 0.010958,
+   "cv_role_family": "backend",
+   "fit": 4,
+   "fit_line_ids": [
+    "p1.L6",
+    "p1.L10",
+    "p1.L14"
+   ],
+   "fit_reason": "Backend Java engineer on banking systems; no credit appraisal, financial analysis, portfolio or risk rating work shown. Only language fluency matches.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L20",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2599,
+   "tokens_out": 576,
+   "years_line_ids": []
+  },
   "cd8fc2140dd82f50c4756e1e9e3e3406edb8c5479d322ddfacd0cc40866d3064": {
    "confidence": 0.85,
    "cost_usd": 0.000454,
@@ -2762,11 +5014,643 @@
    "tokens_in": 2070,
    "tokens_out": 494,
    "years_line_ids": []
+  },
+  "d021db58aa9e8d4a13e9f5eaf83d0e08c284628215f7be4362d6749aa950e90f": {
+   "confidence": 0.9,
+   "cost_usd": 0.011156,
+   "cv_role_family": "credit",
+   "fit": 4,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L11",
+    "p1.L2"
+   ],
+   "fit_reason": "Fresh graduate with a 3-month trainee internship only; the job needs 8+ years of corporate credit work. Strong English and Vietnamese, but no appraisal experie\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L6",
+      "p1.L18",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L16"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2603,
+   "tokens_out": 595,
+   "years_line_ids": []
+  },
+  "d5c38660679c8670167f9fd17639c9dab6d5047fd5f7d83e782b687506ba9630": {
+   "confidence": 0.8,
+   "cost_usd": 0.011978,
+   "cv_role_family": "credit",
+   "fit": 50,
+   "fit_line_ids": [
+    "p1.L6",
+    "p1.L10",
+    "p1.L12"
+   ],
+   "fit_reason": "9 years in credit risk with rating and Basel on corporate/SME portfolios, but only second-line proposal review; no appraisal, financial analysis or team lead s\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L12",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L10",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L21",
+      "p1.L22"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L10",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L10",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 9.0,
+   "tokens_in": 2684,
+   "tokens_out": 661,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L13",
+    "p1.L14"
+   ]
+  },
+  "db6b41d95472b95c72cdcc6a21582cca4ac98a23c9e70205cf34adb0a9ab8e38": {
+   "confidence": 0.8,
+   "cost_usd": 0.011542,
+   "cv_role_family": "credit",
+   "fit": 35,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L9",
+    "p1.L2"
+   ],
+   "fit_reason": "5 years SME credit appraisal and FSA, but role needs 8+ years, corporate scope, risk rating/Basel and team leadership; none shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L16",
+      "p1.L17",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 5.0,
+   "tokens_in": 2546,
+   "tokens_out": 645,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "e49d1c3dfeb63c835422c9d19084cd1da009d4500896662fc4228894e0710eff": {
+   "confidence": 0.9,
+   "cost_usd": 0.013108,
+   "cv_role_family": "credit",
+   "fit": 93,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L13",
+    "p1.L28"
+   ],
+   "fit_reason": "Dated corporate credit manager and senior analyst roles show appraisal, rating, Basel II, T24, a team of 12 and FRM; financial modeling and IFRS 9 are thin.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L12",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L18",
+      "p1.L6",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L25",
+      "p1.L26",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L28"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L7",
+      "p1.L13",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L12",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L23"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 12.5,
+   "tokens_in": 2934,
+   "tokens_out": 724,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L16",
+    "p1.L17"
+   ]
+  },
+  "ecf85d75f399fd93c36b497698c8df93144eaf80e4a3eab3c4ecac1f860734b1": {
+   "confidence": 0.85,
+   "cost_usd": 0.01135,
+   "cv_role_family": "credit",
+   "fit": 22,
+   "fit_line_ids": [
+    "p1.L6",
+    "p1.L9",
+    "p1.L22"
+   ],
+   "fit_reason": "Retail credit appraisal only (6 yrs), states no corporate experience; no financial statement, Basel or portfolio work; English basic.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L21",
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2730,
+   "tokens_out": 589,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
+   ]
   }
  },
  "model": "claude-haiku-5-5",
  "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py (merges: failed calls keep old entries)",
  "prompt_version": "assess_v1",
+ "second_pass": {
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "assess_v2"
+ },
  "tenant": "carbon",
  "unassessed": {
   "6352f851ac943efe0c8cdaa01dd3273385c3d878506a6b4cdf63aa597792fa25": "low_confidence"

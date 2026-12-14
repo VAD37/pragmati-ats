@@ -411,6 +411,118 @@
     "p1.L9"
    ]
   },
+  "1b02ffd546ba35ce05f68026b87c5bce2ef66f73bf9cbc6b2f85b6a32f0583f5": {
+   "confidence": 0.85,
+   "cost_usd": 0.011408,
+   "cv_role_family": "backend",
+   "fit": 25,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L13"
+   ],
+   "fit_reason": "Java backend tech lead; only light Kubernetes/AWS/GitLab CI use. No Go, Terraform or Prometheus/Grafana, and no dedicated platform work shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L13",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2729,
+   "tokens_out": 595,
+   "years_line_ids": []
+  },
   "1eeb68c959dec2b604e90fbb0bb6dd58f939a5b7c00487d05a57b759d96c86ae": {
    "confidence": 0.8,
    "cost_usd": 0.000584,
@@ -481,6 +593,142 @@
    "tokens_in": 1968,
    "tokens_out": 774,
    "years_line_ids": []
+  },
+  "252a5d0edca644dc47335e822e898f671bb076b37f35ce4b54b237c6dc246f4f": {
+   "confidence": 0.8,
+   "cost_usd": 0.011806,
+   "cv_role_family": "backend",
+   "fit": 66,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L10"
+   ],
+   "fit_reason": "Five years of Spring Boot microservices with RabbitMQ and Docker/Kubernetes; uses MySQL not PostgreSQL, no cloud or fintech, slightly under 6 years.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L9"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L9",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 5.0,
+   "tokens_in": 2513,
+   "tokens_out": 678,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
+   ]
   },
   "263b42ab21c594e8f29f1bf9ecccc965dd140ea3431bd63f016a5fb80e12d595": {
    "confidence": 0.8,
@@ -582,6 +830,142 @@
    "tokens_in": 2068,
    "tokens_out": 1027,
    "years_line_ids": []
+  },
+  "2a1938565a98dc776249f9b713c54afd24c2f982d327634e929536bcefdf5343": {
+   "confidence": 0.85,
+   "cost_usd": 0.012228,
+   "cv_role_family": "backend",
+   "fit": 58,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L6"
+   ],
+   "fit_reason": "Solid Java/Spring Boot, REST and Kafka work for 5+ years; MySQL not PostgreSQL, no cloud/containers, no senior or lead evidence.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 5.5,
+   "tokens_in": 2669,
+   "tokens_out": 689,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L12",
+    "p1.L13"
+   ]
   },
   "2e4bc0963e7dd23bce2cfb3a791caa15bae9ed58933606091ae09c1482a0b62a": {
    "confidence": 0.8,
@@ -836,6 +1220,298 @@
     "p1.L14"
    ]
   },
+  "30a05f938b2c8f7998cb1a857c719d33486811346d82450e208c2eede90706f4": {
+   "confidence": 0.9,
+   "cost_usd": 0.013158,
+   "cv_role_family": "backend",
+   "fit": 90,
+   "fit_line_ids": [
+    "p1.L12",
+    "p1.L13",
+    "p1.L14"
+   ],
+   "fit_reason": "About 10 years of Java/Spring backend work; recent fintech wallet/payout services with Kafka, PostgreSQL, AWS EKS, plus code review lead. Codility fail is a mi\u2026",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L12",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L12",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L14",
+      "p1.L8"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L25",
+      "p1.L8"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L14",
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 10.0,
+   "tokens_in": 2899,
+   "tokens_out": 736,
+   "years_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L16",
+    "p1.L17"
+   ]
+  },
+  "32e4c2c00b30fa7211ef0436bd48c62cb920deba8e5139500ba38b0311b3df07": {
+   "confidence": 0.85,
+   "cost_usd": 0.011992,
+   "cv_role_family": "devops",
+   "fit": 90,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L13"
+   ],
+   "fit_reason": "Platform engineer since 2020 doing Go operators, EKS/GKE, Terraform, CI/CD, Prometheus and on-call, plus 2 earlier DevOps years; Linux only in skills list.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L23",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L20"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 8.0,
+   "tokens_in": 2716,
+   "tokens_out": 656,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L14",
+    "p1.L15"
+   ]
+  },
   "3b0139e24d36513c307704481958c9c3bd208b4877ae473a760a303efa8fb078": {
    "confidence": 0.85,
    "cost_usd": 0.000547,
@@ -993,6 +1669,154 @@
     "p1.L13"
    ]
   },
+  "4071dffb7b7cb7a8a547d82250312c2cae276d31b0dca7cffc1d8afd6b3ccb7e": {
+   "confidence": 0.8,
+   "cost_usd": 0.012956,
+   "cv_role_family": "backend",
+   "fit": 74,
+   "fit_line_ids": [
+    "p1.L21",
+    "p1.L12",
+    "p1.L10"
+   ],
+   "fit_reason": "Java/Spring Boot payments work since 2017 with PostgreSQL, Docker, CI/CD; recent role is security-focused, Kafka only threat modelling, no Kubernetes/AWS shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L21",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L17"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L28"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L21",
+      "p1.L25"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L21",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 8.5,
+   "tokens_in": 2853,
+   "tokens_out": 725,
+   "years_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L19",
+    "p1.L20"
+   ]
+  },
   "408e2370f19ad195cbae9d053cea274ab322b9f8dab47c0dd4c2ab85d9e1de39": {
    "confidence": 0.6,
    "cost_usd": 0.000921,
@@ -1122,6 +1946,158 @@
    "years_line_ids": [
     "p1.L2",
     "p1.L9",
+    "p1.L13"
+   ]
+  },
+  "42b93b9dc587889a15a3c27173e53f9eb47d5fd655e920f28c0b417289de20f8": {
+   "confidence": 0.85,
+   "cost_usd": 0.012574,
+   "cv_role_family": "backend",
+   "fit": 88,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L8"
+   ],
+   "fit_reason": "8 years Java backend; Spring Boot, Kafka, PostgreSQL, AWS EKS in payments work. No lead or mentoring shown; Redis only in skills list.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L8"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 8.0,
+   "tokens_in": 2692,
+   "tokens_out": 719,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L12",
     "p1.L13"
    ]
   },
@@ -1308,6 +2284,114 @@
    "tokens_out": 876,
    "years_line_ids": []
   },
+  "49c4cf8c61e5a9ab896b548990b3e2c11f30b61faa23b1ef8ea1b00008adc7d8": {
+   "confidence": 0.7,
+   "cost_usd": 0.01062,
+   "cv_role_family": "devops",
+   "fit": 27,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L14"
+   ],
+   "fit_reason": "Seven years of on-prem Linux sysadmin work with Nagios and basic Docker; no Go, Kubernetes, Terraform, CI/CD or cloud shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L17"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 7.0,
+   "tokens_in": 2435,
+   "tokens_out": 575,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
   "51ceb7b6b4bcec21593ab15a72c9b7062ac80af564d684d2485d7cfbed847efe": {
    "confidence": 0.9,
    "cost_usd": 0.000775,
@@ -1429,6 +2513,277 @@
    "relevant_years": 3.5,
    "tokens_in": 1984,
    "tokens_out": 1153,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
+   ]
+  },
+  "55c1f4f4699a88ed7690b5569a505ef0af15982d88cb6473c76738ae694c394d": {
+   "confidence": 0.85,
+   "cost_usd": 0.01174,
+   "cv_role_family": "backend",
+   "fit": 18,
+   "fit_line_ids": [
+    "p1.L2",
+    "p1.L11",
+    "p1.L12"
+   ],
+   "fit_reason": "Right stack (Java, Spring Boot, PostgreSQL) but only about 1 year junior experience against a 6-year senior role; no Kafka, cloud or leadership.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 1.0,
+   "tokens_in": 2525,
+   "tokens_out": 669,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
+   ]
+  },
+  "58680e03197a96135ae6e0b88470522546dcd79b9a653234fdc567f1115b0932": {
+   "confidence": 0.8,
+   "cost_usd": 0.012076,
+   "cv_role_family": "backend",
+   "fit": 50,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L10"
+   ],
+   "fit_reason": "Java/Spring Boot/PostgreSQL REST work for 4 years, below the 6 asked; no Kafka, cloud, or Kubernetes shown; thin detail; TOEIC 600.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L12",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 4.0,
+   "tokens_in": 2573,
+   "tokens_out": 693,
    "years_line_ids": [
     "p1.L9",
     "p1.L10"
@@ -1724,6 +3079,132 @@
    "tokens_out": 597,
    "years_line_ids": []
   },
+  "5d5915a9930c62c779cc983cd32c146a29c59f5ec6e0c8751f7a396bec88a355": {
+   "confidence": 0.85,
+   "cost_usd": 0.011054,
+   "cv_role_family": "devops",
+   "fit": 60,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L6",
+    "p1.L10"
+   ],
+   "fit_reason": "3.5 yrs DevOps with EKS, Terraform, CI/CD, Prometheus; no production Go and under the 5 years asked.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L16"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 3.5,
+   "tokens_in": 2517,
+   "tokens_out": 602,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10"
+   ]
+  },
   "61207201d3018fccaeac8777a210bbb3ea395a6fef7280a33234e806c7459549": {
    "confidence": 0.85,
    "cost_usd": 0.000799,
@@ -1857,6 +3338,240 @@
     "p1.L10",
     "p1.L14",
     "p1.L15"
+   ]
+  },
+  "63e5aeadf2e16f81615af7083ff9b11013c53848072575763d0fd45899c16894": {
+   "confidence": 0.9,
+   "cost_usd": 0.009102,
+   "cv_role_family": "backend",
+   "fit": 22,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L2"
+   ],
+   "fit_reason": "Java backend work with Docker, AWS EC2 and Jenkins CI/CD; no Kubernetes, IaC, monitoring or SRE work shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2501,
+   "tokens_out": 410,
+   "years_line_ids": []
+  },
+  "6fd83f26baa08d2113aa8de24ae4f83d537948a3208a2b3418ebb01415c0094d": {
+   "confidence": 0.93,
+   "cost_usd": 0.013164,
+   "cv_role_family": "backend",
+   "fit": 94,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L13"
+   ],
+   "fit_reason": "9+ years dated Java/Spring backend in payments with Kafka, PostgreSQL, AWS EKS, tech lead role and strong English; Kubernetes via EKS.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L12",
+      "p1.L17"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12",
+      "p1.L17"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L2",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L14",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L7",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L21",
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 9.5,
+   "tokens_in": 2787,
+   "tokens_out": 759,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L15",
+    "p1.L16"
    ]
   },
   "754fb43b9948bc701f795818014b47d0994252508ef80db461c0eb6669c249d3": {
@@ -2099,6 +3814,101 @@
     "p1.L17"
    ]
   },
+  "7c8b44b46c7263e3e96c95409a32f82e2623e002e77b10f0929a94b096f44978": {
+   "confidence": 0.9,
+   "cost_usd": 0.009982,
+   "cv_role_family": "devops",
+   "fit": 90,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L13"
+   ],
+   "fit_reason": "6 years platform/DevOps work with dated roles: EKS/GKE, Terraform on AWS, Prometheus observability and on-call for 40 services, plus Go; Linux only listed.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L20"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L12",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2616,
+   "tokens_out": 475,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L14",
+    "p1.L15"
+   ]
+  },
   "7e6fba5710d39cd4f143fa6e4e0ea4abc544b627421efe3f9252ba486d514589": {
    "confidence": 0.6,
    "cost_usd": 0.000466,
@@ -2215,6 +4025,308 @@
     "p1.L9"
    ]
   },
+  "7fc78c9d0e2626dc4f7364a6937d2d695f89358c86fd47be4cf0a0c34c931c09": {
+   "confidence": 0.95,
+   "cost_usd": 0.011118,
+   "cv_role_family": "non_swe",
+   "fit": 4,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L13"
+   ],
+   "fit_reason": "Work history is 3 years of IT helpdesk; backend tools appear only in a keyword list with no work behind them. English is intermediate.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2629,
+   "tokens_out": 586,
+   "years_line_ids": []
+  },
+  "89c666770e74df6d89e28482ff1d14c6e7bfe45d6068b0c9459fac9c0a446d62": {
+   "confidence": 0.85,
+   "cost_usd": 0.009458,
+   "cv_role_family": "backend",
+   "fit": 27,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L13"
+   ],
+   "fit_reason": "Nine years as Java backend lead; Kubernetes, AWS and CI/CD used only as a user. No IaC, monitoring or on-call SRE work shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2629,
+   "tokens_out": 420,
+   "years_line_ids": []
+  },
+  "8a7e6648dee06b951c9e79ff0c8627e0c2638bf3cb3391eafd74721c4aeb64b5": {
+   "confidence": 0.9,
+   "cost_usd": 0.011182,
+   "cv_role_family": "frontend",
+   "fit": 10,
+   "fit_line_ids": [
+    "p1.L8",
+    "p1.L10",
+    "p1.L18"
+   ],
+   "fit_reason": "Six years of React/TypeScript frontend work; no Java, Spring, Kafka, database or cloud backend experience shown. Only English (IELTS 7.0) matches.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2511,
+   "tokens_out": 616,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
   "9393b053737c79e66a08b565ef327139196be67ff45c8aae30f547b21344b588": {
    "confidence": 0.6,
    "cost_usd": 0.000682,
@@ -2318,6 +4430,689 @@
    "years_line_ids": [
     "p1.L2",
     "p1.L9"
+   ]
+  },
+  "96f5bbfae05f558698b02ae11f7bd8e5a9aa69a3123b928414b58b1624de29df": {
+   "confidence": 0.8,
+   "cost_usd": 0.011828,
+   "cv_role_family": "backend",
+   "fit": 32,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L11",
+    "p1.L15"
+   ],
+   "fit_reason": "5 years Node.js backend with Docker and Jenkins; Java is only a small side service, no Spring, Kafka, PostgreSQL or cloud shown, below senior Java level.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L15"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 5.0,
+   "tokens_in": 2514,
+   "tokens_out": 680,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "9c7749b014ebcda2387681b453e3f2fa12dcc3ed9c30ed4da9cc5d021195a8e5": {
+   "confidence": 0.85,
+   "cost_usd": 0.012528,
+   "cv_role_family": "backend",
+   "fit": 82,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L12",
+    "p1.L10"
+   ],
+   "fit_reason": "Six years Java/Spring Boot on lending microservices with PostgreSQL, RabbitMQ, Docker, AWS; Kafka only in a side project, no Kubernetes or lead role shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L7"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2734,
+   "tokens_out": 706,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L13",
+    "p1.L14"
+   ]
+  },
+  "9c9e29785c0c51f5baacf95b0795966e183f222faa57bdb417e5aa2d551a0ead": {
+   "confidence": 0.85,
+   "cost_usd": 0.01109,
+   "cv_role_family": "backend",
+   "fit": 15,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L2"
+   ],
+   "fit_reason": "3 years PHP/Laravel and MySQL on retail sites; no Java, Spring, microservices, Kafka or cloud, and well below 6 years senior level.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 3.5,
+   "tokens_in": 2505,
+   "tokens_out": 608,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "9ed2bc8784a574fe2185fc8c1ad66f61fc84759157fc0faa8e176a9898947c15": {
+   "confidence": 0.85,
+   "cost_usd": 0.012826,
+   "cv_role_family": "backend",
+   "fit": 90,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L11",
+    "p1.L13"
+   ],
+   "fit_reason": "Dated Java/Spring Boot roles since 2017 incl. tech lead on Kafka, PostgreSQL, K8s, AWS banking microservices; no Redis. Header 2026 end date is future.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L17"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L9",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L13",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 9.0,
+   "tokens_in": 2778,
+   "tokens_out": 727,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L15",
+    "p1.L16"
+   ]
+  },
+  "a6eefc07e83c5a58bade91fd5dce2d9c130479e232632ceea73d17d172c6394f": {
+   "confidence": 0.85,
+   "cost_usd": 0.01223,
+   "cv_role_family": "backend",
+   "fit": 68,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L10",
+    "p1.L6"
+   ],
+   "fit_reason": "Six dated years of Java/Spring Boot, PostgreSQL, Docker, AWS and CI/CD; no Kafka/RabbitMQ, Kubernetes, fintech or lead experience shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2650,
+   "tokens_out": 693,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L13",
+    "p1.L14"
    ]
   },
   "a7d8229294004fcbc58fb285f8862e9dc81f9ba212e2e1f003ff6854ec41f611": {
@@ -3199,6 +5994,397 @@
     "p1.L10"
    ]
   },
+  "ce0f103a8f07f6ec58724fe037e1ed0c0b403b23af7e34bc6e0193307472283d": {
+   "confidence": 0.9,
+   "cost_usd": 0.012878,
+   "cv_role_family": "backend",
+   "fit": 93,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L13",
+    "p1.L15"
+   ],
+   "fit_reason": "Dated senior Java/Spring Boot work since 2017 on payments with Kafka, PostgreSQL, AWS EKS, mentoring and English team work; Redis only listed.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L15",
+      "p1.L25"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L22"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13",
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 8.0,
+   "tokens_in": 2794,
+   "tokens_out": 729,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L16",
+    "p1.L17"
+   ]
+  },
+  "d0b595ecd2d3ad7cac56b9653457b4aae17f867753c8ce679744107047afc31f": {
+   "confidence": 0.9,
+   "cost_usd": 0.012498,
+   "cv_role_family": "security",
+   "fit": 22,
+   "fit_line_ids": [
+    "p1.L7",
+    "p1.L12",
+    "p1.L22"
+   ],
+   "fit_reason": "Application security engineer; only 18 months Java dev in 2017-2019, reviews Spring Boot code but no backend build, Kafka, PostgreSQL or cloud work shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L12",
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L16"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L16"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L29"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L22",
+      "p1.L26"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L14"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 1.5,
+   "tokens_in": 2864,
+   "tokens_out": 677,
+   "years_line_ids": [
+    "p1.L20",
+    "p1.L21",
+    "p1.L22"
+   ]
+  },
+  "db152bd6cd5113d18e58fed481e2364da1f4b1dfb50633dbcd0c4f8fcc4ec78a": {
+   "confidence": 0.85,
+   "cost_usd": 0.010702,
+   "cv_role_family": "backend",
+   "fit": 18,
+   "fit_line_ids": [
+    "p1.L11",
+    "p1.L6"
+   ],
+   "fit_reason": "Java backend work with Docker, Jenkins and AWS EC2; no Go, Kubernetes, Terraform or observability evidence for a platform role.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2601,
+   "tokens_out": 550,
+   "years_line_ids": []
+  },
   "deabca610e37cbb455ae7d4764ffd213c144632653aeefcc74bc2ba04fd2bd0e": {
    "confidence": 0.85,
    "cost_usd": 0.000793,
@@ -3331,6 +6517,418 @@
    "years_line_ids": [
     "p1.L9",
     "p1.L10"
+   ]
+  },
+  "e04cabe3b7d2881bd52240e3b2c91ea906d2b389204daf83b2aab9de8f2953c7": {
+   "confidence": 0.85,
+   "cost_usd": 0.012192,
+   "cv_role_family": "backend",
+   "fit": 42,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L9",
+    "p1.L6"
+   ],
+   "fit_reason": "Stack matches (Spring Boot, Kafka, PostgreSQL, K8s, payments) but dated roles show about 2.5 years, not the claimed 15; no lead experience.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L10",
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 2.5,
+   "tokens_in": 2591,
+   "tokens_out": 701,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9",
+    "p1.L12",
+    "p1.L13"
+   ]
+  },
+  "e5ba368581a5b780a32d512fc66bad5062600e3ab2fd2bb332387421e1acbfb6": {
+   "confidence": 0.8,
+   "cost_usd": 0.011878,
+   "cv_role_family": "backend",
+   "fit": 55,
+   "fit_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L11"
+   ],
+   "fit_reason": "4 years of Java/Spring Boot, PostgreSQL, Redis and Docker work; short of 6 years, with no Kafka, cloud, Kubernetes or lead experience shown.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 4.0,
+   "tokens_in": 2509,
+   "tokens_out": 686,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "e6eb3048b012ecb6690fbcd106b5b47553d2237d694ca345b9c3a3bf97d65bc1": {
+   "confidence": 0.8,
+   "cost_usd": 0.011468,
+   "cv_role_family": "backend",
+   "fit": 35,
+   "fit_line_ids": [
+    "p1.L10",
+    "p1.L9",
+    "p1.L17"
+   ],
+   "fit_reason": "Java/Spring Boot REST work for 3 years on MySQL, but the role needs 6+ years with Kafka, PostgreSQL, cloud and containers; basic English only.",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-sonnet-5-5",
+   "relevant_years": 3.0,
+   "tokens_in": 2454,
+   "tokens_out": 656,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
    ]
   },
   "efdc049bf9a7083608bd3ecf3d28780405bddfd4d691e173f7b4783c892ef280": {
@@ -3599,6 +7197,10 @@
  "model": "claude-haiku-5-5",
  "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py (merges: failed calls keep old entries)",
  "prompt_version": "assess_v1",
+ "second_pass": {
+  "model": "claude-sonnet-5-5",
+  "prompt_version": "assess_v2"
+ },
  "tenant": "silico",
  "unassessed": {}
 }
