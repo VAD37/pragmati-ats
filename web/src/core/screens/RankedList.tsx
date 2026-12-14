@@ -40,10 +40,11 @@ export function RankedList() {
   const [shortlisting, setShortlisting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+  const touchedRef = useRef(false); // local slider state is authoritative once the user has moved one
   const viewed = useRef('');
 
   useEffect(() => {
-    setJob(null); setData(null); setPicked(null); setOpen(null);
+    setJob(null); setData(null); setPicked(null); setOpen(null); touchedRef.current = false; setTouched(false);
     api.job(id).then(setJob).catch(() => undefined);
     api.jobs().then((j) => setSummary(j.find((x) => x.id === id) ?? null)).catch(() => undefined);
   }, [id]);
@@ -56,7 +57,7 @@ export function RankedList() {
     api.ranked(id, query).then((r) => {
       if (mine !== seq.current) return;
       setData(r);
-      if (!touched) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
+      if (!touchedRef.current) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
       if (viewed.current !== id) { viewed.current = id; fire('band.viewed', { job_id: id, rows: r.rows.length }); }
     }).catch(() => mine === seq.current && setErr(true));
   }, [id, oneBand, q, bench, w, touched]);
@@ -75,7 +76,7 @@ export function RankedList() {
   const benchN = (data?.rows ?? []).filter((r) => r.flags.includes('bench')).length;
 
   const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
-  const setWeight = (k: keyof Weights, v: number) => { setTouched(true); setW({ ...w, [k]: v }); };
+  const setWeight = (k: keyof Weights, v: number) => { touchedRef.current = true; seq.current++; setTouched(true); setW({ ...w, [k]: v }); };
 
   const startRun = async (files: File[] | null) => {
     try {
@@ -136,7 +137,7 @@ export function RankedList() {
             <label key={k}><span className="row"><span className="grow">{WLABEL[k]}</span><span className="num">{w[k]}</span></span>
               <input type="range" min={0} max={100} step={5} value={w[k]} onChange={(e) => setWeight(k, Number(e.target.value))} aria-label={`${WLABEL[k]} weight`} /></label>
           ))}
-          {touched && <button className="btn btn-ghost btn-sm" onClick={() => { setTouched(false); setW(DEFAULT_W); }}>{S.resetWeights}</button>}
+          {touched && <button className="btn btn-ghost btn-sm" onClick={() => { touchedRef.current = false; seq.current++; setTouched(false); setW(DEFAULT_W); }}>{S.resetWeights}</button>}
         </div>
 
         <div className="table-wrap">

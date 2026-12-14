@@ -405,7 +405,7 @@ SEED = {
     "flags": {"paysync_locked": False},
     "pods": [],
     "jobs": JOBS,
-    "candidates": [{"file": c.filename, "source_type": "external_direct"} for c in ALL_CVS],
+    "candidates": [{"file": c.filename, "display_name": c.name, "source_type": "external_direct"} for c in ALL_CVS],
     "submittals": [],
     "bench_rolloffs": [],
 }

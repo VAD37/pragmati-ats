@@ -44,7 +44,7 @@ def drop(name):
 def sa():
     app, _url, name = make_client("standalone")
     with TestClient(app) as c:
-        c.post("/api/admin/reset")
+        c.post("/api/admin/reset?wait=1")
         c.app_ = app
         yield c
     drop(name)
@@ -54,7 +54,7 @@ def sa():
 def hcm():
     app, _url, name = make_client("with_hcm")
     with TestClient(app) as c:
-        c.post("/api/admin/reset")
+        c.post("/api/admin/reset?wait=1")
         c.app_ = app
         yield c
     drop(name)

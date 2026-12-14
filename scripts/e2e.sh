@@ -42,7 +42,7 @@ for T in $WHICH; do
   if [ "$MODE" = live ]; then
     # leave the demo clean, through the app only
     curl -fsS -X POST -H 'Content-Type: application/json' -d '{"role":"fde"}' -c /tmp/e2e-cj.$$ "$BASE/api/session" >/dev/null 2>&1 \
-      && curl -fsS -X POST -b /tmp/e2e-cj.$$ "$BASE/api/admin/reset" >/dev/null 2>&1; rm -f /tmp/e2e-cj.$$
+      && curl -fsS -X POST -b /tmp/e2e-cj.$$ "$BASE/api/admin/reset?wait=1" >/dev/null 2>&1; rm -f /tmp/e2e-cj.$$
   fi
   if [ "$MODE" = local ]; then
     if [ -n "${E2E_KEEP:-}" ]; then echo "E2E_KEEP set: stack $PROJ left up at $BASE (remove: docker compose -p $PROJ down -v)"; trap - EXIT; else cleanup; trap - EXIT; fi

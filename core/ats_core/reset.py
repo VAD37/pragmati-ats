@@ -75,7 +75,7 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
             engine.run_sync(rid, job, files)
         if job["confidentiality"] == "standard":
             for b in (ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []):
-                m = {"source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
+                m = {**{k: v for k, v in meta.get(b["file"], {}).items() if k == "display_name"}, "source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
                      "bench_rolloff_date": b["rolloff_date"], "skills": b.get("skills", [])}
                 engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)
     with db.tx(None) as cur:

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import { Walk } from '../lib/walk';
-import { EMAIL, PHONE, bodyText, closeInspector, getJson, norm, openInspector, postJson, ranked, rowBy, setRole, uiRow, waitRun, type Row } from '../lib/helpers';
+import { EMAIL, PHONE, bodyText, closeInspector, getJson, norm, openInspector, postJson, ranked, resetDemo, rowBy, setRole, uiRow, waitRun, type Row } from '../lib/helpers';
 
 const TENANT = (process.env.E2E_TENANT ?? 'carbon') as 'carbon' | 'silico';
 const MODE = process.env.E2E_MODE ?? 'local';
@@ -30,7 +30,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
   // ---- 01 open on the ranked list (after a clean reset)
   await w.step(ID.open, 'open on the ranked list after reset', async () => {
     await setRole(page, 'fde');
-    await postJson(req, '/api/admin/reset');
+    await resetDemo(req);
     await page.goto('/');
     await page.waitForURL(/\/jobs\//);
     await expect(page.locator('h1')).toBeVisible();
@@ -457,7 +457,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
   await setRole(page, 'fde').catch(() => undefined);
   await postJson(req, '/api/inspector/fault', { fault: null }).catch(() => undefined);
   await postJson(req, '/api/inspector/kill', { ai_on: true, reason: 'e2e cleanup' }).catch(() => undefined);
-  await postJson(req, '/api/admin/reset').catch(() => undefined);
+  await resetDemo(req).catch(() => undefined);
   if (consoleErrors.length) console.log(`page errors: ${consoleErrors.slice(0, 5).join(' || ')}`);
   const bad = w.finish();
   await ctx.close();

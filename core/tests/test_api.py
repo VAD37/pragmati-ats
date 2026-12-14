@@ -80,7 +80,7 @@ def test_role_checks(hcm):
     try:
         assert hcm.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
         assert hcm.post("/api/inspector/fault", json={"fault": None}).status_code == 403
-        assert hcm.post("/api/admin/reset").status_code == 403
+        assert hcm.post("/api/admin/reset?wait=1").status_code == 403
     finally:
         hcm.cookies.set("ats_role", "fde")
     hcm.cookies.set("ats_role", "admin")
@@ -155,6 +155,7 @@ def test_failed_assessment_rule(sa):
     flagged = [r for r in rows if "assessment_failed" in r["flags"]]
     assert flagged, "fixture with a FAILED assessment must be flagged"
     assert all(r["bucket"] != "best_fit" for r in flagged)
+    assert all(r["band"] == "B" and r["bucket"] == "good" and r["reason"].endswith("assessment FAILED (capped)") for r in flagged)
     assert "assessment_failed" not in rows[0]["flags"]
 
 
@@ -179,13 +180,27 @@ def test_override_and_metrics(hcm):
     assert all(e["summary"] and e["level"] in ("info", "cost", "warn", "guard") for e in ev)
 
 
+def test_reset_async_returns_202(sa):
+    import time
+
+    r = sa.post("/api/admin/reset")
+    assert r.status_code == 202 and r.json()["running"] is True
+    for _ in range(100):
+        if not sa.get("/api/admin/reset").json()["running"]:
+            break
+        time.sleep(0.3)
+    else:
+        raise AssertionError("reset never finished")
+    assert "demo.reset" in [e["name"] for e in sa.get("/api/inspector/events").json()]
+
+
 def test_reset_deterministic(sa):
     def snap():
         return {j["id"]: [(r["display_name"], r["score"], r["band"]) for r in sa.get(f"/api/jobs/{j['id']}/ranked").json()["rows"]]
                 for j in sa.get("/api/jobs").json()}
-    sa.post("/api/admin/reset")
+    sa.post("/api/admin/reset?wait=1")
     a = snap()
-    assert sa.post("/api/admin/reset").status_code == 200
+    assert sa.post("/api/admin/reset?wait=1").status_code == 200
     assert snap() == a and any(a.values())
 
 
@@ -241,6 +256,18 @@ def test_reset_makes_demo_batch_cold_and_keeps_preloaded_cached(hcm):
     assert pre != demo
     s.engine.cache.put(demo, {"model": "x", "cost_usd": 0.01})  # a rehearsal warmed the batch
     assert s.engine.cache.get(demo)
-    hcm.post("/api/admin/reset")
+    hcm.post("/api/admin/reset?wait=1")
     assert s.engine.cache.get(demo) is None
     assert s.engine.cache.get(pre) is not None
+
+
+def test_display_names_never_file_names(sa):
+    rows = sa.get("/api/jobs/si-java/ranked").json()["rows"]
+    assert rows and all(r["display_name"] and "-" not in r["display_name"] for r in rows)
+    from ats_core.engine import Engine
+    from ats_core.pipeline import parse_file
+
+    d = parse_file("x.txt", b"Backend Engineer\nPython and SQL\n")
+    assert Engine.display_name(d, {}, 7) == "Candidate 7"
+    assert Engine.display_name(d, {"display_name": "Seed Name"}, 7) == "Seed Name"
+    assert Engine.display_name(parse_file("scan.pdf", b""), {}, 2) == "Unread scan 2"

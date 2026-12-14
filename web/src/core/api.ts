@@ -65,7 +65,15 @@ export const api = {
   kill: (ai_on: boolean, reason: string) => post<{ ai_on: boolean }>('/api/inspector/kill', { ai_on, reason }),
   fault: (fault: string | null) => post<{ fault: string | null }>('/api/inspector/fault', { fault }),
   manifest: () => get<Manifest>('/api/core/manifest'),
-  reset: () => post<{ ok: boolean }>('/api/admin/reset'),
+  reset: async () => {
+    await post<{ ok: boolean }>('/api/admin/reset');
+    for (let i = 0; i < 120; i++) {
+      const s = await get<{ running: boolean }>('/api/admin/reset').catch(() => ({ running: false }));
+      if (!s.running) return { ok: true };
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return { ok: true };
+  },
   locks: (id: string) => get<{ status: string; message: string }>(`/api/candidates/${id}/locks`),
 };
 export type { Row };

@@ -356,7 +356,7 @@ SEED = {
     ],
 }
 for c in ALL_CVS:
-    d = {"file": c.filename, "source_type": "external_direct"}
+    d = {"file": c.filename, "display_name": c.name, "source_type": "external_direct"}
     if c is DUP_AGENCY:
         d.update(source_type="external_agency", agency="agency-intake@silico.vn")
     elif c is DUP_INTERNAL:

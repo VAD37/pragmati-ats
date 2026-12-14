@@ -23,6 +23,7 @@ from ats_core.pipeline import (  # noqa: F401  (contract signatures)
     scan_injection,
     score,
 )
+from ats_core.pipeline.mask import find_names
 from ats_core.serial import build, to_dict
 from ats_core.telemetry import emit
 
@@ -108,6 +109,16 @@ class Engine:
         return cache_key(mask(doc, [guess_name(doc, filename)]), PROMPT_VERSION, self.tenant.model)
 
     # ---- one CV ---------------------------------------------------------------------------
+    @staticmethod
+    def display_name(doc, meta: dict, n: int) -> str:
+        """Seed name, else the name the masker detects in the text, else a numbered placeholder. Never the file name."""
+        if meta.get("display_name"):
+            return meta["display_name"]
+        if doc.needs_ocr and not doc.lines:
+            return f"Unread scan {n}"
+        found = find_names(doc.lines)
+        return found[0] if found else f"Candidate {n}"
+
     def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None) -> int:
         meta = meta or {}
         doc = parse_file(filename, data)
@@ -139,8 +150,13 @@ class Engine:
         counts = dict(getattr(masked, "counts", {}) or {})
         base = {"job_id": job["id"], "run_id": run_id}
         with self.db.tx() as cur:
-            cur.execute("SELECT id, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dedupe_hash(doc, name),))
+            cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dedupe_hash(doc, name),))
             cand = cur.fetchone()
+            if cand is not None:
+                name = cand["display_name"]
+            else:
+                cur.execute("SELECT count(*) AS n FROM candidates")
+                name = self.display_name(doc, meta, cur.fetchone()["n"] + 1)
             now = datetime.now(UTC)
             if cand is None:
                 exp = now + timedelta(days=self.tenant.agency_ownership_days) if src == "external_agency" and self.tenant.agency_ownership_days else None

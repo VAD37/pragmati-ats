@@ -20,6 +20,17 @@ export async function postJson<T = any>(req: APIRequestContext, path: string, da
   return r.json().catch(() => ({})) as Promise<T>;
 }
 
+/** POST /api/admin/reset returns 202 at once; poll until the background reset has finished. */
+export async function resetDemo(req: APIRequestContext): Promise<void> {
+  await postJson(req, '/api/admin/reset');
+  for (let i = 0; i < 240; i++) {
+    const r = await req.get('/api/admin/reset');
+    if (r.ok() && !(await r.json()).running) return;
+    await new Promise((res) => setTimeout(res, 500));
+  }
+  throw new Error('reset did not finish in 120 s');
+}
+
 export async function ranked(req: APIRequestContext, job: string, qs = ''): Promise<{ rows: Row[]; cost_usd: number; weights: any }> {
   return getJson(req, `/api/jobs/${job}/ranked${qs}`);
 }

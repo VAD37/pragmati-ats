@@ -82,6 +82,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             row["overridden_band"] = ovr[d["id"]]
         rows.append(row)
         facts[d["id"]] = [to_dict(f) for f in ex.facts]
+    ranking.apply_rules(rows, facts, tenant.rules)
     bench_count = sum(1 for r in rows if r["source_type"] == "internal_bench")
     if not include_bench:
         rows = [r for r in rows if r["source_type"] != "internal_bench"]
@@ -93,7 +94,6 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     if q:
         ql = q.lower()
         rows = [r for r in rows if ql in r["display_name"].lower() or ql in r["filename"].lower() or ql in r["reason"].lower()]
-    ranking.apply_rules(rows, facts, tenant.rules)
     rows = ranking.order(rows)
     for r in rows:
         r.pop("_never_first", None)

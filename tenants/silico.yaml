@@ -52,6 +52,8 @@ adapters: [bench_erp]
 rules:
   - when_fact: {kind: assessment, value.status: FAILED}
     cap_bucket: good
+    cap_band: B
+    cap_note: assessment FAILED (capped)
     never_rank_first: true
     flag: assessment_failed
 cost:

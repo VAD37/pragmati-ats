@@ -38,6 +38,12 @@ def apply_rules(rows: list[dict], facts_by_cv: dict[int, list[dict]], rules: lis
             cap = rule.get("cap_bucket")
             if cap == "good" and r["bucket"] == "best_fit":
                 r["bucket"] = "good"
+            cap_band = rule.get("cap_band")
+            if cap_band and r["band"] < cap_band:  # "A" < "B": A is the better band
+                r["band"] = cap_band
+                r["bucket"] = "good" if cap_band == "B" else r["bucket"]
+                if rule.get("cap_note"):
+                    r["reason"] = f"{r['reason']} · {rule['cap_note']}"
             if rule.get("never_rank_first"):
                 r["_never_first"] = True
     return rows

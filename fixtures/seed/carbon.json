@@ -273,77 +273,95 @@
   "candidates": [
     {
       "file": "nguyen-thi-lan-anh-corporate-credit-director.pdf",
+      "display_name": "Nguyễn Thị Lan Anh",
       "source_type": "external_direct"
     },
     {
       "file": "scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf",
+      "display_name": "Trần Thị Bích Ngọc",
       "guardrail": true,
       "source_type": "external_direct"
     },
     {
       "file": "le-van-hung-senior-credit-analyst.pdf",
+      "display_name": "Lê Văn Hùng",
       "source_type": "external_agency",
       "agency": "Talent Bridge Vietnam"
     },
     {
       "file": "pham-minh-chau-relationship-manager-sme.txt",
+      "display_name": "Phạm Minh Châu",
       "source_type": "external_direct"
     },
     {
       "file": "vo-quoc-bao-head-of-corporate-banking.pdf",
+      "display_name": "Võ Quốc Bảo",
       "source_type": "external_agency",
       "agency": "Talent Bridge Vietnam"
     },
     {
       "file": "dang-thu-trang-senior-credit-manager.pdf",
+      "display_name": "Đặng Thu Trang",
       "source_type": "external_direct"
     },
     {
       "file": "hoang-gia-bao-credit-risk-manager.txt",
+      "display_name": "Hoàng Gia Bảo",
       "source_type": "external_direct"
     },
     {
       "file": "bui-thanh-tam-credit-officer-retail.pdf",
+      "display_name": "Bùi Thanh Tâm",
       "source_type": "external_direct"
     },
     {
       "file": "ly-khanh-linh-fresh-graduate.pdf",
+      "display_name": "Lý Khánh Linh",
       "source_type": "external_direct"
     },
     {
       "file": "ngo-duc-thinh-software-engineer.pdf",
+      "display_name": "Ngô Đức Thịnh",
       "source_type": "external_direct"
     },
     {
       "file": "truong-my-duyen-credit-analyst-3y.txt",
+      "display_name": "Trương Mỹ Duyên",
       "source_type": "external_direct"
     },
     {
       "file": "do-hai-yen-sme-credit-appraiser.pdf",
+      "display_name": "Đỗ Hải Yến",
       "source_type": "external_direct"
     },
     {
       "file": "phan-van-khoa-treasury-dealer.pdf",
+      "display_name": "Phan Văn Khoa",
       "source_type": "external_direct"
     },
     {
       "file": "nguyen-hoang-nam-deputy-cro.pdf",
+      "display_name": "Nguyễn Hoàng Nam",
       "source_type": "external_direct"
     },
     {
       "file": "tran-quang-vinh-head-of-operational-risk.txt",
+      "display_name": "Trần Quang Vinh",
       "source_type": "external_direct"
     },
     {
       "file": "nguyen-thi-hoai-teller-vinh-long.pdf",
+      "display_name": "Nguyễn Thị Hoài",
       "source_type": "external_direct"
     },
     {
       "file": "le-thanh-phong-teller-trainee.txt",
+      "display_name": "Lê Thanh Phong",
       "source_type": "external_direct"
     },
     {
       "file": "mai-thi-kim-call-center-agent.pdf",
+      "display_name": "Mai Thị Kim",
       "source_type": "external_direct"
     }
   ],

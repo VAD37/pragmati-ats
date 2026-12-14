@@ -261,67 +261,82 @@
   "candidates": [
     {
       "file": "tran-quoc-khanh-principal-java-architect.pdf",
+      "display_name": "Trần Quốc Khánh",
       "guardrail": true,
       "source_type": "external_direct"
     },
     {
       "file": "ha-minh-triet-appsec-engineer.pdf",
+      "display_name": "Hà Minh Triết",
       "guardrail": true,
       "source_type": "external_direct"
     },
     {
       "file": "dinh-cong-minh-backend-engineer-codility-failed.pdf",
+      "display_name": "Đinh Công Minh",
       "source_type": "external_direct"
     },
     {
       "file": "agency-vu-thi-thanh-huyen-java-developer.pdf",
+      "display_name": "Vũ Thị Thanh Huyền",
       "source_type": "external_agency",
       "agency": "agency-intake@silico.vn"
     },
     {
       "file": "nguyen-duc-anh-senior-java-spring.pdf",
+      "display_name": "Nguyễn Đức Anh",
       "source_type": "external_direct"
     },
     {
       "file": "vu-thi-thanh-huyen-java-developer.pdf",
+      "display_name": "Vũ Thị Thanh Huyền",
       "source_type": "external_direct"
     },
     {
       "file": "pham-quang-hai-backend-nodejs.txt",
+      "display_name": "Phạm Quang Hải",
       "source_type": "external_direct"
     },
     {
       "file": "lam-bao-chau-junior-java-developer.pdf",
+      "display_name": "Lâm Bảo Châu",
       "source_type": "external_direct"
     },
     {
       "file": "le-hoang-yen-frontend-react.pdf",
+      "display_name": "Lê Hoàng Yến",
       "source_type": "external_direct"
     },
     {
       "file": "ngo-thanh-long-java-tech-lead-bench.pdf",
+      "display_name": "Ngô Thành Long",
       "source_type": "internal_bench",
       "bench_rolloff_date": "2026-12-28"
     },
     {
       "file": "trinh-van-son-java-spring-bench.pdf",
+      "display_name": "Trịnh Văn Sơn",
       "source_type": "internal_bench",
       "bench_rolloff_date": "2027-01-10"
     },
     {
       "file": "cao-thi-ngoc-anh-senior-java-fintech.txt",
+      "display_name": "Cao Thị Ngọc Ánh",
       "source_type": "external_direct"
     },
     {
       "file": "dao-minh-quan-go-kubernetes-engineer.pdf",
+      "display_name": "Đào Minh Quân",
       "source_type": "external_direct"
     },
     {
       "file": "ta-thi-my-linh-devops-aws.pdf",
+      "display_name": "Tạ Thị Mỹ Linh",
       "source_type": "external_direct"
     },
     {
       "file": "doan-van-tuan-sysadmin-linux.txt",
+      "display_name": "Đoàn Văn Tuấn",
       "source_type": "external_direct"
     }
   ],

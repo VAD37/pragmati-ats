@@ -5,7 +5,9 @@ import asyncio
 import contextlib
 import hashlib
 import json
+import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -32,6 +34,9 @@ def make_ai(tenant: Tenant):
     if mode == "none":
         return None
     return MockAI(model=tenant.model)
+
+
+_reset_lock = threading.Lock()
 
 
 def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None) -> FastAPI:
@@ -501,9 +506,28 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"ok": True}
 
     @app.post("/api/admin/reset")
-    def admin_reset(request: Request, role: str = Depends(need("fde"))):
+    def admin_reset(request: Request, wait: int = 0, role: str = Depends(need("fde"))):
+        """202 and a background reset (a `demo.reset` event marks the end); GET polls `running`. ?wait=1 runs inline."""
         s = st(request)
-        return resetmod.reset(s.db, s.engine, tenant, s.ports)
+        if wait:
+            return resetmod.reset(s.db, s.engine, tenant, s.ports)
+        if not _reset_lock.acquire(blocking=False):
+            return JSONResponse({"ok": True, "running": True}, status_code=202)
+
+        def work():
+            try:
+                resetmod.reset(s.db, s.engine, tenant, s.ports)
+            except Exception:
+                logging.getLogger("ats.reset").exception("background reset failed")
+            finally:
+                _reset_lock.release()
+
+        threading.Thread(target=work, daemon=True, name="demo-reset").start()
+        return JSONResponse({"ok": True, "running": True}, status_code=202)
+
+    @app.get("/api/admin/reset")
+    def admin_reset_status(role: str = Depends(need("fde"))):
+        return {"running": _reset_lock.locked()}
 
     return app
 

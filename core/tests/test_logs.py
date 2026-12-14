@@ -39,7 +39,7 @@ def _names(c):
 @pytest.mark.parametrize("which", ["sa", "hcm"])
 def test_no_pii_in_events_or_stdout(which, request, capfd):
     c = request.getfixturevalue(which)
-    c.post("/api/admin/reset")
+    c.post("/api/admin/reset?wait=1")
     capfd.readouterr()
     _run_demo(c)
     names = _names(c)
