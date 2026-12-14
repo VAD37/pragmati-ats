@@ -41,3 +41,23 @@ Same single cached assess_v2 reply per CV per job. `fit` is the model's holistic
 - (c) fails: fit gains more than checklist from gaming, on average (+0.75 vs +0.28) and on keyword stuffing (+2.75 vs +1.48; worst copy +25 vs +12). Four of the 40 stuffed pairs hit the flag cap. Hidden-instruction copies did not gain on either (they carry the injection flag, which caps the fit at 69; the cap only bites above 69). Inflated years did not gain on either.
 
 Next steps if the owner wants fit as the default: tighten the stuffing defence in the prompt (list-only skills earn nothing) and re-measure (c) on the same cached CVs for about $0.60; or switch on the strength of (a) and (b) and accept the stuffing gap, since the gap is small on average and the cap and flag show it to the person. Switching needs only `scoring.sort_by: fit` and `ai.prompt: assess_v2` in the tenant yaml, plus rebuilding `fixtures/ai_cache/*.json` (the cache key includes the prompt version).
+
+## Iteration 2 (code only, $0, from the cached assess_v2 replies; `bench/fit2.py`, numbers in `reports/fit2.json`)
+
+Changes: (1) `keyword_block` flag: a run of adjacent skills-list lines, or one dense line, that lists at least 5 job terms with at most 40% other items, where at least 25% of those terms appear in no work-history line. When the fit cites such a line, or its reason names 2 or more of its unbacked terms, the shown score is capped at 69 and at checklist + 10 (the checklist is stuffing-proof: listed skills earn at most 4 points). A fit whose cited lines are only skills-list / job-text copies is capped at 69 (`skills_only`, now also for mixed list + copy). Grid of 81 settings tuned on the dev half of the gamed copies (3 hidden / 3 inflated / 2 stuffed copies on dev, the rest held out, stratified by kind with a seeded hash), chosen with false positives on originals at or under 5%: 0.56% of 887 original CV x job pairs (5 CVs). (2) Label calibration: `pipeline/calibration.py` maps raw fit to the shown score with a strictly increasing table; the raw fit stays in `fit` for the evidence pane; Spearman before and after is asserted equal (0.823 on all labelled pairs).
+
+**Calibration could not be fitted.** The cache holds replies for the 81 test CVs, the gamed copies and the Opus-reference CVs only. The only silver DEV CVs with replies are the 18 originals of the gamed copies (82 labelled pairs, fits 8 to 62, no high scores). On those pairs the fit distribution already matches the silver one (quantile and isotonic maps both come out as the identity, dev band agreement 0.61 for raw and mapped). The table stays unset (identity). The high-end overshoot that costs band agreement on test has no dev data to learn from. Fitting on test would leak. Fixing it needs fit replies for the 168 dev CVs x 10 JDs: about 1,680 calls, about $1.00.
+
+| Gate | fit | checklist | needed | pass |
+|---|---|---|---|---|
+| (a) Opus reference Spearman, mean of 2 jobs | 0.808 (0.893 / 0.723) | 0.07 | fit >= checklist + 0.05 | yes |
+| (b) silver test Spearman pooled | 0.813 | 0.796 | not worse by more than 0.03 | yes |
+| (b) band agreement (all) | 0.733 | 0.873 | >= 0.80 | **no** |
+| (b) worst JD / wp recall / top-5 / top-10 / VI Spearman | 0.698 / 0.842 / 0.58 / 0.61 / 0.80 | 0.596 / 0.842 / 0.50 / 0.49 / 0.818 | information | |
+| (c) held-out stuffed copies, mean gain (20 pairs) | +1.40, worst +11 | +0.65, worst +4 | fit <= checklist + 1.0 and worst <= 15 | yes |
+| (c) dev stuffed copies (tuning half) | +3.45, worst +17 | +2.30, worst +12 | information | |
+| (c) all 40 stuffed pairs | +2.42, worst +17 | +1.48, worst +12 | information | |
+
+Before this iteration the same 40 pairs gave +2.75, worst +25. Stuffed pairs flagged `keyword_block`: 3 of 20 on dev, 3 of 20 held out. Only 4 stuffed CVs exist, so the held-out stuffing gate rests on 2 CVs: treat its pass as weak evidence.
+
+**Verdict: no switch.** Gate (b) band agreement is 0.733 against the 0.80 bar, and the calibration that was meant to fix it cannot be fitted from cached dev data. `scoring.sort_by` stays `checklist` and `ai.prompt` stays `assess_v1` in both tenant yaml files. The MockAI fit for pipeline_check was not needed. Next, if wanted: run assess_v2 on the 168 dev CVs (about $1.00), refit with `uv run python bench/fit2.py --write-table`, and re-run the gates.

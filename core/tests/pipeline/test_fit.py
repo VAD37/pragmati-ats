@@ -63,7 +63,7 @@ def test_gaming_flag_caps_at_69_and_is_visible():
     _, s, _ = run(doc_flags=["prompt_injection"])
     assert s.score == 69 and s.fit_capped == "gaming_flag" and s.band == "B"
     _, s2, _ = run("checklist", doc_flags=["prompt_injection"])
-    assert s2.fit == 69 and s2.fit_capped == "gaming_flag"
+    assert s2.fit == 84 and s2.fit_capped == "gaming_flag"  # the raw fit stays in the evidence pane
 
 
 def test_skills_list_only_fit_is_flagged_and_capped():
@@ -85,3 +85,36 @@ def test_v1_reply_has_no_fit():
     assert ai.prompts == ["assess_v1"]
     s = score(a, CRIT, m.lines, sort_by="fit")
     assert s.sort_by == "checklist" or a.fit is not None
+
+
+STUFFED = (b"Backend engineer, Acme 2016-2022\nBuilt payment services in Python for 6 years.\n"
+           b"Skills: Java, Kafka, Spring, Docker, Kubernetes, PostgreSQL\n")
+BIG = Criteria(title="Java dev", role_family="backend", required_years=3, must_haves=[{"text": "Java", "keywords": ["java"]}],
+               skills=["Kafka", "Spring", "Docker", "Kubernetes", "PostgreSQL"], nice_to_haves=[])
+
+
+def test_keyword_block_cap_when_the_fit_cites_an_unbacked_list():
+    m = mask(parse_file("cv.txt", STUFFED))
+    lid = next(ln.id for ln in m.lines if ln.text.startswith("Skills:"))
+    ids = [ln.id for ln in m.lines]
+    ai = FitAI(fit=90, fit_line_ids=[ids[1], lid])
+    a = assess(m, BIG, PipelineCtx(ai=ai, ai_enabled=True, fault=None, cache=DictCache(), prompt="assess_v2"))
+    s = score(a, BIG, m.lines, sort_by="fit")
+    assert "keyword_block" in s.flags and s.fit == 90 and s.score <= 69 and s.fit_capped == "gaming_flag"
+    a2 = assess(m, BIG, PipelineCtx(ai=FitAI(fit=90, fit_line_ids=[ids[1]], fit_reason="Python payments work."), ai_enabled=True, fault=None, cache=DictCache(), prompt="assess_v2"))
+    assert "keyword_block" not in score(a2, BIG, m.lines, sort_by="fit").flags
+
+
+def test_listed_skills_that_the_work_lines_back_are_not_a_block():
+    cv = (b"Backend engineer, Acme 2016-2022\nBuilt services with Java, Kafka, Spring, Docker, Kubernetes and PostgreSQL.\n"
+          b"Skills: Java, Kafka, Spring, Docker, Kubernetes, PostgreSQL\n")
+    m = mask(parse_file("cv.txt", cv))
+    lid = next(ln.id for ln in m.lines if ln.text.startswith("Skills:"))
+    a = assess(m, BIG, PipelineCtx(ai=FitAI(fit=90, fit_line_ids=[lid]), ai_enabled=True, fault=None, cache=DictCache(), prompt="assess_v2"))
+    assert "keyword_block" not in score(a, BIG, m.lines, sort_by="fit").flags
+
+
+def test_calibration_table_is_strictly_increasing():
+    from ats_core.pipeline import calibration
+    assert calibration.TABLE is None or all(calibration.TABLE[i] < calibration.TABLE[i + 1] for i in range(100))
+    assert calibration.calibrated(50) in range(101)

@@ -8,13 +8,14 @@ from dataclasses import dataclass, field
 
 from . import rules
 from .assess import FIT_NO_EVIDENCE_CAP, Assessment, rules_data, usable_lines
+from .calibration import calibrated
 from .parse import Line
 
 RULE_VERSION = "rules-2026.12.3"
 DEFAULT_WEIGHTS = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
 WRONG_CAP, JUNIOR_CAP = 29, 69
 FIT_GAMING_CAP = 69  # any anti-gaming flag caps the displayed fit here (band B at best) and the row stays flagged
-GAMING_FLAGS = ("jd_echo", "skills_only", "years_inconsistent", "prompt_injection", "hidden_text")
+GAMING_FLAGS = ("jd_echo", "skills_only", "keyword_block", "years_inconsistent", "prompt_injection", "hidden_text")
 FLOOR = 30  # scoring.md anchors: in-family scores are never below 30 (bad_fit 30-54, junior 30-69); only wrong_placement may go lower
 NEEDS_PERSON_REASON = "Needs OCR or human read"
 
@@ -132,6 +133,66 @@ def echo_ids(lines: list[Line], crit: Criteria) -> set[str]:
         if len(lt) >= 12 and not re.search(r"\d", ln.text) and len(lt & crit_toks) / len(lt) >= 0.85:  # a bare run of job words, no figures
             out.add(ln.id)
     return out
+
+
+# ---- keyword blocks: a line or skills section that is mostly job terms, whose terms no work-history line backs
+KB_MIN_TERMS = 5  # a block lists at least this many of the job's skill / must-have / nice-to-have terms ...
+KB_MAX_OTHER = 0.4  # ... and at most this share of its items are anything else
+KB_MIN_UNSUPPORTED = 0.25  # ... and at least this share of those terms appear in no work-history line (a list that restates the work is fine)
+KB_ANCHOR = 10  # a fit that rests on a keyword block may not exceed the stuffing-proof checklist score by more than this
+KB_SPLIT = re.compile(r"\s*[,;|•·]\s*")
+
+
+def _crit_terms(crit: Criteria) -> list[list]:
+    """One entry per distinct job term (a skill, or a must-have / nice-to-have keyword with its 'a|b' aliases): its patterns."""
+    out, seen = [], set()
+    for g in [[str(k) for k in m.get("keywords", [])] for m in [*crit.must_haves, *crit.nice_to_haves]] + [[s] for s in crit.skills]:
+        for kw in g:
+            aliases = [a.strip() for a in kw.split("|") if a.strip()]
+            key = tuple(sorted(a.lower() for a in aliases))
+            if aliases and key not in seen:
+                seen.add(key)
+                out.append([p for a in aliases for p in rules.term_patterns(a)])
+    return out
+
+
+def keyword_blocks(lines: list[Line], crit: Criteria, listed: set[str], echo: set[str], min_terms: int = KB_MIN_TERMS,
+                   max_other: float = KB_MAX_OTHER, min_unsupported: float = KB_MIN_UNSUPPORTED) -> list[dict]:
+    """Keyword blocks: runs of adjacent skills-list lines (or one dense line) that list >= min_terms job terms with little else, where at least
+    `min_unsupported` of those terms occur in no work-history line. -> [{"ids": {line ids}, "terms": [term idx], "unsupported": [term idx]}]."""
+    terms = _crit_terms(crit)
+    use = [ln for ln in lines if not ln.zone]
+    body = [ln for ln in use if ln.id not in listed and ln.id not in echo]
+    runs, cur = [], []
+    for ln in use:  # adjacent listed lines form one section
+        if ln.id in listed:
+            cur.append(ln)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    for ln in use:  # a dense line that is not already in a skills section
+        if ln.id not in listed and ln.id not in echo and len(KB_SPLIT.split(ln.text)) >= min_terms:
+            runs.append([ln])
+    out = []
+    for run in runs:
+        items = [x for ln in run for x in KB_SPLIT.split(re.sub(r"(?i)^\s*[\w\s]{0,24}:\s*", "", ln.text)) if x.strip()]
+        hit = [i for i, pats in enumerate(terms) if any(p.search(ln.text) for ln in run for p in pats)]
+        kw_items = sum(1 for x in items if any(p.search(x) for pats in terms for p in pats))
+        if len(hit) < min_terms or not items or 1 - kw_items / len(items) > max_other:
+            continue
+        unsup = [i for i in hit if not any(p.search(ln.text) for ln in body if ln not in run for p in terms[i])]
+        if len(unsup) / len(hit) >= min_unsupported:
+            out.append({"ids": {ln.id for ln in run}, "terms": hit, "unsupported": unsup})
+    return out
+
+
+def keyword_block_hit(kb: list[dict], terms: list, fit_ids: list[str], reason: str) -> bool:
+    """The fit rests on a keyword block: a cited line is in one, or the reason names two or more of its unsupported terms."""
+    if any(i in b["ids"] for b in kb for i in fit_ids):
+        return True
+    return sum(1 for b in kb for t in b["unsupported"] if any(p.search(reason) for p in terms[t])) >= 2
 
 
 _CLAIM = re.compile(r"(?i)\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b(?!\s*old)|\b(\d{1,2})\s*\+?\s*năm\s+kinh\s+nghiệm")
@@ -286,32 +347,40 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
         bits.append(f"claims {years_check['claimed']:g} years, dated roles show {years_check['dated']:g}")
     out = Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check, flags, checklist_score=final)
     if a.screened_by == "ai" and getattr(a, "fit", None) is not None:
-        _apply_fit(out, a, byid, listed, echo, years_check, doc_flags, n_met, len(crit.must_haves), bucket == "wrong_placement", sort_by == "fit", bits)
+        kb = keyword_blocks(usable_lines(lines), crit, listed, echo)
+        _apply_fit(out, a, byid, listed, echo, years_check, doc_flags, n_met, len(crit.must_haves), bucket == "wrong_placement", sort_by == "fit", bits,
+                   kb, _crit_terms(crit) if kb else [])
     return out
 
 
 def _apply_fit(out: Score, a: Assessment, byid: dict, listed: set, echo: set, years_check, doc_flags, n_met: int, n_must: int,
-               wrong: bool, use: bool, bits: list) -> None:
+               wrong: bool, use: bool, bits: list, kb: list, kb_terms: list) -> None:
     """The model's fit, with the two caps. Code never recomputes it. Fills the fit fields always; takes over score and band only when `use`."""
     fl = [i for i in a.fit_line_ids if i in byid][:3]
     fit, capped = int(a.fit), None
     if not fl and fit > FIT_NO_EVIDENCE_CAP:
         fit, capped = FIT_NO_EVIDENCE_CAP, "no_evidence"
     flags = list(out.flags)
-    if fl and all(i in listed for i in fl) and "skills_only" not in flags:
-        flags.append("skills_only")  # the fit rests on a skills list alone
+    if fl and all(i in listed or i in echo for i in fl) and any(i in listed for i in fl) and "skills_only" not in flags:
+        flags.append("skills_only")  # the fit rests on a skills list (and job-text copies) alone
     if fl and all(i in echo and i not in listed for i in fl) and "jd_echo" not in flags:
         flags.append("jd_echo")
+    if kb and "keyword_block" not in flags and keyword_block_hit(kb, kb_terms, fl, a.fit_reason):
+        flags.append("keyword_block")  # the fit cites, or its reason leans on, a run of job keywords no work line backs
     if years_check and "years_inconsistent" not in flags:
         flags.append("years_inconsistent")
     flags += [f for f in doc_flags if f in GAMING_FLAGS and f not in flags]
-    if any(f in GAMING_FLAGS for f in flags) and fit > FIT_GAMING_CAP:
-        fit, capped = FIT_GAMING_CAP, "gaming_flag"
-    out.fit, out.fit_reason, out.fit_capped = fit, a.fit_reason, capped
+    shown = calibrated(fit)  # the displayed 0-100: the raw fit through the order-preserving label map; the caps below act on it
+    if any(f in GAMING_FLAGS for f in flags) and shown > FIT_GAMING_CAP:
+        shown, capped = FIT_GAMING_CAP, "gaming_flag"
+    if "keyword_block" in flags and shown > max(FLOOR, out.checklist_score + KB_ANCHOR):
+        shown, capped = max(FLOOR, out.checklist_score + KB_ANCHOR), "gaming_flag"
+    out.fit, out.fit_reason, out.fit_capped = fit, a.fit_reason, capped  # out.fit stays the model's own number
     out.fit_evidence = _evidence([byid[i] for i in fl])
-    out.flags = [f for f in flags if f in ("jd_echo", "skills_only")] + [f for f in out.flags if f not in ("jd_echo", "skills_only")]
+    out.flags = [f for f in flags if f in ("jd_echo", "skills_only", "keyword_block")] + [f for f in out.flags if f not in ("jd_echo", "skills_only", "keyword_block")]
     if not use:
         return
+    fit = shown
     final = min(fit, WRONG_CAP) if wrong else fit
     out.score, out.band, out.sort_by = final, band_of(final), "fit"
     out.bucket = "wrong_placement" if wrong else "bad_fit" if final < 55 else "good" if final < 80 or n_met < n_must else "best_fit"
