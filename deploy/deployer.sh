@@ -18,7 +18,7 @@ if [ "$NEW" = "$OLD" ] && [ -n "$RUNNING" ]; then exit 0; fi
 git reset -q --hard "$NEW"
 export GIT_COMMIT="$NEW"
 log "deploying $NEW (was $OLD)"
-if docker compose -p ats -f deploy/compose.node.yml --env-file .env up -d --build --remove-orphans >>"$LOG" 2>&1; then
+if docker compose -p ats -f deploy/compose.node.yml -f deploy/compose.telemetry.yml --env-file .env up -d --build --remove-orphans >>"$LOG" 2>&1; then
   echo "$NEW" > .deployed
   log "deployed $NEW"
 else

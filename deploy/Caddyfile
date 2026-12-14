@@ -20,9 +20,6 @@
 	handle /api/* {
 		reverse_proxy {args[0]}:8000
 	}
-	handle /telemetry/* {
-		reverse_proxy grafana:3000
-	}
 	handle /mock/* {
 		reverse_proxy {args[0]}:8000
 	}
