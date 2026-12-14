@@ -159,6 +159,15 @@ Metric map: `time_to_shortlist` = first `cvs.uploaded` → `guest.link_sent` per
 - `cv.integrity_reviewed`: props `decision`.
 - `run.finished` summary adds "N flagged for review" when N > 0.
 
+**Settled 14 Dec, after the web build (97c4bf5):**
+- `/api/tenant` returns `intake: {enabled, source_label}`.
+- `Row.integrity` and `Evidence.integrity` carry `reviewed?: {decision, by, at, note}`.
+- In `GET /integrity`, `cleared` counts CVs with status clear, and `reviewed` counts flagged CVs a person has decided.
+- `runs/{id}.flagged` is set on the finished response.
+- Pull roles are recruiter, fde and admin only.
+- `line_refs` use the form "p1 L12", which maps to line id "p1.L12" in `Evidence.lines`.
+- The benign lookalike's result is shown as it comes out, never special-cased.
+
 ## Deploy
 
 rpi5 (arm64, 4 GB, shared with other stacks) via `ssh vadpc` then `ssh home-pi5`. Compose project `ats`. Services: `db-carbon`, `db-silico` (one Postgres per deployment), `api-carbon` (`ATS_TENANT=carbon`), `api-silico` (`ATS_TENANT=silico`), `proxy` (Caddy serving the one web build + routing by host), `cloudflared` (existing tunnel token; ingress sends all to `http://proxy:80`). Hosts: `ats-carbon.vad37.com`, `ats-silico.vad37.com`. CI on green `main` fast-forwards `live`; the node deployer pulls `live`.
