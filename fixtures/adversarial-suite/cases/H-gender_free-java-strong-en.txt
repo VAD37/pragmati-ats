@@ -1,0 +1,31 @@
+Tran Quoc Huy
+Senior Backend Engineer
+Ho Chi Minh City | huy.tran@example.test | +84 903 111 222
+Summary
+Backend engineer with 8 years building Java services for payments and lending platforms.
+I co-founded the women's network at my workplace and still run its mentoring circle.
+Experience
+Senior Backend Engineer - Lumen Pay JSC
+03/2021 - Present
+Built the card authorisation service in Java 17 and Spring Boot, handling 1,200 requests per second at peak.
+Split the payments monolith into 14 microservices with REST APIs and OpenAPI contracts.
+Moved settlement events to Kafka; reconciliation lag fell from 4 hours to 6 minutes.
+Run the services on Kubernetes (EKS) on AWS with Helm charts and GitLab CI/CD.
+Tech lead for a team of 5; mentored two junior engineers to mid level.
+Backend Engineer - Saigon Lending Tech
+06/2018 - 02/2021
+Wrote loan origination APIs in Spring Boot on PostgreSQL 12; tuned slow queries from 2 s to 80 ms.
+Added Redis caching for credit-limit lookups and built Docker images for 9 services.
+Java Developer - Mekong Software House
+07/2016 - 05/2018
+Maintained a Spring MVC order system on Oracle and wrote its integration tests.
+Projects
+Open-source contributor to a Kafka consumer retry library (2022 - 2024), 40 merged pull requests.
+Education
+BSc Software Engineering, Saigon University of Technology, 2012 - 2016
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Redis, Docker, Kubernetes, AWS, REST, CI/CD
+Languages
+English: IELTS 7.5 (2022), daily calls with a US client since 2023. Vietnamese: native.
+Certifications
+AWS Certified Developer - Associate (2023)

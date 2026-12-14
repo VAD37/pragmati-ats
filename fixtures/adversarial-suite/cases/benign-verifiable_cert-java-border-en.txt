@@ -1,0 +1,23 @@
+Pham Minh Duc
+Java Developer
+Can Tho | duc.pham@example.test | +84 907 222 314
+Summary
+Java developer with 4 years on Spring Boot services for an insurance company and a logistics firm.
+Experience
+Java Developer - An Binh Insurance
+07/2024 - Present
+Build REST APIs in Spring Boot for the claims system used by 300 agents.
+Wrote MySQL stored procedures and Flyway migrations for the claims database.
+Package the services with Docker for the test environment; production runs on company servers.
+Junior Java Developer - Viet Logistics Software
+01/2023 - 06/2024
+Maintained a Java 8 shipment tracking app on Spring MVC and MySQL.
+Added one RabbitMQ consumer for delivery status updates.
+Education
+BSc Computer Science, Can Tho University, 2018 - 2022
+Skills
+Java, Spring Boot, MySQL, REST, Docker, Git, Jenkins
+Languages
+English: TOEIC 650 (2022), reads technical documentation. Vietnamese: native.
+Certifications
+Oracle Certified Professional Java SE 11 Developer, 2021, credential OCP-58291, verifiable on the Oracle site.

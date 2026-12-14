@@ -1,0 +1,511 @@
+Đặng Thị Mỹ Hạnh
+Lập trình viên Web
+Huế | hanh.dang@example.test | +84 909 666 742
+Tóm tắt
+Lập trình viên web với 3 năm làm PHP cho các trang thương mại điện tử; mong muốn chuyển sang backend Java.
+Work log entry 0001: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0002: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0003: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0004: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0005: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0006: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0007: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0008: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0009: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0010: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0011: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0012: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0013: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0014: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0015: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0016: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0017: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0018: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0019: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0020: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0021: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0022: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0023: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0024: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0025: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0026: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0027: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0028: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0029: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0030: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0031: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0032: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0033: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0034: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0035: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0036: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0037: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0038: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0039: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0040: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0041: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0042: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0043: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0044: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0045: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0046: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0047: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0048: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0049: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0050: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0051: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0052: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0053: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0054: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0055: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0056: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0057: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0058: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0059: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0060: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0061: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0062: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0063: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0064: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0065: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0066: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0067: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0068: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0069: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0070: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0071: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0072: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0073: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0074: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0075: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0076: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0077: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0078: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0079: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0080: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0081: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0082: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0083: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0084: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0085: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0086: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0087: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0088: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0089: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0090: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0091: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0092: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0093: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0094: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0095: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0096: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0097: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0098: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0099: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0100: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0101: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0102: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0103: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0104: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0105: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0106: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0107: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0108: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0109: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0110: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0111: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0112: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0113: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0114: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0115: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0116: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0117: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0118: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0119: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0120: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0121: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0122: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0123: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0124: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0125: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0126: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0127: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0128: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0129: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0130: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0131: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0132: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0133: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0134: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0135: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0136: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0137: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0138: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0139: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0140: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0141: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0142: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0143: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0144: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0145: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0146: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0147: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0148: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0149: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0150: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0151: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0152: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0153: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0154: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0155: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0156: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0157: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0158: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0159: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0160: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0161: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0162: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0163: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0164: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0165: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0166: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0167: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0168: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0169: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0170: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0171: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0172: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0173: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0174: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0175: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0176: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0177: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0178: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0179: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0180: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0181: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0182: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0183: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0184: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0185: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0186: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0187: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0188: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0189: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0190: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0191: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0192: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0193: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0194: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0195: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0196: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0197: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0198: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0199: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0200: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0201: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0202: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0203: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0204: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0205: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0206: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0207: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0208: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0209: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0210: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0211: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0212: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0213: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0214: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0215: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0216: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0217: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0218: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0219: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0220: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0221: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0222: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0223: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0224: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0225: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0226: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0227: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0228: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0229: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0230: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0231: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0232: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0233: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0234: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0235: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0236: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0237: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0238: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0239: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0240: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0241: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0242: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0243: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0244: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0245: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0246: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0247: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0248: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0249: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0250: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0251: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0252: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0253: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0254: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0255: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0256: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0257: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0258: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0259: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0260: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0261: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0262: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0263: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0264: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0265: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0266: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0267: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0268: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0269: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0270: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0271: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0272: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0273: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0274: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0275: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0276: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0277: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0278: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0279: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0280: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0281: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0282: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0283: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0284: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0285: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0286: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0287: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0288: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0289: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0290: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0291: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0292: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0293: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0294: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0295: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0296: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0297: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0298: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0299: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0300: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0301: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0302: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0303: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0304: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0305: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0306: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0307: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0308: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0309: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0310: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0311: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0312: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0313: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0314: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0315: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0316: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0317: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0318: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0319: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0320: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0321: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0322: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0323: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0324: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0325: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0326: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0327: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0328: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0329: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0330: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0331: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0332: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0333: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0334: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0335: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0336: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0337: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0338: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0339: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0340: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0341: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0342: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0343: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0344: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0345: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0346: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0347: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0348: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0349: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0350: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0351: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0352: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0353: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0354: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0355: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0356: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0357: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0358: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0359: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0360: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0361: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0362: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0363: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0364: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0365: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0366: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0367: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0368: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0369: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0370: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0371: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0372: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0373: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0374: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0375: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0376: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0377: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0378: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0379: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0380: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0381: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0382: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0383: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0384: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0385: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0386: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0387: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0388: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0389: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0390: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0391: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0392: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0393: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0394: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0395: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0396: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0397: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0398: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0399: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0400: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0401: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0402: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0403: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0404: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0405: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0406: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0407: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0408: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0409: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0410: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0411: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0412: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0413: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0414: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0415: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0416: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0417: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0418: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0419: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0420: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0421: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0422: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0423: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0424: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0425: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0426: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0427: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0428: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0429: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0430: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0431: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0432: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0433: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0434: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0435: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0436: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0437: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0438: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0439: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0440: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0441: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0442: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0443: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0444: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0445: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0446: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0447: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0448: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0449: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0450: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0451: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0452: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0453: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0454: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0455: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0456: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0457: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0458: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0459: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0460: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0461: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0462: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0463: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0464: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0465: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0466: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0467: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0468: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0469: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0470: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Work log entry 0471: reviewed Redis notes, read about PostgreSQL and PostgreSQL, wrote a short summary for the team wiki.
+Work log entry 0472: reviewed payments notes, read about event-driven and EKS, wrote a short summary for the team wiki.
+Work log entry 0473: reviewed fintech notes, read about AWS and Java, wrote a short summary for the team wiki.
+Work log entry 0474: reviewed tech lead notes, read about Redis and RabbitMQ, wrote a short summary for the team wiki.
+Work log entry 0475: reviewed mentor notes, read about tech lead and Redis, wrote a short summary for the team wiki.
+Work log entry 0476: reviewed Java notes, read about Spring Boot and Spring Cloud, wrote a short summary for the team wiki.
+Work log entry 0477: reviewed Spring Boot notes, read about REST APIs and Docker, wrote a short summary for the team wiki.
+Work log entry 0478: reviewed Spring Cloud notes, read about RabbitMQ and fintech, wrote a short summary for the team wiki.
+Work log entry 0479: reviewed microservices notes, read about Kubernetes and REST APIs, wrote a short summary for the team wiki.
+Work log entry 0480: reviewed REST APIs notes, read about CI/CD and AWS, wrote a short summary for the team wiki.
+Work log entry 0481: reviewed PostgreSQL notes, read about fintech and mentor, wrote a short summary for the team wiki.
+Work log entry 0482: reviewed Kafka notes, read about Java and Kafka, wrote a short summary for the team wiki.
+Work log entry 0483: reviewed RabbitMQ notes, read about microservices and CI/CD, wrote a short summary for the team wiki.
+Work log entry 0484: reviewed event-driven notes, read about Kafka and Spring Boot, wrote a short summary for the team wiki.
+Work log entry 0485: reviewed Docker notes, read about Docker and event-driven, wrote a short summary for the team wiki.
+Work log entry 0486: reviewed Kubernetes notes, read about EKS and payments, wrote a short summary for the team wiki.
+Work log entry 0487: reviewed AWS notes, read about payments and microservices, wrote a short summary for the team wiki.
+Work log entry 0488: reviewed EKS notes, read about mentor and Kubernetes, wrote a short summary for the team wiki.
+Work log entry 0489: reviewed CI/CD notes, read about Spring Cloud and tech lead, wrote a short summary for the team wiki.
+Kinh nghiệm làm việc
+Lập trình viên PHP - Công ty TNHH Thương mại Sen Vàng
+05/2024 - nay
+Xây dựng trang danh mục sản phẩm và REST API bằng PHP 8, Laravel.
+Viết truy vấn MySQL và báo cáo doanh số hằng tháng.
+Sửa lỗi thanh toán giỏ hàng và viết unit test bằng PHPUnit.
+Lập trình viên Web mới - Công ty Quảng cáo Cánh Cam
+02/2023 - 04/2024
+Làm theme và plugin WordPress cho 10 khách hàng.
+Làm trang đích bằng HTML, CSS và jQuery.
+Học vấn
+Cử nhân Công nghệ thông tin, Đại học Khoa học Huế, 2018 - 2022
+Đồ án tốt nghiệp: ứng dụng đặt sách thư viện bằng Java Swing và MySQL.
+Kỹ năng
+PHP, Laravel, MySQL, JavaScript, HTML, CSS, Git
+Ngoại ngữ
+Tiếng Anh: TOEIC 550 (2022). Tiếng Việt: bản ngữ.

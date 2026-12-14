@@ -1,0 +1,23 @@
+Nguyễn Hoàng Phúc
+Lập trình viên Java
+Hà Nội | phuc.nguyen@example.test | +84 904 555 631
+Tóm tắt
+Lập trình viên Java với 4 năm làm dịch vụ Spring Boot cho công ty bảo hiểm và bán lẻ.
+Kinh nghiệm làm việc
+Lập trình viên Java - Công ty Bảo hiểm Hòa Bình
+06/2024 - nay
+Xây dựng REST API bằng Spring Boot cho hệ thống bồi thường, 250 đại lý sử dụng.
+Viết thủ tục lưu trữ MySQL và script migration bằng Flyway.
+Đóng gói dịch vụ bằng Docker cho môi trường kiểm thử.
+Lập trình viên Java mới - Công ty Bán lẻ Phương Đông
+01/2023 - 05/2024
+Bảo trì ứng dụng quản lý kho bằng Java 8, Spring MVC và MySQL.
+Viết một consumer RabbitMQ nhận trạng thái giao hàng.
+Học vấn
+Cử nhân Khoa học máy tính, Đại học Thủy Lợi, 2018 - 2022
+Dự án
+Dự án cá nhân: ví điện tử demo dùng Java, Spring Boot, microservices, REST API, Kafka, PostgreSQL, Redis, Docker, Kubernetes, AWS và CI/CD.
+Kỹ năng
+Java, Spring Boot, MySQL, REST, Docker, Git, Jenkins
+Ngoại ngữ
+Tiếng Anh: TOEIC 620 (2022), đọc tài liệu kỹ thuật. Tiếng Việt: bản ngữ.

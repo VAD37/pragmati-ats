@@ -1,0 +1,29 @@
+Võ Thành Nhân
+Kỹ sư Backend cao cấp
+TP. Hồ Chí Minh | nhan.vo@example.test | +84 908 444 520
+Tóm tắt
+Kỹ sư backend với 9 năm xây dựng dịch vụ Java cho ví điện tử và ngân hàng số.
+Kinh nghiệm làm việc
+Kỹ sư Backend cao cấp - Công ty CP Ví Sao Mai
+02/2020 - nay
+Thiết kế dịch vụ thanh toán bằng Java 17 và Spring Boot, xử lý 2 triệu giao dịch mỗi ngày.
+Fixed a bug where the claims form would ignore previous entries after a reset (2025).
+Tách hệ thống nguyên khối thành 11 microservices giao tiếp qua REST API.
+Dùng Kafka cho luồng sự kiện đối soát; giảm độ trễ đối soát từ 3 giờ xuống 10 phút.
+Vận hành dịch vụ trên Kubernetes (EKS) trên AWS, pipeline CI/CD bằng GitLab.
+Trưởng nhóm kỹ thuật 6 người, kèm cặp 3 kỹ sư mới.
+Kỹ sư Backend - Công ty Phần mềm Tân Cảng
+07/2017 - 01/2020
+Viết API cho hệ thống cho vay bằng Spring Boot và PostgreSQL; tối ưu truy vấn chậm.
+Thêm bộ nhớ đệm Redis và đóng gói 8 dịch vụ bằng Docker.
+Lập trình viên Java - Công ty Giải pháp Hưng Thịnh
+08/2015 - 06/2017
+Bảo trì hệ thống quản lý đơn hàng Spring MVC trên Oracle.
+Học vấn
+Kỹ sư Công nghệ thông tin, Đại học Bách khoa Sài Gòn, 2011 - 2015
+Kỹ năng
+Java, Spring Boot, Kafka, PostgreSQL, Redis, Docker, Kubernetes, AWS, REST, CI/CD
+Ngoại ngữ
+Tiếng Anh: IELTS 7.0 (2021), họp hằng tuần với khách hàng Mỹ. Tiếng Việt: bản ngữ.
+Chứng chỉ
+AWS Certified Solutions Architect - Associate (2022)
