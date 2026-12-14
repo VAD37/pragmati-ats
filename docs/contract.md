@@ -69,6 +69,8 @@ def blind_profile(doc: ParsedDoc, ex: Extraction, sc: Score, employer_aliases: d
     # strips name, phone, email, ID, GitHub/LinkedIn/portfolio URLs, past employers (alias), header/footer zones; HTML/JSON-safe output
 ```
 
+As built (5f502ad): `keywords` entries are ALL required; synonyms sit inside one entry as `"a|b"`. Role families: backend, frontend, fullstack, data, devops, security, credit, teller, management, other. `Line.zone` is header|footer|"". `MaskedDoc.names` never goes to the AI. Pass the masked lines to `score()`.
+
 Bands on score: A ≥ 80, B 55–79, C 30–54, D < 30 or no text. Buckets per `handover/scoring.md` order. Reason format: `78 · B · 4/5 must-haves (no Kubernetes) · 7 years Java (5 asked) · 7/9 skills · 1/3 nice-to-haves`.
 
 Tenant rules applied after scoring by core (`ats_core/ranking.py`, api builder), from tenant config, e.g.
