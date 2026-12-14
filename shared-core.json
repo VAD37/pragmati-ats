@@ -1,5 +1,815 @@
 {
- "_note": "One unit per file group; classified by what the file is, not to hit the range. Refresh with scripts/shared_core.py",
+ "_note": "capabilities = primary measure (data room v2.0: not raw LOC); units = file coverage for the LOC view. Refresh with scripts/shared_core.py",
+ "capabilities": [
+  {
+   "id": "F1",
+   "name": "pipeline",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/__init__.py"
+   ]
+  },
+  {
+   "id": "F2",
+   "name": "candidate master + dedupe",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/engine.py",
+    "db/migrations/001_init.sql"
+   ]
+  },
+  {
+   "id": "F3",
+   "name": "submittals + lock state machine",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/locks.py"
+   ]
+  },
+  {
+   "id": "F4",
+   "name": "guest links",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/guest.py"
+   ]
+  },
+  {
+   "id": "F5",
+   "name": "telemetry + export",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/telemetry/events.py",
+    "core/ats_core/export.py"
+   ]
+  },
+  {
+   "id": "F6",
+   "name": "outbox",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/outbox.py"
+   ]
+  },
+  {
+   "id": "F7",
+   "name": "ports + loader",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/ports.py"
+   ]
+  },
+  {
+   "id": "F8",
+   "name": "config loader",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/config.py"
+   ]
+  },
+  {
+   "id": "F9",
+   "name": "rules engine",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/rules.py"
+   ]
+  },
+  {
+   "id": "F10",
+   "name": "RLS",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "db/migrations/001_init.sql",
+    "core/ats_core/db.py"
+   ]
+  },
+  {
+   "id": "F11",
+   "name": "peoplecore_budget (stub)",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/peoplecore_budget/__init__.py"
+   ]
+  },
+  {
+   "id": "F12",
+   "name": "vn_paysync",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/vn_paysync/__init__.py"
+   ]
+  },
+  {
+   "id": "F13",
+   "name": "matrix_approval (stub)",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/matrix_approval/__init__.py"
+   ]
+  },
+  {
+   "id": "F14",
+   "name": "bench_erp",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": "silico",
+   "evidence": [
+    "adapters/bench_erp/__init__.py"
+   ]
+  },
+  {
+   "id": "W1",
+   "name": "upload to ranked",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/engine.py",
+    "core/ats_core/ranking.py"
+   ]
+  },
+  {
+   "id": "W2",
+   "name": "$0 re-sort",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/ranking.py"
+   ]
+  },
+  {
+   "id": "W3",
+   "name": "evidence + AI-saw",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/EvidencePane.tsx",
+    "core/ats_core/pipeline/mask.py"
+   ]
+  },
+  {
+   "id": "W4",
+   "name": "override",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/views.py",
+    "web/src/core/screens/RankedList.tsx"
+   ]
+  },
+  {
+   "id": "W5",
+   "name": "shortlist",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/ShortlistModal.tsx",
+    "web/src/core/screens/ShortlistPage.tsx"
+   ]
+  },
+  {
+   "id": "W6",
+   "name": "guest link/revoke/answer",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/guest.py",
+    "web/src/core/screens/Guest.tsx"
+   ]
+  },
+  {
+   "id": "W7",
+   "name": "submittal to placement outbox",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/outbox.py",
+    "core/ats_core/locks.py"
+   ]
+  },
+  {
+   "id": "W8",
+   "name": "kill/fallback/fault",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/engine.py",
+    "core/ats_core/pipeline/guard.py"
+   ]
+  },
+  {
+   "id": "W9",
+   "name": "reset",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/reset.py"
+   ]
+  },
+  {
+   "id": "W10",
+   "name": "cold-batch modal",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml",
+    "web/src/core/screens/UploadDrawer.tsx"
+   ]
+  },
+  {
+   "id": "W11",
+   "name": "guest decision set + 20-char decline",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml",
+    "web/src/core/screens/Guest.tsx"
+   ]
+  },
+  {
+   "id": "W12",
+   "name": "restricted tier exec_band_L9 (partly core-coded)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml",
+    "db/migrations/001_init.sql"
+   ]
+  },
+  {
+   "id": "W13",
+   "name": "always-blind guest",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml",
+    "core/ats_core/guest.py"
+   ]
+  },
+  {
+   "id": "W14",
+   "name": "FAILED-assessment rule",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml",
+    "core/ats_core/pipeline/rules.py"
+   ]
+  },
+  {
+   "id": "W15",
+   "name": "pod-lock policy (core-coded)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml",
+    "core/ats_core/locks.py"
+   ]
+  },
+  {
+   "id": "W16",
+   "name": "agency window (core-coded)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml",
+    "core/ats_core/engine.py"
+   ]
+  },
+  {
+   "id": "B1",
+   "name": "parse",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/parse.py"
+   ]
+  },
+  {
+   "id": "B2",
+   "name": "mask",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/mask.py"
+   ]
+  },
+  {
+   "id": "B3",
+   "name": "guard",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/guard.py"
+   ]
+  },
+  {
+   "id": "B4",
+   "name": "AIPort + vendors",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/extract.py",
+    "core/ats_core/pipeline/prompts/extract_v1.md"
+   ]
+  },
+  {
+   "id": "B5",
+   "name": "cache",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/cache.py"
+   ]
+  },
+  {
+   "id": "B6",
+   "name": "rules-only fallback",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/rules.py"
+   ]
+  },
+  {
+   "id": "B7",
+   "name": "scorer",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/score.py"
+   ]
+  },
+  {
+   "id": "B8",
+   "name": "redaction engine",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/redact.py"
+   ]
+  },
+  {
+   "id": "B9",
+   "name": "metrics",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/metrics.py"
+   ]
+  },
+  {
+   "id": "B10",
+   "name": "registry/emit",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/telemetry/registry.py"
+   ]
+  },
+  {
+   "id": "B11",
+   "name": "export",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/export.py"
+   ]
+  },
+  {
+   "id": "B12",
+   "name": "banking vocab (core-coded)",
+   "axis": "backend_ai_services",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml",
+    "core/ats_core/pipeline/rules.py"
+   ]
+  },
+  {
+   "id": "B13",
+   "name": "engineering vocab (core-coded)",
+   "axis": "backend_ai_services",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml",
+    "core/ats_core/pipeline/rules.py"
+   ]
+  },
+  {
+   "id": "B14",
+   "name": "employer aliases",
+   "axis": "backend_ai_services",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml"
+   ]
+  },
+  {
+   "id": "A1",
+   "name": "session/tenant/health",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "A2",
+   "name": "jobs + ranked",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/views.py"
+   ]
+  },
+  {
+   "id": "A3",
+   "name": "estimate",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "A4",
+   "name": "upload/runs",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "A5",
+   "name": "cv/override",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "A6",
+   "name": "shortlists/links",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "A7",
+   "name": "guest",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/guest.py"
+   ]
+  },
+  {
+   "id": "A8",
+   "name": "locks/submittals",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/locks.py"
+   ]
+  },
+  {
+   "id": "A9",
+   "name": "inspector",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "web/src/core/screens/Inspector.tsx"
+   ]
+  },
+  {
+   "id": "A10",
+   "name": "events",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/telemetry/events.py"
+   ]
+  },
+  {
+   "id": "A11",
+   "name": "manifest",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "A12",
+   "name": "telemetry export",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/export.py"
+   ]
+  },
+  {
+   "id": "A13",
+   "name": "port Protocols + outbox envelope",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/ports.py",
+    "web/src/core/types.ts"
+   ]
+  },
+  {
+   "id": "A14",
+   "name": "/mock/peoplecore",
+   "axis": "api_contracts",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/peoplecore_budget/__init__.py"
+   ]
+  },
+  {
+   "id": "A15",
+   "name": "/mock/vn-paysync",
+   "axis": "api_contracts",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/vn_paysync/__init__.py"
+   ]
+  },
+  {
+   "id": "A16",
+   "name": "/mock/matrix-approval",
+   "axis": "api_contracts",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/matrix_approval/__init__.py"
+   ]
+  },
+  {
+   "id": "A17",
+   "name": "/mock/bench-erp",
+   "axis": "api_contracts",
+   "class": "adapter",
+   "tenant": "silico",
+   "evidence": [
+    "adapters/bench_erp/__init__.py"
+   ]
+  },
+  {
+   "id": "U1",
+   "name": "tokens",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/styles/tokens.css"
+   ]
+  },
+  {
+   "id": "U2",
+   "name": "base.css",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/styles/base.css"
+   ]
+  },
+  {
+   "id": "U3",
+   "name": "Shell",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/components/Shell.tsx"
+   ]
+  },
+  {
+   "id": "U4",
+   "name": "kit",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/components/ui.tsx"
+   ]
+  },
+  {
+   "id": "U5",
+   "name": "ranked list",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/RankedList.tsx"
+   ]
+  },
+  {
+   "id": "U6",
+   "name": "evidence",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/EvidencePane.tsx"
+   ]
+  },
+  {
+   "id": "U7",
+   "name": "shortlist",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/ShortlistModal.tsx"
+   ]
+  },
+  {
+   "id": "U8",
+   "name": "guest",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/Guest.tsx"
+   ]
+  },
+  {
+   "id": "U9",
+   "name": "inspector",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/Inspector.tsx"
+   ]
+  },
+  {
+   "id": "U10",
+   "name": "core panel",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/CorePanel.tsx"
+   ]
+  },
+  {
+   "id": "U11",
+   "name": "upload/batch",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/UploadDrawer.tsx"
+   ]
+  },
+  {
+   "id": "U12",
+   "name": "state/strings",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/state.tsx",
+    "web/src/core/strings.ts"
+   ]
+  },
+  {
+   "id": "U13",
+   "name": "HCM module list (core-coded)",
+   "axis": "base_ui_components",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "web/src/core/components/Shell.tsx",
+    "tenants/carbon.yaml"
+   ]
+  },
+  {
+   "id": "U14",
+   "name": "silico.css",
+   "axis": "base_ui_components",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "web/src/tenant/silico.css"
+   ]
+  },
+  {
+   "id": "U15",
+   "name": "wordmark",
+   "axis": "base_ui_components",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "web/src/tenant/Wordmark.tsx"
+   ]
+  },
+  {
+   "id": "U16",
+   "name": "Silico terms/brand",
+   "axis": "base_ui_components",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml"
+   ]
+  },
+  {
+   "id": "U17",
+   "name": "Carbon terms/brand",
+   "axis": "base_ui_components",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml"
+   ]
+  }
+ ],
  "units": [
   {
    "path": "core/ats_core/pipeline/**",
@@ -128,12 +938,6 @@
    "note": ""
   },
   {
-   "path": "web/src/mock/index.ts",
-   "axis": "api_contracts",
-   "class": "adapter",
-   "note": "dev mock of the HTTP contract"
-  },
-  {
    "path": "web/src/core/screens/CorePanel.tsx",
    "axis": "core_workflows",
    "class": "core",
@@ -242,12 +1046,6 @@
    "note": ""
   },
   {
-   "path": "web/src/test-setup.ts",
-   "axis": "base_ui_components",
-   "class": "core",
-   "note": ""
-  },
-  {
    "path": "web/src/tenant/**",
    "axis": "base_ui_components",
    "class": "config",
@@ -258,6 +1056,12 @@
    "axis": "api_contracts",
    "class": "core",
    "note": "export"
+  },
+  {
+   "path": "db/migrations/**",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "schema, RLS, telemetry reader"
   }
  ]
 }

@@ -20,7 +20,13 @@ def test_health_tenant_session(hcm):
     assert hcm.get("/api/session").json()["role"] == "fde"
     assert hcm.post("/api/session", json={"role": "nope"}).status_code == 400
     assert hcm.get("/api/tenant.js").text
-    assert hcm.get("/api/core/manifest").status_code in (200, 503)
+    r = hcm.get("/api/core/manifest")
+    assert r.status_code == 200
+    m = r.json()
+    assert m["method"] == "capability" and m["target"]["in_range"]
+    for k in ("axes", "total_core_pct", "total_adapter_pct", "total_config_pct", "loc_view", "capabilities", "units", "target"):
+        assert k in m, k
+    assert {"axis", "core_pct", "adapter_pct", "config_pct", "carbon_pct", "silico_pct", "capabilities"} <= set(m["axes"][0])
 
 
 def test_ranked_first_screen(sa):

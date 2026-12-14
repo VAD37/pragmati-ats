@@ -11,6 +11,7 @@
 !mcp/uv.lock
 !mcp/server.py
 !shared-core.json
+!scripts/shared_core.py
 !shared-core.report.json
 !pyproject.toml
 !uv.lock

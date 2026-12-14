@@ -8,6 +8,8 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 # Whitelisted by .dockerignore: core/ adapters/ tenants/ db/ fixtures/ shared-core.json (missing dirs are skipped).
 COPY . /app
+# shared-core.report.json is served by /api/core/manifest; regenerate so it matches the image
+RUN python scripts/shared_core.py >/dev/null 2>&1 || true
 ARG GIT_COMMIT=dev
 ENV GIT_COMMIT=$GIT_COMMIT PATH=/opt/venv/bin:$PATH PYTHONPATH=/app/core:/app ATS_TENANT=carbon ATS_AI=mock PORT=8000
 RUN useradd -r -u 1000 ats && chown -R ats /app

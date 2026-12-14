@@ -118,10 +118,20 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/core/manifest")
     def manifest():
-        p = ROOT / "shared-core.json"
+        p = ROOT / "shared-core.report.json"  # report shape, written by scripts/shared_core.py
         if not p.exists():
             return JSONResponse({"error": "manifest missing"}, status_code=503)
-        return json.loads(p.read_text(encoding="utf-8"))
+        m = json.loads(p.read_text(encoding="utf-8"))
+        if "axes" not in m:  # derive the contract shape (axes, total_core_pct) from the capability list, else from file units
+            items = m.get("capabilities") or m.get("units") or []
+            by: dict[str, dict[str, int]] = {}
+            for it in items:
+                by.setdefault(it["axis"], {"core": 0, "adapter": 0, "config": 0})[it["class"]] += 1
+            pct = lambda n, t: round(100 * n / t, 1) if t else 0.0
+            m["axes"] = [{"axis": ax, "core_pct": pct(c["core"], sum(c.values())), "adapter_pct": pct(c["adapter"], sum(c.values())),
+                          "config_pct": pct(c["config"], sum(c.values()))} for ax, c in by.items()]
+            m["total_core_pct"] = pct(sum(1 for it in items if it["class"] == "core"), len(items))
+        return m
 
     # ---- jobs ------------------------------------------------------------------------------
     @app.get("/api/jobs")
