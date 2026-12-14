@@ -41,3 +41,43 @@ REGISTRY: dict[str, str | None] = {
 
 class UnknownEvent(ValueError):
     pass
+
+
+# Sentence pattern per event (docs/ux/logs.md section 3). describe() in events.py renders them; tests keep both in step.
+TEMPLATES: dict[str, str] = {
+    "cvs.uploaded": "{actor} dropped {n} CVs on {job}",
+    "file.triaged": "{cv} read: {pages} pages, {ingest}",
+    "run.started": "Run {run_id} started: {n} CVs for {job}",
+    "run.finished": "Run {run_id} done: {n} CVs, {cached} cached, {ai_calls} AI calls, {cost}, {duration}",
+    "ai.call": "AI read {cv}: {tokens_in} tokens in, {tokens_out} out, {seconds} s",
+    "extraction.cached": "{cv} scored from cache: no AI call",
+    "pii.masked": "{cv}: hid {n} personal details before the AI call ({kinds})",
+    "cv.instruction_flagged": "{cv}: hidden instruction at {span} ignored; scored normally",
+    "guardrail.shown": "{kind} guard shown to {actor}",
+    "ai.fallback": "{cv} scored by keyword rules: {reason}",
+    "ai.off": "{actor} paused AI on this site: {reason}",
+    "ai.on": "{actor} turned AI back on",
+    "fault.set": "{actor} injected a fault: {fault}. New CVs use keyword rules",
+    "budget.held": "AI budget used: {spent} of {cap}. New CVs use keyword rules",
+    "band.viewed": "{actor} filtered to Band {band}: {n} CVs",
+    "list.filtered": "{actor} re-sorted {n} CVs from stored facts: no AI call",
+    "cv.opened": "{actor} opened {cv} ({score} · {band})",
+    "reason.opened": "{actor} read why {cv} scored {score} · {band}",
+    "span.opened": "{actor} checked the quote at {span} in {cv}",
+    "ai_input.opened": "{actor} viewed the masked text the AI saw for {cv}",
+    "band.overridden": "{actor} moved {cv} from Band {from} to {to}: \"{reason}\"",
+    "shortlist.added": "{actor} shortlisted {n} CVs for {job}",
+    "identity.hidden": "Identity hidden on the {job} shortlist: {n} details removed",
+    "guest.link_sent": "{actor} sent a {blind} guest link for {job} ({hours} h), {t} after upload",
+    "guest.opened": "Guest opened the {job} shortlist ({blind})",
+    "guest.answered": "Guest chose {action} for profile {ref}",
+    "link.revoked": "{actor} revoked the guest link for {job}",
+    "inspector.toggled": "{actor} opened the Inspector",
+    "core.viewed": "{actor} opened the shared-core panel: {pct}% core",
+    "outbox.sent": "{port} delivered: {what}",
+    "outbox.retry": "{port} failed: {cause}. Try {k} of {max}, next in {s} s",
+    "pod.lock_warned": "cand-{id} is interviewing in another pod: {status} lock, check before booking",
+    "demo.reset": "{actor} reset the demo data: {jobs} jobs reseeded",
+    "error.shown": "{where} failed for {cv}: {cause}. Nothing else was lost",
+    "rating.given": "{actor} rated {score}/5 on {screen}",
+}

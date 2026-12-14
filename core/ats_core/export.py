@@ -14,6 +14,7 @@ from ats_core import metrics
 from ats_core.db import setting
 from ats_core.telemetry import REGISTRY
 from ats_core.telemetry.events import GUARD, WARN, describe
+from ats_core.telemetry.registry import TEMPLATES
 
 # Props that can hold a person's name, a file name, free text or a guest ref. Never exported.
 DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line"}
@@ -108,13 +109,8 @@ SAMPLE_KEYS = ("n", "job_id", "run_id", "cv_id", "cvs", "cache_hits", "duration_
 
 
 def _template(name: str) -> str:
-    """Summary sentence with <placeholders>, built by running describe() on tagged props (falls back to the bare name)."""
-    tagged = {k: f"<{k}>" for k in SAMPLE_KEYS}
-    try:
-        s = describe(name, tagged)
-    except Exception:  # noqa: BLE001
-        return name
-    return s
+    """Summary sentence pattern with {placeholders} (telemetry.registry.TEMPLATES)."""
+    return TEMPLATES.get(name, name)
 
 
 DESCRIPTIONS = {

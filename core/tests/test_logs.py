@@ -102,3 +102,9 @@ def test_describe_every_event(name):
     assert not re.search(r"[0-9a-f]{8}", s)
     if name == "ai.call":
         assert "tokens in" in s
+
+
+def test_templates_cover_registry():
+    from ats_core.telemetry.registry import TEMPLATES
+    assert set(TEMPLATES) == set(REGISTRY)
+    assert all(len(t) > len(n) for n, t in TEMPLATES.items())
