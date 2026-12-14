@@ -3,7 +3,7 @@ import { api, fire } from '../api';
 import type { Band, ErasureReceipt, Evidence, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, HiddenChips, IngestBadge, Tabs } from '../components/ui';
-import { isKw, partLabel, round5, spanLabel } from '../util';
+import { isKw, num1, partLabel, round5, spanLabel } from '../util';
 import { DEG, FALLBACK_LINE, S } from '../strings';
 
 function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id: string) => void }) {
@@ -13,7 +13,7 @@ function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id
     <section className={`card-ai ${ai ? '' : 'det'}`} aria-label={partLabel(part.part)}>
       <header>
         <strong className="grow">{partLabel(part.part)}</strong>
-        <span className="num mono">{part.points}/{part.max}</span>
+        <span className="num mono">{num1(part.points)}/{part.max}</span>
         {!ai && <span className="pill-keyword" title={DEG.tooltip}>{DEG.chip}</span>}
       </header>
       <div className="body">

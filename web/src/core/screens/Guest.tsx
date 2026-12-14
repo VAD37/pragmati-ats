@@ -5,7 +5,7 @@ import type { Guest, GuestProfile, ScorePart } from '../types';
 import { useApp } from '../state';
 import { hiddenSummary } from '../util';
 import { BandBadge, HiddenChips } from '../components/ui';
-import { countdown, partLabel, spanLabel } from '../util';
+import { countdown, num1, partLabel, spanLabel } from '../util';
 import { Wordmark } from '../tenantSlot';
 import { DEG, S } from '../strings';
 
@@ -120,7 +120,7 @@ export function GuestPage() {
         <section className="stack" aria-label="Evidence">
           {parts.map((s) => (
             <div key={s.part} className="card-ai">
-              <header><strong className="grow">{partLabel(s.part)}</strong><span className="mono num">{s.points}/{s.max}</span>{p.keyword_only && <span className="pill-keyword">{DEG.chip}</span>}</header>
+              <header><strong className="grow">{partLabel(s.part)}</strong><span className="mono num">{num1(s.points)}/{s.max}</span>{p.keyword_only && <span className="pill-keyword">{DEG.chip}</span>}</header>
               <div className="body">
                 <div>{s.detail}</div>
                 {s.evidence.map((e, i) => <div key={i} className="stack" style={{ gap: 2 }}><span className="mono muted">{spanLabel(e.line_id)}</span><span className="quote">“<HiddenChips text={e.quote} />”</span></div>)}
