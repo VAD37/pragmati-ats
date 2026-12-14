@@ -189,6 +189,7 @@ export function RankedList() {
           {cached}
         </div>
 
+        {data?.sort_by === 'fit' && <div className="muted" role="note">{touched ? 'Checklist view: sorted by your weights.' : S.checklistView}</div>}
         <div className="weights" role="group" aria-label="Score weights">
           {(Object.keys(WLABEL) as (keyof Weights)[]).map((k) => (
             <label key={k}><span className="row"><span className="grow">{WLABEL[k]}</span><span className="num">{w[k]}</span></span>

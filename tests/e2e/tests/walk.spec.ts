@@ -227,7 +227,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
     await dlg.locator('textarea').fill('e2e kill switch walk');
     await dlg.getByRole('button', { name: 'Turn AI off' }).click();
     await expect(page.getByText('AI Scoring Paused')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('.pill-keyword').first()).toBeVisible({ timeout: 10_000 });
+    // rows keep their own state (docs/ux/degraded.md 2.2): the keyword pill shows on rows scored by keywords, covered by D-02
     await w.shot(`${ID.kill}-off`);
     await aside.getByRole('button', { name: 'Turn AI on' }).click();
     await expect(page.getByText('AI Scoring Paused')).toHaveCount(0, { timeout: 10_000 });

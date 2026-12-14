@@ -48,10 +48,9 @@ def credited_left(cur, tenant) -> float:
 
 
 def cap(cur, tenant) -> float:
-    ov = setting(cur, "test_cap_usd", None)  # only ever set by the ATS_TEST_HOOKS route
-    if ov is not None:
-        return round(float(ov), 6)
-    return round(tenant.budget_usd + approved_this_month(cur), 2)
+    ov = setting(cur, "test_cap_usd", None)  # only ever set by the ATS_TEST_HOOKS route; replaces the tenant base, approvals still add
+    base = tenant.budget_usd if ov is None else float(ov)
+    return round(base + approved_this_month(cur), 6)
 
 
 def approved_this_month(cur) -> float:

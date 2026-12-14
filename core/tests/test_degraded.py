@@ -198,3 +198,30 @@ def test_core_has_no_client_names():
     for f in [*(ROOT / "core/ats_core").rglob("*.py"), ROOT / "db/migrations/102_degraded_mode.sql"]:
         assert not bad.search(f.read_text()), f
     assert AIError  # imported for fakes
+
+
+def test_allowance_cap_hook_absent_without_env(env, monkeypatch):
+    monkeypatch.delenv("ATS_TEST_HOOKS", raising=False)
+    env.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+    assert env.post("/api/admin/test/allowance-cap", json={"cap_usd": 0}).status_code == 404
+
+
+def test_allowance_cap_hook_with_env():
+    import os
+
+    os.environ["ATS_TEST_HOOKS"] = "1"
+    try:
+        app, _url, name = make_client("with_hcm")
+        with TestClient(app) as c:
+            c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+            c.post("/api/admin/reset?wait=1")
+            assert c.post("/api/admin/test/allowance-cap", json={"cap_usd": 0.0001}).status_code == 200
+            assert c.get("/api/allowance").json()["cap_usd"] == 0.0001
+            c.post("/api/session", json={"role": "admin", "ops_code": "test-ops"})
+            assert c.post("/api/admin/test/allowance-cap", json={"cap_usd": 5}).status_code == 403  # fde only
+            c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+            c.post("/api/admin/test/allowance-cap", json={"cap_usd": None})
+            assert c.get("/api/allowance").json()["cap_usd"] > 0.0001
+        drop(name)
+    finally:
+        os.environ.pop("ATS_TEST_HOOKS", None)

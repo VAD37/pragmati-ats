@@ -96,7 +96,7 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     with db.tx(None) as cur:
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")
         cur.execute("UPDATE ai_calls SET run_id=NULL, cv_id=NULL")
-        for k, v in (("ai_on", True), ("fault", None), ("kill_reason", None), ("budget_held", False), ("provider_hold", None), ("degraded", None), ("file_meta", meta),
+        for k, v in (("ai_on", True), ("fault", None), ("kill_reason", None), ("budget_held", False), ("provider_hold", None), ("test_cap_usd", None), ("degraded", None), ("file_meta", meta),
                      ("seeded_guardrail_cases", sum(1 for c in seed.get("candidates", []) if c.get("guardrail")))):
             set_setting(cur, k, v)
         for p in seed.get("pods", []):

@@ -33,6 +33,12 @@ export const S = {
   retry: 'Retry',
   clearFilters: 'Clear filters',
   resetWeights: 'Reset weights',
+  checklistView: 'Checklist view: re-sort by the ticks with your own weights (no AI call)',
+  fitLabel: 'Fit',
+  fitNote: 'The AI read the whole CV against the job. A person decides.',
+  fitCapGaming: 'Capped at 69: the CV shows a copy-the-job or inflated-years signal.',
+  fitCapEvidence: 'Capped at 50: no CV line backs this fit.',
+  checklistScore: (n: number) => `Checklist score ${n}`,
   searchPh: 'Search by name',
   // cost modal (DS 5.2)
   costTitle: (n: number) => `Score ${n} new CV${n === 1 ? '' : 's'} with AI?`,

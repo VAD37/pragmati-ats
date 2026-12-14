@@ -68,7 +68,7 @@ export const api = {
   inspectorHealth: () => get<InspectorHealth>('/api/inspector/health'),
   revokeLink: (id: string) => post<Link>(`/api/links/${id}/revoke`),
   guest: (token: string) => get<Guest>(`/api/guest/${token}`),
-  guestAnswer: (token: string, ref: string, action: string, reason: string) => post<{ ok: boolean }>(`/api/guest/${token}/answer`, { ref, action, reason }),
+  guestAnswer: (token: string, ref: string, action: string, reason: string, revise = false) => post<{ ok: boolean }>(`/api/guest/${token}/answer`, revise ? { ref, action, reason, revise: true } : { ref, action, reason }),
   events: (after: number) => get<InspectorEvent[]>(`/api/inspector/events?after=${after}`),
   runs: () => get<InspectorRun[]>('/api/inspector/runs'),
   aiCalls: (run_id: string) => get<AiCall[]>(`/api/inspector/ai-calls?run_id=${encodeURIComponent(run_id)}`),

@@ -3,20 +3,31 @@ import { Walk } from '../lib/walk';
 import { bodyText, getJson, postJson, ranked, resetDemo, setRole } from '../lib/helpers';
 
 // docs/ux/degraded.md section 7 (D-01..D-14), both tenants. Driven by kill switch and fault injection (fde endpoints).
-// D-11..D-13 need a way to push spend over the cap: set E2E_CAP_HOOK=<path> for a POST that takes {cap_usd}; skipped without it.
+// D-11..D-13 use POST /api/admin/test/allowance-cap (backend route exists only when ATS_TEST_HOOKS=1, set in compose.e2e.yml); skipped where it is absent.
 const TENANT = (process.env.E2E_TENANT ?? 'carbon') as 'carbon' | 'silico';
 const JOB = TENANT === 'carbon' ? 'cb-ccm' : 'si-java';
-const CAP_HOOK = process.env.E2E_CAP_HOOK;
+const CAP_HOOK = process.env.E2E_CAP_HOOK ?? '/api/admin/test/allowance-cap'; // exists only where ATS_TEST_HOOKS=1 (the e2e compose)
 const KW_PILL = /Keyword Match · lower confidence/;
 const nonce = () => Math.random().toString(36).slice(2, 10);
 const cv = () => ({ name: `degraded-${nonce()}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`Engineer ${nonce()}\nSkills: Java, Spring, Kubernetes\n5 years of backend experience building services.\n${nonce()}\n`) });
+
+/** The packet shows one profile at a time: walk the picks until a keyword-only card shows its chip. */
+async function expectKeywordCard(gp: Page) {
+  const picks = gp.locator('.guest-pick');
+  const n = await picks.count();
+  for (let i = 0; i < n; i++) {
+    await picks.nth(i).click();
+    if (await gp.locator('.pill-keyword').first().isVisible().catch(() => false)) return;
+  }
+  expect(false, 'no keyword-only card on the guest page').toBe(true);
+}
 
 async function upload(page: Page) {
   await page.goto(`/jobs/${JOB}`);
   const resp = page.waitForResponse((r) => /\/cvs$/.test(r.url()) && r.request().method() === 'POST');
   await page.locator('input[type=file]').setInputFiles(cv());
   const dlg = page.getByRole('dialog');
-  if (await dlg.isVisible().catch(() => false)) await dlg.getByRole('button', { name: /Continue|Score \d+/ }).click();
+  if (await dlg.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) await dlg.getByRole('button', { name: /Continue|Score \d+/ }).click();
   const run = (await (await resp).json()).run_id as string;
   await expect.poll(async () => (await getJson(page.context().request, `/api/runs/${run}`)).status, { timeout: 120_000 }).toMatch(/done|partial/);
   await page.reload();
@@ -83,8 +94,8 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
     const gp = await g.newPage();
     await gp.goto(linkUrl);
     await expect(gp.getByRole('note')).toContainText(silico ? /\d+ of \d+ engineers were screened by keyword match/ : /\d+ of \d+ candidates were ranked by keyword rules/);
-    await expect(gp.locator('.pill-keyword').first()).toBeVisible();
-    expect(await gp.locator('.band-score .s').count()).toBe(0);
+    await expectKeywordCard(gp);
+    expect(await gp.locator('section[aria-label="Candidate packet"] .band-score .s').count()).toBe(0);
     await g.close();
   });
 
@@ -99,14 +110,20 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
     const ev = await getJson(req, '/api/inspector/events?after=0');
     expect(ev.some((e: any) => e.name === 'ai.on')).toBe(true);
   });
-  await setRole(page, 'recruiter');
-  await w.step('D-07', 'recruiter re-score: numbers return, no $', async () => {
+  await setRole(page, 'fde');
+  await w.step('D-07', 'Re-score with AI (fde/admin button): numbers return; recruiter sees no $', async () => {
     await page.goto(`/jobs/${JOB}`);
-    // the backend re-scores automatically; the manual button is fde/admin only
+    // with automated re-score on, the rows clear by themselves; otherwise the banner button does it
+    const btn = page.getByRole('button', { name: /^Re-score with AI/ });
+    if (await btn.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) await btn.click();
     await expect.poll(async () => (await ranked(req, JOB)).rows.filter((r: any) => r.keyword_only).length, { timeout: 180_000 }).toBe(0);
     await page.reload();
+    await expect(page.locator('tbody .skel')).toHaveCount(0);
     expect(await page.locator('.pill-keyword').count()).toBe(0);
+    await setRole(page, 'recruiter');
+    await page.reload();
     if (silico) expect(await bodyText(page)).not.toMatch(/\$/);
+    expect((await page.locator('.banner').allInnerTexts()).join(' ')).not.toMatch(/\$/);
   });
 
   await setRole(page, 'fde');
@@ -118,8 +135,7 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
     const h = await getJson(req, '/api/health');
     expect(h.degraded?.cause).toBe('provider_limit');
     expect(h.degraded?.ticket?.id).toMatch(/^SUP-/);
-    const t = await bodyText(page);
-    expect(t).toMatch(/restoring it/);
+    await expect(page.getByText(/restoring it/).first()).toBeVisible({ timeout: 15_000 });
     expect((await page.locator('.banner').allInnerTexts()).join(' ')).not.toMatch(/\$|provider/i);
   });
   await setRole(page, 'admin');
@@ -134,6 +150,7 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
   await setRole(page, 'fde');
   await w.step('D-10', 'clear fault: resolved, Health tiles', async () => {
     await postJson(req, '/api/inspector/fault', { fault: null });
+    await postJson(req, '/api/ai/probe');
     await page.goto(`/jobs/${JOB}`);
     await expect.poll(async () => (await getJson(req, '/api/health')).degraded, { timeout: 120_000 }).toBeNull();
     await page.getByRole('button', { name: 'FDE Inspector', exact: true }).click();
@@ -144,17 +161,16 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
     expect(hh.windows.length).toBeGreaterThan(0);
   });
 
-  const cap = CAP_HOOK ? test : { step: async (id: string) => console.log(`SKIP ${id}: set E2E_CAP_HOOK`) };
-  void cap;
-  if (CAP_HOOK) {
-    await setRole(page, 'fde');
-    await postJson(req, CAP_HOOK, { cap_usd: 0.0001 });
+  await setRole(page, 'fde');
+  const hookOk = await postJson(req, CAP_HOOK, { cap_usd: null }).then(() => true, () => false);
+  if (!hookOk) console.log('SKIP D-11..D-13: test hook not available (ATS_TEST_HOOKS unset)');
+  if (hookOk) {
+    await postJson(req, CAP_HOOK, { cap_usd: 0 });
     await setRole(page, 'recruiter');
     await w.step('D-11', 'cap below spend: wording per persona', async () => {
       await upload(page);
-      const t = await bodyText(page);
-      expect(t).toMatch(silico ? /AI scoring paused — keyword triage active/ : /ask your admin to approve more|your admin has been asked/);
-      expect(t).not.toMatch(/\$/);
+      await expect(page.locator('.banner').first()).toContainText(silico ? /AI scoring paused — keyword triage active/ : /ask your admin to approve more|your admin has been asked/, { timeout: 15_000 });
+      expect((await page.locator('.banner').allInnerTexts()).join(' ')).not.toMatch(/\$/);
     });
     await setRole(page, 'admin');
     await w.step('D-12', 'admin requests allowance', async () => {
@@ -180,11 +196,13 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
     const gp = await g.newPage();
     await gp.goto(linkUrl);
     await expect(gp.getByRole('note')).toContainText(/keyword/);
-    await expect(gp.locator('.pill-keyword').first()).toBeVisible();
+    await expectKeywordCard(gp);
     await expect(gp.locator('.banner-lock, .banner-warn')).toHaveCount(0);
     await g.close();
   });
 
+  await setRole(page, 'fde');
+  if (hookOk) await postJson(req, CAP_HOOK, { cap_usd: null }).catch(() => undefined);
   await postJson(req, '/api/inspector/kill', { ai_on: true, reason: 'restore' }).catch(() => undefined);
   await postJson(req, '/api/inspector/fault', { fault: null }).catch(() => undefined);
   const bad = w.finish();

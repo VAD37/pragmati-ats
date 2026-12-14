@@ -686,6 +686,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(e.status, e.msg) from None
             if not done:
                 raise HTTPException(409, "request not pending")
+            if approve and allowance.month_spent(cur) < allowance.cap(cur, tenant):
+                set_setting(cur, "budget_held", False)  # the hold lifts at approval, not at the next scoring call
             degraded.sync(cur)
         await s.outbox.run_once()
         with s.db.tx(role) as cur:
@@ -728,6 +730,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         s.tasks.add(t)
         t.add_done_callback(s.tasks.discard)
         return {"run_id": rid, "n": len(rows), "est_cost_usd": round(len(rows) * tenant.est_cost_per_cv(), 4)}
+
+    if os.environ.get("ATS_TEST_HOOKS") == "1":  # e2e only; never set on a node
+        @app.post("/api/admin/test/allowance-cap")
+        async def test_allowance_cap(request: Request, role: str = Depends(need("fde"))):
+            body = await request.json()
+            v = body.get("cap_usd")
+            s = st(request)
+            with s.db.tx(role) as cur:
+                set_setting(cur, "test_cap_usd", None if v is None else float(v))
+                degraded.sync(cur)
+            return {"ok": True, "cap_usd": v}
 
     export.register(app)
 

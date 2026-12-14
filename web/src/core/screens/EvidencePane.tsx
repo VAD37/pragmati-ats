@@ -118,6 +118,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             : <button className="btn btn-primary" onClick={() => onShortlist(true)}>{S.addToShortlist}</button>}
         </div>
       </div>
+      {ev.flags.includes('years_inconsistent') && <div className="banner banner-warn" role="note" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-space-4)' }}>{(ev as { years_check?: { claimed: number; dated: number } }).years_check ? `The CV claims ${(ev as { years_check?: { claimed: number; dated: number } }).years_check!.claimed} years; its dated roles add up to ${(ev as { years_check?: { claimed: number; dated: number } }).years_check!.dated}. Check the dates.` : 'The CV claims more years than its dated roles show. Check the dates.'}</div>}
+      {(ev as { duplicate_note?: string }).duplicate_note && <div className="muted" role="note" style={{ padding: '0 var(--prg-space-4)' }}>{(ev as { duplicate_note?: string }).duplicate_note}</div>}
       {injected && (
         <div className="banner banner-warn" role="alert" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-space-4)' }}>
           {S.injectedBanner(injSpan)}
@@ -128,6 +130,22 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
         {tab === 'evidence' ? (
           <>
             {!manual && kw && <div className="missing" role="note">{fb && !['ai_off', 'ai_quota', 'budget'].includes(fb) ? `Scored by keyword rules: ${FALLBACK_LINE[fb] ?? fb}. About ${round5(ev.score.score)} of 100 keyword points, rounded: treat the band as rough.` : DEG.evidenceTop(round5(ev.score.score))}</div>}
+            {!manual && !kw && ev.score.fit != null && (
+              <section className="card-ai" aria-label="Fit">
+                <header><strong className="grow">{S.fitLabel}</strong><span className="num mono">{ev.score.fit}/100</span></header>
+                <div className="body">
+                  {ev.score.fit_reason && <div>{ev.score.fit_reason}</div>}
+                  {ev.score.fit_capped && <div className="missing" role="note">{ev.score.fit_capped === 'gaming_flag' ? S.fitCapGaming : S.fitCapEvidence}</div>}
+                  {(ev.score.fit_evidence ?? []).map((s, i) => (
+                    <div key={i} className="stack" style={{ gap: 2 }}>
+                      <span><button className="span-chip" onClick={() => goSpan(s.line_id)} title="Scroll the CV to this line">{spanLabel(s.line_id)}</button></span>
+                      <span className="quote">“{s.quote}”</span>
+                    </div>
+                  ))}
+                  <span className="muted">{S.fitNote}{ev.score.checklist_score != null ? ` ${S.checklistScore(ev.score.checklist_score)}.` : ''}</span>
+                </div>
+              </section>
+            )}
             {manual ? (
               <div className="missing"><strong>D · Manual Review Required.</strong> {S.manualBody}</div>
             ) : (

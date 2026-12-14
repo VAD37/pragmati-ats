@@ -49,12 +49,14 @@ export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
   fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
+  years_check?: { claimed: number; dated: number } | null; duplicate_note?: string | null;
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
+  fit?: number | null; fit_reason?: string; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null;
   lock?: { status: string; message: string }; overridden_band?: Band; original_band?: Band; override?: { band: Band; reason: string; by_role: string; note: string };
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
-export interface Ranked { rows: Row[]; weights: Weights; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }
+export interface Ranked { rows: Row[]; weights: Weights; sort_by?: 'fit' | 'checklist'; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }
 export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number; ceiling_usd?: number | null }
 export interface RunItem { cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string; keyword_only?: boolean }
 export interface Run {
@@ -65,7 +67,8 @@ export interface Run {
 export interface Span { line_id: string; quote: string }
 export interface ScorePart { part: string; points: number; max: number; evidence: Span[]; detail: string }
 export interface MustHave { id: string; text: string; verdict: Verdict; line_ids: string[] }
-export interface Score { score: number; band: Band; bucket: string; reason: string; rule_version: string; parts: ScorePart[]; must_haves: MustHave[]; screened_by: string }
+export interface Score { score: number; band: Band; bucket: string; reason: string; rule_version: string; parts: ScorePart[]; must_haves: MustHave[]; screened_by: string;
+  sort_by?: 'fit' | 'checklist'; fit?: number | null; fit_reason?: string; fit_evidence?: Span[]; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null }
 export interface Line { id: string; text: string }
 export interface Evidence {
   cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
@@ -81,7 +84,7 @@ export interface Link { id: string; url: string; token: string; expires_at: stri
 export interface NeedsConfirm { needs_confirm: true; keyword_only_count: number }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
 export interface GuestProfile {
-  held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean;
+  held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean; band_note?: string;
   ref: string; score: number; band: Band; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
 }

@@ -48,7 +48,9 @@ export function RowFlags({ row }: { row: Row }) {
       {f.includes('assessment_failed') && <span className="badge badge-lock" title="Failed coding assessment. Never ranked first.">Codility: FAIL</span>}
       {f.includes('pod_lock') && <span className="badge badge-warn" title={lockMsg}>{lock} · {lockMsg || 'other pod'}</span>}
       {f.includes('bench') && <span className="badge badge-bench">{term('internal_source', 'Internal bench')}</span>}
-      {f.includes('duplicate') && <span className="badge badge-agency" title="Same person from two sources. One record.">Duplicate{row.source_type ? ` · ${row.source_type.replace(/_/g, ' ')}` : ''}</span>}
+      {f.includes('years_inconsistent') && <span className="badge badge-warn" title={row.years_check ? `The CV claims ${row.years_check.claimed} years; its dated roles add up to ${row.years_check.dated}.` : 'The CV claims more years than its dated roles show.'}>Years check</span>}
+      {row.fit_capped === 'gaming_flag' && <span className="badge badge-warn" title="The fit is capped at 69 because of a keyword-copy, years or hidden-text signal.">Fit capped</span>}
+      {f.includes('duplicate') && <span className="badge badge-agency" title={row.duplicate_note ?? 'Same person from two sources. One record.'}>Duplicate{row.source_type ? ` · ${row.source_type.replace(/_/g, ' ')}` : ''}</span>}
       {row.ingest !== 'complete' && row.ingest !== 'needs_ocr' && <IngestBadge ingest={row.ingest} />}
     </span>
   );

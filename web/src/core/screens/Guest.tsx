@@ -18,6 +18,7 @@ export function GuestPage() {
   const [cur, setCur] = useState(0);
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const [ask, setAsk] = useState<string | null>(null);
+  const [change, setChange] = useState<string | null>(null); // an answer that needs "Change your answer?" first
   const [reason, setReason] = useState('');
   const [now, setNow] = useState(Date.now());
   const [err, setErr] = useState<string | null>(null);
@@ -39,14 +40,19 @@ export function GuestPage() {
   const minReason = ask ? reasonMin(ask) : 0;
   const doneCount = Object.keys(answered).length;
 
-  const send = async (action: string, why: string) => {
+  const send = async (action: string, why: string, revise = !!(p && answered[p.ref])) => {
     if (!p) return;
     setErr(null);
-    try { await api.guestAnswer(token, p.ref, action, why); const next = { ...answered, [p.ref]: action }; setAnswered(next); setAsk(null); setReason('');
+    try { await api.guestAnswer(token, p.ref, action, why, revise); const next = { ...answered, [p.ref]: action }; setAnswered(next); setAsk(null); setReason('');
       const nx = g?.profiles.findIndex((x, i) => i !== cur && !next[x.ref]) ?? -1;
       const after = g?.profiles.findIndex((x, i) => i > cur && !next[x.ref]) ?? -1;
-      setCur(after >= 0 ? after : nx >= 0 ? nx : cur); }
-    catch { setErr(S.guestNotSaved); }
+      setCur(after >= 0 ? after : nx >= 0 ? nx : cur); setChange(null); }
+    catch (e) {
+      const st = (e as { status?: number }).status;
+      let d = ''; try { d = String((JSON.parse(String((e as Error).message)) as { detail?: string }).detail ?? ''); } catch { d = ''; }
+      setChange(null);
+      setErr(st === 409 ? 'This was already answered. Use Change your answer to update it.' : st === 400 || st === 422 ? (d || 'That answer was not accepted. Check it and send again.') : S.guestNotSaved);
+    }
   };
 
   const unit = g?.unit ?? term('unit', '');
@@ -100,6 +106,7 @@ export function GuestPage() {
         <section className="card stack" aria-label="Candidate packet">
           <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} keyword={!!p.keyword_only} />{p.keyword_only && <span className="pill-keyword" title={DEG.tooltip}>{DEG.chip}</span>}</div>
           <p className="sec">{p.keyword_only ? p.reason.replace(/^\s*\d{1,3}\s*·\s*/, '') : p.reason}</p>
+          {p.band_note && <p className="muted" role="note">{p.band_note}</p>}
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>{p.residual_pii_scan === 'PASS' ? S.privacyPass : S.privacyFail}</span>
             <span className="badge badge-ai">{p.keyword_only ? S.hiddenBeforeSharing : S.hiddenBeforeAi}</span>
@@ -133,14 +140,22 @@ export function GuestPage() {
           <footer><button className="btn btn-secondary" onClick={() => setAsk(null)}>{S.back}</button><button className="btn btn-primary" disabled={reason.trim().length < minReason} onClick={() => void send(ask, reason.trim())}>{S.sendAnswer}</button></footer>
         </div></div>
       )}
+      {change && (
+        <div className="scrim"><div className="modal w440" role="dialog" aria-label="Change your answer?">
+          <header><h2>Change your answer?</h2></header>
+          <div className="body"><p>You answered “{answered[p.ref]}” for {p.ref}. The recruiter sees the new answer; the first one stays in the history.</p></div>
+          <footer><button className="btn btn-secondary" onClick={() => setChange(null)}>{S.cancel}</button>
+            <button className="btn btn-primary" onClick={() => { const a = change; if (reasonMin(a) > 0) { setChange(null); setAsk(a); } else void send(a, '', true); }}>Change answer</button></footer>
+        </div></div>
+      )}
       {footer && <div className="muted" style={{ textAlign: 'center', padding: 'var(--prg-space-3)' }}>{footer}</div>}
       <div className="guest-bar">
         <span className="muted">{err ? <span className="field-err">{err}</span> : doneCount >= g.profiles.length ? S.guestAllDoneTo(g.profiles.length, unit) : doneCount > 0 ? <span className="num">{doneCount}/{g.profiles.length} answered · Next: {g.profiles.find((x) => !answered[x.ref])?.ref}</span> : S.guestScope}</span>
         <div className="row">
           {actions.slice(0, 3).map((a, i) => {
             const cls = i === 0 ? 'btn-primary' : i === 2 ? 'btn-ghost' : 'btn-secondary';
-            return <button key={a} className={`btn ${cls}`} disabled={!!answered[p.ref] || !!p.held}
-              onClick={() => (reasonMin(a) > 0 ? setAsk(a) : void send(a, ''))}>{a}</button>;
+            return <button key={a} className={`btn ${cls}`} disabled={!!p.held}
+              onClick={() => (answered[p.ref] ? setChange(a) : reasonMin(a) > 0 ? setAsk(a) : void send(a, ''))}>{a}</button>;
           })}
         </div>
       </div>
