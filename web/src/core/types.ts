@@ -34,7 +34,7 @@ export interface Job { id: string; title: string; unit: string; criteria: { must
 export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
-  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'low_confidence' | 'no_text' | null; flags: string[];
+  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'low_confidence' | 'no_text' | null; flags: string[];
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   lock?: { status: string; message: string }; overridden_band?: Band;

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,8 +47,14 @@ class AIRejected(AIError):
     """HTTP 400: the request itself (or the account) is refused. Never retried; the message is logged without any CV text."""
 
 
+class AIQuota(AIRejected):
+    """The provider's usage / credit limit is reached (a 400 with 'usage limits'). Circuit breaker: no calls for QUOTA_HOLD_S."""
+
+
 log = logging.getLogger("ats.ai")
 RETRY_BACKOFF_S = 1.5
+QUOTA_HOLD_S = 600.0
+_quota_until = 0.0  # monotonic deadline shared by every AnthropicAI in the process
 
 
 @dataclass
@@ -206,6 +213,9 @@ class AnthropicAI:
         Timeout, connection error, 429, 5xx, 529: one retry after a short backoff, then AITimeout / AIError."""
         import anthropic
 
+        global _quota_until
+        if time.monotonic() < _quota_until:
+            raise AIQuota("provider limit reached; not calling the API")
         for attempt in (0, 1):
             try:
                 return self._c().messages.create(**kw)
@@ -218,6 +228,9 @@ class AnthropicAI:
                     err = AIError(f"{e.status_code} {e.message}")
                 else:
                     log.error("ai request rejected: %s %s", e.status_code, str(e.message)[:300])
+                    if e.status_code == 400 and re.search(r"usage limit|credit balance|spend limit", str(e.message), re.IGNORECASE):
+                        _quota_until = time.monotonic() + QUOTA_HOLD_S
+                        raise AIQuota(f"{e.status_code} {e.message}") from e
                     raise AIRejected(f"{e.status_code} {e.message}") from e
             except anthropic.APIError as e:
                 raise AIError(str(e)) from e
@@ -332,6 +345,8 @@ def extract(masked: MaskedDoc, ctx: PipelineCtx) -> Extraction:
         raw = ctx.ai.extract(sent, PROMPT_VERSION)
     except AITimeout:
         return _rules_only(masked, "ai_timeout", t0)
+    except AIQuota:
+        return _rules_only(masked, "ai_quota", t0)
     except Exception:  # noqa: BLE001  AIError or anything the adapter leaks
         return _rules_only(masked, "ai_error", t0)
     checked = _validate(raw, {ln.id for ln in sent.lines})

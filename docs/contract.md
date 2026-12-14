@@ -48,7 +48,7 @@ def scan_injection(doc: ParsedDoc) -> list[Flag]  # flagged CV is still scored n
     screened_by: str   # "ai" | "rules_only" | "needs_person"
     confidence: float; model: str | None; prompt_version: str
     tokens_in: int; tokens_out: int; cost_usd: float; cache_hit: bool; latency_ms: int
-    fallback_reason: str | None   # "ai_off"|"ai_timeout"|"ai_error"|"low_confidence"|"no_text"|None
+    fallback_reason: str | None   # "ai_off"|"ai_timeout"|"ai_error"|"ai_quota"|"low_confidence"|"no_text"|None
 class AIPort(Protocol): def assess(self, masked: MaskedDoc, crit: Criteria, prompt_version: str) -> dict  # raises AITimeout/AIError; one call per (CV, job)
 class ExtractionCache(Protocol): def get(self, key) -> dict | None; def put(self, key, value: dict) -> None
 @dataclass class PipelineCtx: ai: AIPort | None; ai_enabled: bool; fault: str | None  # None|"ai_timeout"|"low_confidence"

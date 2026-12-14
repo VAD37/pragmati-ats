@@ -23,6 +23,7 @@ COST_COLUMN = COST | {"ai.fallback"}
 ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Guest"}
 INGEST = {"complete": "text complete", "partial": "partial text", "failed": "could not be read", "needs_ocr": "no readable text, needs a person"}
 REASON = {"ai_off": "AI is paused", "ai_timeout": "AI took too long", "ai_error": "AI returned an error",
+          "ai_quota": "AI provider limit reached — scored by keyword rules",
           "low_confidence": "AI was unsure", "no_text": "no readable text"}
 FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence"}
 KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget", "cost_modal": "Cold-batch cost", "ai_off": "AI-paused"}

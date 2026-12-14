@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from . import rules
 from .extract import (
     MIN_CONFIDENCE,
+    AIQuota,
     AITimeout,
     Extraction,
     Fact,
@@ -195,6 +196,8 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         raw = ctx.ai.assess(sent, crit, PROMPT_VERSION)
     except AITimeout:
         return _rules_only(masked, crit, "ai_timeout", t0)
+    except AIQuota:
+        return _rules_only(masked, crit, "ai_quota", t0)
     except Exception:  # noqa: BLE001  AIError or anything the adapter leaks
         return _rules_only(masked, crit, "ai_error", t0)
     d = _validate(raw, {ln.id for ln in sent.lines}, crit)
