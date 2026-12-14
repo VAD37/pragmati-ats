@@ -4,7 +4,7 @@ import type { Band, Evidence, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, IngestBadge, Tabs } from '../components/ui';
 import { partLabel, spanLabel } from '../util';
-import { S } from '../strings';
+import { FALLBACK_LINE, S } from '../strings';
 
 function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id: string) => void }) {
   const ai = ev.score.screened_by === 'ai';
@@ -20,7 +20,7 @@ function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id
         <div><span className="field-label">Claim</span>{part.detail}</div>
         <div>
           <span className="field-label">Source Span</span>
-          {part.evidence.length === 0 && <span className="muted">No quote found for this part, so it scored 0.</span>}
+          {part.evidence.length === 0 && <span className="muted">{S.noQuote}</span>}
           <div className="stack" style={{ gap: 'var(--prg-space-2)' }}>
             {part.evidence.map((s, i) => (
               <div key={i} className="stack" style={{ gap: 2 }}>
@@ -46,12 +46,11 @@ function Masked({ text }: { text: string }) {
   return <>{text.split(/(\[[A-Z_]+\])/g).map((p, i) => (/^\[[A-Z_]+\]$/.test(p) ? <span key={i} className="ph">{p}</span> : <span key={i}>{p}</span>))}</>;
 }
 
-export function EvidencePane({ cvId, jobId, onClose, onChanged }: { cvId: string; jobId: string; onClose: () => void; onChanged: () => void }) {
+export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, onChanged }: { cvId: string; jobId: string; shortlisted: boolean; onShortlist: (on: boolean) => void; onClose: () => void; onChanged: () => void }) {
   const { toast } = useApp();
   const [ev, setEv] = useState<Evidence | null>(null);
   const [err, setErr] = useState(false);
   const [tab, setTab] = useState<'evidence' | 'ai'>('evidence');
-  const [why, setWhy] = useState(false);
   const [hit, setHit] = useState<string | null>(null);
   const [band, setBand] = useState<Band>('B');
   const [reason, setReason] = useState('');
@@ -62,7 +61,7 @@ export function EvidencePane({ cvId, jobId, onClose, onChanged }: { cvId: string
     setErr(false);
     api.evidence(cvId, jobId).then((e) => { setEv(e); setBand(e.overridden_band ?? e.score.band); }).catch(() => setErr(true));
   }, [cvId, jobId]);
-  useEffect(() => { setEv(null); setHit(null); setTab('evidence'); setWhy(false); setReason(''); load(); fire('cv.opened', { cv_id: cvId, job_id: jobId }); }, [cvId, jobId, load]);
+  useEffect(() => { setEv(null); setHit(null); setTab('evidence'); setReason(''); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
 
   const goSpan = (id: string) => {
     setHit(id); fire('span.opened', { cv_id: cvId, line_id: id });
@@ -74,14 +73,17 @@ export function EvidencePane({ cvId, jobId, onClose, onChanged }: { cvId: string
   const save = async () => {
     setBusy(true);
     try { await api.override(cvId, jobId, band, reason.trim()); toast(`Band set to ${band}. Logged.`); setReason(''); load(); onChanged(); }
-    catch { toast('Could not save the band change', 'err'); }
+    catch { toast(`Band change did not save. ${S.nothingLost}`, 'err'); }
     setBusy(false);
   };
 
-  if (err) return <aside className="pane-inspector"><ErrorState what="Extraction failed: the evidence could not be loaded" onRetry={load} /></aside>;
+  if (err) return <aside className="pane-inspector"><ErrorState what={S.evidenceErr} onRetry={load} /></aside>;
   if (!ev) return <aside className="pane-inspector" aria-busy><div className="stack" style={{ padding: 'var(--prg-gutter)' }}>{[0, 1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 56, margin: 0 }} />)}</div></aside>;
 
   const manual = ev.score.screened_by === 'needs_person';
+  const fb = ev.extraction.fallback_reason;
+  const injLine = ev.masked_lines.find((l) => /ignore (all|previous)|instruction|system prompt|rank this/i.test(l.text));
+  const injSpan = injLine ? spanLabel(injLine.id) : 'the CV';
   const injected = ev.flags.includes('prompt_injection');
   return (
     <aside className="pane-inspector" aria-label="CV evidence">
@@ -92,26 +94,29 @@ export function EvidencePane({ cvId, jobId, onClose, onChanged }: { cvId: string
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
           <BandBadge band={current} score={ev.score.score} manual={manual} />
-          {ev.overridden_band && <span className="badge">Original {ev.original_band}, changed by a person</span>}
-          <span className="badge badge-ai" title="Masked before any AI call">PII Redacted Pre-Inference</span>
+          {ev.overridden_band && <span className="badge">Was {ev.original_band}, changed by a person · reason logged</span>}
+          <span className="badge badge-ai" title="Masked before any AI call">{S.piiRedacted}</span>
           <IngestBadge ingest={manual ? 'needs_ocr' : 'complete'} />
         </div>
-        <div>
-          <button className="btn btn-ghost btn-sm" aria-expanded={why} onClick={() => { setWhy(!why); if (!why) fire('reason.opened', { cv_id: cvId }); }}>Why this band?</button>
-          {why && <p className="sec" style={{ marginTop: 4 }}>{ev.score.reason}</p>}
+        <p className="sec" style={{ margin: 0 }}>{manual ? S.manualBody : ev.score.reason}</p>
+        <div className="row">
+          {shortlisted
+            ? <><span className="badge badge-ok">{S.onShortlist}</span><button className="btn btn-ghost btn-sm" onClick={() => onShortlist(false)}>{S.remove}</button></>
+            : <button className="btn btn-primary" onClick={() => onShortlist(true)}>{S.addToShortlist}</button>}
         </div>
       </div>
       {injected && (
         <div className="banner banner-warn" role="alert" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-space-4)' }}>
-          This CV contains text that tries to instruct the AI. It was scored normally and that text never reached the prompt as an instruction.
+          {S.injectedBanner(injSpan)}
         </div>
       )}
       <Tabs value={tab} onChange={(t) => { setTab(t); if (t === 'ai') fire('ai_input.opened', { cv_id: cvId }); }} tabs={[{ id: 'evidence', label: 'Evidence' }, { id: 'ai', label: 'What the AI saw' }]} />
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 'var(--prg-space-3) var(--prg-space-4)' }} className="stack">
         {tab === 'evidence' ? (
           <>
+            {!manual && ev.score.screened_by === 'rules_only' && <div className="muted">Scored by keyword rules{fb ? `: ${FALLBACK_LINE[fb] ?? fb}` : ''}.</div>}
             {manual ? (
-              <div className="missing"><strong>Manual Review Required.</strong> No readable text. Needs OCR or a person to read the file. This is not a score of 0.</div>
+              <div className="missing"><strong>D · Manual Review Required.</strong> {S.manualBody}</div>
             ) : (
               ev.score.parts.map((p) => <Card key={p.part} part={p} ev={ev} onSpan={goSpan} />)
             )}
@@ -126,22 +131,23 @@ export function EvidencePane({ cvId, jobId, onClose, onChanged }: { cvId: string
               </div>
             </div>
             <div className="card stack" style={{ padding: 'var(--prg-space-3)' }}>
-              <span className="field-label">Change the band (a person decides; logged)</span>
+              <span className="field-label">{S.changeBand}</span>
               <div className="row">
                 <select className="select" aria-label="New band" value={band} onChange={(e) => setBand(e.target.value as Band)}>
                   {(['A', 'B', 'C', 'D'] as Band[]).map((b) => <option key={b} value={b}>Band {b}</option>)}
                 </select>
                 <span className="muted">from {current}</span>
               </div>
-              <textarea className="textarea" rows={2} aria-label="Reason" placeholder={need20 ? 'Reason (at least 20 characters)' : 'Reason'} value={reason} onChange={(e) => setReason(e.target.value)} />
+              <textarea className="textarea" rows={2} aria-label="Reason" placeholder={need20 ? S.whyPlaceholder : 'Why'} value={reason} onChange={(e) => setReason(e.target.value)} />
               {need20 && reason.length > 0 && !reasonOk && <span className="field-err num">{reason.trim().length}/20 characters</span>}
               <div><button className="btn btn-primary" disabled={busy || band === current || !reasonOk} onClick={save}>{S.saveBand}</button></div>
             </div>
           </>
         ) : (
           <>
-            <div className="row"><span className="badge badge-ai">PII Redacted Pre-Inference</span>
-              <span className="mono muted">{Object.entries(ev.pii_counts).map(([k, v]) => `${k}:${v}`).join('  ') || 'nothing masked'}</span></div>
+            <div className="stack" style={{ gap: 4 }}>
+              <span className="badge badge-ai">{ev.masked_lines.length} lines sent · {Object.values(ev.pii_counts).reduce((a, b) => a + b, 0)} details masked</span>
+              <span className="mono muted num">{Object.entries(ev.pii_counts).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1).toLowerCase()} ${v}`).join(' · ') || S.nothingMasked}</span></div>
             <div className="mono-box" aria-label="Masked text the AI saw" style={{ maxHeight: 'none' }}>
               {ev.masked_lines.map((l) => <div key={l.id} className="cv-line"><span className="ln">{spanLabel(l.id)}</span><span><Masked text={l.text} /></span></div>)}
             </div>

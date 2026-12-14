@@ -168,7 +168,7 @@ export function RankedList() {
         {data && rows.length > 50 && <div className="muted" style={{ marginTop: 8 }}>Showing 50 of <span className="num">{rows.length}</span>. Filter to narrow.</div>}
       </div>
 
-      {open && <EvidencePane cvId={open} jobId={id} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => setSel((cur) => { const n = new Set(cur); if (on) n.add(open); else n.delete(open); return n; })} onClose={() => setOpen(null)} onChanged={load} />}
       {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={load} />}
 
       {costGate && (

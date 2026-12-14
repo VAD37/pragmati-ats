@@ -5,13 +5,14 @@ import type { Guest, GuestProfile, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge } from '../components/ui';
 import { countdown, partLabel, spanLabel } from '../util';
+import { Wordmark } from '../../tenant';
+import { S } from '../strings';
 
 const partsOf = (p: GuestProfile): ScorePart[] => (Array.isArray(p.evidence) ? p.evidence : p.evidence?.parts ?? []);
-const needsReason = (a: string) => /decline|pass/i.test(a);
 
 export function GuestPage() {
   const { token = '' } = useParams();
-  const { cfg } = useApp();
+  const { cfg, term } = useApp();
   const [g, setG] = useState<Guest | null>(null);
   const [gone, setGone] = useState<string | null>(null);
   const [cur, setCur] = useState(0);
@@ -25,7 +26,7 @@ export function GuestPage() {
   useEffect(() => {
     api.guest(token).then(setG).catch((e: unknown) => {
       const s = (e as { status?: number }).status ?? (e instanceof ApiError ? e.status : 0);
-      setGone(s === 410 || s === 404 ? 'This link has expired or was revoked.' : 'This link could not be opened.');
+      setGone(s === 410 || s === 404 ? S.guestGone : 'This link did not open. Nothing was lost. Ask the person who sent it for a new one.');
     });
   }, [token]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -33,32 +34,39 @@ export function GuestPage() {
   const p = g?.profiles[cur];
   const parts = useMemo(() => (p ? partsOf(p) : []), [p]);
   const actions = g?.actions?.length ? g.actions : cfg.ui.guestActions;
-  const minReason = standalone ? 1 : 20;
+  const reasonMin = (a: string): number => { const i = actions.indexOf(a); return i === 2 ? (standalone ? 1 : 20) : i === 1 && !standalone ? 1 : 0; };
+  const minReason = ask ? reasonMin(ask) : 0;
+  const doneCount = Object.keys(answered).length;
 
   const send = async (action: string, why: string) => {
     if (!p) return;
     setErr(null);
-    try { await api.guestAnswer(token, p.ref, action, why); setAnswered((a) => ({ ...a, [p.ref]: action })); setAsk(null); setReason(''); }
-    catch { setErr('Your answer was not saved. Nothing was lost; try again.'); }
+    try { await api.guestAnswer(token, p.ref, action, why); const next = { ...answered, [p.ref]: action }; setAnswered(next); setAsk(null); setReason('');
+      const nx = g?.profiles.findIndex((x, i) => i !== cur && !next[x.ref]) ?? -1;
+      const after = g?.profiles.findIndex((x, i) => i > cur && !next[x.ref]) ?? -1;
+      setCur(after >= 0 ? after : nx >= 0 ? nx : cur); }
+    catch { setErr(S.guestNotSaved); }
   };
 
+  const unit = g?.unit ?? term('unit', '');
   const Head = (
     <div className="guest-head">
-      {!standalone && <div className="muted" style={{ marginBottom: 4 }}>{cfg.ui.brand.productName}</div>}
-      <h1 className="sil-display-title">{g?.job_title ?? 'Review'}</h1>
+      {standalone
+        ? <div style={{ marginBottom: 4 }}><Wordmark id={cfg.ui.brand.wordmark} name={cfg.ui.brand.productName} /></div>
+        : <div className="muted" style={{ marginBottom: 4 }}>{cfg.ui.brand.productName}</div>}
+      <h1 className="sil-display-title">{g?.job_title ?? ''}</h1>
+      {g && <div className="muted">{term('guest_prepared', 'Prepared for you · {n}').replace('{unit}', unit).replace('{n}', String(g.profiles.length))}</div>}
     </div>
   );
+  const footer = term('footer', '');
 
-  if (gone) return <div className="guest"><div className="guest-strip">Link unavailable</div>{Head}<div className="empty" role="alert"><strong>{gone}</strong><span className="muted">Ask the sender for a new link.</span></div></div>;
-  if (!g || !p) return <div className="guest"><div className="guest-strip">Loading…</div><div className="empty muted">Loading…</div></div>;
+  if (gone) return <div className="guest"><div className="guest-strip">{S.guestUnavailable}</div>{Head}<div className="empty" role="alert"><strong>{gone}</strong></div></div>;
+  if (!g || !p) return <div className="guest"><div className="guest-strip">{S.guestLoading}</div><div className="empty muted">{S.guestLoading}</div></div>;
 
   const expiry = countdown(g.expires_at, now);
   return (
     <div className="guest">
-      <div className="guest-strip" role="status">
-        <span>Read-Only Scoped Review</span><span>·</span><span className="num">Expires in {expiry}</span><span>·</span>
-        <span>{g.compliance.masked_fields.join(', ')} masked{g.blind ? ' · identity stripped on the server' : ''}</span>
-      </div>
+      <div className="guest-strip" role="status"><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', expiry)}</span></div>
       {Head}
       <div className="guest-body" style={{ alignItems: 'start' }}>
         <div style={{ gridColumn: '1 / -1' }} className="guest-list" role="group" aria-label="Candidates">
@@ -72,14 +80,13 @@ export function GuestPage() {
           <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} /></div>
           <p className="sec">{p.reason}</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>Residual PII Scan: {p.residual_pii_scan}</span>
-            <span className="badge badge-ai">PII Redacted Pre-Inference</span>
+            <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>{S.residual}: {p.residual_pii_scan}</span>
+            <span className="badge badge-ai">{S.maskedBefore}</span>
           </div>
           <div>
-            <span className="field-label">Removed on the server</span>
-            <div className="flags">{Object.entries(p.removed).map(([k, v]) => <span key={k} className="badge mono num">{k.replace(/_/g, ' ')} · {v}</span>)}</div>
+            <span className="field-label">{S.removedServer}</span>
+            <div className="num">{Object.entries(p.removed).map(([k, v]) => `${k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())} ${v}`).join(' · ')}</div>
           </div>
-          <span className="muted">{g.compliance.pii_tokens_masked_count} identifying tokens masked in total.</span>
         </section>
         <section className="stack" aria-label="Evidence">
           {parts.map((s) => (
@@ -88,7 +95,7 @@ export function GuestPage() {
               <div className="body">
                 <div>{s.detail}</div>
                 {s.evidence.map((e, i) => <div key={i} className="stack" style={{ gap: 2 }}><span className="mono muted">{spanLabel(e.line_id)}</span><span className="quote">“{e.quote}”</span></div>)}
-                {!s.evidence.length && <div className="missing">Missing: no quote supports this part.</div>}
+                {!s.evidence.length && <div className="missing">Missing: no quote in the CV supports this part.</div>}
               </div>
             </div>
           ))}
@@ -101,16 +108,17 @@ export function GuestPage() {
             <textarea className="textarea" rows={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder={standalone ? 'One line for the reason' : 'At least 20 characters'} />
             {reason.trim().length < minReason && <span className="field-err num">{reason.trim().length}/{minReason}</span>}
           </div>
-          <footer><button className="btn btn-secondary" onClick={() => setAsk(null)}>Back</button><button className="btn btn-primary" disabled={reason.trim().length < minReason} onClick={() => void send(ask, reason.trim())}>Send</button></footer>
+          <footer><button className="btn btn-secondary" onClick={() => setAsk(null)}>{S.back}</button><button className="btn btn-primary" disabled={reason.trim().length < minReason} onClick={() => void send(ask, reason.trim())}>{S.sendAnswer}</button></footer>
         </div></div>
       )}
+      {footer && <div className="muted" style={{ textAlign: 'center', padding: 'var(--prg-space-3)' }}>{footer}</div>}
       <div className="guest-bar">
-        <span className="muted">{err ? <span className="field-err">{err}</span> : <>Reviewing as guest · scope: this shortlist only</>}</span>
+        <span className="muted">{err ? <span className="field-err">{err}</span> : doneCount >= g.profiles.length ? S.guestAllDone : doneCount > 0 ? <span className="num">{doneCount}/{g.profiles.length} answered</span> : S.guestScope}</span>
         <div className="row">
-          {actions.map((a) => {
-            const cls = /approve|interview/i.test(a) ? 'btn-primary' : needsReason(a) ? 'btn-ghost' : 'btn-secondary';
+          {actions.slice(0, 3).map((a, i) => {
+            const cls = i === 0 ? 'btn-primary' : i === 2 ? 'btn-ghost' : 'btn-secondary';
             return <button key={a} className={`btn ${cls}`} disabled={!!answered[p.ref]}
-              onClick={() => (needsReason(a) ? setAsk(a) : void send(a, ''))}>{a}</button>;
+              onClick={() => (reasonMin(a) > 0 ? setAsk(a) : void send(a, ''))}>{a}</button>;
           })}
         </div>
       </div>

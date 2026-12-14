@@ -60,7 +60,7 @@ export interface GuestProfile {
   removed: Record<string, number>; residual_pii_scan: string;
 }
 export interface Guest {
-  job_title: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
+  job_title: string; unit?: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
   compliance: { masked_fields: string[]; pii_tokens_masked_count: number };
 }
 export interface InspectorEvent {
