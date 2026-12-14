@@ -771,7 +771,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return [{**r, "ts": r["ts"].isoformat(), "cost_usd": float(r["cost_usd"])} for r in cur.fetchall()]
 
     @app.get("/api/inspector/metrics")
-    def insp_metrics(request: Request, role: str = Depends(need("fde", "admin", "viewer"))):
+    def insp_metrics(request: Request, role: str = Depends(need())):  # aggregates only (public in /api/telemetry/export?what=metrics): every role, free roles included
         with st(request).db.tx(role) as cur:
             m = metrics.compute(cur, tenant)
             m["ai_on"] = bool(setting(cur, "ai_on", True))

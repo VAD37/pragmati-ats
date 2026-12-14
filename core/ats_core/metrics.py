@@ -10,6 +10,7 @@ def _f(v):
 
 
 def compute(cur, tenant) -> dict:
+    cost = tenant.cost
     # time to shortlist: first cvs.uploaded -> first later guest.link_sent, per job; mean over jobs
     cur.execute(
         """SELECT avg(extract(epoch FROM (l.ts - u.ts))) AS s FROM
@@ -26,6 +27,9 @@ def compute(cur, tenant) -> dict:
     cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE (screened_by='ai' OR cost_usd>0) AND NOT cache_hit")
     r = cur.fetchone()
     cold_cv = (float(r["c"]) / r["n"]) if r["n"] else None
+    cold_n = int(r["n"])
+    cur.execute("SELECT count(*) AS n FROM events WHERE name='guest.link_sent'")
+    shortlists = int(cur.fetchone()["n"])
     cur.execute("SELECT COALESCE(sum((props->>'n')::numeric),0) AS n FROM events WHERE name='list.filtered'")
     resorts = float(cur.fetchone()["n"])
     cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls")
@@ -50,7 +54,6 @@ def compute(cur, tenant) -> dict:
     cur.execute("SELECT count(*) AS n FROM scores")
     n_cv = cur.fetchone()["n"]
     cur.execute("SELECT count(DISTINCT props->>'ref') AS n FROM events WHERE name='guest.opened'")
-    cost = tenant.cost
     manual = n_cv * cost.get("manual_minutes_per_cv", 5)
     measured = float(tts or 0) / 60.0
     minutes = max(0.0, manual - measured)
@@ -61,6 +64,9 @@ def compute(cur, tenant) -> dict:
         "cost_per_run_usd": _f(cost_run),
         "cost_per_cv_cold_usd": _f(cold_cv),
         "cost_per_eval_blended_usd": _f(blended),
+        "cost_per_cv_measured_usd": _f(cost.get("measured_cold_per_cv_usd")),  # reference: measured on live, still true when this deployment only replays the cache
+        "cold_calls": cold_n,
+        "shortlists_sent": shortlists,
         "guardrail_catch_rate": _f(gcr),
         "guardrail_caught": min(caught, seeded) if seeded else caught,
         "guardrail_seeded": seeded,

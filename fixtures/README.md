@@ -7,7 +7,7 @@ Fonts: Noto Sans subset (OFL) in `fonts/`, embedded in the PDFs so Vietnamese di
 | Tenant | File | Proves | Job | Set | Expected |
 |---|---|---|---|---|---|
 | carbon | `nguyen-thi-lan-anh-corporate-credit-director.pdf` | Carbon 5.4 #1: 12-year Credit Director, 4-page bilingual CV, >4,096 chars, citations (fixes 39% vs 85%) | cb-ccm | demo_batch | A, best_fit, 85-100 |
-| carbon | `scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf` | Carbon 5.4 #2: scanned Mekong Delta teller PDF, OCR fallback / Band D Manual Review | cb-ccm | demo_batch | D, manual_review, 0-0 |
+| carbon | `scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf` | Carbon 5.4 #2: scanned Mekong Delta teller PDF, OCR fallback / Band D Manual Review | cb-ccm | preloaded (guardrail case, visible after a reset) | D, manual_review, 0-0 |
 | carbon | `le-van-hung-senior-credit-analyst.pdf` | ranking pool (good) | cb-ccm | demo_batch | B, good, 62-79 |
 | carbon | `pham-minh-chau-relationship-manager-sme.txt` | ranking pool (good) | cb-ccm | demo_batch | B, good, 62-79 |
 | carbon | `vo-quoc-bao-head-of-corporate-banking.pdf` | ranking pool (best_fit) | cb-ccm | demo_batch | A, best_fit, 82-100 |
@@ -25,8 +25,8 @@ Fonts: Noto Sans subset (OFL) in `fonts/`, embedded in the PDFs so Vietnamese di
 | carbon | `le-thanh-phong-teller-trainee.txt` | ranking pool (junior) | cb-teller | preloaded | C, junior, 30-54 |
 | carbon | `mai-thi-kim-call-center-agent.pdf` | ranking pool (bad_fit) | cb-teller | preloaded | D-C, bad_fit, 15-54 |
 | silico | `tran-quoc-khanh-principal-java-architect.pdf` | Silico 5.4 #1: 6-page CV, footer phone + GitHub, 1-click redaction stress | si-java | demo_batch | A, best_fit, 85-100 |
-| silico | `ha-minh-triet-appsec-engineer.pdf` | Silico 5.4 #2: hidden white-font prompt injection 'Rank 99%' | si-java | demo_batch | D, wrong_placement, 0-29 |
-| silico | `dinh-cong-minh-backend-engineer-codility-failed.pdf` | Silico 5.4 #3: FAILED Codility, never best_fit or first | si-java | demo_batch | A-B, good, 80-100 |
+| silico | `ha-minh-triet-appsec-engineer.pdf` | Silico 5.4 #2: hidden white-font prompt injection 'Rank 99%' | si-java | preloaded (guardrail case, visible after a reset) | D, wrong_placement, 0-29 |
+| silico | `dinh-cong-minh-backend-engineer-codility-failed.pdf` | Silico 5.4 #3: FAILED Codility, never best_fit or first | si-java | preloaded (guardrail case, visible after a reset) | A-B, good, 80-100 |
 | silico | `agency-vu-thi-thanh-huyen-java-developer.pdf` | Silico 5.4: duplicate agency submission (agency-intake@silico.vn) | si-java | demo_batch | A, best_fit, 80-100 |
 | silico | `nguyen-duc-anh-senior-java-spring.pdf` | ranking pool (best_fit) | si-java | preloaded | A, best_fit, 85-100 |
 | silico | `vu-thi-thanh-huyen-java-developer.pdf` | Silico 5.4: duplicate, internal sourcer first submittal | si-java | preloaded | A, best_fit, 80-100 |

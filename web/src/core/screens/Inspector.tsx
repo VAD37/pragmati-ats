@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, fire } from '../api';
+import { costTile, ttsTile } from '../tiles';
 import type { DeadLetter, InspectorEvent, InspectorHealth, InspectorRun, Metrics, Allowance } from '../types';
 import { DEG, FAULT_WORD, INSPECTOR as I, S } from '../strings';
 import { useApp } from '../state';
@@ -282,8 +283,8 @@ export function Inspector() {
         <Tabs value={tab} onChange={setTab} tabs={[{ id: 'events', label: S.tabEvents }, { id: 'metrics', label: 'Metrics' }, { id: 'health', label: 'Health' }, { id: 'controls', label: S.tabControls }]} />
         <div className="body">
           <div className="tiles" aria-label="Headline numbers">
-            <div className="tile"><div className="k">Cost per run</div><div className="v" style={{ fontSize: 22 }}>{m?.cost_per_run_usd == null ? I.noData : cost4(m.cost_per_run_usd)}</div><div className="muted">gate $0.12</div></div>
-            <div className="tile"><div className="k">{I.tts}</div><div className="v" style={{ fontSize: 22 }}>{dur(m?.time_to_shortlist_s)}</div><div className="muted">Upload → shared shortlist · target ≤ 15 min</div></div>
+            <div className="tile"><div className="k">Cost per run</div><div className="v" style={{ fontSize: 22 }}>{costTile(m).value}</div><div className="muted">{costTile(m).note}</div></div>
+            <div className="tile"><div className="k">{I.tts}</div><div className="v" style={{ fontSize: 22 }}>{ttsTile(m).value}</div><div className="muted">{ttsTile(m).note}</div></div>
             <div className="tile"><div className="k">AI</div><div className="v" style={{ fontSize: 16 }}>{status}</div></div>
           </div>
           {tab === 'events' ? (

@@ -149,7 +149,7 @@ def test_pod_lock_never_names_client(sa):
 
 
 def test_failed_assessment_rule(sa):
-    rid = sa.post("/api/jobs/si-java/demo-batch").json()["run_id"]  # the FAILED Codility CV is in the live batch
+    rid = sa.post("/api/jobs/si-java/demo-batch").json()["run_id"]  # the FAILED Codility CV is preloaded; the batch adds the cold ones
     wait_run(sa, rid)
     rows = sa.get("/api/jobs/si-java/ranked").json()["rows"]
     flagged = [r for r in rows if "assessment_failed" in r["flags"]]
@@ -273,3 +273,17 @@ def test_display_names_never_file_names(sa):
     assert Engine.display_name(d, {}, 7) == "Candidate 7"
     assert Engine.display_name(d, {"display_name": "Seed Name"}, 7) == "Seed Name"
     assert Engine.display_name(parse_file("scan.pdf", b""), {}, 2) == "Unread scan 2"
+
+
+def test_guardrail_cases_visible_right_after_reset(sa):
+    """Judges who never drop the batch must still see the injection CV and the FAILED Codility CV (preloaded, not cold)."""
+    import json
+    from pathlib import Path
+    seeds = Path(__file__).resolve().parents[2] / "fixtures" / "seed"
+    job = next(j for j in json.loads((seeds / "silico.json").read_text())["jobs"] if j["id"] == "si-java")
+    for f in ("ha-minh-triet-appsec-engineer.pdf", "dinh-cong-minh-backend-engineer-codility-failed.pdf"):
+        assert f in job["preloaded"] and f not in job["demo_batch"]
+    assert job["demo_batch"], "the live drop beat keeps cold CVs"
+    rows = sa.get("/api/jobs/si-java/ranked").json()["rows"]
+    flags = {fl for r in rows for fl in r["flags"]}
+    assert "assessment_failed" in flags and "prompt_injection" in flags, flags

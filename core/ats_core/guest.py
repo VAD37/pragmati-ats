@@ -151,11 +151,12 @@ def _blind_parts(sc: Score, blind_lines: list[dict]) -> list[dict]:
     by_id = {ln["id"]: ln["text"] for ln in blind_lines}
     parts = []
     for part in sc.parts:
-        ev = []
+        ev, seen = [], set()
         for e in part.get("evidence", []):
             text = by_id.get(e.get("line_id"))
-            if text is None:
+            if text is None or e["line_id"] in seen:
                 continue
+            seen.add(e["line_id"])
             q = e.get("quote", "")
             ev.append({"line_id": e["line_id"], "quote": (q if q and q in text else text)[:300]})
         parts.append({"part": part["part"], "points": part["points"], "max": part["max"], "detail": _detail(part.get("detail", ""), by_id), "evidence": ev})

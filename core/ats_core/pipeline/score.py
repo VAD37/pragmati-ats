@@ -226,7 +226,15 @@ def _weights(w: dict | None) -> dict:
 
 
 def _evidence(lns: list[Line], cap: int = 4) -> list[dict]:
-    return [{"line_id": ln.id, "quote": ln.text} for ln in lns[:cap]]
+    """Distinct lines only, in order: the same line (id, or page and line number) quoted twice reads as a bug."""
+    seen, out = set(), []
+    for ln in lns:
+        key = (ln.page, ln.n)
+        if ln.id in seen or key in seen:
+            continue
+        seen.update((ln.id, key))
+        out.append({"line_id": ln.id, "quote": ln.text})
+    return out[:cap]
 
 
 def _cap(s: str) -> str:

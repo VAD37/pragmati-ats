@@ -98,6 +98,8 @@ def build(tenant: Tenant, ai, out_dir: Path | None = None) -> dict:
         ex = assess(masked, c, ctx)
         if ex.screened_by == "ai" and assess_key(masked, c, tenant.model) in cache.d:
             ok += 1
+        elif ex.fallback_reason == "no_text":
+            continue  # a scan has no text layer: nothing to read, no AI call, nothing to cache (the guardrail case)
         else:
             bad.append(f"{job_id}/{name}: {ex.fallback_reason}")
     p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)

@@ -52,6 +52,8 @@ candidate_master:
 adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock]
 rules: []
 cost:
+  # measured on live 14 Dec 2026 from ai_calls (Haiku 5.5, cold, one CV x one job); shown in the Inspector when the data is cache replay
+  measured_cold_per_cv_usd: 0.000494
   cold_batch_modal: always
   cold_batch_ceiling_usd: 0.25
   cold_batch_modal_usd: 0.25

@@ -154,3 +154,18 @@ def test_missing_ops_code_fails_safe_and_loud(anon, monkeypatch, caplog):
         assert "ATS_OPS_CODE is not set" in caplog.text
     finally:
         drop(name)
+
+
+def test_viewer_reads_metrics_aggregates(anon):
+    r = anon.get("/api/inspector/metrics")
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert "cost_per_run_usd" in m and "cost_per_cv_cold_usd" in m and "time_to_shortlist_s" in m
+
+
+def test_free_role_reads_metrics_and_gets_measured_cold_cost(hcm):
+    c = as_role(TestClient(hcm.app), "recruiter")
+    r = c.get("/api/inspector/metrics")
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["cost_per_cv_measured_usd"] == 0.000494 and m["shortlists_sent"] == 0 and m["time_to_shortlist_s"] is None
