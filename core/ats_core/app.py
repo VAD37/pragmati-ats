@@ -160,8 +160,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             else:
                 cold = n
         est = round(cold * tenant.est_cost_per_cv(), 4)
-        thr = tenant.cost.get("cold_batch_modal_usd")
-        return {"est_cost_usd": est, "cold": cold > 0, "cold_files": cold, "n_files": n, "modal": thr is not None and est > thr}
+        mode = tenant.cost.get("cold_batch_modal", "never")
+        return {"est_cost_usd": est, "cold": cold > 0, "cold_files": cold, "n_files": n,
+                "modal": mode == "always" and cold > 0, "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd")}
 
     def launch(s, job, files, role):
         rid = s.engine.create_run(job["id"], [f[0] for f in files], role)

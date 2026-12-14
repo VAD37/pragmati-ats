@@ -28,9 +28,15 @@ guest:
 adapters: [peoplecore_budget, vn_paysync, matrix_approval]
 rules: []
 cost:
+  cold_batch_modal: always
+  cold_batch_ceiling_usd: 0.25
   cold_batch_modal_usd: 0.25
-  recruiter_cost_per_hour_usd: 15
-  manual_minutes_per_cv: 5
+  # assumption: implied hourly rate from the data room tenant table (641labs unit-economics.md)
+  recruiter_cost_per_hour_usd: 43
+  recruiter_cost_assumption: true
+  # assumption: no sourced Carbon figure; placeholder
+  manual_minutes_per_cv: 20
+  manual_minutes_assumption: true
   manual_minutes_per_blind_cv: 20
   build_vs_buy:
     hirepulse_per_year_usd: 75000

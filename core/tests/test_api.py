@@ -88,8 +88,8 @@ def test_role_checks(hcm):
 def test_estimate_modal(hcm, sa):
     j = first_job(hcm)
     e = hcm.post(f"/api/jobs/{j}/estimate", json={"n_files": 120}).json()
-    assert e["cold"] and e["modal"] and e["est_cost_usd"] > 0.25
-    assert not hcm.post(f"/api/jobs/{j}/estimate", json={"n_files": 5}).json()["modal"]
+    assert e["cold"] and e["modal"] and e["ceiling_usd"] == 0.25
+    assert hcm.post(f"/api/jobs/{j}/estimate", json={"n_files": 5}).json()["modal"]
     assert not sa.post(f"/api/jobs/{first_job(sa)}/estimate", json={"n_files": 120}).json()["modal"]
 
 
@@ -165,7 +165,7 @@ def test_override_and_metrics(hcm):
     hcm.get(f"/api/cvs/{r['cv_id']}?job_id={j}")
     assert hcm.post(f"/api/cvs/{r['cv_id']}/override", json={"job_id": j, "band": "A", "reason": "x"}).json() == {"ok": True}
     m = hcm.get("/api/inspector/metrics").json()
-    assert m["override_rate"] and "roi" in m and m["cost_per_eval_cached_usd"] == 0
+    assert m["override_rate"] and "roi" in m and "cost_per_cv_cold_usd" in m and "cost_per_eval_blended_usd" in m and m["roi"]["assumption"] is not None
     runs = hcm.get("/api/inspector/runs").json()
     assert runs and {"id", "cache_hits", "ai_calls", "duration_s"} <= set(runs[0])
     assert isinstance(hcm.get("/api/inspector/ai-calls").json(), list)
@@ -181,3 +181,7 @@ def test_reset_deterministic(sa):
     a = snap()
     assert sa.post("/api/admin/reset").status_code == 200
     assert snap() == a and any(a.values())
+
+
+def test_rating_event_accepted(hcm):
+    assert hcm.post("/api/events", json={"name": "rating.given", "props": {"score": 4, "screen": "ranked"}}).status_code == 200

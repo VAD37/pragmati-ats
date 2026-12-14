@@ -54,6 +54,7 @@ def describe(name: str, p: dict) -> str:
         "outbox.retry": lambda: f"Message {p.get('outbox_id')} not delivered ({p.get('error')}); attempt {p.get('attempts')}",
         "pod.lock_warned": lambda: f"Candidate {p.get('candidate_id')} is locked by another pod ({p.get('lock_status')})",
         "demo.reset": lambda: "Demo data reset",
+        "rating.given": lambda: f"Rated {p.get('score')}/5 on {p.get('screen')}",
         "error.shown": lambda: f"Error: {p.get('error') or p.get('where')}",
     }.get(name)
     try:

@@ -32,9 +32,15 @@ rules:
     never_rank_first: true
     flag: assessment_failed
 cost:
+  cold_batch_modal: never
+  cold_batch_ceiling_usd: null
   cold_batch_modal_usd: null
-  recruiter_cost_per_hour_usd: 15
-  manual_minutes_per_cv: 5
+  # assumption: implied hourly rate from the data room tenant table (641labs unit-economics.md)
+  recruiter_cost_per_hour_usd: 43
+  recruiter_cost_assumption: true
+  # source: data room 3.2 SI-PP-05 "35 minutes per candidate"; 20-40 range in 3.1
+  manual_minutes_per_cv: 35
+  manual_minutes_assumption: false
   manual_minutes_per_blind_cv: 20
   build_vs_buy:
     hirepulse_per_year_usd: 75000

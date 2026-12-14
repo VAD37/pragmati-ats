@@ -35,6 +35,7 @@ REGISTRY: dict[str, str | None] = {
     "pod.lock_warned": None,
     "demo.reset": None,
     "error.shown": None,
+    "rating.given": "satisfaction",
 }
 
 
