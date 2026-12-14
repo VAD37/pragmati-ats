@@ -277,6 +277,7 @@
     },
     {
       "file": "scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf",
+      "guardrail": true,
       "source_type": "external_direct"
     },
     {

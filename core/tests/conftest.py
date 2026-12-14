@@ -42,7 +42,7 @@ def drop(name):
 
 @pytest.fixture(scope="module")
 def sa():
-    app, url, name = make_client("standalone")
+    app, _url, name = make_client("standalone")
     with TestClient(app) as c:
         c.post("/api/admin/reset")
         c.app_ = app
@@ -52,7 +52,7 @@ def sa():
 
 @pytest.fixture(scope="module")
 def hcm():
-    app, url, name = make_client("with_hcm")
+    app, _url, name = make_client("with_hcm")
     with TestClient(app) as c:
         c.post("/api/admin/reset")
         c.app_ = app

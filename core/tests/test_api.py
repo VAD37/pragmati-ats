@@ -185,3 +185,11 @@ def test_reset_deterministic(sa):
 
 def test_rating_event_accepted(hcm):
     assert hcm.post("/api/events", json={"name": "rating.given", "props": {"score": 4, "screen": "ranked"}}).status_code == 200
+
+
+def test_guardrail_seed_flags():
+    import json
+    from pathlib import Path
+    seeds = Path(__file__).resolve().parents[2] / "fixtures" / "seed"
+    f = {t: [c["file"] for c in json.loads((seeds / f"{t}.json").read_text())["candidates"] if c.get("guardrail")] for t in ("carbon", "silico")}
+    assert len(f["carbon"]) == 1 and len(f["silico"]) == 2

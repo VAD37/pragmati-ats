@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from typing import ClassVar
 
 import httpx
+from ats_core.outbox import verify
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-
-from ats_core.outbox import verify
 
 ICT = timezone(timedelta(hours=7))
 ROLLOFFS = [
@@ -20,9 +20,9 @@ ROLLOFFS = [
 
 
 class State:
-    seen: set[str] = set()
+    seen: ClassVar[set[str]] = set()
     now_override: datetime | None = None
-    placements: list[dict] = []
+    placements: ClassVar[list[dict]] = []
 
 
 def now_ict() -> datetime:

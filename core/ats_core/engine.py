@@ -5,7 +5,7 @@ import asyncio
 import hashlib
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from ats_core.cache import DbCache
 from ats_core.config import Tenant
@@ -117,7 +117,7 @@ class Engine:
         with self.db.tx() as cur:
             cur.execute("SELECT id, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dedupe_hash(doc, name),))
             cand = cur.fetchone()
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             if cand is None:
                 exp = now + timedelta(days=AGENCY_DAYS) if src == "external_agency" else None
                 cur.execute(

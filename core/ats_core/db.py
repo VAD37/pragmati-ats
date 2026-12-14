@@ -34,13 +34,12 @@ class DB:
     @contextmanager
     def tx(self, role: str | None = SYSTEM_ROLE):
         """Transaction as the app role. role=None: owner connection, no RLS (migrations, reset only)."""
-        with self.pool.connection() as conn:
-            with conn.transaction():
-                cur = conn.cursor()
-                if role is not None:
-                    cur.execute("SET LOCAL ROLE ats_app")
-                    cur.execute("SELECT set_config('app.role', %s, true)", (role,))
-                yield cur
+        with self.pool.connection() as conn, conn.transaction():
+            cur = conn.cursor()
+            if role is not None:
+                cur.execute("SET LOCAL ROLE ats_app")
+                cur.execute("SELECT set_config('app.role', %s, true)", (role,))
+            yield cur
 
     def migrate(self):
         d = migrations_dir()

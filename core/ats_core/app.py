@@ -6,20 +6,21 @@ import hashlib
 import json
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import JSONResponse
 
 from ats_core import guest as guestmod
-from ats_core import locks, metrics, outbox, reset as resetmod, views
-from ats_core.config import ROOT, Tenant, fixtures_dir, load_tenant
-from ats_core.db import DB, J, set_setting, setting
-from ats_core.engine import Engine, criteria_of, load_extraction
+from ats_core import locks, metrics, outbox, views
+from ats_core import reset as resetmod
+from ats_core.config import ROOT, Tenant, load_tenant
+from ats_core.db import DB, set_setting, setting
+from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI
 from ats_core.ports import load_adapters
-from ats_core.serial import to_dict
-from ats_core.telemetry import REGISTRY, UnknownEvent, emit, events as tevents
+from ats_core import export
+from ats_core.telemetry import UnknownEvent, emit
+from ats_core.telemetry import events as tevents
 
 STAGE = {"queued": "parsed", "scored": "scored", "failed": "failed"}
 
@@ -375,6 +376,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                                {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
                                f"placement-{s['candidate_id']}-{sid}")
             return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"])}
+
+    export.register(app)
 
     # ---- inspector -------------------------------------------------------------------------
     @app.get("/api/inspector/events")

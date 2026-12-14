@@ -1,4 +1,4 @@
-import pytest
+# ruff: noqa: F811
 
 from conftest import hcm  # noqa: F401
 

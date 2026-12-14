@@ -5,13 +5,11 @@ import hashlib
 import json
 import re
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from ats_core.engine import load_extraction
-from ats_core.pipeline import ParsedDoc, Score, blind_profile
+from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile
 from ats_core.serial import build
-from ats_core.views import lines_for
-from ats_core.pipeline import Line
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
@@ -23,7 +21,7 @@ def thash(token: str) -> str:
 
 def new_link(cur, shortlist_id: int, hours: int, blind: bool) -> dict:
     token = secrets.token_urlsafe(24)
-    exp = datetime.now(timezone.utc) + timedelta(hours=hours)
+    exp = datetime.now(UTC) + timedelta(hours=hours)
     cur.execute("INSERT INTO guest_links(shortlist_id, token_hash, expires_at, blind) VALUES (%s,%s,%s,%s) RETURNING id",
                 (shortlist_id, thash(token), exp, blind))
     lid = cur.fetchone()["id"]
@@ -33,7 +31,7 @@ def new_link(cur, shortlist_id: int, hours: int, blind: bool) -> dict:
 def link_status(row: dict) -> str:
     if row["revoked"]:
         return "revoked"
-    if row["expires_at"] <= datetime.now(timezone.utc):
+    if row["expires_at"] <= datetime.now(UTC):
         return "expired"
     return "active"
 
@@ -87,7 +85,7 @@ def _scrub(payload, doc: ParsedDoc, name: str):
     toks = {t for t in re.split(r"\s+", name) if len(t) >= 3}
     s = json.dumps(payload, ensure_ascii=False)
     for n in sorted(needles, key=len, reverse=True):
-        s = re.sub(re.escape(n), "[REDACTED]", s, flags=re.I)
+        s = re.sub(re.escape(n), "[REDACTED]", s, flags=re.IGNORECASE)
     for t in toks:
-        s = re.sub(rf"\b{re.escape(t)}\b", "[REDACTED]", s, flags=re.I)
+        s = re.sub(rf"\b{re.escape(t)}\b", "[REDACTED]", s, flags=re.IGNORECASE)
     return json.loads(s)

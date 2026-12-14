@@ -6,7 +6,7 @@ import hashlib
 import hmac
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from ats_core.db import DB, J
 from ats_core.telemetry import emit
@@ -58,7 +58,7 @@ class Outbox:
         port = self.ports.hire
         body = body_of(it["payload"])
         headers = {"X-Signature": sign(body), "Idempotency-Key": it["idempotency_key"], "Content-Type": "application/json"}
-        err, status, dup = None, "sent", False
+        err, dup = None, False
         try:
             if port is None:
                 raise RuntimeError("no HireEventPort loaded")
@@ -76,7 +76,7 @@ class Outbox:
             else:
                 n = it["attempts"] + 1
                 dead = n >= MAX_ATTEMPTS
-                nxt = datetime.now(timezone.utc) + timedelta(seconds=delay(n))
+                nxt = datetime.now(UTC) + timedelta(seconds=delay(n))
                 cur.execute("UPDATE outbox SET status=%s, attempts=%s, next_at=%s, last_error=%s WHERE id=%s",
                             ("dead" if dead else "pending", n, nxt, err, it["id"]))
                 emit(cur, "outbox.retry", {"outbox_id": it["id"], "kind": it["kind"], "attempts": n, "error": err, "dead": dead})
@@ -85,6 +85,6 @@ class Outbox:
         while True:
             try:
                 await self.run_once()
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S110
                 pass
             await asyncio.sleep(1.0)

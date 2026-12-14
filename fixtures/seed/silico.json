@@ -261,10 +261,12 @@
   "candidates": [
     {
       "file": "tran-quoc-khanh-principal-java-architect.pdf",
+      "guardrail": true,
       "source_type": "external_direct"
     },
     {
       "file": "ha-minh-triet-appsec-engineer.pdf",
+      "guardrail": true,
       "source_type": "external_direct"
     },
     {

@@ -31,9 +31,14 @@ def compute(cur, tenant) -> dict:
     r = cur.fetchone()
     evals = float(r["n"]) + resorts
     blended = (float(r["c"]) / evals) if evals else None
-    cur.execute("SELECT count(DISTINCT props->>'cv_id') AS n FROM events WHERE name='guardrail.shown' AND props->>'kind' IN ('pii','injection')")
-    caught = cur.fetchone()["n"]
-    seeded = setting(cur, "seeded_guardrail_cases", 0) or 0
+    # seeded guardrail cases = file_meta entries flagged guardrail:true in fixtures/seed (injection, PII-heavy, scanned).
+    # A catch = that file shown a pii/injection guardrail, or triaged as needs_ocr.
+    seeded_files = {f for f, m in (setting(cur, "file_meta", {}) or {}).items() if m.get("guardrail")}
+    seeded = len(seeded_files) or (setting(cur, "seeded_guardrail_cases", 0) or 0)
+    cur.execute("""SELECT DISTINCT props->>'file' AS f FROM events
+                   WHERE (name='guardrail.shown' AND props->>'kind' IN ('pii','injection'))
+                      OR (name='file.triaged' AND props->>'ingest'='needs_ocr')""")
+    caught = len([r for r in cur.fetchall() if not seeded_files or r["f"] in seeded_files])
     gcr = (min(1.0, caught / seeded) if seeded else (1.0 if caught else None))
     cur.execute("SELECT count(*) FILTER (WHERE name='band.overridden') AS o, count(*) FILTER (WHERE name='cv.opened') AS c FROM events")
     r = cur.fetchone()
