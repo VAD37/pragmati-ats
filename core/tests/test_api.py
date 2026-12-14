@@ -199,3 +199,13 @@ def test_guardrail_seed_flags():
     seeds = Path(__file__).resolve().parents[2] / "fixtures" / "seed"
     f = {t: [c["file"] for c in json.loads((seeds / f"{t}.json").read_text())["candidates"] if c.get("guardrail")] for t in ("carbon", "silico")}
     assert len(f["carbon"]) == 1 and len(f["silico"]) == 2
+
+
+def test_metrics_after_guest_link(hcm):
+    # Regression: time_to_shortlist comes back as Decimal; metrics must not 500 once a link exists.
+    j = first_job(hcm)
+    rows = hcm.get(f"/api/jobs/{j}/ranked").json()["rows"][:2]
+    sl = hcm.post("/api/shortlists", json={"job_id": j, "cv_ids": [r["cv_id"] for r in rows]}).json()
+    assert hcm.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 72, "blind": False}).status_code == 200
+    m = hcm.get("/api/inspector/metrics")
+    assert m.status_code == 200 and m.json()["time_to_shortlist_s"] is not None

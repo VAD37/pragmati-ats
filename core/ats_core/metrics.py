@@ -52,7 +52,7 @@ def compute(cur, tenant) -> dict:
     cur.execute("SELECT count(DISTINCT props->>'ref') AS n FROM events WHERE name='guest.opened'")
     cost = tenant.cost
     manual = n_cv * cost.get("manual_minutes_per_cv", 5)
-    measured = (tts or 0) / 60.0
+    measured = float(tts or 0) / 60.0
     minutes = max(0.0, manual - measured)
     rate = cost.get("recruiter_cost_per_hour_usd", 15)
     return {
