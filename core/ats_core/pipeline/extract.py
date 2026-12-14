@@ -1,0 +1,297 @@
+"""Fact extraction: AI port, mock, Anthropic implementation, cache, rules-only fallback."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol
+
+from . import rules
+from .guard import scan_lines
+from .mask import MaskedDoc
+from .parse import Line
+
+PROMPT_VERSION = "extract_v1"
+PROMPT_PATH = Path(__file__).parent / "prompts" / "extract_v1.md"
+DEFAULT_MODEL = "claude-haiku-5-5"
+FORBIDDEN_MODELS = {"claude-fable-5-2"}  # the labelling model never scores
+MIN_FACTS = 3
+MIN_CONFIDENCE = 0.5
+AI_TIMEOUT_S = 20.0
+KINDS = {"role", "skill", "cert", "language", "education", "assessment"}
+
+# USD per million tokens (input, output)
+PRICES = {
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-haiku-4-5": (1.0, 5.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-sonnet-5": (2.0, 10.0),
+    "claude-opus-5-5": (4.0, 20.0),
+}
+
+
+class AITimeout(Exception):
+    pass
+
+
+class AIError(Exception):
+    pass
+
+
+@dataclass
+class Fact:
+    kind: str
+    value: dict
+    line_ids: list[str]
+
+
+@dataclass
+class Extraction:
+    facts: list[Fact]
+    role_family: str
+    total_years: float
+    screened_by: str  # "ai" | "rules_only" | "needs_person"
+    confidence: float
+    model: str | None
+    prompt_version: str
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
+    cache_hit: bool = False
+    latency_ms: int = 0
+    fallback_reason: str | None = None
+
+
+class AIPort(Protocol):
+    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict: ...
+
+
+class ExtractionCache(Protocol):
+    def get(self, key: str) -> dict | None: ...
+    def put(self, key: str, value: dict) -> None: ...
+
+
+class DictCache:
+    def __init__(self) -> None:
+        self.d: dict[str, dict] = {}
+
+    def get(self, key: str) -> dict | None:
+        return self.d.get(key)
+
+    def put(self, key: str, value: dict) -> None:
+        self.d[key] = value
+
+
+@dataclass
+class PipelineCtx:
+    ai: AIPort | None
+    ai_enabled: bool
+    fault: str | None  # None | "ai_timeout" | "low_confidence"
+    cache: ExtractionCache = field(default_factory=DictCache)
+    model: str = DEFAULT_MODEL
+
+
+def cost_usd(model: str, tokens_in: int, tokens_out: int) -> float:
+    pin, pout = PRICES.get(model, PRICES[DEFAULT_MODEL])
+    return round((tokens_in * pin + tokens_out * pout) / 1_000_000, 6)
+
+
+def cache_key(masked: MaskedDoc, prompt_version: str, model: str) -> str:
+    text = "\n".join(f"{ln.id}\t{ln.text}" for ln in masked.lines)
+    return hashlib.sha256(f"{text}|{prompt_version}|{model}".encode()).hexdigest()
+
+
+def prompt_doc(masked: MaskedDoc) -> MaskedDoc:
+    """What the AI may see: no header/footer, no line that reads like an instruction."""
+    bad = {f.line_id for f in scan_lines(masked.lines)}
+    keep = [ln for ln in masked.lines if not ln.zone and ln.id not in bad]
+    return MaskedDoc(lines=keep, counts=masked.counts, needs_ocr=masked.needs_ocr, pages=masked.pages)
+
+
+def render_data(masked: MaskedDoc) -> str:
+    rows = "\n".join(f"{ln.id}\t{ln.text}" for ln in masked.lines)
+    return f"<cv_data>\n{rows}\n</cv_data>"
+
+
+class MockAI:
+    """Deterministic: rules-only extraction wearing the real model's JSON shape. Counts calls."""
+
+    def __init__(self, confidence: float = 0.9, model: str = DEFAULT_MODEL) -> None:
+        self.calls = 0
+        self.seen: list[MaskedDoc] = []
+        self.confidence = confidence
+        self.model = model
+
+    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict:
+        self.calls += 1
+        self.seen.append(masked)
+        facts, fam, _ = rules.extract_rules(masked.lines)
+        tin = sum(len(ln.text) for ln in masked.lines) // 4 + 400
+        tout = 60 * len(facts)
+        return {
+            "facts": [{"kind": f["kind"], "value": dict(f["value"]), "line_ids": list(f["line_ids"])} for f in facts],
+            "role_family": fam,
+            "confidence": self.confidence,
+            "usage": {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)},
+        }
+
+
+_FACT_FIELDS = ["name", "title", "org", "start", "end", "level", "status"]
+SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["facts", "role_family", "confidence"],
+    "properties": {
+        "role_family": {"type": "string", "enum": [f for f in rules.FAMILIES]},
+        "confidence": {"type": "number"},
+        "facts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["kind", "line_ids", *_FACT_FIELDS],
+                "properties": {
+                    "kind": {"type": "string", "enum": sorted(KINDS)},
+                    "line_ids": {"type": "array", "items": {"type": "string"}},
+                    **{k: {"type": "string"} for k in _FACT_FIELDS},
+                },
+            },
+        },
+    },
+}
+
+
+class AnthropicAI:
+    """Real model. Returns facts with line ids; code (extract()) validates ids and copies text."""
+
+    def __init__(self, model: str = DEFAULT_MODEL, client=None, timeout: float = AI_TIMEOUT_S) -> None:
+        if model in FORBIDDEN_MODELS:
+            raise ValueError(f"{model} is the labelling model and may not score")
+        self.model = model
+        self._client = client
+        self.timeout = timeout
+
+    def _c(self):
+        if self._client is None:
+            import anthropic
+
+            self._client = anthropic.Anthropic(timeout=self.timeout, max_retries=0)
+        return self._client
+
+    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict:
+        import anthropic
+
+        system = PROMPT_PATH.read_text(encoding="utf-8")
+        try:
+            resp = self._c().messages.create(
+                model=self.model,
+                max_tokens=4096,
+                system=system,
+                messages=[{"role": "user", "content": render_data(masked)}],
+                output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
+            )
+        except anthropic.APITimeoutError as e:
+            raise AITimeout(str(e)) from e
+        except anthropic.APIError as e:
+            raise AIError(str(e)) from e
+        if resp.stop_reason == "refusal":
+            raise AIError("refusal")
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+        usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return {"_partial": True, "usage": usage}
+        facts = []
+        for f in data.get("facts", []):
+            value = {k: f[k] for k in _FACT_FIELDS if f.get(k)}
+            if f.get("kind") == "education" and f.get("title"):
+                value = {"level": f["title"]}
+            facts.append({"kind": f.get("kind"), "value": value, "line_ids": f.get("line_ids", [])})
+        return {"facts": facts, "role_family": data.get("role_family"), "confidence": data.get("confidence"), "usage": usage}
+
+
+def _validate(raw: dict, ids: set[str]) -> tuple[list[Fact], str | None, float] | None:
+    """Returns None for a partial/garbled reply. Drops facts citing unknown line ids."""
+    if not isinstance(raw, dict) or raw.get("_partial") or not isinstance(raw.get("facts"), list):
+        return None
+    out: list[Fact] = []
+    for f in raw["facts"]:
+        if not isinstance(f, dict) or f.get("kind") not in KINDS or not isinstance(f.get("value"), dict):
+            continue
+        lids = f.get("line_ids")
+        if not isinstance(lids, list) or not lids or any(not isinstance(i, str) or i not in ids for i in lids):
+            continue
+        out.append(Fact(f["kind"], dict(f["value"]), list(lids)))
+    try:
+        conf = float(raw.get("confidence", 0))
+    except (TypeError, ValueError):
+        conf = 0.0
+    return out, raw.get("role_family"), conf
+
+
+def _rules_only(masked: MaskedDoc, reason: str | None, t0: float) -> Extraction:
+    facts, fam, years = rules.extract_rules(masked.lines)
+    return Extraction(
+        facts=[Fact(f["kind"], f["value"], f["line_ids"]) for f in facts],
+        role_family=fam, total_years=years, screened_by="rules_only", confidence=0.6 if facts else 0.0,
+        model=None, prompt_version=PROMPT_VERSION, fallback_reason=reason,
+        latency_ms=int((time.monotonic() - t0) * 1000),
+    )
+
+
+def _from_payload(p: dict, hit: bool, t0: float) -> Extraction:
+    facts = [Fact(f["kind"], f["value"], f["line_ids"]) for f in p["facts"]]
+    return Extraction(
+        facts=facts, role_family=p["role_family"], total_years=p["total_years"], screened_by="ai",
+        confidence=p["confidence"], model=p["model"], prompt_version=PROMPT_VERSION,
+        tokens_in=0 if hit else p["tokens_in"], tokens_out=0 if hit else p["tokens_out"],
+        cost_usd=0.0 if hit else p["cost_usd"], cache_hit=hit, latency_ms=int((time.monotonic() - t0) * 1000),
+    )
+
+
+def extract(masked: MaskedDoc, ctx: PipelineCtx) -> Extraction:
+    t0 = time.monotonic()
+    if masked.needs_ocr or not any(ln.text.strip() for ln in masked.lines):
+        return Extraction([], "other", 0.0, "needs_person", 0.0, None, PROMPT_VERSION, fallback_reason="no_text")
+    if not ctx.ai_enabled or ctx.ai is None:
+        return _rules_only(masked, "ai_off", t0)
+    if ctx.fault in ("ai_timeout", "low_confidence"):
+        return _rules_only(masked, ctx.fault, t0)
+    key = cache_key(masked, PROMPT_VERSION, ctx.model)
+    cached = ctx.cache.get(key)
+    if cached:
+        return _from_payload(cached, True, t0)
+    sent = prompt_doc(masked)
+    try:
+        raw = ctx.ai.extract(sent, PROMPT_VERSION)
+    except AITimeout:
+        return _rules_only(masked, "ai_timeout", t0)
+    except Exception:  # noqa: BLE001  AIError or anything the adapter leaks
+        return _rules_only(masked, "ai_error", t0)
+    checked = _validate(raw, {ln.id for ln in sent.lines})
+    if checked is None:
+        return _rules_only(masked, "low_confidence", t0)
+    facts, fam, conf = checked
+    if conf < MIN_CONFIDENCE or len(facts) < MIN_FACTS:
+        return _rules_only(masked, "low_confidence", t0)
+    dicts = [{"kind": f.kind, "value": f.value, "line_ids": f.line_ids} for f in facts]
+    rules.finalize_roles(dicts)
+    roles = [d for d in dicts if d["kind"] == "role"]
+    family = rules.norm_family(fam) if fam and rules.norm_family(fam) != "other" else rules.pick_family(dicts, masked.lines)
+    u = raw.get("usage", {})
+    payload = {
+        "facts": dicts, "role_family": family, "total_years": rules.union_years(roles), "confidence": conf,
+        "model": ctx.model, "tokens_in": int(u.get("tokens_in", 0)), "tokens_out": int(u.get("tokens_out", 0)),
+        "cost_usd": float(u.get("cost_usd", 0.0)),
+    }
+    ctx.cache.put(key, payload)
+    return _from_payload(payload, False, t0)
+
+
+def line_map(lines: list[Line]) -> dict[str, Line]:
+    return {ln.id: ln for ln in lines}
