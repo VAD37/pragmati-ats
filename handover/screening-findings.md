@@ -60,4 +60,4 @@ Owner, 14 Dec: AI screening must never be rerun just to re-sort, and every AI re
   - `review/`: side-by-side tables per job.
 - **Silver v1 labels:** `/Users/vad/projects/pragmati-ats-prototype/.agents/local/silver/labels.jsonl`.
 
-The API account has about $8.50 left this month (cap $66).
+The shared API key is at its account usage limit (cap $66, reached 14 Dec ~13:19 ICT); no more AI runs on it until the owner raises the limit or issues a separate key.
