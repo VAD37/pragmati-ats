@@ -106,7 +106,7 @@ class Engine:
         doc = parse_file(filename, data)
         for ln in doc.lines:
             ln.text = nonul(ln.text)
-        return cache_key(mask(doc, [guess_name(doc, filename)]), PROMPT_VERSION, self.tenant.model)
+        return cache_key(mask(doc, [guess_name(doc, filename)], list(self.tenant.employer_aliases)), PROMPT_VERSION, self.tenant.model)
 
     # ---- one CV ---------------------------------------------------------------------------
     @staticmethod
@@ -127,7 +127,7 @@ class Engine:
         doc.meta, doc.hidden_spans = nonul(doc.meta), nonul(doc.hidden_spans)
         self._stage(run_id, filename, "parsed")
         name = guess_name(doc, filename)
-        masked = mask(doc, [name])
+        masked = mask(doc, [name], list(self.tenant.employer_aliases))
         self._stage(run_id, filename, "redacted")
         inj = scan_injection(doc)
         ctx = self.make_ctx()

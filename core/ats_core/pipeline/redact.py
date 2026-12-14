@@ -38,11 +38,11 @@ def _walk(o):
             yield from _walk(v)
 
 
-def _employer_map(ex: Extraction, aliases: dict[str, str]) -> dict[str, str]:
+def _employer_map(orgs: list[str], aliases: dict[str, str]) -> dict[str, str]:
     m = {k: v for k, v in aliases.items() if k}
     n = 0
-    for f in ex.facts:
-        org = (f.value.get("org") or "").strip() if f.kind == "role" else ""
+    for org in orgs:
+        org = (org or "").strip()
         if org and org.lower() not in {k.lower() for k in m}:
             n += 1
             m[org] = f"{GENERIC_EMPLOYER} {chr(64 + min(n, 26))}"
@@ -75,7 +75,13 @@ def blind_profile(doc: ParsedDoc, ex: Extraction, sc: Score, employer_aliases: d
     for k, v in counts.items():
         removed[k] = v
     # pass 2: employer aliases
-    emap = _employer_map(ex, employer_aliases)
+    # the AI text has employers masked, so the blind view reads roles and employers from the raw lines
+    from . import rules
+    from .mask import org_candidates
+
+    raw_facts = rules.extract_rules(body)[0]
+    raw_roles = [f for f in raw_facts if f["kind"] == "role"]
+    emap = _employer_map([f["value"].get("org", "") for f in raw_roles] + org_candidates(doc.lines), employer_aliases)
     emp_n = 0
     lines_out = []
     for lid, t in masked_lines:
@@ -85,12 +91,11 @@ def blind_profile(doc: ParsedDoc, ex: Extraction, sc: Score, employer_aliases: d
     removed["employers"] = emp_n
 
     roles = []
-    for f in ex.facts:
-        if f.kind == "role":
-            v = f.value
-            org, _ = _alias_sub(v.get("org", ""), emap)
-            roles.append({"title": _safe(v.get("title", "")), "employer": _safe(org), "start": v.get("start"),
-                          "end": v.get("end"), "years": v.get("years")})
+    for f in raw_roles:
+        v = f["value"]
+        org, _ = _alias_sub(v.get("org", ""), emap)
+        roles.append({"title": _safe(v.get("title", "")), "employer": _safe(org), "start": v.get("start"),
+                      "end": v.get("end"), "years": v.get("years")})
     by_kind = lambda k, key: sorted({_safe(str(f.value.get(key, ""))) for f in ex.facts if f.kind == k and f.value.get(key)})
     payload = {
         "role_family": ex.role_family, "total_years": ex.total_years,
