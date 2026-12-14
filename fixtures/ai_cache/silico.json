@@ -1,0 +1,1949 @@
+{
+ "entries": {
+  "0711e6b780f9f0b8c8918500ad9a726d31af0168c5e0d924da1c972de97ef71d": {
+   "confidence": 0.8,
+   "cost_usd": 0.000907,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12",
+      "p1.L7"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L6"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L7"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2201,
+   "tokens_out": 1373,
+   "years_line_ids": [
+    "p1.L2",
+    "p1.L9",
+    "p1.L10",
+    "p1.L13",
+    "p1.L14"
+   ]
+  },
+  "18ee2a9866fb91a35165f1b7f95631ac22234d216add4bcab9f2368c9a4f1283": {
+   "confidence": 0.8,
+   "cost_usd": 0.000801,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L15"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L10",
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 5.0,
+   "tokens_in": 1981,
+   "tokens_out": 1206,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "1eeb68c959dec2b604e90fbb0bb6dd58f939a5b7c00487d05a57b759d96c86ae": {
+   "confidence": 0.8,
+   "cost_usd": 0.000611,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 1968,
+   "tokens_out": 828,
+   "years_line_ids": []
+  },
+  "263b42ab21c594e8f29f1bf9ecccc965dd140ea3431bd63f016a5fb80e12d595": {
+   "confidence": 0.8,
+   "cost_usd": 0.000771,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2068,
+   "tokens_out": 1129,
+   "years_line_ids": []
+  },
+  "2e4bc0963e7dd23bce2cfb3a791caa15bae9ed58933606091ae09c1482a0b62a": {
+   "confidence": 0.85,
+   "cost_usd": 0.000465,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L24",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L7",
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2196,
+   "tokens_out": 490,
+   "years_line_ids": []
+  },
+  "2eaa6d290e60003da0e8b965172f7b1c39bab537626dd635867a0d3903b36fc6": {
+   "confidence": 0.8,
+   "cost_usd": 0.001054,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L6"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L9",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L11",
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 7.0,
+   "tokens_in": 2117,
+   "tokens_out": 1684,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L13",
+    "p1.L14"
+   ]
+  },
+  "3b0139e24d36513c307704481958c9c3bd208b4877ae473a760a303efa8fb078": {
+   "confidence": 0.85,
+   "cost_usd": 0.00055,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L2",
+      "p1.L6",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L18",
+      "p1.L10"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 8.0,
+   "tokens_in": 2159,
+   "tokens_out": 668,
+   "years_line_ids": [
+    "p1.L2",
+    "p1.L8",
+    "p1.L9",
+    "p1.L12",
+    "p1.L13"
+   ]
+  },
+  "44c617a555b7d4f7a0fbba85bfd116818bc843f26f30e666468648c598043182": {
+   "confidence": 0.9,
+   "cost_usd": 0.000456,
+   "cv_role_family": "frontend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L18"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 4.0,
+   "tokens_in": 1978,
+   "tokens_out": 516,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "47de156f901ab99b554bf17738e3abc22e8966c2a177a0b27f4d9ae7835ded37": {
+   "confidence": 0.6,
+   "cost_usd": 0.000671,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L7",
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L7",
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 0.0,
+   "tokens_in": 2096,
+   "tokens_out": 923,
+   "years_line_ids": []
+  },
+  "51ceb7b6b4bcec21593ab15a72c9b7062ac80af564d684d2485d7cfbed847efe": {
+   "confidence": 0.9,
+   "cost_usd": 0.00075,
+   "cv_role_family": "devops",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L2",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L16"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 3.5,
+   "tokens_in": 1984,
+   "tokens_out": 1103,
+   "years_line_ids": [
+    "p1.L2",
+    "p1.L9",
+    "p1.L10"
+   ]
+  },
+  "58f9b9180a5c1d557e96c6727e188db5cdfb48ba7043d1dd8924de4598d062aa": {
+   "confidence": 0.9,
+   "cost_usd": 0.000959,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11",
+      "p1.L17"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L2",
+      "p1.L9",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L13",
+      "p1.L24"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L13",
+      "p1.L21"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 9.0,
+   "tokens_in": 2245,
+   "tokens_out": 1468,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L15",
+    "p1.L16"
+   ]
+  },
+  "61207201d3018fccaeac8777a210bbb3ea395a6fef7280a33234e806c7459549": {
+   "confidence": 0.6,
+   "cost_usd": 0.000898,
+   "cv_role_family": "devops",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L23"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L20"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L20"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 8.0,
+   "tokens_in": 2183,
+   "tokens_out": 1359,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L14",
+    "p1.L15"
+   ]
+  },
+  "754fb43b9948bc701f795818014b47d0994252508ef80db461c0eb6669c249d3": {
+   "confidence": 0.85,
+   "cost_usd": 0.000579,
+   "cv_role_family": "devops",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11",
+      "p1.L12"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L20"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 6.0,
+   "tokens_in": 2083,
+   "tokens_out": 742,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L14",
+    "p1.L15"
+   ]
+  },
+  "7608ab0c9e0ee0b90077a0030b3cbf2340af5fafca81af855fcae97d2eb42b06": {
+   "confidence": 0.9,
+   "cost_usd": 0.000866,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L2",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L6",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n1",
+     "line_ids": [
+      "p1.L2",
+      "p1.L6",
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n2",
+     "line_ids": [
+      "p1.L15"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L15",
+      "p1.L25"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L2"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L2"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s6",
+     "line_ids": [
+      "p1.L6",
+      "p1.L22"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s7",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [
+      "p1.L13"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s10",
+     "line_ids": [
+      "p1.L22"
+     ],
+     "verdict": "partial"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 7.0,
+   "tokens_in": 2261,
+   "tokens_out": 1280,
+   "years_line_ids": [
+    "p1.L9",
+    "p1.L10",
+    "p1.L16",
+    "p1.L17"
+   ]
+  },
+  "9393b053737c79e66a08b565ef327139196be67ff45c8aae30f547b21344b588": {
+   "confidence": 0.6,
+   "cost_usd": 0.000724,
+   "cv_role_family": "devops",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L10"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L17"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s5",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L6",
+      "p1.L14"
+     ],
+     "verdict": "met"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 7.0,
+   "tokens_in": 1902,
+   "tokens_out": 1067,
+   "years_line_ids": [
+    "p1.L8",
+    "p1.L9"
+   ]
+  },
+  "c61a96dda05b8ad42a59dfc3ffde0a59cad461f2ca993c0e19974d2428235ef7": {
+   "confidence": 0.8,
+   "cost_usd": 0.000495,
+   "cv_role_family": "backend",
+   "fit": null,
+   "fit_line_ids": [],
+   "fit_reason": "",
+   "items": [
+    {
+     "id": "m1",
+     "line_ids": [
+      "p1.L11",
+      "p1.L9"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m2",
+     "line_ids": [
+      "p1.L11"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "m3",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "m4",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "m5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "n1",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n2",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "n3",
+     "line_ids": [
+      "p1.L19"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s1",
+     "line_ids": [
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s2",
+     "line_ids": [
+      "p1.L16",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s3",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s4",
+     "line_ids": [
+      "p1.L16",
+      "p1.L11"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s5",
+     "line_ids": [
+      "p1.L12"
+     ],
+     "verdict": "partial"
+    },
+    {
+     "id": "s6",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s7",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s8",
+     "line_ids": [
+      "p1.L11",
+      "p1.L16"
+     ],
+     "verdict": "met"
+    },
+    {
+     "id": "s9",
+     "line_ids": [],
+     "verdict": "not_found"
+    },
+    {
+     "id": "s10",
+     "line_ids": [],
+     "verdict": "not_found"
+    }
+   ],
+   "model": "claude-haiku-5-5",
+   "relevant_years": 1.0,
+   "tokens_in": 1992,
+   "tokens_out": 591,
+   "years_line_ids": [
+    "p1.L2",
+    "p1.L9",
+    "p1.L10"
+   ]
+  }
+ },
+ "model": "claude-haiku-5-5",
+ "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py",
+ "prompt_version": "assess_v1",
+ "tenant": "silico"
+}
