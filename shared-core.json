@@ -252,6 +252,12 @@
    "axis": "base_ui_components",
    "class": "config",
    "note": "tenant themes and wordmark"
+  },
+  {
+   "path": "core/ats_core/export.py",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": "export"
   }
  ]
 }
