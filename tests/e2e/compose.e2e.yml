@@ -20,6 +20,7 @@ services:
       ATS_AI: mock
       DATABASE_URL: postgresql://ats:ats@db:5432/ats
       APP_SECRET_KEY: e2e-secret
+      ATS_OPS_CODE: ${E2E_OPS_CODE:-e2e-ops}
     depends_on:
       db: { condition: service_healthy }
   web:

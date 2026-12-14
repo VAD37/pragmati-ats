@@ -1,6 +1,6 @@
 import json
 
-from conftest import cv_text, wait_run
+from conftest import as_role, cv_text, wait_run
 
 
 def upload(c, job_id, tag):
@@ -76,19 +76,19 @@ def test_fault_low_confidence_falls_back(sa):
 
 
 def test_role_checks(hcm):
-    hcm.cookies.set("ats_role", "recruiter")
+    as_role(hcm, "recruiter")
     try:
         assert hcm.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
         assert hcm.post("/api/inspector/fault", json={"fault": None}).status_code == 403
         assert hcm.post("/api/admin/reset?wait=1").status_code == 403
     finally:
-        hcm.cookies.set("ats_role", "fde")
-    hcm.cookies.set("ats_role", "admin")
+        as_role(hcm, "fde")
+    as_role(hcm, "admin")
     try:
         assert hcm.post("/api/inspector/fault", json={"fault": None}).status_code == 403
         assert hcm.post("/api/inspector/kill", json={"ai_on": True}).status_code == 200
     finally:
-        hcm.cookies.set("ats_role", "fde")
+        as_role(hcm, "fde")
 
 
 def test_estimate_modal(hcm, sa):

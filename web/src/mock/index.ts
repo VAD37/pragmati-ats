@@ -248,7 +248,7 @@ export async function handle(method: string, path: string, body?: unknown, files
   if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn, fault: state.fault, degraded: syncWindow() };
   if (pathname === '/api/session') {
     if (method === 'POST') state.role = String(b.role ?? state.role);
-    return { role: state.role, roles: CONFIG[t].roles };
+    return { role: state.role, roles: CONFIG[t].roles, ops_roles: ['fde', 'admin', 'exec_hr'].filter((r) => CONFIG[t].roles.includes(r)), ops_configured: true };
   }
   if (pathname === '/api/jobs') {
     return [{ id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', cv_count: SEEDS[t].length, band_counts: { A: 2, B: 3, C: 2, D: 2 } }];

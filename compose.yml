@@ -25,6 +25,7 @@ services:
       ATS_AI: mock
       DATABASE_URL: postgresql://ats:ats@db:5432/ats
       APP_SECRET_KEY: dev-secret
+      ATS_OPS_CODE: ${ATS_OPS_CODE:-dev-ops}
     ports: ["8000:8000"]
     depends_on:
       db: { condition: service_healthy }

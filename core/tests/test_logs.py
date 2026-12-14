@@ -82,7 +82,7 @@ def test_cost_cache_and_folding(sa):
 
 def test_ui_cv_opened_ignored(sa):
     n = len([e for e in sa.get("/api/inspector/events").json() if e["name"] == "cv.opened"])
-    assert sa.post("/api/events", json={"name": "cv.opened", "props": {"cv_id": 1}}).status_code == 200
+    assert sa.post("/api/events", json={"name": "cv.opened", "props": {"cv_id": 1}}).status_code == 400  # not a UI event any more
     assert len([e for e in sa.get("/api/inspector/events").json() if e["name"] == "cv.opened"]) == n
 
 

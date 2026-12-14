@@ -1,6 +1,6 @@
 # ruff: noqa: F811
 
-from conftest import hcm  # noqa: F401
+from conftest import as_role, hcm  # noqa: F401
 
 
 def test_branch_manager_cannot_read_restricted_job(hcm):
@@ -28,10 +28,10 @@ def test_no_role_sees_nothing_restricted(hcm):
 
 
 def test_api_hides_restricted_job(hcm):
-    hcm.cookies.set("ats_role", "branch_manager")
+    as_role(hcm, "branch_manager")
     try:
         ids = [j["id"] for j in hcm.get("/api/jobs").json()]
         assert hcm.get("/api/jobs/cb-cro").status_code == 404 and "cb-cro" not in ids
     finally:
-        hcm.cookies.set("ats_role", "fde")
+        as_role(hcm, "fde")
     assert hcm.get("/api/jobs/cb-cro").status_code == 200

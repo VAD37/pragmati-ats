@@ -10,6 +10,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 E2E="$ROOT/tests/e2e"
 [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1
 [ "$WHICH" = all ] && WHICH="carbon silico"
+# live walks write to the public demo (uploads, overrides, links) and need the ops code. Freeze safety: opt in, every time.
+if [ "$MODE" = live ] && [ "${E2E_LIVE_OK:-}" != 1 ]; then
+  echo "refusing: e2e live writes to the public demo. Set E2E_LIVE_OK=1 (and E2E_OPS_CODE) to run it. It never resets live unless E2E_LIVE_RESET=1." >&2
+  exit 3
+fi
 
 cd "$E2E"
 [ -d node_modules ] || npm install --no-audit --no-fund >/dev/null
@@ -25,7 +30,7 @@ for T in $WHICH; do
     if [ -z "${WEB_DIST:-}" ]; then
       (cd "$ROOT/web" && { [ -d node_modules ] || npm ci --no-audit --no-fund >/dev/null; } && npx vite build >/dev/null) || { echo "web build failed" >&2; exit 1; }
     fi
-    export WEB_DIST="${WEB_DIST:-$ROOT/web/dist}" E2E_PORT="$PORT" E2E_TENANT="$T"
+    export WEB_DIST="${WEB_DIST:-$ROOT/web/dist}" E2E_PORT="$PORT" E2E_TENANT="$T" E2E_OPS_CODE="${E2E_OPS_CODE:-e2e-ops}"
     DC=(docker compose -p "$PROJ" -f "$E2E/compose.e2e.yml")
     cleanup() { "${DC[@]}" down -v --remove-orphans >/dev/null 2>&1; }   # by project name only, never prune
     trap cleanup EXIT
@@ -39,9 +44,9 @@ for T in $WHICH; do
   fi
   echo "== walk $T against $BASE ($MODE) =="
   E2E_TENANT="$T" E2E_MODE="$MODE" E2E_BASE_URL="$BASE" npx playwright test || FAIL=1
-  if [ "$MODE" = live ]; then
-    # leave the demo clean, through the app only
-    curl -fsS -X POST -H 'Content-Type: application/json' -d '{"role":"fde"}' -c /tmp/e2e-cj.$$ "$BASE/api/session" >/dev/null 2>&1 \
+  if [ "$MODE" = live ] && [ "${E2E_LIVE_RESET:-}" = 1 ]; then
+    # opt-in only: leave the demo clean, through the app only
+    curl -fsS -X POST -H 'Content-Type: application/json' -d "{\"role\":\"fde\",\"ops_code\":\"${E2E_OPS_CODE:?set E2E_OPS_CODE}\"}" -c /tmp/e2e-cj.$$ "$BASE/api/session" >/dev/null 2>&1 \
       && curl -fsS -X POST -b /tmp/e2e-cj.$$ "$BASE/api/admin/reset?wait=1" >/dev/null 2>&1; rm -f /tmp/e2e-cj.$$
   fi
   if [ "$MODE" = local ]; then

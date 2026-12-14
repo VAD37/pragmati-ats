@@ -51,6 +51,9 @@ export const S = {
   vpc: 'Vietnam Sovereign VPC · RLS Active',
   isolation: 'Pod Isolation Active',
   roleLabel: 'Role',
+  opsCodePrompt: 'Ops code (needed once for this role)',
+  opsNotConfigured: 'Ops code not configured on this server',
+  opsCodeWrong: 'Wrong ops code',
   // inspector
   tabEvents: 'Events',
   tabControls: 'Controls',

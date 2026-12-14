@@ -30,7 +30,14 @@ function AvatarMenu() {
           <div className="menu-title">{S.roleLabel}: {rl(session.role)}</div>
           {(session.roles.length ? session.roles : cfg.roles).map((r) => (
             <button key={r} role="menuitemradio" aria-checked={r === session.role} className="menu-item"
-              onClick={() => { setRole(r).then(() => toast(`Role set to ${rl(r)}`)).catch(() => toast('Could not change role', 'err')); setOpen(false); }}>
+              onClick={() => {
+                const needsCode = (session.ops_roles ?? []).includes(r);
+                if (needsCode && session.ops_configured === false) { toast(S.opsNotConfigured, 'err'); setOpen(false); return; }
+                const code = needsCode ? window.prompt(S.opsCodePrompt) : undefined;
+                if (needsCode && !code) { setOpen(false); return; }
+                setRole(r, code ?? undefined).then(() => toast(`Role set to ${rl(r)}`)).catch(() => toast(needsCode ? S.opsCodeWrong : 'Could not change role', 'err'));
+                setOpen(false);
+              }}>
               <span>{rl(r)}</span>{r === session.role && <span>✓</span>}
             </button>
           ))}

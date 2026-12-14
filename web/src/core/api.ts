@@ -42,7 +42,7 @@ export const api = {
   tenant: () => get<TenantConfig>('/api/tenant'),
   health: () => get<Health>('/api/health'),
   session: () => get<Session>('/api/session'),
-  setRole: (role: string) => post<Session>('/api/session', { role }),
+  setRole: (role: string, ops_code?: string) => post<Session>('/api/session', ops_code ? { role, ops_code } : { role }),
   jobs: () => get<JobSummary[]>('/api/jobs'),
   job: (id: string) => get<Job>(`/api/jobs/${id}`),
   ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),

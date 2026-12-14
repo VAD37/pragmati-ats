@@ -1,7 +1,7 @@
 """App side of the spend guard: the per-tenant budget stops AI calls before the provider does, and the provider
 usage-limit 400 (ai_quota) shows once in the Inspector as 'AI provider limit reached — keyword rules active'."""
 from ats_core.pipeline.extract import AIQuota, MockAI
-from conftest import cv_text, drop, make_client, wait_run
+from conftest import as_role, cv_text, drop, make_client, wait_run
 from fastapi.testclient import TestClient
 
 
@@ -25,6 +25,7 @@ def test_quota_event_once_and_budget_hold():
     app, _url, name = make_client("standalone")
     try:
         with TestClient(app) as c:
+            as_role(c, "fde")
             c.post("/api/admin/reset?wait=1")
             eng = c.app.state.engine
             eng.ai = QuotaAI()

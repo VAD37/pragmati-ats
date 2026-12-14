@@ -12,6 +12,7 @@ BASE = os.environ.get("DATABASE_URL", "postgresql://postgres:test@localhost:5543
 os.environ.setdefault("ATS_AI", "mock")
 os.environ["ATS_OUTBOX_LOOP"] = "0"
 os.environ["APP_SECRET_KEY"] = "test-secret"
+os.environ["ATS_OPS_CODE"] = "test-ops"
 os.environ["AI_BUDGET_USD"] = "100"
 
 
@@ -35,6 +36,16 @@ def make_client(mode: str):
     return app, url, name
 
 
+def signed(role: str) -> str:
+    from ats_core.security import sign_role
+    return sign_role(role)
+
+
+def as_role(c, role: str):
+    c.cookies.set("ats_role", signed(role))
+    return c
+
+
 def drop(name):
     with psycopg.connect(BASE, autocommit=True) as c:
         c.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
@@ -44,6 +55,7 @@ def drop(name):
 def sa():
     app, _url, name = make_client("standalone")
     with TestClient(app) as c:
+        as_role(c, "fde")
         c.post("/api/admin/reset?wait=1")
         c.app_ = app
         yield c
@@ -54,6 +66,7 @@ def sa():
 def hcm():
     app, _url, name = make_client("with_hcm")
     with TestClient(app) as c:
+        as_role(c, "fde")
         c.post("/api/admin/reset?wait=1")
         c.app_ = app
         yield c

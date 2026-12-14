@@ -58,28 +58,28 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 648,
-        "core_pct": 52.3,
-        "adapter_pct": 21.3,
-        "config_pct": 26.4
+        "loc": 678,
+        "core_pct": 54.4,
+        "adapter_pct": 20.4,
+        "config_pct": 25.2
       },
       {
         "axis": "core_workflows",
-        "loc": 2198,
+        "loc": 2235,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 2314,
+        "loc": 2343,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 1114,
+        "loc": 1193,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,10 +92,10 @@
         "config_pct": 9.4
       }
     ],
-    "total_loc": 7329,
-    "total_core_pct": 94.4,
-    "total_adapter_pct": 1.9,
-    "total_config_pct": 3.7
+    "total_loc": 7504,
+    "total_core_pct": 94.6,
+    "total_adapter_pct": 1.8,
+    "total_config_pct": 3.6
   },
   "capabilities": [
     {
@@ -913,7 +913,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 1772
+      "loc": 1801
     },
     {
       "path": "core/ats_core/cache.py",
@@ -941,7 +941,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 393
+      "loc": 430
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1004,7 +1004,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 617
+      "loc": 654
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1018,7 +1018,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 130
+      "loc": 133
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1249,14 +1249,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 159
+      "loc": 198
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 154
+      "loc": 184
     }
   ],
   "warnings": [],

@@ -1,7 +1,7 @@
 theme: silico
 name: silico
 tenant_mode: standalone
-default_role: fde
+default_role: viewer
 ui:
   shellLayout: topnav
   density: comfortable

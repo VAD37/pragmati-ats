@@ -47,7 +47,7 @@ class Tenant:
 
     @property
     def default_role(self) -> str:
-        return self.raw.get("default_role", "fde")
+        return self.raw.get("default_role", "viewer")
 
     @property
     def adapters(self) -> list[str]:

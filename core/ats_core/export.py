@@ -10,14 +10,14 @@ from datetime import date, datetime
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 
-from ats_core import metrics
+from ats_core import metrics, security
 from ats_core.db import setting
 from ats_core.telemetry import REGISTRY
 from ats_core.telemetry.events import GUARD, WARN, describe
 from ats_core.telemetry.registry import TEMPLATES
 
 # Props that can hold a person's name, a file name, free text or a guest ref. Never exported.
-DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line"}
+DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line", "display_name", "name_guess", "path", "reason", "title"}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d ().-]{7,}\d)(?!\d)")
 WHATS = ("events", "runs", "ai_calls", "metrics", "all")
@@ -32,6 +32,52 @@ def scrub(v):
     if isinstance(v, list):
         return [scrub(x) for x in v]
     return v
+
+
+def _ids(rows, get, cast=int):
+    out = set()
+    for r in rows:
+        v = get(r)
+        if v is None:
+            continue
+        try:
+            out.add(cast(v))
+        except (TypeError, ValueError):
+            out.add(None)  # unparseable reference: never visible
+    return out
+
+
+def visible(cur, rows: list[dict]) -> list[dict]:
+    """Drop events that point at a job, run, CV or shortlist this transaction's role cannot see (RLS decides).
+    Events have no RLS of their own, and their summaries carry job titles."""
+    def seen(table, ids, col="id"):
+        ids = [i for i in ids if i is not None]
+        if not ids:
+            return set()
+        cur.execute(f"SELECT {col} AS i FROM {table} WHERE {col} = ANY(%s)", (ids,))
+        return {r["i"] for r in cur.fetchall()}
+
+    p = lambda r: r.get("props") or {}
+    jobs = _ids(rows, lambda r: p(r).get("job_id"), str)
+    sls = _ids(rows, lambda r: p(r).get("shortlist_id"))
+    runs = _ids(rows, lambda r: r.get("run_id"))
+    cvs = _ids(rows, lambda r: r.get("cv_id"))
+    ok = {"j": seen("jobs", jobs), "s": seen("shortlists", sls), "r": seen("runs", runs), "c": seen("cv_documents", cvs)}
+
+    def keep(r):
+        for key, ids, get, cast in (("j", jobs, lambda: p(r).get("job_id"), str), ("s", sls, lambda: p(r).get("shortlist_id"), int),
+                                    ("r", runs, lambda: r.get("run_id"), int), ("c", cvs, lambda: r.get("cv_id"), int)):
+            v = get()
+            if v is None:
+                continue
+            try:
+                if cast(v) not in ok[key]:
+                    return False
+            except (TypeError, ValueError):
+                return False
+        return True
+
+    return [r for r in rows if keep(r)]
 
 
 def _since(since: str | None):
@@ -51,7 +97,7 @@ def get_events(cur, since=None) -> list[dict]:
     cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, level, run_id, cv_id FROM events"
                 " WHERE (%s::timestamptz IS NULL OR ts >= %s) ORDER BY id DESC LIMIT %s", (since, since, LIMIT))
     out = []
-    for r in reversed(cur.fetchall()):
+    for r in reversed(visible(cur, cur.fetchall())):
         raw = r["props"] or {}
         props = scrub(raw)
         r["props"] = props
@@ -73,7 +119,7 @@ def get_runs(cur, since=None) -> list[dict]:
 
 def get_ai_calls(cur, since=None) -> list[dict]:
     cur.execute("""SELECT id, ts, run_id, cv_id, job_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason
-         FROM ai_calls WHERE (%s::timestamptz IS NULL OR ts >= %s) ORDER BY id DESC LIMIT %s""", (since, since, LIMIT))
+         FROM ai_calls WHERE (job_id IS NULL OR job_id IN (SELECT id FROM jobs)) AND (%s::timestamptz IS NULL OR ts >= %s) ORDER BY id DESC LIMIT %s""", (since, since, LIMIT))
     return [_iso(r) for r in cur.fetchall()]
 
 
@@ -148,7 +194,7 @@ DESCRIPTIONS = {
 def register(app: FastAPI) -> None:
     def fetch(request: Request, what: str, since):
         s = request.app.state
-        with s.db.tx("admin") as cur:
+        with s.db.tx(security.PUBLIC) as cur:  # a role outside restricted_readers: RLS hides restricted-tier jobs, runs and CVs
             if what == "events":
                 return get_events(cur, since)
             if what == "runs":

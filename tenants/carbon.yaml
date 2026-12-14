@@ -1,6 +1,6 @@
 name: carbon
 tenant_mode: with_hcm
-default_role: fde
+default_role: viewer
 ui:
   shellLayout: rail
   density: compact

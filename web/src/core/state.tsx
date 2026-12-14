@@ -24,7 +24,7 @@ export interface Ctx {
   metrics: Metrics | null;
   inspectorOpen: boolean;
   setInspectorOpen: (v: boolean) => void;
-  setRole: (r: string) => Promise<void>;
+  setRole: (r: string, opsCode?: string) => Promise<void>;
   setAiOn: (v: boolean) => void;
   toast: (msg: string, kind?: 'ok' | 'err') => void;
   toasts: Toast[];
@@ -75,8 +75,8 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   }, [session.role]);
 
   const refreshAllowance = useCallback(() => { api.allowance().then(setAllowance).catch(() => undefined); }, []);
-  const setRole = useCallback(async (role: string) => {
-    const r = await api.setRole(role);
+  const setRole = useCallback(async (role: string, opsCode?: string) => {
+    const r = await api.setRole(role, opsCode);
     setSession(r);
   }, []);
   const setInspectorOpen = useCallback((v: boolean) => { setIO(v); fire('inspector.toggled', { open: v }); }, []);
@@ -93,7 +93,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
       inspectorOpen, setInspectorOpen, setRole, setAiOn: (v) => { setAiOverride(v); setTimeout(() => refresh.current(), 300); }, toast, toasts, dismissToast,
       term: (k, f) => cfg.ui.terminology[k] ?? f,
       isFde: role === 'fde',
-      canInspect: role === 'fde' || role === 'admin',
+      canInspect: role === 'fde' || role === 'admin' || role === 'viewer',
       showCost: cfg.ui.showRecruiterFinOpsPopups || (cfg.permissions.show_cost ?? []).includes(role),
     };
   }, [cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);

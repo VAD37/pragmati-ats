@@ -43,7 +43,7 @@ export function rowBy(rows: Row[], needle: string) {
 export const uiRow = (page: Page, r: Row) => page.locator('tbody tr', { hasText: r.display_name }).first();
 
 export async function setRole(page: Page, role: string) {
-  await postJson(page.context().request, '/api/session', { role });
+  await postJson(page.context().request, '/api/session', { role, ops_code: process.env.E2E_OPS_CODE ?? 'e2e-ops' });
 }
 
 export async function openInspector(page: Page, tab?: 'Events' | 'Runs & cost' | 'Controls') {

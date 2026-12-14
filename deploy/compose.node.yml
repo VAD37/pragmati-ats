@@ -36,6 +36,7 @@ x-api-env: &api-env
   AI_BUDGET_USD: ${AI_BUDGET_USD:-5}
   AI_BUDGET_WARN_USD: ${AI_BUDGET_WARN_USD:-3}
   APP_SECRET_KEY: ${APP_SECRET_KEY:?set APP_SECRET_KEY in .env}
+  ATS_OPS_CODE: ${ATS_OPS_CODE:-}   # empty: fde/admin/exec_hr cannot be picked; viewer and recruiter roles still work
   GIT_COMMIT: ${GIT_COMMIT:-dev}
 
 services:

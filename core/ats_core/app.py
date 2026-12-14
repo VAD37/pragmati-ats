@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from ats_core import allowance, degraded, export, locks, metrics, outbox, support, views
+from ats_core import allowance, degraded, export, locks, metrics, outbox, security, support, views
 from ats_core import guest as guestmod
 from ats_core import reset as resetmod
 from ats_core.config import ROOT, Tenant, load_tenant
@@ -21,7 +21,7 @@ from ats_core.db import DB, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI
 from ats_core.ports import load_adapters
-from ats_core.telemetry import UnknownEvent, emit
+from ats_core.telemetry import emit
 from ats_core.telemetry import events as tevents
 
 STAGE: dict[str, str] = {}  # run_items.stage already uses the contract names (plus "queued" before parsing)
@@ -53,6 +53,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if not os.environ.get("ATS_OPS_CODE"):
+            log.error("ATS_OPS_CODE is not set: the fde, admin and exec_hr roles cannot be picked until it is set in the node .env")
+        if not os.environ.get("APP_SECRET_KEY"):
+            log.error("APP_SECRET_KEY is not set: role cookies use a per-process key and reset on every restart")
         db = DB(database_url)
         db.migrate()
         resetmod.sync_rls_tiers(db, tenant)
@@ -62,7 +66,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
         app.state.ports = load_adapters(tenant.adapters, {"tenant": tenant, "get_app": lambda: app})
         for r in app.state.ports.routers:
-            app.include_router(r)
+            app.include_router(r, dependencies=[Depends(mock_guard)])
         app.state.outbox = outbox.Outbox(db, app.state.ports)
         app.state.tasks = set()
 
@@ -96,8 +100,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return request.app.state
 
     def role_of(request: Request) -> str:
-        r = request.cookies.get("ats_role")
-        return r if r in tenant.roles else tenant.default_role
+        """Signed cookie only. No cookie, a bad signature or an unknown role is a read-only `viewer`."""
+        r = security.verify_role(request.cookies.get("ats_role"))
+        return r if r in tenant.roles else security.VIEWER
 
     def need(*roles):
         def dep(request: Request) -> str:
@@ -106,6 +111,25 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(403, f"role {r} not allowed")
             return r
         return dep
+
+    def need_ops(*roles):
+        """Permission-key roles, narrowed to ops roles (they need the ops code): money and state changes never go to a free role."""
+        return need(*[r for r in roles if r in security.OPS_ROLES] or security.OPS_ROLES)
+
+    def writer(request: Request) -> str:
+        r = role_of(request)
+        if r == security.VIEWER:
+            raise HTTPException(403, "viewer is read-only: pick a role to make changes")
+        return r
+
+    def mock_guard(request: Request):
+        """Mock downstream-system control routes (locks, clocks) change demo state: fde/admin only. GETs stay open."""
+        if request.url.path.endswith("/placements"):  # signed webhook receiver, the adapter checks the HMAC (the outbox calls it in-process)
+            return
+        if request.method not in ("GET", "HEAD", "OPTIONS") and role_of(request) not in security.OPS_ROLES:
+            raise HTTPException(403, "ops role required")
+
+    ev_limit, session_limit = security.RateLimit(60, 60), security.RateLimit(10, 60)
 
     def job_or_404(cur, job_id):
         j = views.get_job(cur, job_id)
@@ -134,16 +158,25 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/session")
     def get_session(request: Request):
-        return {"role": role_of(request), "roles": tenant.roles}
+        return {"role": role_of(request), "roles": tenant.roles, "ops_roles": [r for r in tenant.roles if security.needs_ops_code(r)],
+                "ops_configured": bool(os.environ.get("ATS_OPS_CODE"))}
 
     @app.post("/api/session")
     async def post_session(request: Request, response: Response):
         body = await request.json()
         r = body.get("role")
-        if r not in tenant.roles:
+        if r not in tenant.roles and r != security.VIEWER:
             raise HTTPException(400, "unknown role")
-        response.set_cookie("ats_role", r, httponly=True, samesite="lax", path="/")
-        return {"role": r, "roles": tenant.roles}
+        if security.needs_ops_code(r):
+            if not session_limit.allow(security.client_ip(request)):
+                raise HTTPException(429, "too many attempts")
+            if not os.environ.get("ATS_OPS_CODE"):
+                raise HTTPException(403, "Ops code not configured on this server")
+            if not security.ops_code_ok(body.get("ops_code")):
+                raise HTTPException(403, "ops code required for this role")
+        response.set_cookie("ats_role", security.sign_role(r), httponly=True, samesite="lax", path="/", secure=security.is_https(request))
+        return {"role": r, "roles": tenant.roles, "ops_roles": [x for x in tenant.roles if security.needs_ops_code(x)],
+                "ops_configured": bool(os.environ.get("ATS_OPS_CODE"))}
 
     @app.get("/api/core/manifest")
     def manifest():
@@ -223,7 +256,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return rid
 
     @app.post("/api/jobs/{job_id}/cvs", status_code=202)
-    async def upload(job_id: str, request: Request, role: str = Depends(need())):
+    async def upload(job_id: str, request: Request, role: str = Depends(writer)):
         s = st(request)
         form = await request.form()
         ups = form.getlist("files[]") + form.getlist("files")
@@ -239,7 +272,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return setting(cur, "file_meta", {}) or {}
 
     @app.post("/api/jobs/{job_id}/demo-batch", status_code=202)
-    async def demo_batch(job_id: str, request: Request, role: str = Depends(need())):
+    async def demo_batch(job_id: str, request: Request, role: str = Depends(writer)):
         s = st(request)
         meta = await _meta(s)
         with s.db.tx(role) as cur:
@@ -305,7 +338,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
 
     @app.post("/api/cvs/{cv_id}/override")
-    async def override(cv_id: int, request: Request, role: str = Depends(need())):
+    async def override(cv_id: int, request: Request, role: str = Depends(writer)):
         body = await request.json()
         if body.get("band") not in ("A", "B", "C", "D"):
             raise HTTPException(400, "band must be A-D")
@@ -351,7 +384,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 "answers": [{"ref": k, **v} for k, v in latest.items()]}
 
     @app.post("/api/shortlists")
-    async def make_shortlist(request: Request, role: str = Depends(need())):
+    async def make_shortlist(request: Request, role: str = Depends(writer)):
         body = await request.json()
         ids = list(dict.fromkeys(body.get("cv_ids", [])))
         with st(request).db.tx(role) as cur:
@@ -381,7 +414,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return out
 
     @app.post("/api/shortlists/{sid}/links")
-    async def make_link(sid: int, request: Request, role: str = Depends(need())):
+    async def make_link(sid: int, request: Request, role: str = Depends(writer)):
         body = await request.json()
         hours = int(body.get("expiry_hours") or tenant.guest.get("default_hours", 72))
         if hours not in (24, 48, 72):
@@ -410,7 +443,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return {**link, "keyword_only_count": len(kw), "notices": send_notices(request, sl["job_id"])}
 
     @app.post("/api/links/{lid}/revoke")
-    def revoke(lid: int, request: Request, role: str = Depends(need())):
+    def revoke(lid: int, request: Request, role: str = Depends(writer)):
         with st(request).db.tx(role) as cur:
             cur.execute("UPDATE guest_links SET revoked=true WHERE id=%s RETURNING *", (lid,))
             l = cur.fetchone()
@@ -517,7 +550,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return allowance.overview(cur, tenant)
 
     @app.post("/api/allowance/requests", status_code=201)
-    async def allowance_request(request: Request, role: str = Depends(need(*tenant.permission("allowance_request", ("admin",))))):
+    async def allowance_request(request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_request", ("admin",))))):
         body = await request.json()
         try:
             amount = round(float(body.get("amount_usd")), 2)
@@ -551,15 +584,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return allowance.row_view(cur, cur.fetchone())
 
     @app.post("/api/allowance/requests/{rid}/approve")
-    async def allowance_approve(rid: int, request: Request, role: str = Depends(need(*tenant.permission("allowance_approve", ("fde",))))):
+    async def allowance_approve(rid: int, request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_approve", ("fde",))))):
         return await _decide(rid, True, request, role)
 
     @app.post("/api/allowance/requests/{rid}/decline")
-    async def allowance_decline(rid: int, request: Request, role: str = Depends(need(*tenant.permission("allowance_approve", ("fde",))))):
+    async def allowance_decline(rid: int, request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_approve", ("fde",))))):
         return await _decide(rid, False, request, role)
 
     @app.post("/api/jobs/{job_id}/rescore-ai", status_code=202)
-    async def rescore_ai(job_id: str, request: Request, role: str = Depends(need(*tenant.permission("rescore_ai")))):
+    async def rescore_ai(job_id: str, request: Request, role: str = Depends(need_ops(*tenant.permission("rescore_ai")))):
         body = await request.json()
         if body.get("scope") != "fallback":
             raise HTTPException(400, "scope must be 'fallback'")
@@ -584,13 +617,14 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     # ---- inspector -------------------------------------------------------------------------
     @app.get("/api/inspector/events")
-    def insp_events(request: Request, after: int = 0, role: str = Depends(need("fde", "admin"))):
+    def insp_events(request: Request, after: int = 0, role: str = Depends(need("fde", "admin", "viewer"))):
         with st(request).db.tx(role) as cur:
             cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, cached, level, actor, run_id, cv_id FROM events WHERE id>%s ORDER BY id LIMIT 500", (after,))
-            return [{**r, "ts": r["ts"].isoformat(), "cost_usd": None if r["cost_usd"] is None else float(r["cost_usd"])} for r in cur.fetchall()]
+            rows = export.visible(cur, cur.fetchall())  # events of jobs this role cannot see (restricted tier) stay out
+            return [{**r, "ts": r["ts"].isoformat(), "cost_usd": None if r["cost_usd"] is None else float(r["cost_usd"])} for r in rows]
 
     @app.get("/api/inspector/runs")
-    def insp_runs(request: Request, role: str = Depends(need("fde", "admin"))):
+    def insp_runs(request: Request, role: str = Depends(need("fde", "admin", "viewer"))):
         with st(request).db.tx(role) as cur:
             cur.execute("""SELECT r.id, r.id AS run_id, r.job_id, r.created_at AS started, r.finished_at AS finished, r.status, r.total AS cvs, r.cost_usd,
                  extract(epoch FROM (COALESCE(r.finished_at, now()) - r.created_at)) AS duration_s,
@@ -601,14 +635,14 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                      "cost_usd": float(r["cost_usd"]), "duration_s": round(float(r["duration_s"]), 1)} for r in cur.fetchall()]
 
     @app.get("/api/inspector/ai-calls")
-    def insp_ai_calls(request: Request, run_id: int | None = None, role: str = Depends(need("fde", "admin"))):
+    def insp_ai_calls(request: Request, run_id: int | None = None, role: str = Depends(need("fde", "admin", "viewer"))):
         with st(request).db.tx(role) as cur:
             cur.execute("""SELECT id, ts, run_id, cv_id, job_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason
                  FROM ai_calls WHERE screened_by='ai' AND (%s::bigint IS NULL OR run_id=%s) ORDER BY id DESC LIMIT 500""", (run_id, run_id))
             return [{**r, "ts": r["ts"].isoformat(), "cost_usd": float(r["cost_usd"])} for r in cur.fetchall()]
 
     @app.get("/api/inspector/metrics")
-    def insp_metrics(request: Request, role: str = Depends(need("fde", "admin"))):
+    def insp_metrics(request: Request, role: str = Depends(need("fde", "admin", "viewer"))):
         with st(request).db.tx(role) as cur:
             m = metrics.compute(cur, tenant)
             m["ai_on"] = bool(setting(cur, "ai_on", True))
@@ -642,14 +676,21 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/events")
     async def post_event(request: Request, role: str = Depends(need())):
-        body = await request.json()
+        """UI telemetry only: whitelisted names, typed props, a server-built sentence. Viewers record nothing."""
+        if not ev_limit.allow(security.client_ip(request)):
+            raise HTTPException(429, "too many events")
         try:
-            if body.get("name") == "cv.opened":  # the server emits it on GET /api/cvs/{id}; a UI copy would double override_rate's denominator
-                return {"ok": True, "ignored": True}
-            with st(request).db.tx(role) as cur:
-                emit(cur, body.get("name", ""), body.get("props") or {})
-        except UnknownEvent:
-            raise HTTPException(400, f"unknown event name: {body.get('name')}")
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "bad json")
+        name = body.get("name") if isinstance(body, dict) else None
+        props = security.clean_ui_event(name, (body.get("props") or {}) if isinstance(body, dict) else None)
+        if props is None:
+            raise HTTPException(400, "event not accepted from the browser")
+        if role == security.VIEWER:  # anonymous visitors must not move judged metrics
+            return {"ok": True, "ignored": True}
+        with st(request).db.tx(role) as cur:
+            emit(cur, name, {**props, "source": "ui"})
         return {"ok": True}
 
     @app.post("/api/admin/reset")

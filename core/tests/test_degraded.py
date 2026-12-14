@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from ats_core.pipeline.extract import AIError, AIQuota, MockAI
-from conftest import cv_text, drop, make_client, wait_run
+from conftest import as_role, cv_text, drop, make_client, wait_run
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,6 +33,7 @@ def env():
     app, _url, name = make_client("with_hcm")
     try:
         with TestClient(app) as c:
+            as_role(c, "fde")
             c.post("/api/admin/reset?wait=1")
             yield c
     finally:
@@ -157,13 +158,13 @@ def test_monthly_allowance_request_flow(env):
         assert c.get("/api/health").json()["degraded"]["cause"] == "tenant_budget"
         assert c.get("/api/allowance").json()["cap_usd"] == 0
         assert c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "too short"}).status_code in (403, 422)
-        c.post("/api/session", json={"role": "admin"})
+        c.post("/api/session", json={"role": "admin", "ops_code": "test-ops"})
         assert c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "too short"}).status_code == 422
         r = c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "Need more allowance for the hiring push"})
         assert r.status_code == 201 and r.json()["ticket"]["id"].startswith("SUP-") and r.json()["ticket"]["target_minutes"] == 240
         rid = r.json()["id"]
         assert c.post(f"/api/allowance/requests/{rid}/approve").status_code == 403  # admin is not the approver
-        c.post("/api/session", json={"role": "fde"})
+        c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
         a = c.post(f"/api/allowance/requests/{rid}/approve").json()
         assert a["status"] == "approved"
         al = c.get("/api/allowance").json()
@@ -172,9 +173,9 @@ def test_monthly_allowance_request_flow(env):
         upload(c, jid, ["b2"])
         assert c.get("/api/health").json()["degraded"] is None
         r2 = c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "Another request long enough"})
-        c.post("/api/session", json={"role": "admin"})
+        c.post("/api/session", json={"role": "admin", "ops_code": "test-ops"})
         r2 = c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "Another request long enough"}).json()
-        c.post("/api/session", json={"role": "fde"})
+        c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
         assert c.post(f"/api/allowance/requests/{r2['id']}/decline", json={"note": "later"}).json()["status"] == "declined"
         names = [e["name"] for e in c.get("/api/inspector/events").json()]
         assert {"allowance.requested", "allowance.approved", "allowance.declined"} <= set(names)

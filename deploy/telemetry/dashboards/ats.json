@@ -106,7 +106,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  CASE WHEN cost_usd IS NULL THEN '' WHEN name IN ('extraction.cached','list.filtered') OR (name='ai.call' AND cost_usd=0) THEN '$0.00 (cached)'\n  WHEN name='ai.fallback' THEN '$0.00 (no AI)' ELSE '$' || to_char(cost_usd, 'FM990.0000') END AS \"Cost\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  CASE WHEN cost_usd IS NULL THEN '' WHEN name IN ('extraction.cached','list.filtered') OR (name='ai.call' AND cost_usd=0) THEN '$0.00 (cached)'\n  WHEN name='ai.fallback' THEN '$0.00 (no AI)' ELSE '$' || to_char(cost_usd, 'FM990.0000') END AS \"Cost\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM tv_events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
     }
    ],
    "fieldConfig": {
@@ -265,7 +265,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT r.id AS \"Run\", to_char(r.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI') AS \"Started (ICT)\", r.job_id AS \"Job\", r.status AS \"Status\",\n  r.total AS \"CVs\", COALESCE(a.hits,0) AS \"Cache hits\", COALESCE(a.calls,0) AS \"AI calls\", r.cost_usd::float AS \"Cost ($)\",\n  COALESCE(round(extract(epoch FROM (r.finished_at - r.created_at))::numeric,1)::float, 0) AS \"Duration (s)\"\nFROM runs r LEFT JOIN (SELECT run_id, count(*) FILTER (WHERE NOT cache_hit) AS calls, count(*) FILTER (WHERE cache_hit) AS hits FROM ai_calls GROUP BY run_id) a ON a.run_id = r.id\nWHERE r.created_at BETWEEN $__timeFrom() AND $__timeTo() ORDER BY r.id DESC LIMIT 100"
+     "rawSql": "SELECT r.id AS \"Run\", to_char(r.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI') AS \"Started (ICT)\", r.job_id AS \"Job\", r.status AS \"Status\",\n  r.total AS \"CVs\", COALESCE(a.hits,0) AS \"Cache hits\", COALESCE(a.calls,0) AS \"AI calls\", r.cost_usd::float AS \"Cost ($)\",\n  COALESCE(round(extract(epoch FROM (r.finished_at - r.created_at))::numeric,1)::float, 0) AS \"Duration (s)\"\nFROM tv_runs r LEFT JOIN (SELECT run_id, count(*) FILTER (WHERE NOT cache_hit) AS calls, count(*) FILTER (WHERE cache_hit) AS hits FROM tv_ai_calls GROUP BY run_id) a ON a.run_id = r.id\nWHERE r.created_at BETWEEN $__timeFrom() AND $__timeTo() ORDER BY r.id DESC LIMIT 100"
     }
    ],
    "fieldConfig": {
@@ -316,7 +316,7 @@
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT created_at AS time, cost_usd::float AS \"Run cost ($)\" FROM runs WHERE $__timeFilter(created_at) AND status <> 'queued' ORDER BY 1"
+     "rawSql": "SELECT created_at AS time, cost_usd::float AS \"Run cost ($)\" FROM tv_runs WHERE $__timeFilter(created_at) AND status <> 'queued' ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -370,7 +370,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"Spend\" FROM ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"Spend\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -425,7 +425,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float / NULLIF(${budget},0) * 100 AS \"All-time spend as % of cap ($${budget})\" FROM ai_calls"
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float / NULLIF(${budget},0) * 100 AS \"All-time spend as % of cap ($${budget})\" FROM tv_ai_calls"
     }
    ],
    "fieldConfig": {
@@ -487,7 +487,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT count(*) FILTER (WHERE NOT cache_hit) AS \"Calls\", count(*) FILTER (WHERE cache_hit) AS \"Cache hits\" FROM ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT count(*) FILTER (WHERE NOT cache_hit) AS \"Calls\", count(*) FILTER (WHERE cache_hit) AS \"Cache hits\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -540,7 +540,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(avg(latency_ms) FILTER (WHERE NOT cache_hit),0)::float AS \"ms\" FROM ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT COALESCE(avg(latency_ms) FILTER (WHERE NOT cache_hit),0)::float AS \"ms\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -594,7 +594,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", COALESCE(run_id::text,'') AS \"Run\", COALESCE(model,'rules') AS \"Model\",\n  tokens_in AS \"Tokens in\", tokens_out AS \"Tokens out\", cost_usd::float AS \"Cost ($)\", latency_ms AS \"Latency (ms)\",\n  CASE WHEN cache_hit THEN 'cache hit' ELSE 'live call' END AS \"Cache\", COALESCE(fallback_reason,'') AS \"Fallback\"\nFROM ai_calls WHERE $__timeFilter(ts) ORDER BY ts DESC, id DESC LIMIT 300"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", COALESCE(run_id::text,'') AS \"Run\", COALESCE(model,'rules') AS \"Model\",\n  tokens_in AS \"Tokens in\", tokens_out AS \"Tokens out\", cost_usd::float AS \"Cost ($)\", latency_ms AS \"Latency (ms)\",\n  CASE WHEN cache_hit THEN 'cache hit' ELSE 'live call' END AS \"Cache\", COALESCE(fallback_reason,'') AS \"Fallback\"\nFROM tv_ai_calls WHERE $__timeFilter(ts) ORDER BY ts DESC, id DESC LIMIT 300"
     }
    ],
    "fieldConfig": {
@@ -658,7 +658,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "WITH u AS (SELECT props->>'job_id' j, min(ts) t FROM events WHERE name='cvs.uploaded' GROUP BY 1),\ng AS (SELECT e.props->>'job_id' j, min(e.ts) t FROM events e WHERE e.name='guest.link_sent' GROUP BY 1)\nSELECT COALESCE(avg(extract(epoch FROM g.t - u.t)),0)::float AS \"seconds, upload to guest link\" FROM u JOIN g USING (j) WHERE g.t > u.t"
+     "rawSql": "WITH u AS (SELECT job_id j, min(ts) t FROM tv_events WHERE name='cvs.uploaded' GROUP BY 1),\ng AS (SELECT e.job_id j, min(e.ts) t FROM tv_events e WHERE e.name='guest.link_sent' GROUP BY 1)\nSELECT COALESCE(avg(extract(epoch FROM g.t - u.t)),0)::float AS \"seconds, upload to guest link\" FROM u JOIN g USING (j) WHERE g.t > u.t"
     }
    ],
    "fieldConfig": {
@@ -713,7 +713,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(avg(cache_hit::int),0)::float AS \"hit rate\" FROM ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT COALESCE(avg(cache_hit::int),0)::float AS \"hit rate\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -768,7 +768,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(avg(cost_usd),0)::float AS \"avg $/run\" FROM runs WHERE status NOT IN ('queued') AND created_at BETWEEN $__timeFrom() AND $__timeTo()"
+     "rawSql": "SELECT COALESCE(avg(cost_usd),0)::float AS \"avg $/run\" FROM tv_runs WHERE status NOT IN ('queued') AND created_at BETWEEN $__timeFrom() AND $__timeTo()"
     }
    ],
    "fieldConfig": {
@@ -823,7 +823,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE((SELECT count(*) FROM events WHERE name='guardrail.shown' AND $__timeFilter(ts))::float\n  / NULLIF((SELECT count(DISTINCT cv_id) FROM events WHERE name IN ('pii.masked','cv.instruction_flagged') AND $__timeFilter(ts)),0), 0) AS \"shown / cases caught\" "
+     "rawSql": "SELECT COALESCE((SELECT count(*) FROM tv_events WHERE name='guardrail.shown' AND $__timeFilter(ts))::float\n  / NULLIF((SELECT count(DISTINCT cv_id) FROM tv_events WHERE name IN ('pii.masked','cv.instruction_flagged') AND $__timeFilter(ts)),0), 0) AS \"shown / cases caught\" "
     }
    ],
    "fieldConfig": {
@@ -878,7 +878,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE((SELECT count(*) FROM events WHERE name='band.overridden' AND $__timeFilter(ts))::float / NULLIF((SELECT count(*) FROM events WHERE name='cv.opened' AND $__timeFilter(ts)),0), 0) AS \"overrides / CVs opened\" "
+     "rawSql": "SELECT COALESCE((SELECT count(*) FROM tv_events WHERE name='band.overridden' AND $__timeFilter(ts))::float / NULLIF((SELECT count(*) FROM tv_events WHERE name='cv.opened' AND $__timeFilter(ts)),0), 0) AS \"overrides / CVs opened\" "
     }
    ],
    "fieldConfig": {
@@ -933,7 +933,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd)/NULLIF(count(*),0),0)::float AS \"$ per CV, cached ones included\" FROM ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT COALESCE(sum(cost_usd)/NULLIF(count(*),0),0)::float AS \"$ per CV, cached ones included\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -995,7 +995,7 @@
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT date_trunc('hour', ts) AS time, (sum(cost_usd)/NULLIF(count(*),0))::float AS \"$ per CV\",\n  0.08::float AS \"ladder 0.08\", 0.12::float AS \"Deal Desk gate 0.12\" FROM ai_calls WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT date_trunc('hour', ts) AS time, (sum(cost_usd)/NULLIF(count(*),0))::float AS \"$ per CV\",\n  0.08::float AS \"ladder 0.08\", 0.12::float AS \"Deal Desk gate 0.12\" FROM tv_ai_calls WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -1096,7 +1096,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(v::int),0)::float AS \"details\" FROM events e, LATERAL jsonb_each_text(COALESCE(e.props->'counts','{}')) AS c(k,v) WHERE e.name='pii.masked' AND $__timeFilter(ts)"
+     "rawSql": "SELECT COALESCE(sum(pii_count),0)::float AS \"details\" FROM tv_events WHERE name='pii.masked' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -1150,7 +1150,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT count(*)::float AS \"CVs flagged\" FROM events WHERE name='cv.instruction_flagged' AND $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"CVs flagged\" FROM tv_events WHERE name='cv.instruction_flagged' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -1204,7 +1204,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT count(*)::float AS \"fallbacks\" FROM events WHERE name='ai.fallback' AND $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"fallbacks\" FROM tv_events WHERE name='ai.fallback' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -1262,7 +1262,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT count(*)::float AS \"on/off changes\" FROM events WHERE name IN ('ai.off','ai.on') AND $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"on/off changes\" FROM tv_events WHERE name IN ('ai.off','ai.on') AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -1316,7 +1316,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT count(*)::float AS \"holds\" FROM events WHERE name='budget.held' AND $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"holds\" FROM tv_events WHERE name='budget.held' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -1374,7 +1374,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT count(*)::float AS \"faults\" FROM events WHERE name='fault.set' AND $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"faults\" FROM tv_events WHERE name='fault.set' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
@@ -1428,7 +1428,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\", COALESCE(run_id::text,'') AS \"Run\"\nFROM events WHERE $__timeFilter(ts) AND name IN ('pii.masked','cv.instruction_flagged','guardrail.shown','ai.fallback','ai.off','ai.on','fault.set','budget.held') ORDER BY ts DESC, id DESC LIMIT 200"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\", COALESCE(run_id::text,'') AS \"Run\"\nFROM tv_events WHERE $__timeFilter(ts) AND name IN ('pii.masked','cv.instruction_flagged','guardrail.shown','ai.fallback','ai.off','ai.on','fault.set','budget.held') ORDER BY ts DESC, id DESC LIMIT 200"
     }
    ],
    "fieldConfig": {

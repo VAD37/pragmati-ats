@@ -39,7 +39,7 @@ export interface InspectorHealth {
   windows: HealthWindow[]; incidents: HealthIncident[];
   degraded_minutes: number | null; fallback_share: number | null; keyword_sent_share: number | null;
 }
-export interface Session { role: string; roles: string[] }
+export interface Session { role: string; roles: string[]; ops_roles?: string[]; ops_configured?: boolean }
 export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
