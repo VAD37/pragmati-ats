@@ -20,6 +20,7 @@ Updated: 14 Dec 2026 12:52 GMT+7 (first live deploy). Next updates: 15 Dec 12:00
 - Architecture drift fixes (docs/reviews/arch-1237.md findings D03-D06) after the integration pass.
 
 ## Known gaps
+- BLOCKER (14 Dec ~14:00): the Anthropic API key hit its account usage limit ("regain access on 2027-01-01"). Every AI call on both URLs now falls back to keyword rules (Keyword Match). Needs the owner: raise the limit in the Anthropic console or supply another key. Then run `scripts/demo-reset.sh all` to re-score with the model.
 - A score under 30 that is not wrong_placement gets bucket bad_fit (should be outside 30-54 rule); checking against the benchmark.
 - Tenant-id branching left in core (app.py:103, Guest.tsx:24, ShortlistModal.tsx:13): warned by the shared-core check, fix queued.
 - OCR not implemented: the scanned teller PDF goes to Band D "Manual Review Required" by design.
