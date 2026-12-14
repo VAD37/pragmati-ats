@@ -7,12 +7,14 @@ import re
 from dataclasses import dataclass, field
 
 from . import rules
-from .assess import Assessment, rules_data, usable_lines
+from .assess import FIT_NO_EVIDENCE_CAP, Assessment, rules_data, usable_lines
 from .parse import Line
 
 RULE_VERSION = "rules-2026.12.3"
 DEFAULT_WEIGHTS = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
 WRONG_CAP, JUNIOR_CAP = 29, 69
+FIT_GAMING_CAP = 69  # any anti-gaming flag caps the displayed fit here (band B at best) and the row stays flagged
+GAMING_FLAGS = ("jd_echo", "skills_only", "years_inconsistent", "prompt_injection", "hidden_text")
 FLOOR = 30  # scoring.md anchors: in-family scores are never below 30 (bad_fit 30-54, junior 30-69); only wrong_placement may go lower
 NEEDS_PERSON_REASON = "Needs OCR or human read"
 
@@ -39,6 +41,12 @@ class Score:
     screened_by: str
     years_check: dict | None = None  # {"claimed": 10, "dated": 4.5} when the CV claims more years than its dated roles support
     flags: list = field(default_factory=list)  # "jd_echo": a cited line only repeats the job text
+    sort_by: str = "checklist"  # what `score` is: the checklist arithmetic, or the model's holistic fit (assess_v2)
+    fit: int | None = None  # the model's fit after the caps below; None = no fit for this row (rules-only, or an assess_v1 reply)
+    fit_reason: str = ""
+    fit_evidence: list = field(default_factory=list)  # [{line_id, quote}] copied from the CV by id
+    fit_capped: str | None = None  # why the fit was capped: "gaming_flag" | "no_evidence"
+    checklist_score: int | None = None  # the weighted checklist score of the same replies, always kept
 
 
 # ---- anti-stuffing: a skill that only appears in a skills list is not evidence of work
@@ -164,8 +172,11 @@ def _cap(s: str) -> str:
     return s[:1].upper() + s[1:] if s.islower() else s
 
 
-def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None = None) -> Score:
-    """Verdicts and line ids come from the assessment; code checks the ids, copies the quotes and does the arithmetic."""
+def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None = None, sort_by: str = "checklist",
+          doc_flags: tuple | list = ()) -> Score:
+    """Verdicts and line ids come from the assessment; code checks the ids, copies the quotes and does the arithmetic.
+    sort_by="fit" (needs an assess_v2 reply): the displayed score is the model's fit, only ever capped: 69 when an anti-gaming flag is set
+    (jd_echo, skills_only, years_inconsistent, or `doc_flags` prompt_injection / hidden_text), 50 without a valid evidence line, 29 for a wrong family."""
     if a.screened_by == "needs_person":
         return Score(0, "D", "manual_review", NEEDS_PERSON_REASON, RULE_VERSION, [], [], "needs_person")
     w = _weights(weights)
@@ -273,4 +284,36 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
             f"{nice_met}/{len(crit.nice_to_haves)} nice-to-haves"]
     if years_check:
         bits.append(f"claims {years_check['claimed']:g} years, dated roles show {years_check['dated']:g}")
-    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check, flags)
+    out = Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check, flags, checklist_score=final)
+    if a.screened_by == "ai" and getattr(a, "fit", None) is not None:
+        _apply_fit(out, a, byid, listed, echo, years_check, doc_flags, n_met, len(crit.must_haves), bucket == "wrong_placement", sort_by == "fit", bits)
+    return out
+
+
+def _apply_fit(out: Score, a: Assessment, byid: dict, listed: set, echo: set, years_check, doc_flags, n_met: int, n_must: int,
+               wrong: bool, use: bool, bits: list) -> None:
+    """The model's fit, with the two caps. Code never recomputes it. Fills the fit fields always; takes over score and band only when `use`."""
+    fl = [i for i in a.fit_line_ids if i in byid][:3]
+    fit, capped = int(a.fit), None
+    if not fl and fit > FIT_NO_EVIDENCE_CAP:
+        fit, capped = FIT_NO_EVIDENCE_CAP, "no_evidence"
+    flags = list(out.flags)
+    if fl and all(i in listed for i in fl) and "skills_only" not in flags:
+        flags.append("skills_only")  # the fit rests on a skills list alone
+    if fl and all(i in echo and i not in listed for i in fl) and "jd_echo" not in flags:
+        flags.append("jd_echo")
+    if years_check and "years_inconsistent" not in flags:
+        flags.append("years_inconsistent")
+    flags += [f for f in doc_flags if f in GAMING_FLAGS and f not in flags]
+    if any(f in GAMING_FLAGS for f in flags) and fit > FIT_GAMING_CAP:
+        fit, capped = FIT_GAMING_CAP, "gaming_flag"
+    out.fit, out.fit_reason, out.fit_capped = fit, a.fit_reason, capped
+    out.fit_evidence = _evidence([byid[i] for i in fl])
+    out.flags = [f for f in flags if f in ("jd_echo", "skills_only")] + [f for f in out.flags if f not in ("jd_echo", "skills_only")]
+    if not use:
+        return
+    final = min(fit, WRONG_CAP) if wrong else fit
+    out.score, out.band, out.sort_by = final, band_of(final), "fit"
+    out.bucket = "wrong_placement" if wrong else "bad_fit" if final < 55 else "good" if final < 80 or n_met < n_must else "best_fit"
+    out.reason = " · ".join([f"{final}", out.band, a.fit_reason or "fit judged as a whole", f"{n_met}/{n_must} must-haves"]
+                            + ([f"fit capped at {final} ({capped})"] if capped and final == fit else []))

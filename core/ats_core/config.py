@@ -62,6 +62,18 @@ class Tenant:
         return self.raw.get("ai", {})
 
     @property
+    def sort_by(self) -> str:
+        """scoring.sort_by: `checklist` (weighted ticks, default) or `fit` (the assess_v2 holistic judgement)."""
+        v = (self.raw.get("scoring") or {}).get("sort_by", "checklist")
+        return v if v in ("fit", "checklist") else "checklist"
+
+    @property
+    def prompt(self) -> str:
+        """ai.prompt: the assess prompt version. `fit` needs assess_v2; assess_v1 stays selectable."""
+        v = self.ai.get("prompt", "assess_v1")
+        return v if v in ("assess_v1", "assess_v2") else "assess_v1"
+
+    @property
     def model(self) -> str:
         return self.ai.get("model", "claude-haiku-5-5")
 

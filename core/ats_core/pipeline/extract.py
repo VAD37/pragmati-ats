@@ -115,6 +115,7 @@ class PipelineCtx:
     fault: str | None  # None | "ai_timeout" | "low_confidence"
     cache: ExtractionCache = field(default_factory=DictCache)
     model: str = DEFAULT_MODEL
+    prompt: str = "assess_v1"  # assess prompt version; assess_v2 also returns `fit`
 
 
 def cache_key(masked: MaskedDoc, prompt_version: str, model: str) -> str:
@@ -273,16 +274,14 @@ class AnthropicAI:
 
 
     def assess(self, masked: MaskedDoc, crit, prompt_version: str) -> dict:
-        from .assess import PROMPT_PATH as ASSESS_PROMPT
-        from .assess import SCHEMA as ASSESS_SCHEMA
-        from .assess import render_user
+        from .assess import prompt_path, render_user, schema_for
 
         resp = self._create(
             model=self.model,
             max_tokens=3000,
-            system=ASSESS_PROMPT.read_text(encoding="utf-8"),
+            system=prompt_path(prompt_version).read_text(encoding="utf-8"),
             messages=[{"role": "user", "content": render_user(masked, crit)}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": ASSESS_SCHEMA}},
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema_for(prompt_version)}},
         )
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}

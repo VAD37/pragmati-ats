@@ -58,6 +58,8 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents GROUP BY candidate_id")
     dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
     crit = criteria_of(job["criteria"])
+    # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
+    sort_by = "checklist" if weights else tenant.sort_by
     rows, facts, last_rule = [], {}, "v1"
     erased = {}
     if any("erased" in d["flags"] for d in docs):  # an erased person keeps the stored score; the text it was computed from is gone
@@ -74,7 +76,9 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             facts[d["id"]] = []
             continue
         ex = load_extraction(d["extraction"])
-        sc = score(ex, crit, lines[d["id"]], weights)
+        pm = d["parsed_meta"] or {}
+        dflags = [*d["flags"], *(["hidden_text"] if pm.get("hidden_spans") else [])]
+        sc = score(ex, crit, lines[d["id"]], weights, sort_by=sort_by, doc_flags=dflags)
         last_rule = sc.rule_version
         flags = list(d["flags"])
         if d["source_type"] == "internal_bench" and "bench" not in flags:
@@ -93,6 +97,12 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
                "must_haves": [m["verdict"] if isinstance(m, dict) else m for m in sc.must_haves],
                "screened_by": sc.screened_by, "keyword_only": sc.screened_by == "rules_only", "fallback_reason": ex.fallback_reason, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
                "filename": d["filename"]}
+        if sc.fit is not None:
+            row.update({"fit": sc.fit, "fit_reason": sc.fit_reason, "checklist_score": sc.checklist_score})
+            if sc.fit_capped:
+                row["fit_capped"] = sc.fit_capped
+        if "hidden_text" in dflags and sc.fit_capped == "gaming_flag" and "hidden_text" not in flags:
+            flags.append("hidden_text")
         if lock:
             row["lock"] = lock
         if sc.years_check:
@@ -131,7 +141,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     if emit_event:
         emit(cur, "list.filtered", {"job_id": job["id"], "cost_usd": 0, "n": len(rows), "cached": True,
                                    "weights": weights or DEFAULT_W})
-    return {"rows": rows, "weights": weights or DEFAULT_W, "cost_usd": 0, "cached": True, "rule_version": last_rule, "bench_count": bench_count}
+    return {"rows": rows, "weights": weights or DEFAULT_W, "sort_by": sort_by, "cost_usd": 0, "cached": True, "rule_version": last_rule, "bench_count": bench_count}
 
 
 def _warn_lock(cur, row, job):

@@ -143,7 +143,8 @@ class Engine:
             elif held or credit_stop:
                 fault = "budget"
             degraded.sync(cur)
-        return PipelineCtx(ai=self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model)
+        return PipelineCtx(ai=self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model,
+                           prompt=self.tenant.prompt)
 
     def probe_ai(self, actor: str | None = None, automated: bool = False) -> dict:
         """One tiny call. Never while the kill switch is on. Success ends a provider incident (unless a provider_limit fault is still set)."""
@@ -238,7 +239,8 @@ class Engine:
         crit = criteria_of(job["criteria"])
         ex = assess(masked, crit, ctx)
         latency = getattr(ex, "latency_ms", 0) or int((time.time() - t0) * 1000)
-        sc = score(ex, crit, masked.lines)
+        sc = score(ex, crit, masked.lines, sort_by=self.tenant.sort_by,
+                   doc_flags=[f for f, on in (('prompt_injection', inj), ('hidden_text', doc.hidden_spans)) if on])
         flags = []
         unsupported = (doc.meta or {}).get("unsupported")
         if unsupported:  # never scored, never sent to the model: Band D with a plain reason
@@ -445,7 +447,7 @@ class Engine:
         masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=False, pages=pm.get("pages", 1), names=pm.get("names", []))
         ctx = self.make_ctx(ignore_budget=credited)
         ex = assess(masked, crit, ctx)
-        sc = score(ex, crit, lines)
+        sc = score(ex, crit, lines, sort_by=self.tenant.sort_by)
         with self.db.tx() as cur:
             cur.execute("UPDATE cv_documents SET extraction=%s WHERE id=%s", (J(to_dict(ex)), cv_id))
             cur.execute("UPDATE scores SET score=%s, band=%s, bucket=%s, reason=%s, rule_version=%s, detail=%s, screened_by=%s WHERE cv_id=%s AND job_id=%s",

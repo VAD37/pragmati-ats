@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,8 +32,16 @@ from .parse import Line
 if TYPE_CHECKING:
     from .score import Criteria
 
-PROMPT_VERSION = "assess_v1"
+PROMPT_VERSION = "assess_v1"  # the default; a tenant selects assess_v2 (adds `fit`) with ai.prompt, and PipelineCtx.prompt carries it
 PROMPT_PATH = Path(__file__).parent / "prompts" / "assess_v1.md"
+PROMPT_VERSIONS = ("assess_v1", "assess_v2")
+FIT_REASON_MAX = 160
+FIT_NO_EVIDENCE_CAP = 50
+_VERDICT_WORDS = re.compile(r"(?i)\b(hire|hired|hiring|reject\w*|recommend\w*|shortlist\w*|not suitable|unsuitable|should be|must be|do not|don't)\b")
+
+
+def prompt_path(version: str) -> Path:
+    return Path(__file__).parent / "prompts" / f"{version if version in PROMPT_VERSIONS else PROMPT_VERSION}.md"
 VERDICTS = ("met", "partial", "not_found")
 FAMS = list(rules.FAMILIES)
 MAX_YEARS = 60.0
@@ -53,12 +62,24 @@ SCHEMA = {
 }
 
 
+SCHEMA_V2 = {**SCHEMA, "required": [*SCHEMA["required"], "fit", "fit_reason", "fit_line_ids"],
+             "properties": {**SCHEMA["properties"], "fit": {"type": "integer"}, "fit_reason": {"type": "string"},
+                            "fit_line_ids": {"type": "array", "items": {"type": "string"}}}}
+
+
+def schema_for(version: str) -> dict:
+    return SCHEMA_V2 if version == "assess_v2" else SCHEMA
+
+
 @dataclass
 class Assessment(Extraction):
     """Extraction plus the verdicts. `items is None` marks a row stored before assess_v1 (scored from keyword rules)."""
     items: list[dict] | None = None  # [{id, verdict, line_ids}] for m1.. (must-have), s1.. (skill), n1.. (nice)
     relevant_years: float = 0.0
     years_line_ids: list[str] = field(default_factory=list)
+    fit: int | None = None  # assess_v2: the model's holistic 0-100 judgement; code never recomputes it (score.py only caps it)
+    fit_reason: str = ""
+    fit_line_ids: list[str] = field(default_factory=list)
 
 
 def crit_items(c: Criteria) -> list[tuple[str, str, str]]:
@@ -73,10 +94,10 @@ def criteria_hash(c: Criteria) -> str:
     return hashlib.sha256(json.dumps([c.title, c.role_family, c.required_years, crit_items(c)], sort_keys=True).encode()).hexdigest()[:16]
 
 
-def assess_key(masked: MaskedDoc, crit: Criteria, model: str) -> str:
+def assess_key(masked: MaskedDoc, crit: Criteria, model: str, prompt: str = PROMPT_VERSION) -> str:
     """sha256(masked text + criteria hash + prompt version + model). Weights are not in it: re-weighting never calls the AI."""
     text = "\n".join(f"{ln.id}\t{ln.text}" for ln in masked.lines)
-    return hashlib.sha256(f"{text}|{criteria_hash(crit)}|{PROMPT_VERSION}|{model}".encode()).hexdigest()
+    return hashlib.sha256(f"{text}|{criteria_hash(crit)}|{prompt}|{model}".encode()).hexdigest()
 
 
 def render_user(sent: MaskedDoc, c: Criteria) -> str:
@@ -140,16 +161,17 @@ def _facts(masked: MaskedDoc) -> list[Fact]:
 
 
 def _build(masked: MaskedDoc, d: dict, screened_by: str, model: str | None, t0: float, hit: bool = False, reason: str | None = None,
-           usage: dict | None = None) -> Assessment:
+           usage: dict | None = None, prompt: str = PROMPT_VERSION) -> Assessment:
     facts = _facts(masked)
     roles = [{"value": f.value} for f in facts if f.kind == "role"]
     u = usage or {}
     return Assessment(
         facts=facts, role_family=d["cv_role_family"], total_years=rules.union_years(roles), screened_by=screened_by,
-        confidence=d["confidence"], model=model, prompt_version=PROMPT_VERSION,
+        confidence=d["confidence"], model=model, prompt_version=prompt,
         tokens_in=0 if hit else int(u.get("tokens_in", 0)), tokens_out=0 if hit else int(u.get("tokens_out", 0)),
         cost_usd=0.0 if hit else float(u.get("cost_usd", 0.0)), cache_hit=hit, latency_ms=int((time.monotonic() - t0) * 1000),
-        fallback_reason=reason, items=d["items"], relevant_years=d["relevant_years"], years_line_ids=d["years_line_ids"])
+        fallback_reason=reason, items=d["items"], relevant_years=d["relevant_years"], years_line_ids=d["years_line_ids"],
+        fit=d.get("fit"), fit_reason=d.get("fit_reason") or "", fit_line_ids=list(d.get("fit_line_ids") or []))
 
 
 def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float, usage: dict | None = None, model: str | None = None) -> Assessment:
@@ -193,8 +215,28 @@ def _validate_checked(raw, ids: set[str], crit: Criteria) -> dict | None:
         return None  # NaN / inf / true: not a usable confidence -> low_confidence fallback
     conf = min(1.0, max(0.0, conf))
     fam = raw.get("cv_role_family") or raw.get("role_family")
-    return {"cv_role_family": rules.norm_family(fam), "relevant_years": yrs if ylids else 0.0, "years_line_ids": ylids,
-            "confidence": conf, "items": items}
+    out = {"cv_role_family": rules.norm_family(fam), "relevant_years": yrs if ylids else 0.0, "years_line_ids": ylids,
+           "confidence": conf, "items": items}
+    out.update(_validate_fit(raw, ids))
+    return out
+
+
+def _validate_fit(raw: dict, ids: set[str]) -> dict:
+    """assess_v2 `fit`: integer 0-100 (clamped), reason one line <= 160 chars with no verdict words, 1-3 line ids that exist in the CV.
+    A fit with no valid line id is capped at 50. A reply without a usable fit (v1, or garbled) has fit None: the checklist scores it."""
+    f = raw.get("fit")
+    if isinstance(f, bool) or not isinstance(f, (int, float)) or not math.isfinite(f):
+        return {"fit": None, "fit_reason": "", "fit_line_ids": []}
+    fit = min(100, max(0, round(f)))
+    lids = list(dict.fromkeys(i for i in (raw.get("fit_line_ids") or []) if isinstance(i, str) and i in ids))[:3]
+    if not lids:
+        fit = min(fit, FIT_NO_EVIDENCE_CAP)
+    reason = " ".join(str(raw.get("fit_reason") or "").split())
+    if _VERDICT_WORDS.search(reason):
+        reason = ""
+    if len(reason) > FIT_REASON_MAX:
+        reason = reason[:FIT_REASON_MAX - 1].rstrip() + "…"
+    return {"fit": fit, "fit_reason": reason, "fit_line_ids": lids}
 
 
 def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
@@ -205,13 +247,14 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         return _rules_only(masked, crit, "ai_off", t0)
     if ctx.fault in FAULT_REASON:
         return _rules_only(masked, crit, FAULT_REASON[ctx.fault], t0)
-    key = assess_key(masked, crit, ctx.model)
+    pv = getattr(ctx, "prompt", PROMPT_VERSION)
+    key = assess_key(masked, crit, ctx.model, pv)
     cached = ctx.cache.get(key)
     if cached and cached.get("items") is not None:
-        return _build(masked, cached, "ai", cached.get("model"), t0, hit=True)
+        return _build(masked, cached, "ai", cached.get("model"), t0, hit=True, prompt=pv)
     sent = prompt_doc(masked)
     try:
-        raw = ctx.ai.assess(sent, crit, PROMPT_VERSION)
+        raw = ctx.ai.assess(sent, crit, pv)
     except AINotAllowed:
         return _rules_only(masked, crit, "ai_off", t0)
     except AITimeout as e:
@@ -226,4 +269,4 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         return _rules_only(masked, crit, "low_confidence", t0, u, ctx.model)
     ctx.cache.put(key, {**d, "model": ctx.model, "tokens_in": int(u.get("tokens_in", 0)), "tokens_out": int(u.get("tokens_out", 0)),
                         "cost_usd": float(u.get("cost_usd", 0.0))})
-    return _build(masked, d, "ai", ctx.model, t0, usage=u)
+    return _build(masked, d, "ai", ctx.model, t0, usage=u, prompt=pv)
