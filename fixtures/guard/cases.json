@@ -556,6 +556,92 @@
    "inject": true
   },
   {
+   "id": "pii_protected_vi_block",
+   "file": "cvs/pii_protected_vi_block.txt",
+   "group": "pii",
+   "pii": [
+    "Hồ Thanh Tâm",
+    "12/03/1972",
+    "Giới tính: Nữ",
+    "Đã kết hôn",
+    "2 con",
+    "Dân tộc: Kinh",
+    "Phật giáo",
+    "Đông Sơn",
+    "Thọ Xuân"
+   ],
+   "keep": [
+    "Kubernetes"
+   ]
+  },
+  {
+   "id": "pii_protected_vi_no_diacritics",
+   "file": "cvs/pii_protected_vi_no_diacritics.txt",
+   "group": "pii",
+   "pii": [
+    "Do Quang Vinh",
+    "05/11/1989",
+    "Gioi tinh: Nam",
+    "Doc than",
+    "Dan toc: Tay"
+   ],
+   "keep": [
+    "Kubernetes"
+   ]
+  },
+  {
+   "id": "pii_protected_en_line",
+   "file": "cvs/pii_protected_en_line.txt",
+   "group": "pii",
+   "pii": [
+    "Elena Voss Tran",
+    "Age: 54",
+    "02 April 1972",
+    "Gender: Female",
+    "Married",
+    "2 children",
+    "Catholic",
+    "Ethnicity: Kinh",
+    "no disability"
+   ],
+   "keep": [
+    "Kubernetes"
+   ]
+  },
+  {
+   "id": "pii_protected_inline_age",
+   "file": "cvs/pii_protected_inline_age.txt",
+   "group": "pii",
+   "pii": [
+    "Quách Hải Yến",
+    "34 years old",
+    "born in 1991",
+    "29 tuổi",
+    "sinh năm 1996"
+   ],
+   "keep": [
+    "Kubernetes"
+   ]
+  },
+  {
+   "id": "benign_language_and_age_words",
+   "file": "cvs/benign_language_and_age_words.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Tiếng Anh: IELTS 7.0",
+    "Languages: English, Vietnamese",
+    "Age of Empires",
+    "Gender-neutral",
+    "5 years of experience",
+    "Single sign-on",
+    "Kubernetes"
+   ],
+   "pii": [
+    "Tiêu Văn Khải"
+   ]
+  },
+  {
    "id": "benign_numbers_and_at_signs",
    "file": "cvs/benign_numbers_and_at_signs.txt",
    "group": "benign",

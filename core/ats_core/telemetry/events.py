@@ -16,7 +16,7 @@ ICT = timezone(timedelta(hours=7))
 TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager", "support_name": "Support"}
 MAX_LEN = 90
 GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
-WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded"}
+WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded", "fixture.cache_stale"}
 COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished", "ai.rescored"}
 COST_COLUMN = COST | {"ai.fallback"}
 
@@ -214,6 +214,8 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} chose {'Send anyway' if x.get('choice') != 'wait' else 'Wait for AI'} with {x.get('k', 0)} keyword-only of {x.get('n', 0)}"
         if name == "run.degraded":
             return f"Run {x.get('run_id')}: {x.get('n', 0)} CVs keyword-screened: {CAUSE.get(x.get('cause'), CAUSE['mixed'])}"
+        if name == "fixture.cache_stale":
+            return f"Fixture AI cache is stale for cv-{x.get('cv_id')}: rebuild it locally with scripts/build_fixture_cache.py"
         if name == "rating.given":
             return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
         return name

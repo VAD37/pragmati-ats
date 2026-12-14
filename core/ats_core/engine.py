@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from ats_core import allowance, degraded
 from ats_core.cache import DbCache
-from ats_core.config import Tenant
+from ats_core.config import Tenant, automated_ai
 from ats_core.db import DB, J, set_setting, setting
 from ats_core.pipeline import (  # noqa: F401  (contract signatures)
     Assessment,
@@ -143,8 +143,10 @@ class Engine:
             degraded.sync(cur)
         return PipelineCtx(ai=self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model)
 
-    def probe_ai(self, actor: str | None = None) -> dict:
+    def probe_ai(self, actor: str | None = None, automated: bool = False) -> dict:
         """One tiny call. Never while the kill switch is on. Success ends a provider incident (unless a provider_limit fault is still set)."""
+        if automated and not automated_ai():
+            return {"skipped": "automated_ai_off"}
         with self.db.tx() as cur:
             if not setting(cur, "ai_on", True):
                 return {"skipped": "kill_switch"}
@@ -165,6 +167,8 @@ class Engine:
             with self.db.tx() as cur:
                 degraded.resolve_provider(cur, actor)
                 degraded.sync(cur)
+            if not automated_ai():  # the FDE presses "Re-score with AI"; nothing spends on its own
+                return {"ok": True, "resolved": True, "rescored": [], "rescore_pending": True}
             return {"ok": True, "resolved": True, "rescored": self.auto_rescore(actor)}
         return {"ok": False, "resolved": False}
 
@@ -172,6 +176,8 @@ class Engine:
         from ats_core import views
 
         """After an incident ends: re-score the keyword rows, one run per job, credited, capped by what is left of the allowance."""
+        if not automated_ai():
+            return []
         with self.db.tx() as cur:
             if degraded.current(cur):
                 return []

@@ -1,0 +1,14 @@
+Name: Tiêu Văn Khải
+Tiếng Anh: IELTS 7.0
+Languages: English, Vietnamese
+Built an Age of Empires style game engine in Java.
+Gender-neutral job post tooling for HR; 5 years of experience in Java.
+Single sign-on and Man-in-the-middle test suites.
+Experience
+Senior Java Developer - Elm Games
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

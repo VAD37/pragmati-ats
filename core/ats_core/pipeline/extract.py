@@ -51,6 +51,22 @@ class AIQuota(AIRejected):
     """The provider's usage / credit limit is reached (a 400 with 'usage limits'). The app persists a hold (degraded.py) and stops calling."""
 
 
+class AINotAllowed(AIError):
+    """ATS_AUTOMATED_AI=off and no human action triggered this call: the CV is scored by rules, nothing is sent."""
+
+
+class NoAutomatedAI:
+    """Stands in for the AI client on automated paths (reset, background work) when ATS_AUTOMATED_AI=off. Never sends anything."""
+
+    def assess(self, masked, crit, prompt_version):
+        raise AINotAllowed("automated AI is off")
+
+    extract = assess
+
+    def ping(self):
+        raise AINotAllowed("automated AI is off")
+
+
 log = logging.getLogger("ats.ai")
 RETRY_BACKOFF_S = 1.5
 FAULT_REASON = {"ai_timeout": "ai_timeout", "low_confidence": "low_confidence", "provider_limit": "ai_quota", "budget": "budget"}

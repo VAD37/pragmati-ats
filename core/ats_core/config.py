@@ -124,6 +124,11 @@ def load_tenant(name: str | None = None) -> Tenant:
     return Tenant(name=name, raw=raw)
 
 
+def automated_ai() -> bool:
+    """ATS_AUTOMATED_AI (default on). Off on the live node: no code path calls the AI provider unless a human action in that request did."""
+    return os.environ.get("ATS_AUTOMATED_AI", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
 def fixtures_dir() -> Path:
     return Path(os.environ.get("FIXTURES_DIR") or ROOT / "fixtures")
 

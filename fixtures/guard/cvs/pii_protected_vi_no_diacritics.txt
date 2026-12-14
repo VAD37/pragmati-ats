@@ -1,0 +1,14 @@
+Ho ten: Do Quang Vinh
+Ngay sinh: 05/11/1989
+Gioi tinh: Nam
+Tinh trang hon nhan: Doc than
+Dan toc: Tay
+Ton giao: Khong
+Experience
+Senior Java Developer - Maple Finance
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from .parse import Line, ParsedDoc
 
-KINDS = ("name", "email", "phone", "id", "url", "address", "salary", "employer")
+KINDS = ("name", "email", "phone", "id", "url", "address", "salary", "employer", "protected")
 PLACEHOLDER = {k: f"[{k.upper()}]" for k in KINDS}
 
 
@@ -88,7 +88,7 @@ ADDR_STREET = re.compile(
 ADDR_EN = re.compile(
     r"\b\d{1,4}[A-Za-z]?(?:/\d+)*\s+(?:[^\W\d_]+\s+){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Boulevard|Blvd)\b\.?.*"
 )
-NAME_LABEL = re.compile(r"(?i)^\s*(?:full\s*name|name|họ\s*và\s*tên|họ\s*tên|tên|candidate)\s*[:\-–]\s*(.+?)\s*$")
+NAME_LABEL = re.compile(r"(?i)^\s*(?:full\s*name|name|họ\s*và\s*tên|họ\s*tên|ho\s*va\s*ten|ho\s*ten|tên|candidate)\s*[:\-–]\s*(.+?)\s*$")
 
 NON_NAME = {
     "cv", "resume", "curriculum", "vitae", "profile", "summary", "experience", "education", "skills",
@@ -434,8 +434,39 @@ GENERIC_DOMAIN = re.compile(
     r"(?![\w-])(?:/[^\s,;)]*)?")
 
 
+# ---- protected attributes (age, gender, marital status, ethnicity, religion, nationality, health): never reach the AI
+PROT_LABELS = [
+    "date of birth", "birth date", "birthday", "d.o.b", "dob", "born", "age", "ngày sinh", "sinh ngày", "năm sinh", "ngày tháng năm sinh", "tuổi",
+    "gender", "sex", "giới tính", "marital status", "marital", "marriage status", "tình trạng hôn nhân", "hôn nhân", "tình trạng gia đình",
+    "children", "kids", "dependents", "số con", "con cái", "ethnicity", "ethnic group", "race", "dân tộc", "religion", "tôn giáo",
+    "nationality", "citizenship", "quốc tịch", "health", "health status", "sức khỏe", "sức khoẻ", "tình trạng sức khỏe", "disability", "khuyết tật",
+    "height", "weight", "chiều cao", "cân nặng", "photo", "ảnh thẻ",
+]
+_PL = r"(?:" + "|".join(sorted({r"\s+".join(map(re.escape, v.split())) for w in PROT_LABELS for v in (w, fold(w))}, key=len, reverse=True)) + r")"
+PROT_KV = re.compile(
+    rf"(?<![\w]){_PL}(?![\w])\s*(?:[:]\s*|\s[\-–]\s+|\s+(?=\d))(?:(?!\s*,?\s*{_PL}(?![\w])\s*[:\-–])[^|·•;\n]){{0,80}}", re.IGNORECASE)
+PROT_INLINE = re.compile(
+    r"(?<![\w])(?:\d{2}\s*(?:years?\s*old|y/?o|tuổi|tuoi)|aged?\s*\d{2}|tuổi\s*\d{2}|(?:born|sinh)\s+(?:in|năm|vào)?\s*(?:\d{1,2}[/.\-]){0,2}(?:19|20)\d{2})(?![\w])",
+    re.IGNORECASE)
+PROT_SEGMENT = re.compile(
+    r"(?i)(?:male|female|nam|nữ|nu|man|woman|married|single|divorced|widowed|đã\s+kết\s+hôn|da\s+ket\s+hon|độc\s+thân|doc\s+than|đã\s+lập\s+gia\s+đình|"
+    r"kinh|buddhist|catholic|christian|muslim|phật\s+giáo|công\s+giáo|không\s+tôn\s+giáo|vietnamese\s+national|quốc\s+tịch\s+việt\s+nam)")
+
+
+def _mask_protected(t: str, counts: dict[str, int]) -> str:
+    t = _sub(PROT_KV, "protected", t, counts)
+    t = _sub(PROT_INLINE, "protected", t, counts)
+    parts = re.split(r"(\s*[|·•]\s*)", t)
+    for i in range(0, len(parts), 2):
+        if PROT_SEGMENT.fullmatch(parts[i].strip()):
+            parts[i] = PLACEHOLDER["protected"]
+            counts["protected"] += 1
+    return "".join(parts)
+
+
 def mask_text(text: str, counts: dict[str, int], name_pats: list[re.Pattern] = (), org_pats: list[re.Pattern] = ()) -> str:
     t = normalise(text)
+    t = _mask_protected(t, counts)
     t = _sub(EMAIL_OBF, "email", t, counts)
     t = _sub(EMAIL_BARE_AT, "email", t, counts)
     t = _sub(EMAIL, "email", t, counts)

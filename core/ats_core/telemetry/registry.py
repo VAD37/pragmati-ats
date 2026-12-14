@@ -48,6 +48,7 @@ REGISTRY: dict[str, str | None] = {
     "link.rescored_note": None,
     "shortlist.keyword_confirm": "keyword_sent_share",
     "run.degraded": "fallback_share",
+    "fixture.cache_stale": "fallback_share",
 }
 
 
@@ -104,4 +105,5 @@ TEMPLATES: dict[str, str] = {
     "link.rescored_note": "{k} people on link {4} were keyword-scored; {d} bands changed after re-score",
     "shortlist.keyword_confirm": "{actor} chose {Send anyway / Wait for AI} with {k} keyword-only of {n}",
     "run.degraded": "Run {3}: {5} CVs keyword-screened: {AI provider limit}",
+    "fixture.cache_stale": "Fixture AI cache is stale for cv-{12}: rebuild it locally with scripts/build_fixture_cache.py",
 }

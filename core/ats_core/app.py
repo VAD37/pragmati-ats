@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from ats_core import allowance, degraded, export, locks, metrics, outbox, security, support, views
 from ats_core import guest as guestmod
 from ats_core import reset as resetmod
-from ats_core.config import ROOT, Tenant, load_tenant
+from ats_core.config import ROOT, Tenant, automated_ai, load_tenant
 from ats_core.db import DB, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI
@@ -70,19 +70,26 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         app.state.outbox = outbox.Outbox(db, app.state.ports)
         app.state.tasks = set()
 
+        async def probe_tick():
+            """One probe-loop pass. With ATS_AUTOMATED_AI=off it does nothing: only the FDE's "Probe now" calls the provider."""
+            if not automated_ai():
+                return
+            with db.tx() as cur:
+                due = degraded.probe_due(cur)
+            if due:
+                await asyncio.to_thread(eng.probe_ai, None, True)
+                await app.state.outbox.run_once()
+
         async def probe_loop():
             while True:
                 await asyncio.sleep(30)
                 try:
-                    with db.tx() as cur:
-                        due = degraded.probe_due(cur)
-                    if due:
-                        await asyncio.to_thread(eng.probe_ai)
-                        await app.state.outbox.run_once()
+                    await probe_tick()
                 except Exception:
                     log.exception("probe loop")
 
-        probe_task = asyncio.create_task(probe_loop()) if os.environ.get("ATS_PROBE_LOOP", "1") == "1" else None
+        app.state.probe_tick = probe_tick
+        probe_task = asyncio.create_task(probe_loop()) if os.environ.get("ATS_PROBE_LOOP", "1") == "1" and automated_ai() else None
         loop_task = asyncio.create_task(app.state.outbox.loop()) if os.environ.get("ATS_OUTBOX_LOOP", "1") == "1" else None
         yield
         if loop_task:

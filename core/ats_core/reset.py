@@ -5,10 +5,11 @@ import json
 import logging
 import os
 
-from ats_core.config import Tenant, fixtures_dir, load_tenant
+from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
 from ats_core.engine import Engine
 from ats_core.locks import recompute
+from ats_core.pipeline.extract import NoAutomatedAI
 from ats_core.telemetry import emit
 
 log = logging.getLogger("ats.reset")
@@ -47,7 +48,48 @@ def cold_demo_batches(db: DB, engine: Engine, tenant: Tenant, seed: dict) -> int
     return engine.cache.delete(sorted(drop - keep))
 
 
+def cache_path(tenant: Tenant):
+    return fixtures_dir() / "ai_cache" / f"{tenant.name}.json"
+
+
+def load_fixture_cache(engine: Engine, tenant: Tenant) -> int:
+    """Put the recorded real-AI assess replies (scripts/build_fixture_cache.py) into the extraction cache. A key that no longer matches is just never read."""
+    p = cache_path(tenant)
+    if not p.exists():
+        return 0
+    entries = json.loads(p.read_text(encoding="utf-8")).get("entries", {})
+    for k, v in entries.items():
+        engine.cache.put(k, v)
+    return len(entries)
+
+
+def emit_stale(db: DB) -> int:
+    """Preloaded rows that fell to rules because the fixture cache missed and automated AI is off. One warn event each."""
+    with db.tx(None) as cur:
+        cur.execute("SELECT DISTINCT d.id FROM cv_documents d WHERE d.extraction->>'screened_by'='rules_only' AND d.extraction->>'fallback_reason'='ai_off' ORDER BY d.id")
+        ids = [r["id"] for r in cur.fetchall()]
+        for i in ids:
+            emit(cur, "fixture.cache_stale", {"cv_id": i})
+    for i in ids:
+        log.warning("Fixture AI cache is stale for cv-%s: rebuild it locally with scripts/build_fixture_cache.py", i)
+    return len(ids)
+
+
 def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
+    """With ATS_AUTOMATED_AI=off the engine's AI client is swapped for one that refuses, so a reset can never spend: cache hit or rules only."""
+    saved = engine.ai
+    if not automated_ai():
+        engine.ai = NoAutomatedAI()
+    try:
+        out = _reset(db, engine, tenant, ports)
+        if not automated_ai():
+            out["stale"] = emit_stale(db)
+        return out
+    finally:
+        engine.ai = saved
+
+
+def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     seed = read_seed(tenant)
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
     with db.tx(None) as cur:
@@ -64,6 +106,7 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
                 (j["id"], j["title"], j.get("unit"), j.get("pod_id"), j.get("confidentiality", "standard"), J(j["criteria"]),
                  J(j.get("preloaded", [])), J(j.get("demo_batch", []))))
     sync_rls_tiers(db, tenant)
+    load_fixture_cache(engine, tenant)
     cold_demo_batches(db, engine, tenant, seed)
     with db.tx() as cur:
         cur.execute("SELECT * FROM jobs ORDER BY id")
@@ -95,12 +138,25 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     return {"ok": True, "jobs": len(jobs)}
 
 
+def spent_usd(db: DB, tenant: Tenant) -> float:
+    """Same number as /api/inspector/metrics budget.spent_usd (scripts/demo-reset.sh compares it before and after a reset)."""
+    from ats_core import metrics
+
+    with db.tx(None) as cur:
+        return float(metrics.compute(cur, tenant)["budget"]["spent_usd"])
+
+
 def main():
+    import sys
+
     from ats_core.app import make_ai  # local import: app imports this module
 
     tenant = load_tenant()
     db = DB()
     db.migrate()
+    if "--spend" in sys.argv:
+        print(json.dumps({"spent_usd": spent_usd(db, tenant)}))
+        return
     from ats_core.telemetry import events
     events.TENANT["name"] = tenant.name
     eng = Engine(tenant, db, make_ai(tenant), os.environ.get("ATS_AI", "mock"))

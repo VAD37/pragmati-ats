@@ -88,3 +88,16 @@ def test_dash_dot_dates_give_years(a, b):
     sc, d = _score(rows)
     assert d["relevant_years"] >= 12
     assert sc.band in ("A", "B"), sc.reason
+
+
+def test_protected_attributes_are_masked_and_counted():
+    from ats_core.pipeline.mask import mask_text
+
+    c: dict = {}
+    t = mask_text("Ngày sinh: 12/03/1972 | Giới tính: Nữ | Tình trạng hôn nhân: Đã kết hôn, 2 con | Dân tộc: Kinh | Tôn giáo: Phật giáo", c)
+    assert c["protected"] >= 5 and not any(x in t for x in ("1972", "Nữ", "kết hôn", "Kinh", "Phật"))
+    c = {}
+    t = mask_text("Age: 54 · Female · Married", c)
+    assert c["protected"] == 3 and "Female" not in t
+    c = {}
+    assert mask_text("Tiếng Anh: IELTS 7.0 | Gender-neutral tooling", c) == "Tiếng Anh: IELTS 7.0 | Gender-neutral tooling" and not c

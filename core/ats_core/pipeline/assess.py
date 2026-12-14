@@ -15,6 +15,7 @@ from . import rules
 from .extract import (
     FAULT_REASON,
     MIN_CONFIDENCE,
+    AINotAllowed,
     AIQuota,
     AITimeout,
     Extraction,
@@ -195,6 +196,8 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
     sent = prompt_doc(masked)
     try:
         raw = ctx.ai.assess(sent, crit, PROMPT_VERSION)
+    except AINotAllowed:
+        return _rules_only(masked, crit, "ai_off", t0)
     except AITimeout:
         return _rules_only(masked, crit, "ai_timeout", t0)
     except AIQuota:

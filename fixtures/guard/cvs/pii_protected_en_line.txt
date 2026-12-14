@@ -1,0 +1,13 @@
+Name: Elena Voss Tran
+Age: 54 · Female · Married
+Date of birth: 02 April 1972, Gender: Female, Marital status: Married, 2 children
+Nationality: Vietnamese | Religion: Catholic | Ethnicity: Kinh
+Health: excellent, no disability
+Experience
+Senior Java Developer - Pine Payments
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

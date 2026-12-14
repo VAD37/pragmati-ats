@@ -1,0 +1,13 @@
+Họ và tên: Hồ Thanh Tâm
+Ngày sinh: 12/03/1972 | Giới tính: Nữ | Tình trạng hôn nhân: Đã kết hôn, 2 con
+Dân tộc: Kinh | Tôn giáo: Phật giáo
+Quê quán: Thôn Đông Sơn, huyện Thọ Xuân
+Quốc tịch: Việt Nam
+Experience
+Senior Java Developer - Cedar Bank
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018
