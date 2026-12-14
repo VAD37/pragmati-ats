@@ -78,7 +78,7 @@ Updated: 14 Dec 2026 17:40 GMT+7. Next updates: 15 Dec 12:00 and 20:00 (freeze).
 - **Gate:** 60-75% on capabilities, hard fail.
 
 ## Known gaps (honest list)
-- **One Carbon demo CV shows "Keyword match only".** The model gave a low-confidence reply for the treasury dealer CV (cb-ccm), so the fallback rules scored it. It is expected to be weak anyway (bad_fit). The reset log calls it "stale cache"; that wording is wrong.
+- **One Carbon demo CV shows "Keyword match only".** The model gave a low-confidence reply for the treasury dealer CV (cb-ccm) in both cache builds, so the fallback rules scored it. Since 15 Dec the fixture cache records that outcome (`unassessed`), so a reset replays it as "the AI could not assess this CV": score capped at 54, flagged for review, and no longer reported as a stale cache. It is expected to be weak anyway (bad_fit).
 - **Wrong-role recall is 0.79 against 0.95.** Three jobs rank below 0.7: jd-03, jd-04 and jd-06 (Android).
 - **Resilience matrix:** 65 scenarios. On main: 15 handled, 34 partial, 16 none. See `docs/resilience/README.md`.
 - **Not real yet:** OCR (a scanned CV goes to Manual Review), sign-in (role cookie plus ops code), billing port.

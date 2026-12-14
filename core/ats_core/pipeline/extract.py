@@ -35,6 +35,10 @@ class AIError(Exception):
     usage: dict | None = None  # tokens the provider billed for a reply we then refused or could not use
 
 
+class AIRefusal(AIError):
+    """The model read the CV and refused to answer (stop_reason refusal). The CV itself caused it: never a degraded-mode fallback."""
+
+
 class AIRejected(AIError):
     """HTTP 400: the request itself (or the account) is refused. Never retried; the message is logged without any CV text."""
 
@@ -261,7 +265,7 @@ class AnthropicAI:
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
         if resp.stop_reason == "refusal":
-            err = AIError("refusal")
+            err = AIRefusal("refusal")
             err.usage = usage  # billed: the caller logs it
             raise err
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
@@ -291,7 +295,7 @@ class AnthropicAI:
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
         if resp.stop_reason == "refusal":
-            err = AIError("refusal")
+            err = AIRefusal("refusal")
             err.usage = usage  # billed: the caller logs it
             raise err
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")

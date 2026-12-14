@@ -13,14 +13,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def keyword_only(base: str, job: str) -> int | None:
-    """Rows scored by keyword rules only (None when the ranked list cannot be read)."""
+UNASSESSED = ("low_confidence", "refusal")  # the model read the CV and could not assess it: not a cache problem
+
+
+def keyword_only(base: str, job: str) -> tuple[int, int] | None:
+    """(stale, unassessed) keyword-rules rows: stale = the AI was not asked (cache miss with AI off); unassessed = the model read the CV
+    and could not assess it (score capped, row flagged for review). None when the ranked list cannot be read."""
     req = urllib.request.Request(f"{base}/api/jobs/{job}/ranked", headers={"Cookie": "ats_role=fde", "User-Agent": "ats-seed-check/1"})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            return sum(bool(x.get("keyword_only")) for x in json.load(r).get("rows", []))
+            rows = [x for x in json.load(r).get("rows", []) if x.get("keyword_only")]
     except Exception:  # noqa: BLE001
         return None
+    un = sum(1 for x in rows if x.get("fallback_reason") in UNASSESSED)
+    return len(rows) - un, un
 
 
 def main(argv: list[str]) -> int:
@@ -50,9 +56,12 @@ def main(argv: list[str]) -> int:
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {job}: {have} CVs, seed preloads {n}")
         k = keyword_only(base, job)
-        kw += k or 0
-        if k:
-            print(f"warn {job}: {k} preloaded rows are keyword_only (stale fixture AI cache: rebuild with scripts/build_fixture_cache.py)")
+        stale, un = k or (0, 0)
+        kw += stale
+        if stale:
+            print(f"warn {job}: {stale} preloaded rows are keyword_only (stale fixture AI cache: rebuild with scripts/build_fixture_cache.py)")
+        if un:
+            print(f"note {job}: {un} rows the AI read but could not assess (low confidence or refusal): capped at 54, flagged for review")
     print(f"keyword_only preloaded rows: {kw}" + ("  <- rebuild the fixture cache before the demo" if kw else ""))
     return 1 if bad else 0
 

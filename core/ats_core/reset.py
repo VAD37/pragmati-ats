@@ -58,9 +58,13 @@ def load_fixture_cache(engine: Engine, tenant: Tenant) -> int:
     p = cache_path(tenant)
     if not p.exists():
         return 0
-    entries = json.loads(p.read_text(encoding="utf-8")).get("entries", {})
+    data = json.loads(p.read_text(encoding="utf-8"))
+    entries = data.get("entries", {})
     for k, v in entries.items():
         engine.cache.put(k, v)
+    for k, reason in (data.get("unassessed") or {}).items():  # the model read the CV and could not assess it: replay that, not a stale miss
+        if k not in entries:
+            engine.cache.put(k, {"unassessed": reason})
     return len(entries)
 
 

@@ -84,7 +84,7 @@ def intake_rows() -> list[str]:
             "Written by `fixtures/intake.py` (also run by `generate.py`): files in `fixtures/cvs/<tenant>/intake/`, the feed in "
             "`fixtures/intake/<tenant>.json` (served by `adapters/jobboard_mock`), expected outcomes in `fixtures/expected/intake-<tenant>.json`. "
             "Not preloaded and not counted by `scripts/seed_check.py`: the items arrive only when a person presses the pull button. "
-            "Emails are `@example.test`; all people are fictional. Band and score are the keyword-rules path (empty cache); "
+            "Emails are `@example.test`; all people are fictional. Band and score are the keyword-rules path (empty cache, AI off; a flagged file is capped at 54); "
             "integrity is what the report must say. Case study: `docs/case-study-intake.md`.", "",
             "| Tenant | File | Role in the demo | Job | Integrity | Kinds | Expected band, score |", "|---|---|---|---|---|---|---|"]
     for t in ("silico", "carbon"):

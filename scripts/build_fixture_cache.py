@@ -5,7 +5,7 @@ Run LOCALLY, never on the node:
     ATS_DEV_AI_CAP_USD=0.50 ANTHROPIC_API_KEY=... uv run python scripts/build_fixture_cache.py [carbon|silico|all] --confirm-spend
 
 Prints the estimate first; without --confirm-spend it stops there. Every call goes through scripts/ai_ledger.py (cap + ledger).
-Writes fixtures/ai_cache/<tenant>.json: {"entries": {cache_key: reply}} where the key is the app's own assess_key
+Merges into fixtures/ai_cache/<tenant>.json: {"entries": {cache_key: reply}, "unassessed": {cache_key: reason}} where the key is the app's own assess_key
 (masked text + criteria hash + prompt version + model). A mask, criteria, prompt or model change makes a key miss: rebuild.
 Synthetic fixture CVs only; safe to commit.
 """
@@ -24,7 +24,7 @@ import ai_ledger
 from ats_core.config import Tenant, load_tenant
 from ats_core.engine import Engine, criteria_of, guess_name, nonul
 from ats_core.pipeline import assess, mask, parse_file
-from ats_core.pipeline.assess import PROMPT_VERSION, assess_key
+from ats_core.pipeline.assess import PROMPT_VERSION, UNASSESSED, assess_key
 from ats_core.pipeline.extract import DictCache, PipelineCtx
 from ats_core.reset import cache_path, cv_bytes, read_seed
 
@@ -107,27 +107,38 @@ def estimate(tenant: Tenant) -> tuple[int, float]:
 
 
 def build(tenant: Tenant, ai, out_dir: Path | None = None) -> dict:
-    """Run the real assess path for every pair; keep the replies that came back as a good AI answer. Returns a report."""
+    """Run the real assess path for every pair and MERGE into the existing file: earlier entries are kept, a pair that came back as a good
+    AI answer is overwritten, a failed call (quota, timeout, error) changes nothing. A pair the model read and could not assess
+    (low confidence, refusal) is recorded under `unassessed`, so a live reset replays that outcome instead of reporting a stale cache."""
     eng = Engine(tenant, None)
     cache = DictCache()
     ctx = PipelineCtx(ai=LedgerAI(ai, tenant.model), ai_enabled=True, fault=None, cache=cache, model=tenant.model)
-    ok, bad = 0, []
+    p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)
+    old = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    entries, unassessed = dict(old.get("entries") or {}), dict(old.get("unassessed") or {})
+    ok, bad, kept = 0, [], len(entries)
     for job_id, name, data, crit in pairs(tenant):
         masked = masked_for(eng, name, data)
         c = criteria_of(crit)
+        key = assess_key(masked, c, tenant.model)
         ex = assess(masked, c, ctx)
-        if ex.screened_by == "ai" and assess_key(masked, c, tenant.model) in cache.d:
+        if ex.screened_by == "ai" and key in cache.d:
             ok += 1
+            entries[key] = cache.d[key]
+            unassessed.pop(key, None)
         elif ex.fallback_reason == "no_text":
             continue  # a scan has no text layer: nothing to read, no AI call, nothing to cache (the guardrail case)
         else:
+            if ex.fallback_reason in UNASSESSED and key not in entries:
+                unassessed[key] = ex.fallback_reason
             bad.append(f"{job_id}/{name}: {ex.fallback_reason}")
-    p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)
+    assert len(entries) >= kept  # a run with failures never writes an emptier file
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({"tenant": tenant.name, "model": tenant.model, "prompt_version": PROMPT_VERSION,
-                             "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py",
-                             "entries": dict(sorted(cache.d.items()))}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    return {"tenant": tenant.name, "ok": ok, "failed": bad, "path": str(p)}
+                             "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py (merges: failed calls keep old entries)",
+                             "entries": dict(sorted(entries.items())), "unassessed": dict(sorted(unassessed.items()))},
+                            indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return {"tenant": tenant.name, "ok": ok, "failed": bad, "path": str(p), "entries": len(entries), "kept": kept}
 
 
 def main(argv: list[str]) -> int:
@@ -154,7 +165,7 @@ def main(argv: list[str]) -> int:
     rc = 0
     for t in tenants:
         rep = build(t, AnthropicAI(model=t.model))
-        print(f"{t.name}: {rep['ok']} cached -> {rep['path']}")
+        print(f"{t.name}: {rep['ok']} fresh, {rep['entries']} entries in all ({rep['kept']} before) -> {rep['path']}")
         for f in rep["failed"]:
             print(f"  NOT cached {f}")
             rc = 1

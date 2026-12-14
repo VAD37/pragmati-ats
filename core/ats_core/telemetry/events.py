@@ -24,10 +24,10 @@ ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Gu
 INGEST = {"complete": "text complete", "partial": "partial text", "failed": "could not be read", "needs_ocr": "no readable text, needs a person"}
 REASON = {"ai_off": "AI is paused", "budget": "AI allowance used", "ai_timeout": "AI took too long", "ai_error": "AI returned an error",
           "ai_quota": "AI provider limit reached — scored by keyword rules",
-          "low_confidence": "AI was unsure", "no_text": "no readable text"}
+          "low_confidence": "AI was unsure", "refusal": "AI declined to assess this CV", "no_text": "no readable text"}
 FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence", "provider_limit": "provider limit"}
 CAUSE = {"ai_off": "AI paused", "ai_quota": "AI provider limit", "budget": "AI allowance used", "ai_timeout": "AI timeout", "ai_error": "AI error",
-         "low_confidence": "AI unsure", "mixed": "AI unavailable"}
+         "low_confidence": "AI unsure", "refusal": "AI declined", "mixed": "AI unavailable"}
 KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget", "cost_modal": "Cold-batch cost", "ai_off": "AI-paused"}
 WHERE = {"ingest": "Reading", "parse": "Reading", "score": "Scoring", "export": "Export", "save": "Saving"}
 

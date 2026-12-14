@@ -130,10 +130,10 @@ export const BAND_TEXT: Record<'A' | 'B' | 'C' | 'D', string> = {
 };
 
 export const FALLBACK_WORD: Record<string, string> = {
-  ai_off: 'AI paused', ai_quota: 'AI paused', budget: 'AI paused', ai_timeout: 'AI timeout', ai_error: 'AI timeout', low_confidence: 'AI unsure', no_text: 'No text',
+  ai_off: 'AI paused', ai_quota: 'AI paused', budget: 'AI paused', ai_timeout: 'AI timeout', ai_error: 'AI timeout', low_confidence: 'AI unsure', refusal: 'AI declined', no_text: 'No text',
 };
 export const FALLBACK_LINE: Record<string, string> = {
-  ai_off: 'AI is paused', budget: 'AI is paused', ai_timeout: 'the AI timed out', ai_error: 'the AI returned an error', ai_quota: 'AI is paused', low_confidence: 'the AI was unsure', no_text: 'there was no readable text',
+  ai_off: 'AI is paused', budget: 'AI is paused', ai_timeout: 'the AI timed out', ai_error: 'the AI returned an error', ai_quota: 'AI is paused', low_confidence: 'the AI was unsure', refusal: 'the AI declined to assess this CV', no_text: 'there was no readable text',
 };
 
 export const ROLE_LABEL: Record<string, string> = {

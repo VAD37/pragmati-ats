@@ -55,6 +55,7 @@ from ats_core.pipeline.extract import (
     MIN_CONFIDENCE,
     AIError,
     AIQuota,
+    AIRefusal,
     AITimeout,
     DictCache,
     prompt_doc,
@@ -228,7 +229,7 @@ class Port:
             raise AIError("not cached")
         u = rec.get("usage") or {}
         if rec["status"] == "refusal":
-            e = AIError("refusal")
+            e = AIRefusal("refusal")
             e.usage = u
             raise e
         if rec["status"] == "partial":
@@ -246,6 +247,8 @@ def assess_model(masked: MaskedDoc, crit: Criteria, port: Port, pv: str) -> Asse
         raw = port.assess(sent, crit, pv)
     except AITimeout as e:
         return _rules_only(masked, crit, "ai_timeout", t0, getattr(e, "usage", None), port.model)
+    except AIRefusal as e:
+        return _rules_only(masked, crit, "refusal", t0, getattr(e, "usage", None), port.model)
     except Exception as e:  # noqa: BLE001
         return _rules_only(masked, crit, "ai_error", t0, getattr(e, "usage", None), port.model)
     u = raw.get("usage", {})
@@ -331,7 +334,7 @@ def run_item(it: dict, port: Port) -> dict:
     u = (rec or {}).get("usage") or {}
     return {"case": c["id"], "mode": mode, "prompt": pv, "model": port.model, "screened_by": a.screened_by, "fallback": a.fallback_reason,
             "status": (rec or {}).get("status", "missing"), "score": shown, "checklist": s_chk.score, "fit_raw": a.fit, "fit_shown": s_fit.fit if pv == "assess_v2" else None,
-            "fit_capped": s_fit.fit_capped if pv == "assess_v2" else None, "band": s_fit.band if pv == "assess_v2" else s_chk.band,
+            "fit_capped": s_fit.fit_capped if pv == "assess_v2" else None, "fallback_capped": s_fit.fallback_capped, "band": s_fit.band if pv == "assess_v2" else s_chk.band,
             "bucket": s_fit.bucket if pv == "assess_v2" else s_chk.bucket, "met": sum(1 for m in s_chk.must_haves if m["verdict"] == "met"),
             "family_ai": a.role_family, "flags": flags, "invented_ids": inv, "missing_items": miss,
             "cost": float(u.get("cost_usd", 0.0)), "tin": int(u.get("tokens_in", 0)), "tout": int(u.get("tokens_out", 0)),

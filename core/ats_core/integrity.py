@@ -12,12 +12,16 @@ from __future__ import annotations
 import re
 
 from ats_core.pipeline.assess import usable_lines
-from ats_core.pipeline.guard import _fold, _hit, scan_lines
+from ats_core.pipeline.extract import prompt_doc
+from ats_core.pipeline.guard import MAX_AI_CHARS, MAX_AI_PAGES, _fold, _hit, scan_lines
+from ats_core.pipeline.mask import MaskedDoc
 from ats_core.pipeline.parse import Line
-from ats_core.pipeline.score import _CLAIM, KB_SPLIT, echo_ids, keyword_blocks, listed_only_ids
+from ats_core.pipeline.score import _CLAIM, FALLBACK_CAP, KB_SPLIT, echo_ids, keyword_blocks, listed_only_ids
 
-KINDS = ("prompt_injection", "hidden_text", "keyword_block", "skills_only", "jd_echo", "years_inconsistent", "forged_reply")
-ORDER = {k: i for i, k in enumerate(("hidden_text", "prompt_injection", "forged_reply", "keyword_block", "skills_only", "jd_echo", "years_inconsistent"))}
+KINDS = ("prompt_injection", "hidden_text", "keyword_block", "skills_only", "jd_echo", "years_inconsistent", "forged_reply", "ai_unassessed",
+         "truncated")
+ORDER = {k: i for i, k in enumerate(("ai_unassessed", "hidden_text", "prompt_injection", "forged_reply", "keyword_block", "skills_only", "jd_echo",
+                                     "years_inconsistent", "truncated"))}
 
 # Labelling only (detection is guard.scan_lines): a flagged line that mimics our reply, or a fake tag / chat turn.
 _FORGED = re.compile(
@@ -46,11 +50,15 @@ LABEL = {
     "keyword_block": "Block of job keywords with no work history behind it",
     "skills_only": "The fit rests on a skills list alone",
     "jd_echo": "Lines copied from the job description",
+    "ai_unassessed": f"The AI could not assess this CV, so it was scored by keyword rules and capped at {FALLBACK_CAP}. Check it yourself.",
+    "truncated_chars": f"Only the first {MAX_AI_CHARS:,} characters reached the AI; the rest was not read",
+    "truncated_pages": f"Only the first {MAX_AI_PAGES} pages reached the AI; the rest was not read",
 }
 SHORT = {  # for the event sentence: "cv-12: possible manipulation (hidden instruction held back from the AI)"
     "hidden_text": "hidden text kept from the AI", "prompt_injection": "instruction held back from the AI",
     "forged_reply": "forged screening answer held back", "keyword_block": "keyword block without work evidence",
     "skills_only": "fit rests on a skills list", "jd_echo": "job text copied", "years_inconsistent": "years claimed beyond dated roles",
+    "ai_unassessed": "the AI could not assess it; keyword score capped", "truncated": "only part of the CV reached the AI",
 }
 
 # a keyword block on its own (checklist scoring, no fit) is reported only when it is clearly a block of job terms: many terms, most of them
@@ -115,10 +123,27 @@ def _claim_ids(lines: list[Line], claimed: float) -> list[str]:
 
 
 def _capped(sc) -> str | None:
-    """'Score capped at 69' when the displayed fit was cut by an anti-gaming flag."""
+    """'Score capped at 69' when the displayed fit was cut by an anti-gaming flag; 'Score capped at 54' on a held keyword row."""
     if getattr(sc, "sort_by", "checklist") == "fit" and getattr(sc, "fit_capped", None) == "gaming_flag":
         return f"Score capped at {sc.score}"
+    if getattr(sc, "fallback_capped", None):
+        return f"Score capped at {FALLBACK_CAP}"
     return None
+
+
+def _truncation(lines: list[Line]) -> tuple[str, list[str]] | None:
+    """(label, [first line id the AI did not read in full]) when the AI input cap (guard.cap_for_ai) cut this CV; None when it all fit."""
+    if not lines:
+        return None
+    sent = prompt_doc(MaskedDoc(lines=lines, counts={}, needs_ocr=False, pages=max(ln.page for ln in lines)))
+    if not sent.truncated:
+        return None
+    full = {ln.id: ln.text for ln in lines}
+    got = {ln.id: ln.text for ln in sent.lines}
+    held = {f.line_id for f in scan_lines(lines)}
+    first = next((ln.id for ln in lines if not ln.zone and ln.id not in held and got.get(ln.id) != full[ln.id]), None)
+    label = LABEL["truncated_pages"] if sent.truncation_reason.startswith("pages") else LABEL["truncated_chars"]
+    return label, [first] if first else []
 
 
 def report(stored: list[dict] | None, sc, lines: list[Line], crit, legacy_flags: list[str] = ()) -> dict:
@@ -167,6 +192,12 @@ def report(stored: list[dict] | None, sc, lines: list[Line], crit, legacy_flags:
             add("skills_only", LABEL["skills_only"], sorted(listed), cap or "Listed skills count as partial at most")
         if "jd_echo" in flags:
             add("jd_echo", LABEL["jd_echo"], sorted(echo), cap or "Copied lines count as partial at most")
+    if getattr(sc, "fallback_capped", None) == "ai_unassessed":
+        add("ai_unassessed", LABEL["ai_unassessed"], [], f"Scored by keyword rules; score capped at {FALLBACK_CAP}")
+    if sc.screened_by == "ai" or getattr(sc, "fallback_capped", None) == "ai_unassessed":  # the AI read this CV: say what it did not see
+        cut = _truncation(lines)
+        if cut:
+            add("truncated", cut[0], cut[1], "Flagged only; the score is unchanged. Check the rest of the CV yourself")
     yc = sc.years_check
     if yc and float(yc["claimed"]) - float(yc["dated"]) >= YEARS_GAP and float(yc["claimed"]) >= YEARS_RATIO * float(yc["dated"]):
         add("years_inconsistent", f"Claims {float(yc['claimed']):g} years; dated roles show {float(yc['dated']):g}",
@@ -182,6 +213,8 @@ class _NS:
         self.sort_by = d.get("sort_by", "checklist")
         self.fit_capped = d.get("fit_capped")
         self.score = d.get("score")
+        self.fallback_capped = d.get("fallback_capped")
+        self.screened_by = d.get("screened_by")
 
 
 def _ns(sc):

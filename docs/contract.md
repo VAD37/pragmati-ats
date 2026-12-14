@@ -148,9 +148,12 @@ Metric map: `time_to_shortlist` = first `cvs.uploaded` → `guest.link_sent` per
 **Data shapes.**
 - `Row` and `Evidence` gain `integrity: {status: "clear"|"flagged", findings: [Finding]}`.
 - `Finding = {kind, label, line_refs: ["p1 L12"], action}`.
-  - `kind` is one of: `prompt_injection`, `hidden_text`, `keyword_block`, `skills_only`, `jd_echo`, `years_inconsistent`, `forged_reply`.
+  - `kind` is one of: `prompt_injection`, `hidden_text`, `keyword_block`, `skills_only`, `jd_echo`, `years_inconsistent`, `forged_reply`, `ai_unassessed`, `truncated`.
+  - `ai_unassessed` (15 Dec): the AI read the CV and could not assess it (`fallback_reason` `refusal` or `low_confidence`). Label "The AI could not assess this CV, so it was scored by keyword rules and capped at 54. Check it yourself."
+  - `truncated` (15 Dec): the 60k-character / 12-page AI input cap cut the CV and the AI scored it. Label "Only the first 60,000 characters reached the AI; the rest was not read". Flag only; the score is unchanged. `line_refs` holds the first line the AI did not read in full.
   - `label` is plain words, for example "Hidden instruction to the screening AI".
   - `action` is what the system did, for example "Held back from the AI", "Score capped at 69" or "Years counted from dated roles only".
+- **Keyword fallback cap (15 Dec, `rules-2026.12.4`).** A `rules_only` row is shown at most 54 (top of Band C) when (a) `fallback_reason` is `refusal` or `low_confidence` (finding `ai_unassessed`), or (b) the AI was unavailable for everyone (`ai_off`, `ai_quota`, `budget`, `ai_timeout`, `ai_error`) and the CV has any integrity finding (reason "Keyword rules cannot weigh a CV with possible manipulation; capped at 54 until a person reviews it"; each finding's `action` ends "score capped at 54"). `Score.fallback_capped` is `ai_unassessed` or `manipulation`; `checklist_score` keeps the uncapped keyword score. A clean CV in degraded mode keeps its keyword score. `refusal` is a new `fallback_reason` (was `ai_error`); like `low_confidence` it is not re-scorable and not a degraded window. A fixture cache may record `unassessed: {key: reason}`, which a reset replays without a call.
 - Findings are derived from the existing detectors and flags. A new detector is allowed only with tests and benign-lookalike checks (guard_eval benign must stay 100%).
 
 **Events.**

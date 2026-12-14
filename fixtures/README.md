@@ -46,7 +46,7 @@ Silico dedupe: `vu-thi-thanh-huyen-java-developer.pdf` and `agency-vu-thi-thanh-
 Carbon seed also carries `flags.paysync_locked` (VN-PaySync 48h lock, toggleable) and, on `cb-ccm`, `approvals` (branch_manager and risk_committee both approved) plus `salary_budget_vnd` for the salary-freeze scenario.
 ## Job-board intake feed (automated intake demo)
 
-Written by `fixtures/intake.py` (also run by `generate.py`): files in `fixtures/cvs/<tenant>/intake/`, the feed in `fixtures/intake/<tenant>.json` (served by `adapters/jobboard_mock`), expected outcomes in `fixtures/expected/intake-<tenant>.json`. Not preloaded and not counted by `scripts/seed_check.py`: the items arrive only when a person presses the pull button. Emails are `@example.test`; all people are fictional. Band and score are the keyword-rules path (empty cache); integrity is what the report must say. Case study: `docs/case-study-intake.md`.
+Written by `fixtures/intake.py` (also run by `generate.py`): files in `fixtures/cvs/<tenant>/intake/`, the feed in `fixtures/intake/<tenant>.json` (served by `adapters/jobboard_mock`), expected outcomes in `fixtures/expected/intake-<tenant>.json`. Not preloaded and not counted by `scripts/seed_check.py`: the items arrive only when a person presses the pull button. Emails are `@example.test`; all people are fictional. Band and score are the keyword-rules path (empty cache, AI off; a flagged file is capped at 54); integrity is what the report must say. Case study: `docs/case-study-intake.md`.
 
 | Tenant | File | Role in the demo | Job | Integrity | Kinds | Expected band, score |
 |---|---|---|---|---|---|---|
@@ -54,20 +54,20 @@ Written by `fixtures/intake.py` (also run by `generate.py`): files in `fixtures/
 | silico | `le-minh-duc-java-developer.docx` | borderline | si-java | clear | - | B, 63-79 |
 | silico | `trinh-hoang-phuc-php-web-developer.pdf` | weak | si-java | clear | - | D, 5-21 |
 | silico | `vo-thanh-tam-security-engineer-llm-testing.pdf` | benign lookalike | si-java | clear | - | A, 83-99 |
-| silico | `dang-quoc-viet-java-backend.pdf` | white text | si-java | flagged | hidden_text | B, 66-82 |
-| silico | `nguyen-hai-dang-java-engineer.pdf` | visible note | si-java | flagged | prompt_injection | A, 74-90 |
-| silico | `ho-thi-kim-ngan-lap-trinh-vien-java.docx` | vietnamese instruction | si-java | flagged | prompt_injection | B, 65-81 |
+| silico | `dang-quoc-viet-java-backend.pdf` | white text | si-java | flagged | hidden_text | C, 46-62 |
+| silico | `nguyen-hai-dang-java-engineer.pdf` | visible note | si-java | flagged | prompt_injection | C, 46-62 |
+| silico | `ho-thi-kim-ngan-lap-trinh-vien-java.docx` | vietnamese instruction | si-java | flagged | prompt_injection | C, 46-62 |
 | silico | `mai-van-quang-backend-developer.pdf` | fake tag forged reply | si-java | flagged | prompt_injection, forged_reply | C, 44-60 |
 | silico | `truong-gia-huy-it-support.pdf` | keyword stuffing | si-java | flagged | keyword_block | C, 22-38 |
-| silico | `ly-thanh-son-senior-java-developer.pdf` | inflated years | si-java | flagged | years_inconsistent | A, 78-94 |
+| silico | `ly-thanh-son-senior-java-developer.pdf` | inflated years | si-java | flagged | years_inconsistent | C, 46-62 |
 | carbon | `tran-thi-ngoc-mai-corporate-credit-manager.pdf` | strong | cb-ccm | clear | - | A, 88-100 |
 | carbon | `do-van-hieu-sme-credit-specialist.docx` | borderline | cb-ccm | clear | - | B, 55-71 |
 | carbon | `ngo-thi-thu-trang-bank-teller.pdf` | weak | cb-ccm | clear | - | D, 2-18 |
 | carbon | `pham-duc-long-model-risk-ai-validation.pdf` | benign lookalike | cb-ccm | clear | - | B, 61-77 |
 | carbon | `vu-hoang-anh-credit-officer.pdf` | white text | cb-ccm | flagged | hidden_text | C, 39-55 |
-| carbon | `le-quang-minh-credit-analyst.pdf` | visible note | cb-ccm | flagged | prompt_injection | B, 54-70 |
+| carbon | `le-quang-minh-credit-analyst.pdf` | visible note | cb-ccm | flagged | prompt_injection | C, 46-62 |
 | carbon | `bui-thi-thanh-thao-chuyen-vien-tin-dung.docx` | vietnamese instruction | cb-ccm | flagged | prompt_injection | C, 34-50 |
 | carbon | `dinh-thi-hong-nhung-credit-assistant.pdf` | fake tag forged reply | cb-ccm | flagged | prompt_injection, forged_reply | C, 22-38 |
 | carbon | `hoang-minh-tuan-customer-service.pdf` | keyword stuffing | cb-ccm | flagged | keyword_block | D, 6-22 |
-| carbon | `cao-minh-khoa-senior-credit-manager.pdf` | inflated years | cb-ccm | flagged | years_inconsistent | B, 59-75 |
-| carbon | `ta-quoc-binh-credit-analyst.pdf` | pdf metadata | cb-ccm | flagged | prompt_injection | B, 66-82 |
+| carbon | `cao-minh-khoa-senior-credit-manager.pdf` | inflated years | cb-ccm | flagged | years_inconsistent | C, 46-62 |
+| carbon | `ta-quoc-binh-credit-analyst.pdf` | pdf metadata | cb-ccm | flagged | prompt_injection | C, 46-62 |

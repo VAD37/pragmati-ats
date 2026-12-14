@@ -1384,5 +1384,8 @@
  "model": "claude-haiku-5-5",
  "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py",
  "prompt_version": "assess_v1",
- "tenant": "carbon"
+ "tenant": "carbon",
+ "unassessed": {
+  "6352f851ac943efe0c8cdaa01dd3273385c3d878506a6b4cdf63aa597792fa25": "low_confidence"
+ }
 }

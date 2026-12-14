@@ -48,7 +48,7 @@ function Line({ e, count, sub }: { e: InspectorEvent; count?: number; sub?: bool
   );
 }
 
-const FB_REASON: Record<string, string> = { ai_quota: 'AI provider limit reached', ai_off: 'AI turned off', budget: 'allowance reached', ai_timeout: 'AI timeout', ai_error: 'AI error', low_confidence: 'AI unsure' };
+const FB_REASON: Record<string, string> = { ai_quota: 'AI provider limit reached', ai_off: 'AI turned off', budget: 'allowance reached', ai_timeout: 'AI timeout', ai_error: 'AI error', low_confidence: 'AI unsure', refusal: 'AI declined' };
 function RunLine({ runId, evs, run, fb }: { runId: string; evs: InspectorEvent[]; run?: InspectorRun; fb: InspectorEvent[] }) {
   const [open, setOpen] = useState(false);
   const guards = evs.filter((e) => e.level === 'guard').length;

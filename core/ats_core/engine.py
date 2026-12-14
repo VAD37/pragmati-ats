@@ -410,7 +410,7 @@ class Engine:
                                        "cvs": a["n"], "cache_hits": a["h"], "ai_calls": a["ai"], "duration_s": round(float(r["d"]), 1),
                                        **({"flagged": flagged} if flagged else {})})
             cur.execute("SELECT fallback_reason AS r, count(*) AS n FROM ai_calls WHERE run_id=%s AND screened_by='rules_only' AND fallback_reason IS NOT NULL"
-                        " AND fallback_reason<>'low_confidence' GROUP BY 1", (run_id,))
+                        " AND fallback_reason NOT IN ('low_confidence', 'refusal') GROUP BY 1", (run_id,))
             fb = {x["r"]: x["n"] for x in cur.fetchall()}
             if fb and not self._is_rescore(cur, run_id):  # one roll-up per run besides the per-CV fallbacks
                 emit(cur, "run.degraded", {"run_id": run_id, "job_id": r["job_id"], "n": sum(fb.values()), "cause": next(iter(fb)) if len(fb) == 1 else "mixed"})
@@ -439,7 +439,7 @@ class Engine:
         await asyncio.to_thread(self.finish_run, run_id)
 
     # ---- re-score keyword rows once the AI is back ---------------------------------------------
-    RESCORABLE = ("ai_off", "ai_quota", "budget", "ai_timeout", "ai_error")  # low_confidence is the CV itself: a re-score will not fix it
+    RESCORABLE = ("ai_off", "ai_quota", "budget", "ai_timeout", "ai_error")  # low_confidence / refusal are the CV itself: a re-score will not fix it
 
     def fallback_rows(self, cur, job_id: str) -> list[dict]:
         cur.execute("SELECT d.id, d.extraction->>'fallback_reason' AS reason FROM cv_documents d WHERE d.job_id=%s"
@@ -451,7 +451,7 @@ class Engine:
 
         crit = criteria_of(job["criteria"])
         with self.db.tx() as cur:
-            cur.execute("SELECT parsed_meta, pii_counts FROM cv_documents WHERE id=%s", (cv_id,))
+            cur.execute("SELECT parsed_meta, pii_counts, flags FROM cv_documents WHERE id=%s", (cv_id,))
             d = cur.fetchone()
             cur.execute("SELECT band FROM scores WHERE cv_id=%s AND job_id=%s", (cv_id, job["id"]))
             old = cur.fetchone()["band"]
@@ -461,7 +461,7 @@ class Engine:
         ctx = self.make_ctx(ignore_budget=credited)
         with screening_run(self.db, run_id):
             ex = assess(masked, crit, ctx)
-        sc = score(ex, crit, lines, sort_by=self.tenant.sort_by)
+        sc = score(ex, crit, lines, sort_by=self.tenant.sort_by, doc_flags=[*(d["flags"] or []), *(["hidden_text"] if pm.get("hidden_spans") else [])])
         with self.db.tx() as cur:
             cur.execute("UPDATE cv_documents SET extraction=%s WHERE id=%s", (J(to_dict(ex)), cv_id))
             cur.execute("UPDATE scores SET score=%s, band=%s, bucket=%s, reason=%s, rule_version=%s, detail=%s, screened_by=%s WHERE cv_id=%s AND job_id=%s",

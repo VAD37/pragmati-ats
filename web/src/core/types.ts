@@ -46,7 +46,7 @@ export interface DeadLetter { id: number; kind: string; port: string; attempts: 
 export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
-export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply';
+export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply' | 'ai_unassessed' | 'truncated';
 export interface Finding { kind: FindingKind | string; label: string; line_refs: string[]; action: string }
 export interface IntegrityReview { decision: 'confirmed' | 'cleared'; by: string; at: string; note?: string | null }
 export interface Integrity { status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
@@ -57,7 +57,7 @@ export interface PullResult { run_id: string; received: number; already_ingested
 export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
-  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
+  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'refusal' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
   years_check?: { claimed: number; dated: number } | null; duplicate_note?: string | null;
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;

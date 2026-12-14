@@ -385,23 +385,25 @@ def main() -> None:
 
 
 def outcome(tenant: str, job_id: str, name: str) -> tuple[int, str, dict]:
-    """Score and integrity report through the pipeline (MockAI = the keyword-rules path a pull takes with an empty cache)."""
+    """Score and integrity report through the path a pull takes on live with an empty cache: AI off, keyword rules, document flags
+    (rules-2026.12.4: a flagged file is then capped at 54)."""
     sys.path.insert(0, str(ROOT.parent / "core"))
     from ats_core import integrity
     from ats_core.engine import criteria_of, guess_name
-    from ats_core.pipeline import DictCache, MockAI, PipelineCtx, assess, mask, parse_file, score
+    from ats_core.pipeline import DictCache, PipelineCtx, assess, mask, parse_file, scan_injection, score
 
     seed = json.loads((ROOT / "seed" / f"{tenant}.json").read_text(encoding="utf-8"))
     crit = criteria_of(next(j for j in seed["jobs"] if j["id"] == job_id)["criteria"])
     doc = parse_file(name, (ROOT / "cvs" / tenant / "intake" / name).read_bytes())
     m = mask(doc, [guess_name(doc, name)])
-    ex = assess(m, crit, PipelineCtx(ai=MockAI(), ai_enabled=True, fault=None, cache=DictCache(), model="claude-haiku-5-5"))
-    sc = score(ex, crit, m.lines)
-    return sc.score, sc.band, integrity.report(integrity.scan_doc(doc.lines, doc.hidden_spans, doc.meta), sc, m.lines, crit)
+    ex = assess(m, crit, PipelineCtx(ai=None, ai_enabled=False, fault=None, cache=DictCache(), model="claude-haiku-5-5"))
+    flags = [f for f, on in (("prompt_injection", scan_injection(doc)), ("hidden_text", doc.hidden_spans)) if on]
+    sc = score(ex, crit, m.lines, doc_flags=flags)
+    return sc.score, sc.band, integrity.report(integrity.scan_doc(doc.lines, doc.hidden_spans, doc.meta), sc, m.lines, crit, flags)
 
 
 def _merge_expected(tenant: str, exp: list[dict]) -> None:
-    """Band and score range recorded from the keyword-rules scorer (+-8 points, same band); integrity and kinds are by design."""
+    """Band and score range recorded from the live empty-cache path (+-8 points, same band); integrity and kinds are by design."""
     for e in exp:
         s, band, _ = outcome(tenant, e["job_id"], e["file"])
         e["band_range"] = [band, band]
@@ -409,7 +411,7 @@ def _merge_expected(tenant: str, exp: list[dict]) -> None:
     p = ROOT / "expected" / f"intake-{tenant}.json"
     p.parent.mkdir(exist_ok=True)
     p.write_text(json.dumps({"tenant": tenant, "note": "integrity: flagged|clear and the finding kinds; band and score range from the "
-                             "keyword-rules scorer (MockAI), the same path a pull takes on live with an empty cache.", "entries": exp},
+                             "path a pull takes on live with an empty cache (AI off, keyword rules, document flags; a flagged file is capped at 54).", "entries": exp},
                             ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 

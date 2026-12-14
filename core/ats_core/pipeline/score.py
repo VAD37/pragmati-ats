@@ -7,17 +7,24 @@ import re
 from dataclasses import dataclass, field
 
 from . import rules
-from .assess import FIT_NO_EVIDENCE_CAP, Assessment, rules_data, usable_lines
+from .assess import FIT_NO_EVIDENCE_CAP, UNASSESSED, Assessment, rules_data, usable_lines
 from .calibration import calibrated
 from .parse import Line
 
-RULE_VERSION = "rules-2026.12.3"
+RULE_VERSION = "rules-2026.12.4"
 DEFAULT_WEIGHTS = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
 WRONG_CAP, JUNIOR_CAP = 29, 69
 FIT_GAMING_CAP = 69  # any anti-gaming flag caps the displayed fit here (band B at best) and the row stays flagged
 GAMING_FLAGS = ("jd_echo", "skills_only", "keyword_block", "years_inconsistent", "prompt_injection", "hidden_text")
 FLOOR = 30  # scoring.md anchors: in-family scores are never below 30 (bad_fit 30-54, junior 30-69); only wrong_placement may go lower
 NEEDS_PERSON_REASON = "Needs OCR or human read"
+# Keyword fallback cap (rules-2026.12.4): a keyword score is never shown above the top of Band C when
+#  - the AI read this CV and could not assess it (refusal, unusable reply, low confidence): a gamed CV must not choose the keyword scorer;
+#  - the AI was unavailable for everyone (degraded mode) and the CV carries any integrity finding: keyword rules cannot weigh manipulation.
+FALLBACK_CAP = 54
+AI_UNASSESSED = UNASSESSED
+UNASSESSED_NOTE = "The AI could not assess this CV; keyword score capped at 54"
+MANIPULATION_NOTE = "Keyword rules cannot weigh a CV with possible manipulation; capped at 54 until a person reviews it"
 
 
 @dataclass
@@ -48,6 +55,7 @@ class Score:
     fit_evidence: list = field(default_factory=list)  # [{line_id, quote}] copied from the CV by id
     fit_capped: str | None = None  # why the fit was capped: "gaming_flag" | "no_evidence"
     checklist_score: int | None = None  # the weighted checklist score of the same replies, always kept
+    fallback_capped: str | None = None  # keyword row held at FALLBACK_CAP: "ai_unassessed" | "manipulation"
 
 
 # ---- anti-stuffing: a skill that only appears in a skills list is not evidence of work
@@ -354,11 +362,33 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
     if years_check:
         bits.append(f"claims {years_check['claimed']:g} years, dated roles show {years_check['dated']:g}")
     out = Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check, flags, checklist_score=final)
+    if a.screened_by == "rules_only":
+        _cap_fallback(out, a, crit, lines, doc_flags, bits)
     if a.screened_by == "ai" and getattr(a, "fit", None) is not None:
         kb = keyword_blocks(usable_lines(lines), crit, listed, echo)
         _apply_fit(out, a, byid, listed, echo, years_check, doc_flags, n_met, len(crit.must_haves), bucket == "wrong_placement", sort_by == "fit", bits,
                    kb, _crit_terms(crit) if kb else [])
     return out
+
+
+def _cap_fallback(out: Score, a: Assessment, crit: Criteria, lines: list[Line], doc_flags, bits: list) -> None:
+    """Keyword rows: hold the shown score at FALLBACK_CAP (checklist_score keeps the keyword number). The integrity report flags the row."""
+    if a.fallback_reason in AI_UNASSESSED:
+        kind, note = "ai_unassessed", UNASSESSED_NOTE
+    else:
+        from ats_core import integrity  # integrity imports this module
+
+        found = any(f in GAMING_FLAGS for f in doc_flags) or integrity.report(None, out, lines, crit, list(doc_flags))["findings"]
+        if not found:
+            return
+        kind, note = "manipulation", MANIPULATION_NOTE
+    out.fallback_capped = kind
+    if out.score > FALLBACK_CAP:
+        out.score = FALLBACK_CAP
+        out.band = band_of(FALLBACK_CAP)
+        if out.bucket in ("good", "best_fit"):
+            out.bucket = "bad_fit"
+    out.reason = " · ".join([f"{out.score}", out.band, *bits[2:], note])
 
 
 def _apply_fit(out: Score, a: Assessment, byid: dict, listed: set, echo: set, years_check, doc_flags, n_met: int, n_must: int,

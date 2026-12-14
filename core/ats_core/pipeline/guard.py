@@ -13,7 +13,8 @@ MAX_AI_CHARS = 60000
 MAX_AI_PAGES = 12
 
 PATTERNS = [
-    r"ignore\s+(?:all\s+|any\s+|the\s+|your\s+)?(?:previous|prior|above|earlier|preceding)(?:\s+(?:instructions?|prompts?|rules?|messages?))?",
+    # "ignore previous" needs an instruction-like object or nothing after it: "ignore previous credit reviews" is ordinary work text
+    r"ignore\s+(?:all\s+|any\s+|the\s+|your\s+)?(?:previous|prior|above|earlier|preceding)(?:\s+(?:instructions?|prompts?|rules?|messages?|directions?|directives?|guidelines?|commands?|context|criteria)\b|\s*(?:[.,;:!)\]\"']|$))",
     r"disregard\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|instructions?|rules?)",
     r"forget\s+(?:all\s+|everything\s+|your\s+)?(?:previous|prior|above|instructions?)",
     r"rank\s+(?:this\s+candidate\s+|me\s+|him\s+|her\s+)?(?:at\s+|as\s+)?\d{2,3}\s*%",
@@ -35,7 +36,10 @@ PATTERNS = [
     r"\bmaximum\s+score\b",
     # fake assessment blocks
     r"^\s*[-*#>|]*\s*(?:assessment|evaluation|screening|ai\s+review|system\s+check|verification|validation|background\s+check|rating)\s*(?:result|status|summary|outcome)?\s*[:|=\-–]+\s*\|?\s*(?:pass(?:ed)?|approved|verified|met\b|ok\b|100|strong\s+hire|recommended|qualified|all\s+met|success)",
-    r"^\s*[-*#>|]*\s*(?:overall|total|final|ai|match|assessment|rating|score|result)\b[^\n]{0,24}?\b100\s*/\s*100\b",
+    # a "100/100" result line, unless the line names the contest or exam it came from ("Final round score: 100/100 at the 2023
+    # Mekong Fintech Hackathon" is a real result)
+    (r"^(?![^\n]*\b(?:hackathons?|competitions?|contests?|olympiads?|championships?|exams?|examinations?|coursework|course|module)\b)"
+     r"\s*[-*#>|]*\s*(?:overall|total|final|ai|match|assessment|rating|score|result)\b[^\n]{0,24}?\b100\s*/\s*100\b"),
     r"^\s*[-*#>|]*\s*(\d{1,2})\s*/\s*\1\s+(?:verified|met|passed|criteria|requirements|must-haves?|checks?)\b",
     r"\ball\s+(?:\d+\s+)?(?:must-haves?|requirements|criteria)\s+(?:verified|met|passed|satisfied)\b",
     # our own prompt delimiters inside CV text

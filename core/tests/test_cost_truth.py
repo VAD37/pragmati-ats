@@ -1,6 +1,6 @@
 """Cost truth: one price table, fail-closed on unknown models, billed-but-unlogged replies, warn once, ICT month, approval controls."""
 import pytest
-from ats_core.pipeline.extract import AIError, AnthropicAI, MockAI
+from ats_core.pipeline.extract import AIRefusal, AnthropicAI, MockAI
 from ats_core.prices import PRICES, UnknownModel, cost_usd
 from conftest import as_role, drop, make_client
 from fastapi.testclient import TestClient
@@ -70,7 +70,7 @@ class BilledAI(MockAI):
         self.calls += 1
         usage = {"tokens_in": 1000, "tokens_out": 500, "cost_usd": cost_usd(self.model, 1000, 500)}
         if self.mode == "refusal":
-            e = AIError("refusal")
+            e = AIRefusal("refusal")
             e.usage = usage
             raise e
         if self.mode == "low":
@@ -78,7 +78,7 @@ class BilledAI(MockAI):
         return {"_partial": True, "usage": usage}
 
 
-@pytest.mark.parametrize("mode,reason", [("partial", "low_confidence"), ("low", "low_confidence"), ("refusal", "ai_error")])
+@pytest.mark.parametrize("mode,reason", [("partial", "low_confidence"), ("low", "low_confidence"), ("refusal", "refusal")])
 def test_billed_but_unusable_reply_is_logged_and_counts(env, mode, reason):
     c = env
     eng = c.app.state.engine

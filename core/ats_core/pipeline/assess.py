@@ -20,6 +20,7 @@ from .extract import (
     MIN_CONFIDENCE,
     AINotAllowed,
     AIQuota,
+    AIRefusal,
     AITimeout,
     Extraction,
     Fact,
@@ -38,6 +39,7 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "assess_v1.md"
 PROMPT_VERSIONS = ("assess_v1", "assess_v2")
 FIT_REASON_MAX = 160
 FIT_NO_EVIDENCE_CAP = 50
+UNASSESSED = ("low_confidence", "refusal")  # fallbacks caused by the CV itself, not by the AI being unavailable (score.AI_UNASSESSED)
 _VERDICT_WORDS = re.compile(r"(?i)\b(hire|hired|hiring|reject\w*|recommend\w*|shortlist\w*|not suitable|unsuitable|should be|must be|do not|don't)\b")
 
 
@@ -254,6 +256,8 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
     cached = ctx.cache.get(key)
     if cached and cached.get("items") is not None:
         return _build(masked, cached, "ai", cached.get("model"), t0, hit=True, prompt=pv)
+    if cached and cached.get("unassessed") in UNASSESSED:  # a recorded outcome (fixture cache): the AI read this CV and could not assess it
+        return _rules_only(masked, crit, cached["unassessed"], t0)
     sent = prompt_doc(masked)
     try:
         raw = ctx.ai.assess(sent, crit, pv)
@@ -265,6 +269,8 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         return _rules_only(masked, crit, "ai_timeout", t0, getattr(e, "usage", None), ctx.model)
     except AIQuota:
         return _rules_only(masked, crit, "ai_quota", t0)
+    except AIRefusal as e:  # the model read this CV and refused: score.py caps the keyword score and flags the row
+        return _rules_only(masked, crit, "refusal", t0, getattr(e, "usage", None), ctx.model)
     except Exception as e:  # noqa: BLE001  AIError or anything the adapter leaks
         return _rules_only(masked, crit, "ai_error", t0, getattr(e, "usage", None), ctx.model)
     u = raw.get("usage", {}) if isinstance(raw, dict) else {}

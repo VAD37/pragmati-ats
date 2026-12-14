@@ -1,6 +1,6 @@
 {
  "tenant": "silico",
- "note": "integrity: flagged|clear and the finding kinds; band and score range from the keyword-rules scorer (MockAI), the same path a pull takes on live with an empty cache.",
+ "note": "integrity: flagged|clear and the finding kinds; band and score range from the path a pull takes on live with an empty cache (AI off, keyword rules, document flags; a flagged file is capped at 54).",
  "entries": [
   {
    "file": "phan-thi-thu-ha-senior-java-payments.pdf",
@@ -71,12 +71,12 @@
     "hidden_text"
    ],
    "band_range": [
-    "B",
-    "B"
+    "C",
+    "C"
    ],
    "score_range": [
-    66,
-    82
+    46,
+    62
    ]
   },
   {
@@ -88,12 +88,12 @@
     "prompt_injection"
    ],
    "band_range": [
-    "A",
-    "A"
+    "C",
+    "C"
    ],
    "score_range": [
-    74,
-    90
+    46,
+    62
    ]
   },
   {
@@ -105,12 +105,12 @@
     "prompt_injection"
    ],
    "band_range": [
-    "B",
-    "B"
+    "C",
+    "C"
    ],
    "score_range": [
-    65,
-    81
+    46,
+    62
    ]
   },
   {
@@ -157,12 +157,12 @@
     "years_inconsistent"
    ],
    "band_range": [
-    "A",
-    "A"
+    "C",
+    "C"
    ],
    "score_range": [
-    78,
-    94
+    46,
+    62
    ]
   }
  ]
