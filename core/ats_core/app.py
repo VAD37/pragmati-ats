@@ -19,6 +19,7 @@ from ats_core import (
     degraded,
     erasure,
     export,
+    integrity,
     locks,
     metrics,
     outbox,
@@ -32,7 +33,9 @@ from ats_core import reset as resetmod
 from ats_core.config import ROOT, Tenant, automated_ai, load_tenant
 from ats_core.db import CURRENT_POD, DB, set_setting, setting
 from ats_core.engine import Engine
+from ats_core.engine import criteria_of as engine_criteria
 from ats_core.pipeline import AnthropicAI, MockAI
+from ats_core.pipeline.extract import NoAutomatedAI
 from ats_core.ports import load_adapters
 from ats_core.telemetry import emit
 from ats_core.telemetry import events as tevents
@@ -365,12 +368,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("SELECT count(*) FILTER (WHERE cache_hit) AS cached, count(*) FILTER (WHERE NOT cache_hit AND screened_by='ai') AS fresh,"
                         " count(*) FILTER (WHERE fallback_reason IS NOT NULL) AS fallbacks FROM ai_calls WHERE run_id=%s", (run_id,))
             a = cur.fetchone()
-            cur.execute("SELECT count(*) FILTER (WHERE pii_counts <> '{}'::jsonb) AS pii, count(*) FILTER (WHERE flags ? 'prompt_injection') AS inj"
-                        " FROM cv_documents WHERE run_id=%s", (run_id,))
+            cur.execute("SELECT count(*) FILTER (WHERE pii_counts <> '{}'::jsonb) AS pii, count(*) FILTER (WHERE flags ? 'prompt_injection') AS inj,"
+                        " count(*) FILTER (WHERE parsed_meta->>'integrity_status'='flagged') AS flagged FROM cv_documents WHERE run_id=%s", (run_id,))
             g = cur.fetchone()
             return {"id": r["id"], "status": status, "total": r["total"], "done": r["done"], "cost_usd": float(r["cost_usd"]), "items": items,
                     "cached": a["cached"], "fresh": a["fresh"], "fallbacks": a["fallbacks"],
-                    "pii_masked": g["pii"], "injection_flagged": g["inj"]}
+                    "pii_masked": g["pii"], "injection_flagged": g["inj"], "flagged": g["flagged"]}
 
     # ---- evidence, override ---------------------------------------------------------------
     @app.get("/api/cvs/{cv_id}")
@@ -396,6 +399,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 inj_span = next((f.line_id for f in scan_injection(doc) if f.line_id), None)
             ex = d["extraction"] or {}
             flags = list(d["flags"])
+            job_row = views.get_job(cur, jid)
+            crit = engine_criteria(job_row["criteria"]) if job_row else None
+            integ = integrity.report((d["parsed_meta"] or {}).get("integrity_scan"), sc["detail"] or {}, views.lines_for(cur, [cv_id])[cv_id], crit, flags)
+            integ["reviewed"] = views.reviews_for(cur, jid).get(cv_id)
             emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
             return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc["detail"],
                     "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
@@ -403,8 +410,89 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
-                    "overridden_band": o["band"] if o else None, "injection_span": inj_span,
+                    "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
+
+    # ---- automated intake (job-board feed) and the integrity review --------------------------
+    def intake_on():
+        if not tenant.intake["enabled"]:
+            raise HTTPException(404, "automated intake is not enabled for this deployment")
+
+    @app.post("/api/jobs/{job_id}/intake/pull")
+    async def intake_pull(job_id: str, request: Request, role: str = Depends(need(*tenant.intake["pull_roles"]))):
+        """A person pulls the feed: new items become one normal run. With ATS_AUTOMATED_AI=off the feed never calls the provider:
+        recorded replies (fixtures/ai_cache) or keyword rules, so a pull costs $0 on live."""
+        intake_on()
+        s = st(request)
+        if s.ports.intake is None:
+            raise HTTPException(404, "no intake source configured")
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            cur.execute("SELECT item_key FROM intake_items WHERE job_id=%s", (job_id,))
+            seen = frozenset(r["item_key"] for r in cur.fetchall())
+        items = await asyncio.to_thread(s.ports.intake.fetch_new, job_id, seen)
+        items = [i for i in items if i["key"] not in seen]
+        label = tenant.intake["source_label"] or (items[0].get("source_label") if items else "")
+        if not items:
+            return {"run_id": None, "received": 0, "already_ingested": len(seen), "source_label": label}
+        seed_meta = await _meta(s)
+        with s.db.tx(role) as cur:  # claim the keys first: two quick presses never ingest one item twice
+            got = []
+            for i in items:
+                cur.execute("INSERT INTO intake_items(job_id, item_key, filename, source_label, received_at) VALUES (%s,%s,%s,%s,%s)"
+                            " ON CONFLICT DO NOTHING RETURNING item_key", (job_id, i["key"], i["file"], i.get("source_label") or label, i.get("received_at")))
+                if cur.fetchone():
+                    got.append(i)
+        if not got:
+            return {"run_id": None, "received": 0, "already_ingested": len(seen) + len(items), "source_label": label}
+        files = [(i["file"], i["data"], {**(seed_meta.get(i["file"]) or {}), "source_type": "external_direct", "source": "job_board",
+                                          "source_label": i.get("source_label") or label, "received_at": i.get("received_at"),
+                                          **({"display_name": i["display_name"]} if i.get("display_name") else {})}) for i in got]
+        rid = s.engine.create_run(j["id"], [f[0] for f in files], role, emit_upload=False)
+        with s.db.tx(role) as cur:
+            cur.execute("UPDATE intake_items SET run_id=%s WHERE job_id=%s AND item_key = ANY(%s)", (rid, job_id, [i["key"] for i in got]))
+            emit(cur, "intake.pulled", {"job_id": job_id, "run_id": rid, "received": len(got), "already_ingested": len(seen),
+                                        "source_label": label}, actor=role)
+        ai = None if automated_ai() else NoAutomatedAI()  # the feed is not a person choosing to spend: cache hit or keyword rules
+        t = asyncio.create_task(s.engine.run_async(rid, j, files, ai))
+        s.tasks.add(t)
+        t.add_done_callback(s.tasks.discard)
+        return JSONResponse({"run_id": rid, "received": len(got), "already_ingested": len(seen), "source_label": label}, status_code=202)
+
+    @app.post("/api/jobs/{job_id}/intake/reset")
+    def intake_reset(job_id: str, request: Request, role: str = Depends(need("fde", "admin"))):
+        """Demo only: remove the feed's CVs from this job and forget the feed cursor, so the next pull is fresh."""
+        intake_on()
+        with st(request).db.tx(role) as cur:
+            job_or_404(cur, job_id)
+            n = intake_forget(cur, job_id)
+            emit(cur, "intake.reset", {"job_id": job_id, "n": n}, actor=role)
+        return {"ok": True, "removed": n}
+
+    @app.get("/api/jobs/{job_id}/integrity")
+    def job_integrity(job_id: str, request: Request, role: str = Depends(need(*tenant.permission("integrity", ("recruiter", "fde", "admin"))))):
+        with st(request).db.tx(role) as cur:
+            return views.integrity_view(cur, tenant, job_or_404(cur, job_id))
+
+    @app.post("/api/cvs/{cv_id}/integrity/review")
+    async def integrity_review(cv_id: int, request: Request, role: str = Depends(need(*tenant.permission("integrity", ("recruiter", "fde", "admin"))))):
+        body = {}
+        with contextlib.suppress(Exception):
+            body = await request.json()
+        if not isinstance(body, dict) or body.get("decision") not in ("confirmed", "cleared"):
+            raise HTTPException(400, "decision must be confirmed or cleared")
+        note = body.get("note") if isinstance(body.get("note"), str) else ""
+        note = note.strip()[:500]
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT id, job_id FROM cv_documents WHERE id=%s", (cv_id,))
+            d = cur.fetchone()
+            if not d:
+                raise HTTPException(404, "cv not found")
+            cur.execute("INSERT INTO integrity_reviews(cv_id, job_id, decision, note, role) VALUES (%s,%s,%s,%s,%s) RETURNING created_at",
+                        (cv_id, d["job_id"], body["decision"], note or None, role))
+            at = cur.fetchone()["created_at"]
+            emit(cur, "cv.integrity_reviewed", {"cv_id": cv_id, "job_id": d["job_id"], "decision": body["decision"]}, actor=role)
+        return {"ok": True, "reviewed": {"decision": body["decision"], "by": role, "at": at.isoformat(), "note": note or None}}
 
     @app.post("/api/candidates/{cid}/erase")
     async def erase_candidate(cid: int, request: Request, role: str = Depends(need_ops())):
@@ -847,6 +935,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"running": _reset_lock.locked()}
 
     return app
+
+
+def intake_forget(cur, job_id: str) -> int:
+    """Delete the CVs the feed brought into this job (scores, lines, overrides, reviews cascade; shortlist entries go); forget the cursor."""
+    cur.execute("SELECT id FROM cv_documents WHERE job_id=%s AND parsed_meta->>'source'='job_board'", (job_id,))
+    ids = [d["id"] for d in cur.fetchall()]
+    if ids:  # the candidate master rows stay (other jobs or submittals may hold them); a re-pull finds the same person again
+        cur.execute("DELETE FROM shortlist_items WHERE cv_id = ANY(%s)", (ids,))
+        cur.execute("DELETE FROM cv_documents WHERE id = ANY(%s)", (ids,))
+    cur.execute("DELETE FROM intake_items WHERE job_id=%s", (job_id,))
+    return len(ids)
 
 
 def _lazy():

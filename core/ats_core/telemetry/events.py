@@ -15,7 +15,7 @@ from ats_core.telemetry.registry import REGISTRY, UnknownEvent
 ICT = timezone(timedelta(hours=7))
 TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager", "support_name": "Support"}
 MAX_LEN = 90
-GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "budget.warned", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
+GUARD = {"pii.masked", "cv.instruction_flagged", "cv.integrity_flagged", "guardrail.shown", "budget.held", "budget.warned", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
 WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded", "fixture.cache_stale"}
 COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished", "ai.rescored"}
 COST_COLUMN = COST | {"ai.fallback"}
@@ -113,8 +113,12 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"Run {x.get('run_id')} started: {x.get('n', 0)} CVs for {job()}"
         if name == "run.finished":
             failed, n = int(x.get("failed") or 0), int(x.get("n") or 0)
+            k = int(x.get("flagged") or 0)
+            tail = f", {k} flagged for review" if k else ""
             if failed:
-                return f"Run {x.get('run_id')} done, {failed} failed: {n - failed} of {n} CVs scored, {_usd(x.get('cost_usd'))}, {_dur(x.get('duration_s'))}"
+                return f"Run {x.get('run_id')} done, {failed} failed: {n - failed} of {n} CVs scored, {_usd(x.get('cost_usd'))}{tail}"
+            if k:
+                return f"Run {x.get('run_id')} done: {n} CVs, {x.get('ai_calls', 0)} AI calls, {_usd(x.get('cost_usd'))}{tail}"
             return (f"Run {x.get('run_id')} done: {n} CVs, {x.get('cache_hits', 0)} cached, {x.get('ai_calls', 0)} AI calls, "
                     f"{_usd(x.get('cost_usd'))}, {_dur(x.get('duration_s'))}")
         if name == "ai.call":
@@ -220,6 +224,16 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"Run {x.get('run_id')}: {x.get('n', 0)} CVs keyword-screened: {CAUSE.get(x.get('cause'), CAUSE['mixed'])}"
         if name == "fixture.cache_stale":
             return f"Fixture AI cache is stale for cv-{x.get('cv_id')}: rebuild it locally with scripts/build_fixture_cache.py"
+        if name == "intake.pulled":
+            return f"{a} pulled {x.get('received', 0)} new applications from {str(x.get('source_label') or 'the job board')[:34]} for {job()}"
+        if name == "intake.reset":
+            return f"{a} reset the job-board feed for {job()}: {x.get('n', 0)} applications removed"
+        if name == "cv.integrity_flagged":
+            return f"{cv}: possible manipulation ({x.get('what') or 'flagged for review'})"
+        if name == "cv.integrity_reviewed":
+            if x.get("decision") == "cleared":
+                return f"{a} cleared {cv}: no manipulation after review"
+            return f"{a} confirmed the possible manipulation on {cv}"
         if name == "rating.given":
             return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
         return name
@@ -279,7 +293,7 @@ def _lookup(cur, name: str, p: dict) -> tuple[str | None, dict]:
         if name == "run.started":
             extra["cached"] = 0
     if name == "guest.link_sent" and jid:
-        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name='cvs.uploaded' AND props->>'job_id'=%s", (jid,))
+        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name IN ('cvs.uploaded', 'intake.pulled') AND props->>'job_id'=%s", (jid,))
         r = cur.fetchone()
         if r and r["s"] is not None:
             extra["after_s"] = float(r["s"])

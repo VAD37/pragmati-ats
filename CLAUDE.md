@@ -7,6 +7,7 @@ Index only.
 - [handover/](handover/): the owner's pack (HANDOVER.md, product, requirements, scoring, design-system, lessons). Product truth.
 - [sources/](sources/): brief and 12 Dec clinic documents (data room v2.0, DS specs, previews). They win over everything.
 - [docs/contract.md](docs/contract.md): layout, ownership, interfaces, API, events. Read before any change.
+- [docs/case-study-intake.md](docs/case-study-intake.md): automated intake demo (job-board pull, six gaming CVs, integrity report, a person decides).
 - [DECISIONS.md](DECISIONS.md): every decision, one line of why, how to undo.
 - [STATUS.md](STATUS.md): URLs, commits, demo path, metrics, what is mocked or broken.
 - `silver/`: benchmark scripts and JD front matter. CV text and labels stay in `.agents/local/silver/` (gitignored, never commit).

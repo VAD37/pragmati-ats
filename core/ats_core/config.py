@@ -104,6 +104,13 @@ class Tenant:
     def rls(self) -> dict:
         return self.raw.get("rls", {})
 
+    @property
+    def intake(self) -> dict:
+        """intake: {enabled, source_label, pull_roles}. Absent or enabled: false = no pull button, the endpoints answer 404."""
+        i = self.raw.get("intake") or {}
+        return {"enabled": bool(i.get("enabled")), "source_label": str(i.get("source_label") or ""),
+                "pull_roles": list(i.get("pull_roles") or ["recruiter", "fde", "admin"])}
+
     def est_cost_per_cv(self) -> float:
         """Dollars per cold CV: the shared price table x the tenant's measured average tokens. No price numbers in the yaml."""
         from ats_core.prices import cost_usd
@@ -123,6 +130,7 @@ class Tenant:
             "guest": self.guest,
             "permissions": self.raw.get("permissions") or {},
             "adapters": self.adapters,
+            "intake": {"enabled": self.intake["enabled"], "source_label": self.intake["source_label"]},
         }
 
 

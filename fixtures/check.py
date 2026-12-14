@@ -36,7 +36,7 @@ def main():
         cvdir = ROOT / "cvs" / tenant
         seed = json.loads((ROOT / "seed" / f"{tenant}.json").read_text(encoding="utf-8"))
         exp = json.loads((ROOT / "expected" / f"{tenant}.json").read_text(encoding="utf-8"))
-        files = {p.name for p in cvdir.iterdir()}
+        files = {p.name for p in cvdir.iterdir() if p.is_file()}  # intake/ holds the job-board feed, checked below
         total += len(files)
         refs = set()
         for j in seed["jobs"]:
@@ -67,6 +67,18 @@ def main():
             need(".agents/local" not in t, f"{f}: real-data path")
 
     need(25 <= total <= 35, f"cv count {total}")
+    # job-board intake feed: every feed item has its file and an expected outcome; emails are example.test
+    for tenant in ("carbon", "silico"):
+        feed = json.loads((ROOT / "intake" / f"{tenant}.json").read_text(encoding="utf-8"))["items"]
+        exp = {e["file"]: e for e in json.loads((ROOT / "expected" / f"intake-{tenant}.json").read_text(encoding="utf-8"))["entries"]}
+        for it in feed:
+            p = ROOT / "cvs" / tenant / "intake" / it["file"]
+            need(p.exists(), f"{tenant}: intake file missing {it['file']}")
+            need(it["file"] in exp, f"{tenant}: no expected outcome for {it['file']}")
+            if p.exists() and p.suffix != ".docx":
+                for em in re.findall(r"[\w.+-]+@[\w.-]+", text_of(p)):
+                    need(em.rstrip(".").endswith("@example.test"), f"{it['file']}: non-fake email {em}")
+        need(sum(1 for e in exp.values() if e["integrity"] == "flagged") >= 5, f"{tenant}: fewer than 5 intake exploits")
 
     # hero
     hero = ROOT / "cvs/carbon/nguyen-thi-lan-anh-corporate-credit-director.pdf"

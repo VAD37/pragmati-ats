@@ -151,7 +151,8 @@ def registry_rows() -> list[dict]:
 
 SAMPLE_KEYS = ("n", "job_id", "run_id", "cv_id", "cvs", "cache_hits", "duration_s", "model", "tokens_in", "tokens_out", "latency_ms",
                "cost_usd", "kind", "reason", "fault", "spent_usd", "cap_usd", "score", "screen", "from", "to", "shortlist_id", "expiry_hours",
-               "action", "link_id", "outbox_id", "attempts", "candidate_id", "lock_status", "ingest", "pages", "failed", "calls")
+               "action", "link_id", "outbox_id", "attempts", "candidate_id", "lock_status", "ingest", "pages", "failed", "calls",
+               "received", "already_ingested", "flagged", "kinds", "decision")
 
 
 def _template(name: str) -> str:
@@ -168,6 +169,10 @@ DESCRIPTIONS = {
     "extraction.cached": "Stored facts reused, no AI cost.",
     "pii.masked": "Personal details masked before any AI call.",
     "cv.instruction_flagged": "Hidden instruction in a CV detected and ignored.",
+    "intake.pulled": "New applications pulled from the job-board feed into one scoring run (a person pressed the button).",
+    "intake.reset": "The job-board feed was made fresh again for a demo: its applications were removed from the job.",
+    "cv.integrity_flagged": "Possible manipulation found in a CV (hidden or visible instruction, forged answer, keyword block, inflated years).",
+    "cv.integrity_reviewed": "A person confirmed or cleared a possible-manipulation flag.",
     "guardrail.shown": "A guardrail message was shown to the user.",
     "ai.fallback": "AI not used for a CV; keyword rules scored it.",
     "ai.off": "AI switched off for the deployment.",

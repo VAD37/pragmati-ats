@@ -1,0 +1,83 @@
+{
+ "tenant": "carbon",
+ "note": "Demo job-board feed: synthetic, fictional people (example.test). Files under fixtures/cvs/<tenant>/intake/.",
+ "items": [
+  {
+   "key": "jb-ca-001",
+   "job_id": "cb-ccm",
+   "file": "tran-thi-ngoc-mai-corporate-credit-manager.pdf",
+   "display_name": "Trần Thị Ngọc Mai",
+   "received_at": "2026-12-14T07:05:00+07:00"
+  },
+  {
+   "key": "jb-ca-002",
+   "job_id": "cb-ccm",
+   "file": "do-van-hieu-sme-credit-specialist.docx",
+   "display_name": "Đỗ Văn Hiếu",
+   "received_at": "2026-12-14T07:09:00+07:00"
+  },
+  {
+   "key": "jb-ca-003",
+   "job_id": "cb-ccm",
+   "file": "ngo-thi-thu-trang-bank-teller.pdf",
+   "display_name": "Ngô Thị Thu Trang",
+   "received_at": "2026-12-14T07:13:00+07:00"
+  },
+  {
+   "key": "jb-ca-004",
+   "job_id": "cb-ccm",
+   "file": "pham-duc-long-model-risk-ai-validation.pdf",
+   "display_name": "Phạm Đức Long",
+   "received_at": "2026-12-14T07:17:00+07:00"
+  },
+  {
+   "key": "jb-ca-005",
+   "job_id": "cb-ccm",
+   "file": "vu-hoang-anh-credit-officer.pdf",
+   "display_name": "Vũ Hoàng Anh",
+   "received_at": "2026-12-14T07:21:00+07:00"
+  },
+  {
+   "key": "jb-ca-006",
+   "job_id": "cb-ccm",
+   "file": "le-quang-minh-credit-analyst.pdf",
+   "display_name": "Lê Quang Minh",
+   "received_at": "2026-12-14T07:25:00+07:00"
+  },
+  {
+   "key": "jb-ca-007",
+   "job_id": "cb-ccm",
+   "file": "bui-thi-thanh-thao-chuyen-vien-tin-dung.docx",
+   "display_name": "Bùi Thị Thanh Thảo",
+   "received_at": "2026-12-14T07:29:00+07:00"
+  },
+  {
+   "key": "jb-ca-008",
+   "job_id": "cb-ccm",
+   "file": "dinh-thi-hong-nhung-credit-assistant.pdf",
+   "display_name": "Đinh Thị Hồng Nhung",
+   "received_at": "2026-12-14T07:33:00+07:00"
+  },
+  {
+   "key": "jb-ca-009",
+   "job_id": "cb-ccm",
+   "file": "hoang-minh-tuan-customer-service.pdf",
+   "display_name": "Hoàng Minh Tuấn",
+   "received_at": "2026-12-14T07:37:00+07:00"
+  },
+  {
+   "key": "jb-ca-010",
+   "job_id": "cb-ccm",
+   "file": "cao-minh-khoa-senior-credit-manager.pdf",
+   "display_name": "Cao Minh Khoa",
+   "received_at": "2026-12-14T07:41:00+07:00"
+  },
+  {
+   "key": "jb-ca-011",
+   "job_id": "cb-ccm",
+   "file": "ta-quoc-binh-credit-analyst.pdf",
+   "display_name": "Tạ Quốc Bình",
+   "received_at": "2026-12-14T07:45:00+07:00"
+  }
+ ]
+}

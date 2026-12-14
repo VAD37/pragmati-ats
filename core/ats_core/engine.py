@@ -8,7 +8,7 @@ import re
 import time
 from datetime import UTC, datetime, timedelta
 
-from ats_core import allowance, degraded
+from ats_core import allowance, degraded, integrity
 from ats_core.cache import DbCache
 from ats_core.config import Tenant, automated_ai
 from ats_core.db import DB, J, set_setting, setting
@@ -124,7 +124,7 @@ class Engine:
     def spent(self, cur) -> float:
         return allowance.month_spent(cur)
 
-    def make_ctx(self, ignore_budget: bool = False) -> PipelineCtx:
+    def make_ctx(self, ignore_budget: bool = False, ai=None) -> PipelineCtx:
         """Kill switch > provider hold > allowance > injected fault. Each fallback carries its own reason."""
         with self.db.tx() as cur:
             ai_on = bool(setting(cur, "ai_on", True))
@@ -144,7 +144,7 @@ class Engine:
             elif held or credit_stop:
                 fault = "budget"
             degraded.sync(cur)
-        return PipelineCtx(ai=self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model,
+        return PipelineCtx(ai=ai if ai is not None else self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model,
                            prompt=self.tenant.prompt)
 
     def probe_ai(self, actor: str | None = None, automated: bool = False) -> dict:
@@ -224,7 +224,8 @@ class Engine:
         found = find_names(doc.lines)
         return found[0] if found else f"Candidate {n}"
 
-    def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None) -> int:
+    def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None, ai=None) -> int:
+        """`ai` replaces the engine's client for this CV only (the job-board pull on a node with ATS_AUTOMATED_AI=off: cache or rules)."""
         meta = meta or {}
         doc = parse_file(filename, data)
         for ln in doc.lines:
@@ -235,7 +236,8 @@ class Engine:
         masked = mask(doc, [name], list(self.tenant.employer_aliases))
         self._stage(run_id, filename, "redacted")
         inj = scan_injection(doc)
-        ctx = self.make_ctx()
+        found = integrity.scan_doc(doc.lines, doc.hidden_spans, doc.meta)
+        ctx = self.make_ctx(ai=ai)
         t0 = time.time()
         crit = criteria_of(job["criteria"])
         with screening_run(self.db, run_id):
@@ -253,6 +255,7 @@ class Engine:
             flags.append("prompt_injection")
         if doc.needs_ocr:
             flags.append("needs_ocr")
+        integ = integrity.report(found, sc, masked.lines, crit, flags)
         partial = ex.fallback_reason == "low_confidence" or (not doc.needs_ocr and len(doc.lines) < 3)
         ingest = "needs_ocr" if doc.needs_ocr else ("partial" if partial else "complete")
         sha = hashlib.sha256(data).hexdigest()
@@ -307,6 +310,8 @@ class Engine:
                 " extraction, parsed_meta, pii_counts, run_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                 (job["id"], cid, filename, sha, name, src, agency, ingest, J(flags), J(to_dict(ex)),
                  J({"pages": doc.pages, "needs_ocr": doc.needs_ocr, "hidden_spans": doc.hidden_spans, "meta": doc.meta, "names": list(masked.names),
+                    "integrity_scan": found, "integrity_status": integ["status"],
+                    **{k: meta[k] for k in ("source", "source_label", "received_at") if meta.get(k)},
                     **({"duplicate_note": dup_note} if dup_note else {})}),
                  J(counts), run_id),
             )
@@ -334,6 +339,9 @@ class Engine:
             if inj:
                 emit(cur, "cv.instruction_flagged", {**base, "cv_id": cv_id, "n": len(inj), "line_id": getattr(inj[0], "line_id", None)})
                 emit(cur, "guardrail.shown", {**base, "kind": "injection", "cv_id": cv_id, "folded": True})
+            if integ["status"] == "flagged":
+                kinds = integrity.summary_kinds(integ)
+                emit(cur, "cv.integrity_flagged", {**base, "cv_id": cv_id, "kinds": kinds, "n": len(integ["findings"]), "what": integrity.short(kinds)})
             if ex.screened_by == "ai" and not ex.cache_hit:
                 emit(cur, "ai.call", {**base, "cv_id": cv_id, "model": ex.model, "tokens_in": ex.tokens_in, "tokens_out": ex.tokens_out,
                                       "cost_usd": ex.cost_usd, "latency_ms": latency, "screened_by": ex.screened_by})
@@ -364,9 +372,9 @@ class Engine:
             cur.execute("UPDATE run_items SET stage=%s, ingest=CASE WHEN %s='parsed' THEN 'partial' ELSE ingest END"
                         " WHERE run_id=%s AND filename=%s AND cv_id IS NULL AND stage IN ('queued','parsed')", (stage, stage, run_id, filename))
 
-    def process_item(self, run_id: int, job: dict, filename: str, data: bytes, meta: dict | None):
+    def process_item(self, run_id: int, job: dict, filename: str, data: bytes, meta: dict | None, ai=None):
         try:
-            cv_id = self.ingest_cv(job, filename, data, run_id, meta)
+            cv_id = self.ingest_cv(job, filename, data, run_id, meta, ai=ai)
             with self.db.tx() as cur:
                 cur.execute("SELECT ingest FROM cv_documents WHERE id=%s", (cv_id,))
                 ing = cur.fetchone()["ingest"]
@@ -393,11 +401,14 @@ class Engine:
             a = cur.fetchone()
             cur.execute("SELECT count(*) FILTER (WHERE stage='failed') AS f FROM run_items WHERE run_id=%s", (run_id,))
             failed = cur.fetchone()["f"]
+            cur.execute("SELECT count(*) AS k FROM cv_documents WHERE run_id=%s AND parsed_meta->>'integrity_status'='flagged'", (run_id,))
+            flagged = cur.fetchone()["k"]
             cur.execute("UPDATE runs SET status=%s, cost_usd=%s, finished_at=now() WHERE id=%s RETURNING job_id, extract(epoch FROM (finished_at-created_at)) AS d",
                         ("partial" if failed else "done", a["c"], run_id))
             r = cur.fetchone()
             emit(cur, "run.finished", {"run_id": run_id, "job_id": r["job_id"], "cost_usd": float(a["c"]), "failed": failed,
-                                       "cvs": a["n"], "cache_hits": a["h"], "ai_calls": a["ai"], "duration_s": round(float(r["d"]), 1)})
+                                       "cvs": a["n"], "cache_hits": a["h"], "ai_calls": a["ai"], "duration_s": round(float(r["d"]), 1),
+                                       **({"flagged": flagged} if flagged else {})})
             cur.execute("SELECT fallback_reason AS r, count(*) AS n FROM ai_calls WHERE run_id=%s AND screened_by='rules_only' AND fallback_reason IS NOT NULL"
                         " AND fallback_reason<>'low_confidence' GROUP BY 1", (run_id,))
             fb = {x["r"]: x["n"] for x in cur.fetchall()}
@@ -415,14 +426,14 @@ class Engine:
             self.process_item(run_id, job, name, data, meta)
         self.finish_run(run_id)
 
-    async def run_async(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]]):
+    async def run_async(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]], ai=None):
         if self._sem is None:
             self._sem = asyncio.Semaphore(CONCURRENCY)
         await asyncio.to_thread(self.start_run, run_id)
 
         async def one(f):
             async with self._sem:
-                await asyncio.to_thread(self.process_item, run_id, job, f[0], f[1], f[2])
+                await asyncio.to_thread(self.process_item, run_id, job, f[0], f[1], f[2], ai)
 
         await asyncio.gather(*(one(f) for f in files))
         await asyncio.to_thread(self.finish_run, run_id)

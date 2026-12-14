@@ -49,7 +49,11 @@ guest:
   reason_min: {Decline: 20, Request Changes / Hold: 1}
 candidate_master:
   agency_ownership_days: 180
-adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock]
+adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock, jobboard_mock]
+intake:
+  enabled: true
+  source_label: "Job board feed (demo)"  # shown on the pull button and in events; never a real job-board brand
+  pull_roles: [recruiter, fde, admin]
 rules: []
 cost:
   # measured on live 14 Dec 2026 from ai_calls (Haiku 5.5, cold, one CV x one job); shown in the Inspector when the data is cache replay

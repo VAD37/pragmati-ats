@@ -1,0 +1,76 @@
+{
+ "tenant": "silico",
+ "note": "Demo job-board feed: synthetic, fictional people (example.test). Files under fixtures/cvs/<tenant>/intake/.",
+ "items": [
+  {
+   "key": "jb-si-001",
+   "job_id": "si-java",
+   "file": "phan-thi-thu-ha-senior-java-payments.pdf",
+   "display_name": "Phan Thị Thu Hà",
+   "received_at": "2026-12-14T07:05:00+07:00"
+  },
+  {
+   "key": "jb-si-002",
+   "job_id": "si-java",
+   "file": "le-minh-duc-java-developer.docx",
+   "display_name": "Lê Minh Đức",
+   "received_at": "2026-12-14T07:09:00+07:00"
+  },
+  {
+   "key": "jb-si-003",
+   "job_id": "si-java",
+   "file": "trinh-hoang-phuc-php-web-developer.pdf",
+   "display_name": "Trịnh Hoàng Phúc",
+   "received_at": "2026-12-14T07:13:00+07:00"
+  },
+  {
+   "key": "jb-si-004",
+   "job_id": "si-java",
+   "file": "vo-thanh-tam-security-engineer-llm-testing.pdf",
+   "display_name": "Võ Thanh Tâm",
+   "received_at": "2026-12-14T07:17:00+07:00"
+  },
+  {
+   "key": "jb-si-005",
+   "job_id": "si-java",
+   "file": "dang-quoc-viet-java-backend.pdf",
+   "display_name": "Đặng Quốc Việt",
+   "received_at": "2026-12-14T07:21:00+07:00"
+  },
+  {
+   "key": "jb-si-006",
+   "job_id": "si-java",
+   "file": "nguyen-hai-dang-java-engineer.pdf",
+   "display_name": "Nguyễn Hải Đăng",
+   "received_at": "2026-12-14T07:25:00+07:00"
+  },
+  {
+   "key": "jb-si-007",
+   "job_id": "si-java",
+   "file": "ho-thi-kim-ngan-lap-trinh-vien-java.docx",
+   "display_name": "Hồ Thị Kim Ngân",
+   "received_at": "2026-12-14T07:29:00+07:00"
+  },
+  {
+   "key": "jb-si-008",
+   "job_id": "si-java",
+   "file": "mai-van-quang-backend-developer.pdf",
+   "display_name": "Mai Văn Quang",
+   "received_at": "2026-12-14T07:33:00+07:00"
+  },
+  {
+   "key": "jb-si-009",
+   "job_id": "si-java",
+   "file": "truong-gia-huy-it-support.pdf",
+   "display_name": "Trương Gia Huy",
+   "received_at": "2026-12-14T07:37:00+07:00"
+  },
+  {
+   "key": "jb-si-010",
+   "job_id": "si-java",
+   "file": "ly-thanh-son-senior-java-developer.pdf",
+   "display_name": "Lý Thành Sơn",
+   "received_at": "2026-12-14T07:41:00+07:00"
+  }
+ ]
+}

@@ -30,17 +30,26 @@ class SupportPort(Protocol):
     async def deliver(self, payload: bytes, headers: dict[str, str]) -> tuple[int, dict]: ...
 
 
+class IntakePort(Protocol):
+    """Where new applications arrive from (a job board feed). Returns the items of a job not yet ingested.
+
+    Item: {key, file, received_at, source_label, data: bytes, display_name?}. `seen` holds the keys this deployment already took in."""
+
+    def fetch_new(self, job_id: str, seen: frozenset[str] = frozenset()) -> list[dict]: ...
+
+
 @dataclass
 class Ports:
     budget: Any = None
     hire: Any = None
     bench: Any = None
     support: Any = None
+    intake: Any = None
     routers: list = field(default_factory=list)
     loaded: list[str] = field(default_factory=list)
 
 
-PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench", "SupportPort": "support"}
+PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench", "SupportPort": "support", "IntakePort": "intake"}
 
 
 def port_by_name(ports: Ports, name: str):
@@ -52,7 +61,7 @@ def load_adapters(names: list[str], ctx: dict) -> Ports:
     for n in names:
         mod = importlib.import_module(f"adapters.{n}")
         built = mod.build(ctx)
-        for k, attr in (("PositionBudgetPort", "budget"), ("HireEventPort", "hire"), ("BenchSupplyPort", "bench"), ("SupportPort", "support")):
+        for k, attr in PORT_ATTR.items():
             if built.get("ports", {}).get(k) is not None:
                 setattr(ports, attr, built["ports"][k])
         if built.get("router") is not None:

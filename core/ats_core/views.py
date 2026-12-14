@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from ats_core import ranking
+from ats_core import integrity, ranking
 from ats_core.engine import criteria_of, load_extraction
 from ats_core.pipeline import Line, score
 from ats_core.pipeline.parse import UNREADABLE_REASONS
@@ -58,6 +58,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents GROUP BY candidate_id")
     dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
     crit = criteria_of(job["criteria"])
+    reviews = reviews_for(cur, job["id"])
     # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
     sort_by = "checklist" if weights else tenant.sort_by
     rows, facts, last_rule = [], {}, "v1"
@@ -72,7 +73,8 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             s = erased[d["id"]]
             rows.append({"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": s["score"], "band": s["band"],
                          "bucket": s["bucket"], "reason": s["reason"], "must_haves": [], "screened_by": "erased", "keyword_only": False,
-                         "fallback_reason": None, "flags": ["erased"], "source_type": d["source_type"], "ingest": d["ingest"], "filename": "erased"})
+                         "fallback_reason": None, "flags": ["erased"], "source_type": d["source_type"], "ingest": d["ingest"], "filename": "erased",
+                         "integrity": {"status": "clear", "findings": [], "reviewed": reviews.get(d["id"])}})
             facts[d["id"]] = []
             continue
         ex = load_extraction(d["extraction"])
@@ -103,6 +105,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
                 row["fit_capped"] = sc.fit_capped
         if "hidden_text" in dflags and sc.fit_capped == "gaming_flag" and "hidden_text" not in flags:
             flags.append("hidden_text")
+        row["integrity"] = {**integrity.report(pm.get("integrity_scan"), sc, lines[d["id"]], crit, d["flags"]), "reviewed": reviews.get(d["id"])}
         if lock:
             row["lock"] = lock
         if sc.years_check:
@@ -142,6 +145,23 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         emit(cur, "list.filtered", {"job_id": job["id"], "cost_usd": 0, "n": len(rows), "cached": True,
                                    "weights": weights or DEFAULT_W})
     return {"rows": rows, "weights": weights or DEFAULT_W, "sort_by": sort_by, "cost_usd": 0, "cached": True, "rule_version": last_rule, "bench_count": bench_count}
+
+
+def reviews_for(cur, job_id: str) -> dict[int, dict]:
+    """The latest integrity review per CV of the job: {cv_id: {decision, by, at, note}}."""
+    cur.execute("SELECT DISTINCT ON (cv_id) cv_id, decision, note, role, created_at FROM integrity_reviews WHERE job_id=%s ORDER BY cv_id, id DESC",
+                (job_id,))
+    return {r["cv_id"]: {"decision": r["decision"], "by": r["role"], "at": r["created_at"].isoformat(), "note": r["note"]} for r in cur.fetchall()}
+
+
+def integrity_view(cur, tenant, job: dict) -> dict:
+    """GET /api/jobs/{id}/integrity: flagged rows (with their review), CVs with nothing found, flagged CVs a person decided."""
+    rows = ranked(cur, tenant, job, include_bench=True, emit_event=False)["rows"]
+    flagged = [{"cv_id": r["cv_id"], "display_name": r["display_name"], "score": r["score"], "band": r["band"], "status": "flagged",
+                "findings": r["integrity"]["findings"], "reviewed": r["integrity"]["reviewed"]}
+               for r in rows if r["integrity"]["status"] == "flagged"]
+    return {"flagged": flagged, "cleared": sum(1 for r in rows if r["integrity"]["status"] == "clear"),
+            "reviewed": sum(1 for f in flagged if f["reviewed"])}
 
 
 def _warn_lock(cur, row, job):

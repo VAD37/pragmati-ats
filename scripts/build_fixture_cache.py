@@ -53,7 +53,7 @@ class LedgerAI:
 
 
 def pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
-    """(job id, file, bytes, criteria) for every preloaded file, plus the bench roll-off CVs the reset ingests for standard jobs."""
+    """(job id, file, bytes, criteria) for every preloaded file, the bench roll-off CVs the reset ingests for standard jobs, and the intake feed."""
     seed = read_seed(tenant)
     out = [(j["id"], f, cv_bytes(tenant, f), j["criteria"]) for j in seed.get("jobs", []) for f in j.get("preloaded", [])]
     try:
@@ -66,6 +66,26 @@ def pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
                     out += [(j["id"], b["file"], cv_bytes(tenant, b["file"]), j["criteria"]) for b in ports.bench.list_rolloffs()]
     except Exception as e:  # noqa: BLE001
         print(f"  note: bench roll-off CVs not included ({e})")
+    return out + intake_pairs(tenant)
+
+
+def intake_pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
+    """The job-board feed (fixtures/intake/<tenant>.json): a pull on live replays these replies, so it costs $0.
+    The name is the feed file name, exactly as the pull hands it to the engine (it feeds the masking, so the cache key)."""
+    from ats_core.config import fixtures_dir
+
+    p = fixtures_dir() / "intake" / f"{tenant.name}.json"
+    if not p.exists():
+        return []
+    jobs = {j["id"]: j["criteria"] for j in read_seed(tenant).get("jobs", [])}
+    out = []
+    for it in json.loads(p.read_text(encoding="utf-8")).get("items", []):
+        if it.get("job_id") not in jobs:
+            continue
+        try:
+            out.append((it["job_id"], it["file"], cv_bytes(tenant, f"intake/{it['file']}"), jobs[it["job_id"]]))
+        except FileNotFoundError:
+            print(f"  note: intake file missing {it['file']}")
     return out
 
 

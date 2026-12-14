@@ -43,6 +43,7 @@ class CV:
     langs: list[str]
     certs: list[str] = field(default_factory=list)
     extra: list[tuple[str, list[str]]] = field(default_factory=list)
+    tail: list[str] = field(default_factory=list)  # plain lines after everything else (intake exploits); empty for the seed CVs
     ext: str = "pdf"
     lang: str = "en"  # en | vi | mix: section heading language
     address: str = "Quận 7, TP. Hồ Chí Minh"
@@ -126,6 +127,9 @@ def build_lines(cv: CV, bullet: str) -> list[tuple[str, str]]:
         out.append(("sp", ""))
         out.append(("h", h["certs"]))
         out += [("t", x) for x in cv.certs]
+    if cv.tail:
+        out.append(("sp", ""))
+        out += [("t", x) for x in cv.tail]
     return out
 
 

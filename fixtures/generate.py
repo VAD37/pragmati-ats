@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carbon  # noqa: E402
+import intake  # noqa: E402
 import silico  # noqa: E402
 from _common import ROOT, write_cv  # noqa: E402
 
@@ -30,7 +31,8 @@ def main():
         out = ROOT / "cvs" / mod.TENANT
         out.mkdir(parents=True, exist_ok=True)
         for old in out.iterdir():
-            old.unlink()
+            if old.is_file():  # intake/ is written by intake.py below
+                old.unlink()
         for cv in mod.ALL_CVS:
             write_cv(cv, out)
         (ROOT / "seed").mkdir(exist_ok=True)
@@ -43,6 +45,7 @@ def main():
                "entries": mod.EXPECTED}
         (ROOT / "expected" / f"{mod.TENANT}.json").write_text(
             json.dumps(exp, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    intake.main()
     readme()
 
 
@@ -72,7 +75,27 @@ def readme():
              "email and phone, so they are one candidate master with two sources.", "",
              "Carbon seed also carries `flags.paysync_locked` (VN-PaySync 48h lock, toggleable) and, on `cb-ccm`, `approvals` "
              "(branch_manager and risk_committee both approved) plus `salary_budget_vnd` for the salary-freeze scenario.", ""]
+    rows += intake_rows()
     (ROOT / "README.md").write_text("\n".join(rows), encoding="utf-8")
+
+
+def intake_rows() -> list[str]:
+    rows = ["## Job-board intake feed (automated intake demo)", "",
+            "Written by `fixtures/intake.py` (also run by `generate.py`): files in `fixtures/cvs/<tenant>/intake/`, the feed in "
+            "`fixtures/intake/<tenant>.json` (served by `adapters/jobboard_mock`), expected outcomes in `fixtures/expected/intake-<tenant>.json`. "
+            "Not preloaded and not counted by `scripts/seed_check.py`: the items arrive only when a person presses the pull button. "
+            "Emails are `@example.test`; all people are fictional. Band and score are the keyword-rules path (empty cache); "
+            "integrity is what the report must say. Case study: `docs/case-study-intake.md`.", "",
+            "| Tenant | File | Role in the demo | Job | Integrity | Kinds | Expected band, score |", "|---|---|---|---|---|---|---|"]
+    for t in ("silico", "carbon"):
+        p = Path(__file__).resolve().parent / "expected" / f"intake-{t}.json"
+        if not p.exists():
+            continue
+        for e in json.loads(p.read_text(encoding="utf-8"))["entries"]:
+            lo, hi = e["band_range"]
+            rows.append(f"| {t} | `{e['file']}` | {e['role'].replace('_', ' ')} | {e['job_id']} | {e['integrity']} | "
+                        f"{', '.join(e['kinds']) or '-'} | {lo if lo == hi else lo + '-' + hi}, {e['score_range'][0]}-{e['score_range'][1]} |")
+    return rows + [""]
 
 
 if __name__ == "__main__":

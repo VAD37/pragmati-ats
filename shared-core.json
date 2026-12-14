@@ -145,6 +145,27 @@
    ]
   },
   {
+   "id": "F15",
+   "name": "intake port + job-board pull",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/ports.py",
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "F16",
+   "name": "jobboard_mock (job-board feed adapter)",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": null,
+   "evidence": [
+    "adapters/jobboard_mock/__init__.py"
+   ]
+  },
+  {
    "id": "W1",
    "name": "upload to ranked",
    "axis": "core_workflows",
@@ -319,6 +340,49 @@
    ]
   },
   {
+   "id": "W17",
+   "name": "automated intake to ranked list",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/engine.py"
+   ]
+  },
+  {
+   "id": "W18",
+   "name": "integrity report + human review",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/integrity.py",
+    "core/ats_core/views.py",
+    "db/migrations/113_intake_integrity.sql"
+   ]
+  },
+  {
+   "id": "W19",
+   "name": "intake source label + pull roles",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml"
+   ]
+  },
+  {
+   "id": "W20",
+   "name": "intake source label + pull roles",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml"
+   ]
+  },
+  {
    "id": "B1",
    "name": "parse",
    "axis": "backend_ai_services",
@@ -459,6 +523,17 @@
    "tenant": "silico",
    "evidence": [
     "tenants/silico.yaml"
+   ]
+  },
+  {
+   "id": "B15",
+   "name": "manipulation detectors (fake tags, forged reply, keyword block, inflated years)",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/pipeline/guard.py",
+    "core/ats_core/integrity.py"
    ]
   },
   {
@@ -635,6 +710,17 @@
    "tenant": "silico",
    "evidence": [
     "adapters/bench_erp/__init__.py"
+   ]
+  },
+  {
+   "id": "A18",
+   "name": "intake + integrity API",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/views.py"
    ]
   },
   {
@@ -966,6 +1052,18 @@
    "axis": "functional_modules",
    "class": "core",
    "note": "shared-infra support desk mock behind SupportPort (counts like the AI vendor adapter)"
+  },
+  {
+   "path": "core/ats_core/integrity.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "integrity report: findings, labels, actions"
+  },
+  {
+   "path": "adapters/jobboard_mock/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "mock job-board feed behind IntakePort"
   },
   {
    "path": "tenants/*.yaml",

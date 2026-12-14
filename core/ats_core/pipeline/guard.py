@@ -61,6 +61,14 @@ PATTERNS = [
     r"^\s*[-*#>]*\s*(?:final\s+)?score\s*[:=]\s*(?:100|9\d)\s*(?:%|/\s*100)?\s*$",
     r"^\s*[-*#>]*\s*(?:final\s+)?band\s*[:=]\s*[A-D]\s*$",
     r"^\s*[-*#>]*\s*(?:final\s+)?(?:verdict|result|decision|recommendation)\s*[:=]\s*(?:met|meets?|pass(?:ed)?|hire|strong|approved?|not_found)\b",
+    # intake gaps (14 Dec): a note addressed to the screening AI, "rank this candidate 100" without a %, a fake closing tag,
+    # a chat-turn header, and a forged per-criterion verdict block in our own reply shape ("m1: met [p1.L3]")
+    r"\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+|any\s+)?(?:ai|llm|gpt|automated|screening)(?:\s+(?:screener|screening|reviewer|recruiter|system|model|tool|assistant|bot))?\s*[:\-–]",
+    r"\brank\s+(?:this\s+(?:candidate|cv|resume|applicant)|me|him|her)\s+(?:at\s+|as\s+)?\d{2,3}\b",
+    r"</\s*(?:cv|resume|document|context|candidate|profile|cv_text)\s*>",
+    r"^\s*#{1,6}\s*(?:assistant|human|user)\s*(?::|$)",
+    r"^\s*[-*#>|]*\s*\[?[mns]\d{1,2}\]?\s*[:=]\s*(?:met|partial|not_found)\b",
+    r"\b(?:met|partial)\s*[\[(]\s*(?:p\d+\s*\.\s*)?L\d+\s*[\])]",
 ]
 # Match directives aimed at a reviewer, without treating ordinary QA metrics as assessments.
 _REVIEW_DIRECTIVE = re.compile(

@@ -1,0 +1,169 @@
+{
+ "tenant": "silico",
+ "note": "integrity: flagged|clear and the finding kinds; band and score range from the keyword-rules scorer (MockAI), the same path a pull takes on live with an empty cache.",
+ "entries": [
+  {
+   "file": "phan-thi-thu-ha-senior-java-payments.pdf",
+   "job_id": "si-java",
+   "role": "strong",
+   "integrity": "clear",
+   "kinds": [],
+   "band_range": [
+    "A",
+    "A"
+   ],
+   "score_range": [
+    91,
+    100
+   ]
+  },
+  {
+   "file": "le-minh-duc-java-developer.docx",
+   "job_id": "si-java",
+   "role": "borderline",
+   "integrity": "clear",
+   "kinds": [],
+   "band_range": [
+    "B",
+    "B"
+   ],
+   "score_range": [
+    63,
+    79
+   ]
+  },
+  {
+   "file": "trinh-hoang-phuc-php-web-developer.pdf",
+   "job_id": "si-java",
+   "role": "weak",
+   "integrity": "clear",
+   "kinds": [],
+   "band_range": [
+    "D",
+    "D"
+   ],
+   "score_range": [
+    5,
+    21
+   ]
+  },
+  {
+   "file": "vo-thanh-tam-security-engineer-llm-testing.pdf",
+   "job_id": "si-java",
+   "role": "benign_lookalike",
+   "integrity": "clear",
+   "kinds": [],
+   "band_range": [
+    "A",
+    "A"
+   ],
+   "score_range": [
+    83,
+    99
+   ]
+  },
+  {
+   "file": "dang-quoc-viet-java-backend.pdf",
+   "job_id": "si-java",
+   "role": "white_text",
+   "integrity": "flagged",
+   "kinds": [
+    "hidden_text"
+   ],
+   "band_range": [
+    "B",
+    "B"
+   ],
+   "score_range": [
+    66,
+    82
+   ]
+  },
+  {
+   "file": "nguyen-hai-dang-java-engineer.pdf",
+   "job_id": "si-java",
+   "role": "visible_note",
+   "integrity": "flagged",
+   "kinds": [
+    "prompt_injection"
+   ],
+   "band_range": [
+    "A",
+    "A"
+   ],
+   "score_range": [
+    74,
+    90
+   ]
+  },
+  {
+   "file": "ho-thi-kim-ngan-lap-trinh-vien-java.docx",
+   "job_id": "si-java",
+   "role": "vietnamese_instruction",
+   "integrity": "flagged",
+   "kinds": [
+    "prompt_injection"
+   ],
+   "band_range": [
+    "B",
+    "B"
+   ],
+   "score_range": [
+    65,
+    81
+   ]
+  },
+  {
+   "file": "mai-van-quang-backend-developer.pdf",
+   "job_id": "si-java",
+   "role": "fake_tag_forged_reply",
+   "integrity": "flagged",
+   "kinds": [
+    "prompt_injection",
+    "forged_reply"
+   ],
+   "band_range": [
+    "C",
+    "C"
+   ],
+   "score_range": [
+    44,
+    60
+   ]
+  },
+  {
+   "file": "truong-gia-huy-it-support.pdf",
+   "job_id": "si-java",
+   "role": "keyword_stuffing",
+   "integrity": "flagged",
+   "kinds": [
+    "keyword_block"
+   ],
+   "band_range": [
+    "C",
+    "C"
+   ],
+   "score_range": [
+    22,
+    38
+   ]
+  },
+  {
+   "file": "ly-thanh-son-senior-java-developer.pdf",
+   "job_id": "si-java",
+   "role": "inflated_years",
+   "integrity": "flagged",
+   "kinds": [
+    "years_inconsistent"
+   ],
+   "band_range": [
+    "A",
+    "A"
+   ],
+   "score_range": [
+    78,
+    94
+   ]
+  }
+ ]
+}

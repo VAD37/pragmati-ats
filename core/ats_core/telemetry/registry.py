@@ -51,6 +51,10 @@ REGISTRY: dict[str, str | None] = {
     "shortlist.keyword_confirm": "keyword_sent_share",
     "run.degraded": "fallback_share",
     "fixture.cache_stale": "fallback_share",
+    "intake.pulled": "time_to_shortlist",
+    "intake.reset": None,
+    "cv.integrity_flagged": "guardrail_catch_rate",
+    "cv.integrity_reviewed": None,
 }
 
 
@@ -63,7 +67,7 @@ TEMPLATES: dict[str, str] = {
     "cvs.uploaded": "{actor} dropped {n} CVs on {job}",
     "file.triaged": "{cv} read: {pages} pages, {ingest}",
     "run.started": "Run {run_id} started: {n} CVs for {job}",
-    "run.finished": "Run {run_id} done: {n} CVs, {cached} cached, {ai_calls} AI calls, {cost}, {duration}",
+    "run.finished": "Run {run_id} done: {n} CVs, {cached} cached, {ai_calls} AI calls, {cost}, {duration}[, {k} flagged for review]",
     "ai.call": "AI read {cv}: {tokens_in} tokens in, {tokens_out} out, {seconds} s",
     "extraction.cached": "{cv} scored from cache: no AI call",
     "pii.masked": "{cv}: hid {n} personal details before the AI call ({kinds})",
@@ -110,4 +114,8 @@ TEMPLATES: dict[str, str] = {
     "shortlist.keyword_confirm": "{actor} chose {Send anyway / Wait for AI} with {k} keyword-only of {n}",
     "run.degraded": "Run {3}: {5} CVs keyword-screened: {AI provider limit}",
     "fixture.cache_stale": "Fixture AI cache is stale for cv-{12}: rebuild it locally with scripts/build_fixture_cache.py",
+    "intake.pulled": "{actor} pulled {n} new applications from {source} for {job}",
+    "intake.reset": "{actor} reset the job-board feed for {job}: {n} applications removed",
+    "cv.integrity_flagged": "{cv}: possible manipulation ({what})",
+    "cv.integrity_reviewed": "{actor} {confirmed|cleared} the possible manipulation on {cv}",
 }

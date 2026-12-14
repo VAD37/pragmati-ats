@@ -11,10 +11,10 @@ def _f(v):
 
 def compute(cur, tenant) -> dict:
     cost = tenant.cost
-    # time to shortlist: first cvs.uploaded -> first later guest.link_sent, per job; mean over jobs
+    # time to shortlist: first cvs.uploaded or intake.pulled -> first later guest.link_sent, per job; mean over jobs
     cur.execute(
         """SELECT avg(extract(epoch FROM (l.ts - u.ts))) AS s FROM
-           (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name='cvs.uploaded' GROUP BY 1) u
+           (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name IN ('cvs.uploaded', 'intake.pulled') GROUP BY 1) u
            JOIN (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name='guest.link_sent' GROUP BY 1) l
            ON l.j = u.j AND l.ts >= u.ts""")
     tts = cur.fetchone()["s"]

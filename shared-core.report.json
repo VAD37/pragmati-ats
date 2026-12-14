@@ -3,39 +3,39 @@
   "axes": [
     {
       "axis": "functional_modules",
-      "capabilities": 14,
-      "core_pct": 71.4,
-      "adapter_pct": 28.6,
+      "capabilities": 16,
+      "core_pct": 68.8,
+      "adapter_pct": 31.2,
       "config_pct": 0.0,
-      "carbon_pct": 21.4,
-      "silico_pct": 7.1
+      "carbon_pct": 18.8,
+      "silico_pct": 6.2
     },
     {
       "axis": "core_workflows",
-      "capabilities": 16,
-      "core_pct": 56.2,
+      "capabilities": 20,
+      "core_pct": 55.0,
       "adapter_pct": 0.0,
-      "config_pct": 43.8,
-      "carbon_pct": 18.8,
+      "config_pct": 45.0,
+      "carbon_pct": 20.0,
       "silico_pct": 25.0
     },
     {
       "axis": "backend_ai_services",
-      "capabilities": 14,
-      "core_pct": 78.6,
+      "capabilities": 15,
+      "core_pct": 80.0,
       "adapter_pct": 0.0,
-      "config_pct": 21.4,
-      "carbon_pct": 7.1,
-      "silico_pct": 14.3
+      "config_pct": 20.0,
+      "carbon_pct": 6.7,
+      "silico_pct": 13.3
     },
     {
       "axis": "api_contracts",
-      "capabilities": 17,
-      "core_pct": 76.5,
-      "adapter_pct": 23.5,
+      "capabilities": 18,
+      "core_pct": 77.8,
+      "adapter_pct": 22.2,
       "config_pct": 0.0,
-      "carbon_pct": 17.6,
-      "silico_pct": 5.9
+      "carbon_pct": 16.7,
+      "silico_pct": 5.6
     },
     {
       "axis": "base_ui_components",
@@ -47,39 +47,39 @@
       "silico_pct": 17.6
     }
   ],
-  "total_capabilities": 78,
-  "total_core_pct": 70.5,
-  "total_adapter_pct": 10.3,
-  "total_config_pct": 19.2,
-  "total_carbon_pct": 15.4,
-  "total_silico_pct": 14.1,
+  "total_capabilities": 86,
+  "total_core_pct": 69.8,
+  "total_adapter_pct": 10.5,
+  "total_config_pct": 19.8,
+  "total_carbon_pct": 15.1,
+  "total_silico_pct": 14.0,
   "loc_view": {
     "note": "secondary view; core is large because it is built once, adapters are thin mocks",
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 758,
-        "core_pct": 57.0,
-        "adapter_pct": 19.1,
-        "config_pct": 23.9
+        "loc": 832,
+        "core_pct": 56.2,
+        "adapter_pct": 21.0,
+        "config_pct": 22.7
       },
       {
         "axis": "core_workflows",
-        "loc": 2937,
+        "loc": 2948,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 2942,
+        "loc": 3135,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 1443,
+        "loc": 1556,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,9 +92,9 @@
         "config_pct": 7.7
       }
     ],
-    "total_loc": 9362,
-    "total_core_pct": 95.5,
-    "total_adapter_pct": 1.5,
+    "total_loc": 9753,
+    "total_core_pct": 95.3,
+    "total_adapter_pct": 1.8,
     "total_config_pct": 3.0
   },
   "capabilities": [
@@ -239,6 +239,27 @@
       "tenant": "silico",
       "evidence": [
         "adapters/bench_erp/__init__.py"
+      ]
+    },
+    {
+      "id": "F15",
+      "name": "intake port + job-board pull",
+      "axis": "functional_modules",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/ports.py",
+        "core/ats_core/app.py"
+      ]
+    },
+    {
+      "id": "F16",
+      "name": "jobboard_mock (job-board feed adapter)",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "tenant": null,
+      "evidence": [
+        "adapters/jobboard_mock/__init__.py"
       ]
     },
     {
@@ -416,6 +437,49 @@
       ]
     },
     {
+      "id": "W17",
+      "name": "automated intake to ranked list",
+      "axis": "core_workflows",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/app.py",
+        "core/ats_core/engine.py"
+      ]
+    },
+    {
+      "id": "W18",
+      "name": "integrity report + human review",
+      "axis": "core_workflows",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/integrity.py",
+        "core/ats_core/views.py",
+        "db/migrations/113_intake_integrity.sql"
+      ]
+    },
+    {
+      "id": "W19",
+      "name": "intake source label + pull roles",
+      "axis": "core_workflows",
+      "class": "config",
+      "tenant": "carbon",
+      "evidence": [
+        "tenants/carbon.yaml"
+      ]
+    },
+    {
+      "id": "W20",
+      "name": "intake source label + pull roles",
+      "axis": "core_workflows",
+      "class": "config",
+      "tenant": "silico",
+      "evidence": [
+        "tenants/silico.yaml"
+      ]
+    },
+    {
       "id": "B1",
       "name": "parse",
       "axis": "backend_ai_services",
@@ -556,6 +620,17 @@
       "tenant": "silico",
       "evidence": [
         "tenants/silico.yaml"
+      ]
+    },
+    {
+      "id": "B15",
+      "name": "manipulation detectors (fake tags, forged reply, keyword block, inflated years)",
+      "axis": "backend_ai_services",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/pipeline/guard.py",
+        "core/ats_core/integrity.py"
       ]
     },
     {
@@ -732,6 +807,17 @@
       "tenant": "silico",
       "evidence": [
         "adapters/bench_erp/__init__.py"
+      ]
+    },
+    {
+      "id": "A18",
+      "name": "intake + integrity API",
+      "axis": "api_contracts",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/app.py",
+        "core/ats_core/views.py"
       ]
     },
     {
@@ -913,7 +999,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2349
+      "loc": 2357
     },
     {
       "path": "core/ats_core/cache.py",
@@ -934,14 +1020,14 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 397
+      "loc": 419
     },
     {
       "path": "core/ats_core/engine.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 454
+      "loc": 465
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1011,7 +1097,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 771
+      "loc": 863
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1025,7 +1111,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 161
+      "loc": 177
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1039,14 +1125,14 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "tenant loader",
-      "loc": 115
+      "loc": 122
     },
     {
       "path": "core/ats_core/ports.py",
       "axis": "functional_modules",
       "class": "core",
       "note": "ports and adapter loader",
-      "loc": 43
+      "loc": 48
     },
     {
       "path": "core/ats_core/db.py",
@@ -1091,11 +1177,25 @@
       "loc": 43
     },
     {
+      "path": "core/ats_core/integrity.py",
+      "axis": "backend_ai_services",
+      "class": "core",
+      "note": "integrity report: findings, labels, actions",
+      "loc": 163
+    },
+    {
+      "path": "adapters/jobboard_mock/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "mock job-board feed behind IntakePort",
+      "loc": 30
+    },
+    {
       "path": "tenants/*.yaml",
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 181
+      "loc": 189
     },
     {
       "path": "web/src/core/api.ts",
@@ -1270,14 +1370,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 198
+      "loc": 203
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 231
+      "loc": 255
     },
     {
       "path": "adapters/__init__.py",
