@@ -49,7 +49,7 @@ When the AI is off, failed, killed for the tenant or not confident (too few fact
 
 [silver/README.md](../silver/README.md) describes the scripts. The labels live locally at `.agents/local/silver/`. They cover about 250 CVs (10 to 25% Vietnamese) against 10 job texts. claude-fable-5-2 gave each pair a 0 to 100 score, a bucket and its reasoning, on these anchors: best_fit 80 to 100, good 55 to 79, bad_fit 30 to 54, junior 30 to 69, wrong_placement 0 to 29. Precedence: wrong_placement > junior > bad_fit > good > best_fit.
 
-Silver is one model's judgement, spot-checked by Opus, and is not human ground truth. Read the 20 largest disagreements by hand before changing the rule. Write down labels that look wrong; do not fit to them.
+Silver is one model's judgement, spot-checked by Opus, and is not human ground truth. It is strict: 1 best_fit in 2,490 pairs, mean score about 20, so rank agreement (Spearman, top-5 and top-10 overlap per job) is the main measure; see [silver/report.md](../silver/report.md). Read the 20 largest disagreements by hand before changing the rule. Write down labels that look wrong; do not fit to them.
 
 - Run it once the demo path is green.
 - Hold out about 30% of CVs, stratified by job and language, as the test split. Builders tune on the dev split only; a reviewer runs the test split.

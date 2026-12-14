@@ -1,0 +1,171 @@
+{
+  "cvs_labelled": 249,
+  "pairs": 2490,
+  "cvs_by_source": {
+    "fixture": 10,
+    "vietnamese": 49,
+    "public": 190
+  },
+  "buckets": {
+    "junior": 426,
+    "good": 36,
+    "bad_fit": 756,
+    "wrong_placement": 1271,
+    "best_fit": 1
+  },
+  "per_jd": {
+    "jd-01": {
+      "junior": 74,
+      "wrong_placement": 89,
+      "bad_fit": 78,
+      "good": 8
+    },
+    "jd-02": {
+      "good": 9,
+      "wrong_placement": 88,
+      "bad_fit": 114,
+      "junior": 38
+    },
+    "jd-03": {
+      "bad_fit": 87,
+      "wrong_placement": 105,
+      "junior": 53,
+      "good": 4
+    },
+    "jd-04": {
+      "wrong_placement": 181,
+      "junior": 36,
+      "bad_fit": 31,
+      "good": 1
+    },
+    "jd-05": {
+      "bad_fit": 96,
+      "wrong_placement": 101,
+      "junior": 52
+    },
+    "jd-06": {
+      "wrong_placement": 224,
+      "good": 2,
+      "bad_fit": 18,
+      "junior": 5
+    },
+    "jd-07": {
+      "wrong_placement": 189,
+      "bad_fit": 42,
+      "junior": 18
+    },
+    "jd-08": {
+      "junior": 67,
+      "wrong_placement": 96,
+      "bad_fit": 82,
+      "good": 4
+    },
+    "jd-09": {
+      "bad_fit": 108,
+      "wrong_placement": 95,
+      "junior": 46
+    },
+    "jd-10": {
+      "bad_fit": 100,
+      "wrong_placement": 103,
+      "junior": 37,
+      "good": 8,
+      "best_fit": 1
+    }
+  },
+  "score_by_source": {
+    "fixture": {
+      "n": 100,
+      "mean": 13.4,
+      "median": 5.0
+    },
+    "vietnamese": {
+      "n": 490,
+      "mean": 19.6,
+      "median": 15.0
+    },
+    "public": {
+      "n": 1900,
+      "mean": 19.8,
+      "median": 30.0
+    }
+  },
+  "share_cvs_with_any_score_ge_80": {
+    "fixture": 0.0,
+    "vietnamese": 0.0,
+    "public": 0.005
+  },
+  "pool_family_vs_bucket": {
+    "backend": {
+      "junior": 188,
+      "good": 20,
+      "bad_fit": 367,
+      "wrong_placement": 255
+    },
+    "data": {
+      "junior": 45,
+      "bad_fit": 83,
+      "wrong_placement": 170,
+      "good": 2
+    },
+    "devops": {
+      "junior": 7,
+      "bad_fit": 35,
+      "wrong_placement": 58
+    },
+    "frontend": {
+      "wrong_placement": 122,
+      "bad_fit": 75,
+      "junior": 50,
+      "good": 3
+    },
+    "fullstack": {
+      "junior": 106,
+      "bad_fit": 139,
+      "wrong_placement": 97,
+      "good": 7,
+      "best_fit": 1
+    },
+    "mobile": {
+      "wrong_placement": 203,
+      "good": 4,
+      "bad_fit": 40,
+      "junior": 23
+    },
+    "non_swe": {
+      "wrong_placement": 197,
+      "bad_fit": 16,
+      "junior": 7
+    },
+    "qa": {
+      "wrong_placement": 169,
+      "bad_fit": 1
+    }
+  },
+  "retest": {
+    "cvs": 24,
+    "pairs": 240,
+    "bucket_agreement": 0.938,
+    "mean_abs_score_diff": 1.55,
+    "share_within_10": 0.958,
+    "spearman": 0.961
+  },
+  "cost": {
+    "total_usd_all_calls": 39.03,
+    "calls": 448,
+    "ok_calls_with_usage": 278,
+    "usd_per_cv": 0.143,
+    "usd_per_pair": 0.0143,
+    "usd_per_1000_cvs_x10_jds": 143.0,
+    "mean_input_tokens": 1862,
+    "mean_cache_read_tokens": 35535,
+    "mean_output_tokens": 2938,
+    "median_latency_s": 26.3
+  },
+  "model": [
+    "claude-fable-5-2"
+  ],
+  "prompt_sha": [
+    "531de5265295"
+  ]
+}

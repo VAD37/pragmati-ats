@@ -22,10 +22,14 @@ Venv: `uv venv .agents/local/silver/tools/.venv && uv pip install --python .agen
 6. Quotas: `$PY -I silver/score.py --check` (exit 1 if unmet)
 Other flags: `--ids a,b`, `--model`, `--effort` (default medium).
 Tests: `$PY -I silver/test_silver.py`
+7. Aggregates (public-safe): `$PY -I silver/analyze.py` writes `silver/report-data.json`.
+8. Human review folder (local only): `$PY -I silver/export_review.py` writes `.agents/local/silver/review/` (ranked per JD, CVs, CSV, 30-pair spot check).
+API down or capped: `silver/batch.py prepare` / `merge` scores the same batches with Fable subagents and the same validator.
 
 ## Outputs
 - `labels.jsonl`: {cv_id, profile, scores[10 x {jd_id, score, bucket, must_haves, reasoning}]}.
 - `cost.jsonl`: per call tokens (incl. cache), usd, latency, model.
+- Result on 14 Dec: quotas met except best_fit (1 of 2,490). See `report.md`.
 - Quotas: best_fit >= 50, bad_fit >= 50, junior >= 50, wrong_placement >= 20, best_fit >= 5 per JD. `good` has no quota.
 - Buckets and score anchors match `handover/scoring.md`: best_fit 80 to 100, good 55 to 79, bad_fit 30 to 54, junior 30 to 69, wrong_placement 0 to 29.
 - Price basis (fable-5-2): $8 in, $40 out, $0.20 cache read per M tokens. The first call runs alone to write the prompt cache, then the rest run in parallel.
