@@ -9,7 +9,7 @@ One line each: date, decision, why, how to undo. Newest last.
 - 14 Dec: No Redis broker; runs are processed by an in-process async worker per API with a concurrency limit. Why: two small deployments on a 4 GB Pi; fewer moving parts before freeze. Undo: add a queue behind the run service.
 - 14 Dec: No Grafana; the Inspector drawer is the telemetry surface. Why: lessons.md (cold-start pain on the Pi); judges see the Inspector. Undo: add a read-only dashboard later.
 - 14 Dec: Mock sign-in picks a role; default role `fde` (recruiter rights plus Inspector). Why: demo has no login screen; presenter needs Inspector. Undo: change `default_role` in tenant config.
-- 14 Dec: Silver labels cover 98 of 250 CVs at handoff; the benchmark runs on what is labelled. Why: labelling was not finished. Undo: rerun the report once more labels exist.
+- 14 Dec: Silver labels reached 249 of 250 CVs during the build (98 at handoff); the benchmark uses the 249. Why: the Fable run finished. Undo: n/a.
 - 14 Dec: Node deploys via systemd --user timer + `deploy/deployer.sh` (not a container) following branch `live`; read-only deploy key `rpi5-readonly`. Why: simpler, no docker.sock inside a container, builds use the host. Undo: `systemctl --user disable --now ats-deployer.timer`, delete the deploy key.
 - 14 Dec: `live` first created by hand at main (3d8ea0e) because CI was red only on missing code. Why: node needed something to pull. Undo: n/a, CI owns it afterwards.
 - 14 Dec: DNS CNAMEs ats-carbon, ats-silico created (proxied, tunnel target). Undo: delete the two records in zone vad37.com.
