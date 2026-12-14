@@ -42,6 +42,27 @@ http://ats-silico.vad37.com {
 	import site api-silico
 }
 
+http://ats.vad37.com {
+	encode zstd gzip
+	handle /deploy-version {
+		root * /srv
+		header Cache-Control no-store
+		file_server
+	}
+	handle /telemetry/* {
+		reverse_proxy grafana:3000
+	}
+	# TODO(mcp builder): confirm the MCP upstream and path.
+	handle /mcp* {
+		reverse_proxy api-carbon:8000
+	}
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		file_server
+	}
+}
+
 # Unknown host: 404.
 http:// {
 	respond 404
