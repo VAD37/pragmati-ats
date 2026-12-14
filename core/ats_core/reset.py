@@ -34,6 +34,19 @@ def cv_bytes(tenant: Tenant, name: str) -> bytes:
     return (fixtures_dir() / "cvs" / tenant.name / name).read_bytes()
 
 
+def cold_demo_batches(db: DB, engine: Engine, tenant: Tenant, seed: dict) -> int:
+    """Make each job's demo batch cold again: drop its extraction-cache entries. Preloaded files stay cached, so reset costs ~$0."""
+    keep, drop = set(), set()
+    for j in seed.get("jobs", []):
+        for names, bucket in ((j.get("preloaded", []), keep), (j.get("demo_batch", []), drop)):
+            for f in names:
+                try:
+                    bucket.add(engine.extraction_key(f, cv_bytes(tenant, f)))
+                except FileNotFoundError:
+                    log.warning("demo file missing: %s", f)
+    return engine.cache.delete(sorted(drop - keep))
+
+
 def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     seed = read_seed(tenant)
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
@@ -51,6 +64,7 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
                 (j["id"], j["title"], j.get("unit"), j.get("pod_id"), j.get("confidentiality", "standard"), J(j["criteria"]),
                  J(j.get("preloaded", [])), J(j.get("demo_batch", []))))
     sync_rls_tiers(db, tenant)
+    cold_demo_batches(db, engine, tenant, seed)
     with db.tx() as cur:
         cur.execute("SELECT * FROM jobs ORDER BY id")
         jobs = cur.fetchall()

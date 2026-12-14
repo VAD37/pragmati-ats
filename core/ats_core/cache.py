@@ -15,6 +15,13 @@ class DbCache:
             r = cur.fetchone()
             return r["facts"] if r else None
 
+    def delete(self, keys: list[str]) -> int:
+        if not keys:
+            return 0
+        with self.db.tx() as cur:
+            cur.execute("DELETE FROM extraction_cache WHERE key = ANY(%s)", (keys,))
+            return cur.rowcount
+
     def put(self, key, value: dict):
         with self.db.tx() as cur:
             cur.execute(

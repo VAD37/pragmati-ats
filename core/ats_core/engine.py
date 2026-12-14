@@ -11,10 +11,12 @@ from ats_core.cache import DbCache
 from ats_core.config import Tenant
 from ats_core.db import DB, J, set_setting, setting
 from ats_core.pipeline import (  # noqa: F401  (contract signatures)
+    PROMPT_VERSION,
     Criteria,
     Extraction,
     Line,
     PipelineCtx,
+    cache_key,
     extract,
     mask,
     parse_file,
@@ -97,6 +99,13 @@ class Engine:
                 emit(cur, "guardrail.shown", {"kind": "budget", "folded": True})
         return PipelineCtx(ai=self.ai, ai_enabled=ai_on and not held, fault=fault or None,
                            cache=self.cache, model=self.tenant.model)
+
+    def extraction_key(self, filename: str, data: bytes) -> str:
+        """The extraction-cache key this file gets on ingest (same parse and mask path as ingest_cv)."""
+        doc = parse_file(filename, data)
+        for ln in doc.lines:
+            ln.text = nonul(ln.text)
+        return cache_key(mask(doc, [guess_name(doc, filename)]), PROMPT_VERSION, self.tenant.model)
 
     # ---- one CV ---------------------------------------------------------------------------
     def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None) -> int:

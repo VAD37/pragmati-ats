@@ -228,3 +228,19 @@ def test_send_notices_from_ports(hcm):
     finally:
         hcm.post("/mock/vn-paysync/lock", json={"locked": False})
     assert [x["kind"] for x in n] == ["sync_locked"]
+
+
+def test_reset_makes_demo_batch_cold_and_keeps_preloaded_cached(hcm):
+    from ats_core import reset as resetmod
+
+    s = hcm.app_.state
+    seed = resetmod.read_seed(s.tenant)
+    job = next(j for j in seed["jobs"] if j.get("demo_batch") and j.get("preloaded"))
+    key = lambda f: s.engine.extraction_key(f, resetmod.cv_bytes(s.tenant, f))
+    pre, demo = key(job["preloaded"][0]), key(job["demo_batch"][0])
+    assert pre != demo
+    s.engine.cache.put(demo, {"model": "x", "cost_usd": 0.01})  # a rehearsal warmed the batch
+    assert s.engine.cache.get(demo)
+    hcm.post("/api/admin/reset")
+    assert s.engine.cache.get(demo) is None
+    assert s.engine.cache.get(pre) is not None
