@@ -103,7 +103,7 @@ def test_guest_links(sa):
     j = first_job(sa)
     rows = sa.get(f"/api/jobs/{j}/ranked").json()["rows"][:3]
     sl = sa.post("/api/shortlists", json={"job_id": j, "cv_ids": [r["cv_id"] for r in rows]}).json()
-    link = sa.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 72, "blind": False}).json()
+    link = sa.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 72, "blind": False, "confirm_keyword_only": True}).json()
     assert link["blind"] is True  # always blind by tenant config
     g = sa.get(f"/api/guest/{link['token']}")
     assert g.status_code == 200
@@ -122,7 +122,7 @@ def test_guest_links(sa):
     sa.post(f"/api/links/{link['id']}/revoke")
     assert sa.get(f"/api/guest/{link['token']}").status_code == 410
     # expired
-    l2 = sa.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 24}).json()
+    l2 = sa.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 24, "confirm_keyword_only": True}).json()
     with sa.app_.state.db.tx(None) as cur:
         cur.execute("UPDATE guest_links SET expires_at = now() - interval '1 minute' WHERE id=%s", (l2["id"],))
     assert sa.get(f"/api/guest/{l2['token']}").status_code == 410

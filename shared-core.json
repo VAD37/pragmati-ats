@@ -872,6 +872,24 @@
    "note": "outbox"
   },
   {
+   "path": "core/ats_core/allowance.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "monthly AI allowance and requests"
+  },
+  {
+   "path": "core/ats_core/support.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "support tickets through the outbox"
+  },
+  {
+   "path": "core/ats_core/degraded.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "degraded windows, provider hold, probe"
+  },
+  {
    "path": "core/ats_core/app.py",
    "axis": "api_contracts",
    "class": "core",
@@ -914,10 +932,34 @@
    "note": "db access"
   },
   {
-   "path": "adapters/**",
+   "path": "adapters/bench_erp/**",
    "axis": "functional_modules",
    "class": "adapter",
    "note": "HCM, payroll, bench ERP, approval adapters"
+  },
+  {
+   "path": "adapters/matrix_approval/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "HCM, payroll, bench ERP, approval adapters"
+  },
+  {
+   "path": "adapters/peoplecore_budget/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "HCM, payroll, bench ERP, approval adapters"
+  },
+  {
+   "path": "adapters/vn_paysync/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "HCM, payroll, bench ERP, approval adapters"
+  },
+  {
+   "path": "adapters/support_mock/**",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "shared-infra support desk mock behind SupportPort (counts like the AI vendor adapter)"
   },
   {
    "path": "tenants/*.yaml",

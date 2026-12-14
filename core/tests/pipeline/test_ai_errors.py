@@ -56,26 +56,19 @@ def test_transient_retries_once_then_raises(err, exc):
 QUOTA = "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."
 
 
-def test_quota_400_is_distinct_and_trips_breaker(monkeypatch):
-    mod = sys.modules["ats_core.pipeline.extract"]
-    monkeypatch.setattr(mod, "_quota_until", 0.0)
+def test_quota_400_is_distinct_and_not_retried():
     resp = httpx.Response(400, request=REQ, json={"error": {"type": "invalid_request_error", "message": QUOTA}})
     fake = Fake([anthropic.BadRequestError(QUOTA, response=resp, body=None)])
     ai = AnthropicAI(client=fake)
     with pytest.raises(AIQuota):
         ai._create(model="m", max_tokens=1, messages=[])
-    for _ in range(5):  # breaker open: no further calls reach the client
-        with pytest.raises(AIQuota):
-            ai._create(model="m", max_tokens=1, messages=[])
-    assert fake.calls == 1
+    assert fake.calls == 1  # not retried; the app persists the hold (degraded.py), not this class
 
 
-def test_assess_maps_quota_to_ai_quota(monkeypatch):
+def test_assess_maps_quota_to_ai_quota():
     from ats_core.pipeline import PipelineCtx, assess
     from ats_core.pipeline.extract import DictCache
 
-    mod = sys.modules["ats_core.pipeline.extract"]
-    monkeypatch.setattr(mod, "_quota_until", 0.0)
     resp = httpx.Response(400, request=REQ, json={"error": {"type": "invalid_request_error", "message": QUOTA}})
     ai = AnthropicAI(client=Fake([anthropic.BadRequestError(QUOTA, response=resp, body=None)]))
     ctx = PipelineCtx(ai=ai, ai_enabled=True, fault=None, cache=DictCache())

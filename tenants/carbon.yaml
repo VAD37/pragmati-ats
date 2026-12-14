@@ -16,6 +16,7 @@ ui:
     downstream_sync: VN-PaySync Pre-Payroll Handoff
     position_budget: Position Budget
     footer: Pragmati TalentFlow HCM
+    support_name: Pragmati support
     rail_group: TalentFlow ATS
     rail_group_hcm: Pragmati HCM
     nav_1: Job Requisitions
@@ -30,7 +31,6 @@ ui:
     guest_prepared: Prepared for Risk Committee · {unit} · {n} candidates
     people_plural: candidates
     job_plural: Job Requisitions
-    support_name: Pragmati support
     support_inline: Pragmati support
     keyword_screened: "{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV."
   brand:
@@ -49,7 +49,7 @@ guest:
   reason_min: {Decline: 20, Request Changes / Hold: 1}
 candidate_master:
   agency_ownership_days: 180
-adapters: [peoplecore_budget, vn_paysync, matrix_approval]
+adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock]
 rules: []
 cost:
   cold_batch_modal: always

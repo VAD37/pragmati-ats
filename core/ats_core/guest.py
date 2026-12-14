@@ -7,6 +7,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from ats_core.db import J
 from ats_core.engine import load_extraction
 from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile, residual_pii_scan
 from ats_core.pipeline.redact import looks_like_dates
@@ -21,11 +22,12 @@ def thash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_link(cur, shortlist_id: int, hours: int, blind: bool) -> dict:
+def new_link(cur, shortlist_id: int, hours: int, blind: bool, keyword_cv_ids: list[int] | None = None) -> dict:
     token = secrets.token_urlsafe(24)
     exp = datetime.now(UTC) + timedelta(hours=hours)
-    cur.execute("INSERT INTO guest_links(shortlist_id, token_hash, expires_at, blind) VALUES (%s,%s,%s,%s) RETURNING id",
-                (shortlist_id, thash(token), exp, blind))
+    kw = list(keyword_cv_ids or [])
+    cur.execute("INSERT INTO guest_links(shortlist_id, token_hash, expires_at, blind, keyword_only_count, keyword_cv_ids) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                (shortlist_id, thash(token), exp, blind, len(kw), J(kw)))
     lid = cur.fetchone()["id"]
     return {"id": lid, "url": f"/g/{token}", "token": token, "expires_at": exp.isoformat(), "blind": blind, "status": "active"}
 
@@ -39,7 +41,8 @@ def link_status(row: dict) -> str:
 
 
 def public_link(row: dict) -> dict:
-    return {"id": row["id"], "url": None, "token": None, "expires_at": row["expires_at"].isoformat(), "blind": row["blind"], "status": link_status(row)}
+    return {"id": row["id"], "url": None, "token": None, "expires_at": row["expires_at"].isoformat(), "blind": row["blind"], "status": link_status(row),
+            "keyword_only_count": row.get("keyword_only_count", 0), "rescored_note": row.get("rescored_note")}
 
 
 def gone_info(cur, row: dict) -> dict:
@@ -76,11 +79,11 @@ HELD_REASON = "Privacy check failed: the blind profile still showed personal det
 
 
 def _held(ref: str) -> dict:
-    return {"ref": ref, "held": True, "held_text": HELD_TEXT, "held_reason": HELD_REASON, "score": None, "band": None, "reason": "",
+    return {"ref": ref, "held": True, "keyword_only": False, "held_text": HELD_TEXT, "held_reason": HELD_REASON, "score": None, "band": None, "reason": "",
             "flags": [], "evidence": {"parts": []}, "removed": {}, "residual_pii_scan": "FAIL"}
 
 
-def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True) -> tuple[list[dict], dict]:
+def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, keyword_ids: list[int] | None = None) -> tuple[list[dict], dict]:
     cur.execute(
         "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.detail, d.candidate_id, d.flags"
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
@@ -97,9 +100,10 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True) -
     for r in rows:
         ref = f"{prefix} #{r['position']:02d}"
         sc = build(Score, r["detail"])
+        kw = (r["cv_id"] in keyword_ids) if keyword_ids is not None else (r["detail"].get("screened_by") == "rules_only")
         lv = live.get(r["cv_id"])  # the live row the recruiter list shows: tenant rules, FAILED-assessment cap, overrides
         sc_live = lv or {"score": sc.score, "band": sc.band, "reason": sc.reason, "flags": list(r["flags"])}
-        p = {"ref": ref, "score": sc_live["score"], "band": sc_live["band"], "reason": sc_live["reason"],
+        p = {"ref": ref, "score": None if kw else sc_live["score"], "band": sc_live["band"], "reason": sc_live["reason"], "keyword_only": kw,
              "flags": [f for f in sc_live["flags"] if f in ("assessment_failed", "needs_ocr")]}
         if lv and lv.get("override"):
             p["band_note"] = lv["override"]["note"]

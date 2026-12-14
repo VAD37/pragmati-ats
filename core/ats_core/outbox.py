@@ -58,11 +58,11 @@ class Outbox:
         port = port_by_name(self.ports, it["port"])
         body = body_of(it["payload"])
         headers = {"X-Signature": sign(body), "Idempotency-Key": it["idempotency_key"], "Content-Type": "application/json"}
-        err, dup = None, False
+        err, dup, answer = None, False, None
         try:
             if port is None:
                 raise RuntimeError(f"no {it['port']} loaded")
-            code, _ = await port.deliver(body, headers)
+            code, answer = await port.deliver(body, headers)
             if code == 409:
                 dup = True
             elif code >= 300:
@@ -71,6 +71,9 @@ class Outbox:
             err = str(e)[:200]
         with self.db.tx() as cur:
             if err is None:
+                if it["port"] == "SupportPort" and isinstance(answer, dict):
+                    from ats_core import support
+                    support.apply_result(cur, it["payload"], answer)
                 cur.execute("UPDATE outbox SET status='sent', attempts=attempts+1, last_error=NULL WHERE id=%s", (it["id"],))
                 emit(cur, "outbox.sent", {"outbox_id": it["id"], "kind": it["kind"], "attempts": it["attempts"] + 1, "duplicate": dup,
                                         "candidate_id": (it["payload"] or {}).get("candidate_id")})

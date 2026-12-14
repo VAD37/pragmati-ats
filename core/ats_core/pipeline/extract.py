@@ -48,13 +48,12 @@ class AIRejected(AIError):
 
 
 class AIQuota(AIRejected):
-    """The provider's usage / credit limit is reached (a 400 with 'usage limits'). Circuit breaker: no calls for QUOTA_HOLD_S."""
+    """The provider's usage / credit limit is reached (a 400 with 'usage limits'). The app persists a hold (degraded.py) and stops calling."""
 
 
 log = logging.getLogger("ats.ai")
 RETRY_BACKOFF_S = 1.5
-QUOTA_HOLD_S = 600.0
-_quota_until = 0.0  # monotonic deadline shared by every AnthropicAI in the process
+FAULT_REASON = {"ai_timeout": "ai_timeout", "low_confidence": "low_confidence", "provider_limit": "ai_quota", "budget": "budget"}
 
 
 @dataclass
@@ -142,6 +141,9 @@ class MockAI:
         self.confidence = confidence
         self.model = model
 
+    def ping(self) -> None:
+        self.calls += 1
+
     def extract(self, masked: MaskedDoc, prompt_version: str) -> dict:
         self.calls += 1
         self.seen.append(masked)
@@ -213,9 +215,6 @@ class AnthropicAI:
         Timeout, connection error, 429, 5xx, 529: one retry after a short backoff, then AITimeout / AIError."""
         import anthropic
 
-        global _quota_until
-        if time.monotonic() < _quota_until:
-            raise AIQuota("provider limit reached; not calling the API")
         for attempt in (0, 1):
             try:
                 return self._c().messages.create(**kw)
@@ -229,7 +228,6 @@ class AnthropicAI:
                 else:
                     log.error("ai request rejected: %s %s", e.status_code, str(e.message)[:300])
                     if e.status_code == 400 and re.search(r"usage limit|credit balance|spend limit", str(e.message), re.IGNORECASE):
-                        _quota_until = time.monotonic() + QUOTA_HOLD_S
                         raise AIQuota(f"{e.status_code} {e.message}") from e
                     raise AIRejected(f"{e.status_code} {e.message}") from e
             except anthropic.APIError as e:
@@ -237,6 +235,10 @@ class AnthropicAI:
             if attempt == 0:
                 time.sleep(RETRY_BACKOFF_S)
         raise err
+
+    def ping(self) -> None:
+        """Probe: one tiny request. Raises AIQuota / AIError while the provider is still refusing."""
+        self._create(model=self.model, max_tokens=1, messages=[{"role": "user", "content": "ok"}])
 
     def extract(self, masked: MaskedDoc, prompt_version: str) -> dict:
         system = PROMPT_PATH.read_text(encoding="utf-8")
@@ -334,8 +336,8 @@ def extract(masked: MaskedDoc, ctx: PipelineCtx) -> Extraction:
         return Extraction([], "other", 0.0, "needs_person", 0.0, None, PROMPT_VERSION, fallback_reason="no_text")
     if not ctx.ai_enabled or ctx.ai is None:
         return _rules_only(masked, "ai_off", t0)
-    if ctx.fault in ("ai_timeout", "low_confidence"):
-        return _rules_only(masked, ctx.fault, t0)
+    if ctx.fault in FAULT_REASON:
+        return _rules_only(masked, FAULT_REASON[ctx.fault], t0)
     key = cache_key(masked, PROMPT_VERSION, ctx.model)
     cached = ctx.cache.get(key)
     if cached:

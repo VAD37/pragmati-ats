@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from . import rules
 from .extract import (
+    FAULT_REASON,
     MIN_CONFIDENCE,
     AIQuota,
     AITimeout,
@@ -185,8 +186,8 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         return Assessment([], "other", 0.0, "needs_person", 0.0, None, PROMPT_VERSION, fallback_reason="no_text", items=[])
     if not ctx.ai_enabled or ctx.ai is None:
         return _rules_only(masked, crit, "ai_off", t0)
-    if ctx.fault in ("ai_timeout", "low_confidence"):
-        return _rules_only(masked, crit, ctx.fault, t0)
+    if ctx.fault in FAULT_REASON:
+        return _rules_only(masked, crit, FAULT_REASON[ctx.fault], t0)
     key = assess_key(masked, crit, ctx.model)
     cached = ctx.cache.get(key)
     if cached and cached.get("items") is not None:

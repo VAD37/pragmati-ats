@@ -1,6 +1,7 @@
 """The five metrics + cost per run + cached per-eval cost + ROI, computed from the events and ai_calls tables."""
 from __future__ import annotations
 
+from ats_core import allowance, degraded
 from ats_core.db import setting
 
 
@@ -44,8 +45,7 @@ def compute(cur, tenant) -> dict:
     cur.execute("SELECT count(*) FILTER (WHERE name='band.overridden') AS o, count(*) FILTER (WHERE name='cv.opened') AS c FROM events")
     r = cur.fetchone()
     ovr = (r["o"] / r["c"]) if r["c"] else None
-    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS s FROM ai_calls")
-    spent = float(cur.fetchone()["s"])
+    spent = allowance.month_spent(cur)
     # ROI: manual minutes avoided minus measured minutes, at the tenant cost rate
     cur.execute("SELECT count(*) AS n FROM scores")
     n_cv = cur.fetchone()["n"]
@@ -65,7 +65,8 @@ def compute(cur, tenant) -> dict:
         "guardrail_caught": min(caught, seeded) if seeded else caught,
         "guardrail_seeded": seeded,
         "override_rate": _f(ovr),
-        "budget": {"spent_usd": round(spent, 6), "cap_usd": tenant.budget_usd},
+        "budget": {"spent_usd": round(spent, 6), "cap_usd": allowance.cap(cur, tenant)},
+        **degraded.shares(cur),
         "roi": {"minutes_saved": round(minutes, 1), "usd_saved": round(minutes / 60 * rate, 2),
                 "rate_usd_per_hour": rate, "assumption": bool(cost.get("manual_minutes_assumption") or cost.get("recruiter_cost_assumption")),
                 "minutes_assumption": bool(cost.get("manual_minutes_assumption")), "rate_assumption": bool(cost.get("recruiter_cost_assumption")), "build_vs_buy": cost.get("build_vs_buy", {})},

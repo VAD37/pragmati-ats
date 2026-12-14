@@ -58,44 +58,44 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 522,
-        "core_pct": 46.7,
-        "adapter_pct": 25.5,
-        "config_pct": 27.8
+        "loc": 648,
+        "core_pct": 52.3,
+        "adapter_pct": 21.3,
+        "config_pct": 26.4
       },
       {
         "axis": "core_workflows",
-        "loc": 1525,
+        "loc": 2198,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 1535,
+        "loc": 2314,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 871,
+        "loc": 1114,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 964,
-        "core_pct": 91.4,
+        "loc": 1055,
+        "core_pct": 90.6,
         "adapter_pct": 0.0,
-        "config_pct": 8.6
+        "config_pct": 9.4
       }
     ],
-    "total_loc": 5417,
-    "total_core_pct": 93.3,
-    "total_adapter_pct": 2.5,
-    "total_config_pct": 4.2
+    "total_loc": 7329,
+    "total_core_pct": 94.4,
+    "total_adapter_pct": 1.9,
+    "total_config_pct": 3.7
   },
   "capabilities": [
     {
@@ -913,49 +913,49 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 1054
+      "loc": 1772
     },
     {
       "path": "core/ats_core/cache.py",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "extraction cache",
-      "loc": 18
+      "loc": 24
     },
     {
       "path": "core/ats_core/metrics.py",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "metrics",
-      "loc": 65
+      "loc": 68
     },
     {
       "path": "core/ats_core/telemetry/**",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 333
+      "loc": 385
     },
     {
       "path": "core/ats_core/engine.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 234
+      "loc": 393
     },
     {
       "path": "core/ats_core/guest.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 87
+      "loc": 144
     },
     {
       "path": "core/ats_core/ranking.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "tenant rules, ordering",
-      "loc": 44
+      "loc": 50
     },
     {
       "path": "core/ats_core/locks.py",
@@ -969,21 +969,42 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 79
+      "loc": 94
     },
     {
       "path": "core/ats_core/outbox.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "outbox",
-      "loc": 72
+      "loc": 74
+    },
+    {
+      "path": "core/ats_core/allowance.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "monthly AI allowance and requests",
+      "loc": 48
+    },
+    {
+      "path": "core/ats_core/support.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "support tickets through the outbox",
+      "loc": 56
+    },
+    {
+      "path": "core/ats_core/degraded.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "degraded windows, provider hold, probe",
+      "loc": 133
     },
     {
       "path": "core/ats_core/app.py",
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 438
+      "loc": 617
     },
     {
       "path": "core/ats_core/serial.py",
@@ -997,7 +1018,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 114
+      "loc": 130
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1011,14 +1032,14 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "tenant loader",
-      "loc": 84
+      "loc": 99
     },
     {
       "path": "core/ats_core/ports.py",
       "axis": "functional_modules",
       "class": "core",
       "note": "ports and adapter loader",
-      "loc": 30
+      "loc": 43
     },
     {
       "path": "core/ats_core/db.py",
@@ -1028,32 +1049,60 @@
       "loc": 65
     },
     {
-      "path": "adapters/**",
+      "path": "adapters/bench_erp/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 133
+      "loc": 73
+    },
+    {
+      "path": "adapters/matrix_approval/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "HCM, payroll, bench ERP, approval adapters",
+      "loc": 28
+    },
+    {
+      "path": "adapters/peoplecore_budget/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "HCM, payroll, bench ERP, approval adapters",
+      "loc": 16
+    },
+    {
+      "path": "adapters/vn_paysync/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "HCM, payroll, bench ERP, approval adapters",
+      "loc": 21
+    },
+    {
+      "path": "adapters/support_mock/**",
+      "axis": "functional_modules",
+      "class": "core",
+      "note": "shared-infra support desk mock behind SupportPort (counts like the AI vendor adapter)",
+      "loc": 43
     },
     {
       "path": "tenants/*.yaml",
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 145
+      "loc": 171
     },
     {
       "path": "web/src/core/api.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "",
-      "loc": 70
+      "loc": 94
     },
     {
       "path": "web/src/core/types.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "",
-      "loc": 75
+      "loc": 99
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1067,14 +1116,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 152
+      "loc": 154
     },
     {
       "path": "web/src/core/screens/Guest.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 119
+      "loc": 141
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1088,35 +1137,35 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 234
+      "loc": 326
     },
     {
       "path": "web/src/core/screens/RankedList.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 191
+      "loc": 243
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 90
+      "loc": 117
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 46
+      "loc": 47
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 63
+      "loc": 64
     },
     {
       "path": "web/src/core/App.tsx",
@@ -1130,42 +1179,49 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 76
+      "loc": 94
+    },
+    {
+      "path": "web/src/core/tenantSlot.tsx",
+      "axis": "base_ui_components",
+      "class": "core",
+      "note": "registry the composition root fills with the tenant module",
+      "loc": 8
     },
     {
       "path": "web/src/core/strings.ts",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 137
+      "loc": 171
     },
     {
       "path": "web/src/core/util.ts",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 47
+      "loc": 51
     },
     {
       "path": "web/src/core/components/Shell.tsx",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 153
+      "loc": 145
     },
     {
       "path": "web/src/core/components/ui.tsx",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 101
+      "loc": 110
     },
     {
       "path": "web/src/core/styles/base.css",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 206
+      "loc": 213
     },
     {
       "path": "web/src/core/styles/tokens.css",
@@ -1179,14 +1235,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 13
+      "loc": 16
     },
     {
       "path": "web/src/tenant/**",
       "axis": "base_ui_components",
       "class": "config",
       "note": "tenant themes and wordmark",
-      "loc": 83
+      "loc": 99
     },
     {
       "path": "core/ats_core/export.py",
@@ -1200,14 +1256,10 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 130
+      "loc": 154
     }
   ],
-  "warnings": [
-    "TODO tenant-id branching in core: core/ats_core/app.py:103: js = f'document.documentElement.dataset.tenant=\"{tenant.theme}\";' if tenant.them",
-    "TODO tenant-id branching in core: web/src/core/screens/Guest.tsx:24: const standalone = cfg.tenant_mode === 'standalone';",
-    "TODO tenant-id branching in core: web/src/core/screens/ShortlistModal.tsx:13: const standalone = cfg.tenant_mode === 'standalone';"
-  ],
+  "warnings": [],
   "target": {
     "low": 60.0,
     "high": 75.0,

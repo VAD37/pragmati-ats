@@ -21,16 +21,26 @@ class BenchSupplyPort(Protocol):
     def list_rolloffs(self) -> list[dict]: ...
 
 
+class SupportPort(Protocol):
+    """Where a human at the platform vendor hears about an incident or an allowance request. Called only through the outbox."""
+
+    def open_ticket(self, kind: str, severity: str, summary: str) -> dict: ...  # {id, received_at, target_response_min, status}
+    def post_update(self, ticket_id: str, note: str) -> dict: ...
+    def close(self, ticket_id: str, note: str) -> dict: ...
+    async def deliver(self, payload: bytes, headers: dict[str, str]) -> tuple[int, dict]: ...
+
+
 @dataclass
 class Ports:
     budget: Any = None
     hire: Any = None
     bench: Any = None
+    support: Any = None
     routers: list = field(default_factory=list)
     loaded: list[str] = field(default_factory=list)
 
 
-PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench"}
+PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench", "SupportPort": "support"}
 
 
 def port_by_name(ports: Ports, name: str):
@@ -42,7 +52,7 @@ def load_adapters(names: list[str], ctx: dict) -> Ports:
     for n in names:
         mod = importlib.import_module(f"adapters.{n}")
         built = mod.build(ctx)
-        for k, attr in (("PositionBudgetPort", "budget"), ("HireEventPort", "hire"), ("BenchSupplyPort", "bench")):
+        for k, attr in (("PositionBudgetPort", "budget"), ("HireEventPort", "hire"), ("BenchSupplyPort", "bench"), ("SupportPort", "support")):
             if built.get("ports", {}).get(k) is not None:
                 setattr(ports, attr, built["ports"][k])
         if built.get("router") is not None:

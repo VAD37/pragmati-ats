@@ -11,6 +11,7 @@ ui:
     job: Pod Demand / Role
     unit: Client Pod
     hiring_manager: Client Engineering Lead
+    support_name: Support
     review_route: Delivery Pod Lead + Client Review
     internal_source: Internal Bench (Rolling Off)
     downstream_sync: Bench-Allocation ERP Sync
@@ -28,7 +29,6 @@ ui:
     guest_prepared: Prepared for {unit} · {n} engineers
     people_plural: engineers
     job_plural: Active Demands
-    support_name: Support
     support_inline: support
     keyword_screened: "{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile."
     bench_chip: Include Bench Roll-Offs
@@ -51,7 +51,7 @@ submittal_locks:
   message: "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
 candidate_master:
   agency_ownership_days: 180
-adapters: [bench_erp]
+adapters: [bench_erp, support_mock]
 rules:
   - when_fact: {kind: assessment, value.status: FAILED}
     cap_bucket: good

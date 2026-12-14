@@ -13,7 +13,7 @@ from ats_core.telemetry import emit
 
 log = logging.getLogger("ats.reset")
 TRUNC = ("pods, jobs, candidates, runs, cv_documents, cv_lines, run_items, scores, submittals, shortlists, shortlist_items, "
-         "guest_links, guest_answers, overrides, events, outbox")
+         "guest_links, guest_answers, overrides, events, outbox, degraded_windows, support_tickets, allowance_requests")
 
 
 def sync_rls_tiers(db: DB, tenant: Tenant):
@@ -53,7 +53,7 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     with db.tx(None) as cur:
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")
         cur.execute("UPDATE ai_calls SET run_id=NULL, cv_id=NULL")
-        for k, v in (("ai_on", True), ("fault", None), ("kill_reason", None), ("budget_held", False), ("file_meta", meta),
+        for k, v in (("ai_on", True), ("fault", None), ("kill_reason", None), ("budget_held", False), ("provider_hold", None), ("degraded", None), ("file_meta", meta),
                      ("seeded_guardrail_cases", sum(1 for c in seed.get("candidates", []) if c.get("guardrail")))):
             set_setting(cur, k, v)
         for p in seed.get("pods", []):

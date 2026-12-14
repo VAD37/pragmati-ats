@@ -8,6 +8,7 @@ import re
 import time
 from datetime import UTC, datetime, timedelta
 
+from ats_core import allowance, degraded
 from ats_core.cache import DbCache
 from ats_core.config import Tenant
 from ats_core.db import DB, J, set_setting, setting
@@ -15,6 +16,7 @@ from ats_core.pipeline import (  # noqa: F401  (contract signatures)
     Assessment,
     Criteria,
     Line,
+    MaskedDoc,
     PipelineCtx,
     assess,
     assess_key,
@@ -30,7 +32,6 @@ from ats_core.telemetry import emit
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
 CONCURRENCY = 4
-QUOTA_NOTE_S = 600  # same window as the provider-limit circuit breaker in pipeline/extract.py
 log = logging.getLogger(__name__)
 
 
@@ -56,15 +57,47 @@ def guess_name(doc, filename: str) -> str:
     return re.sub(r"[_-]+", " ", stem).strip().title() or "Unknown"
 
 
-def dedupe_hash(doc, name: str) -> str:
-    text = "\n".join(ln.text for ln in doc.lines)
-    m = EMAIL.search(text)
-    if m:
-        key = "email:" + m.group(0).lower()
-    else:
-        p = PHONE.search(text)
-        digits = re.sub(r"\D", "", p.group(0)) if p else ""
-        key = ("phone:" + digits[-9:]) if len(digits) >= 9 else "name:" + re.sub(r"\s+", " ", name.lower())
+# Mailboxes and lines that belong to an agency, a tenant or a job board, never to the candidate.
+_SHARED_LOCAL = re.compile(r"^(?:hr|hiring|jobs?|careers?|recruit\w*|talent|cv|info|contact|admin|apply|intake|noreply|no-reply|agency[\w.-]*|"
+                           r"[\w.-]*(?:intake|recruit|hiring|careers)[\w.-]*)$", re.I)
+_SHARED_DOMAINS = ("silico.vn", "pragmati", "carbon.vn", "carbonbank")
+_BOILER = re.compile(r"(?i)(?:agency|presented by|submitted by|sourced by|recruiter|consultant|headhunt|tuyển dụng|liên hệ nhân sự|contact us|powered by|reference)")
+RE_APPLY_DAYS = 180
+
+
+def _fold(text: str) -> str:
+    import unicodedata
+
+    t = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+
+
+def name_tokens(name: str) -> str:
+    return " ".join(sorted({t for t in re.findall(r"[a-z]+", _fold(name)) if len(t) > 1}))
+
+
+def own_contact(doc) -> str | None:
+    """The candidate's own email or phone: body lines only (never header/footer zones or agency boilerplate), first hit wins."""
+    body = [ln for ln in doc.lines if getattr(ln, "zone", "") not in ("header", "footer") and not _BOILER.search(ln.text)]
+    for ln in body:
+        for m in EMAIL.finditer(ln.text):
+            e = m.group(0).lower()
+            local, _, dom = e.partition("@")
+            if _SHARED_LOCAL.match(local) or any(d in dom for d in _SHARED_DOMAINS):
+                continue
+            return "email:" + e
+    for ln in body:
+        for m in PHONE.finditer(ln.text):
+            digits = re.sub(r"\D", "", m.group(0))
+            if len(digits) >= 9 and not re.fullmatch(r"(?:19|20)\d{2}\D*(?:19|20)\d{2}", m.group(0).strip()):
+                return "phone:" + digits[-9:]
+    return None
+
+
+def dedupe_hash(doc, name: str, sha: str = "") -> str:
+    """Contact + name tokens. Never name alone: with no contact, only a byte-identical file merges."""
+    c = own_contact(doc)
+    key = f"{c}|{name_tokens(name)}" if c else f"file:{sha or hashlib.sha256(chr(10).join(ln.text for ln in doc.lines).encode()).hexdigest()}"
     return hashlib.sha256(key.encode()).hexdigest()
 
 
@@ -87,21 +120,79 @@ class Engine:
 
     # ---- controls -------------------------------------------------------------------------
     def spent(self, cur) -> float:
-        cur.execute("SELECT COALESCE(SUM(cost_usd),0) AS s FROM ai_calls")
-        return float(cur.fetchone()["s"])
+        return allowance.month_spent(cur)
 
-    def make_ctx(self) -> PipelineCtx:
+    def make_ctx(self, ignore_budget: bool = False) -> PipelineCtx:
+        """Kill switch > provider hold > allowance > injected fault. Each fallback carries its own reason."""
         with self.db.tx() as cur:
             ai_on = bool(setting(cur, "ai_on", True))
             fault = setting(cur, "fault")
-            spent = self.spent(cur)
-            held = spent >= self.tenant.budget_usd
+            spent, cap = self.spent(cur), allowance.cap(cur, self.tenant)
+            held = spent >= cap and not ignore_budget
             if held and not setting(cur, "budget_held", False):
                 set_setting(cur, "budget_held", True)
-                emit(cur, "budget.held", {"spent_usd": spent, "cap_usd": self.tenant.budget_usd})
+                emit(cur, "budget.held", {"spent_usd": spent, "cap_usd": cap})
                 emit(cur, "guardrail.shown", {"kind": "budget", "folded": True})
-        return PipelineCtx(ai=self.ai, ai_enabled=ai_on and not held, fault=fault or None,
-                           cache=self.cache, model=self.tenant.model)
+            elif not held and not ignore_budget and setting(cur, "budget_held", False):
+                set_setting(cur, "budget_held", False)  # a new month or an approved request
+            if setting(cur, "provider_hold") or fault == "provider_limit":
+                fault = "provider_limit"
+            elif held:
+                fault = "budget"
+            degraded.sync(cur)
+        return PipelineCtx(ai=self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model)
+
+    def probe_ai(self, actor: str | None = None) -> dict:
+        """One tiny call. Never while the kill switch is on. Success ends a provider incident (unless a provider_limit fault is still set)."""
+        with self.db.tx() as cur:
+            if not setting(cur, "ai_on", True):
+                return {"skipped": "kill_switch"}
+            if not setting(cur, "provider_hold"):
+                return {"skipped": "no_incident"}
+            degraded.mark_probe(cur)
+            faulty = setting(cur, "fault") == "provider_limit"
+        ok = False
+        if not faulty and self.ai is not None:
+            try:
+                ping = getattr(self.ai, "ping", None)
+                if ping:
+                    ping()
+                ok = True
+            except Exception:  # noqa: BLE001  still refusing: stay degraded
+                ok = False
+        if ok:
+            with self.db.tx() as cur:
+                degraded.resolve_provider(cur, actor)
+                degraded.sync(cur)
+            return {"ok": True, "resolved": True, "rescored": self.auto_rescore(actor)}
+        return {"ok": False, "resolved": False}
+
+    def auto_rescore(self, actor: str | None = None) -> list[dict]:
+        from ats_core import views
+
+        """After an incident ends: re-score the keyword rows, one run per job, credited, capped by what is left of the allowance."""
+        with self.db.tx() as cur:
+            if degraded.current(cur):
+                return []
+            left = allowance.cap(cur, self.tenant) - allowance.month_spent(cur)
+            budget_n = int(max(0.0, left) / max(self.tenant.est_cost_per_cv(), 1e-9))
+            cur.execute("SELECT id FROM jobs ORDER BY id")
+            jobs = [r["id"] for r in cur.fetchall()]
+        out = []
+        for jid in jobs:
+            if budget_n <= 0:
+                break
+            with self.db.tx() as cur:
+                job = views.get_job(cur, jid)
+                rows = [r for r in self.fallback_rows(cur, jid) if r["reason"] == "ai_quota"][:budget_n]
+            if not rows:
+                continue
+            budget_n -= len(rows)
+            rid = self.create_run(jid, [f"cv-{r['id']}" for r in rows], emit_upload=False)
+            with self.db.tx() as cur:
+                cur.execute("UPDATE runs SET kind='rescore' WHERE id=%s", (rid,))
+            out.append({"job_id": jid, "run_id": rid, **self.rescore_run(rid, job, rows, actor)})
+        return out
 
     def extraction_key(self, filename: str, data: bytes, criteria: dict) -> str:
         """The assessment-cache key this file gets for this job on ingest (same parse and mask path as ingest_cv)."""
@@ -152,20 +243,25 @@ class Engine:
         counts = dict(getattr(masked, "counts", {}) or {})
         base = {"job_id": job["id"], "run_id": run_id}
         with self.db.tx() as cur:
-            cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dedupe_hash(doc, name),))
+            dhash = dedupe_hash(doc, name, sha)  # one hash for lookup and insert
+            cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dhash,))
             cand = cur.fetchone()
             if cand is not None:
-                name = cand["display_name"]
+                name = cand["display_name"]  # same contact and same name tokens: the same person
             else:
                 cur.execute("SELECT count(*) AS n FROM candidates")
                 name = self.display_name(doc, meta, cur.fetchone()["n"] + 1)
             now = datetime.now(UTC)
+            dup_note = None
             if cand is None:
+                cur.execute("SELECT 1 FROM candidates WHERE lower(display_name)=lower(%s) LIMIT 1", (name,))
+                if cur.fetchone() and not name.startswith(("Candidate ", "Unread scan ")):
+                    flags.append("possible_duplicate")  # same name, no shared contact: a person decides, never merged
                 exp = now + timedelta(days=self.tenant.agency_ownership_days) if src == "external_agency" and self.tenant.agency_ownership_days else None
                 cur.execute(
                     "INSERT INTO candidates(dedupe_hash, display_name, source_type, agency, agency_ownership_expires_at, bench_rolloff_date)"
                     " VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
-                    (dedupe_hash(doc, name), name, src, agency, exp, meta.get("bench_rolloff_date")),
+                    (dhash, name, src, agency, exp, meta.get("bench_rolloff_date")),
                 )
                 cid = cur.fetchone()["id"]
             else:
@@ -175,11 +271,20 @@ class Engine:
                     src == "external_agency" and cand["source_type"] == "external_agency" and agency != cand["agency"]
                 ):
                     flags.append("duplicate")
+                cur.execute("SELECT max(created_at) AS at FROM cv_documents WHERE candidate_id=%s", (cid,))
+                prev = (cur.fetchone() or {}).get("at")
+                if prev and now - prev <= timedelta(days=RE_APPLY_DAYS):
+                    if "duplicate" not in flags:
+                        flags.append("duplicate")
+                    dup_note = f"applied before on {prev.date().isoformat()}"
+                elif "duplicate" in flags and prev:
+                    dup_note = f"applied before on {prev.date().isoformat()}"
             cur.execute(
                 "INSERT INTO cv_documents(job_id, candidate_id, filename, raw_sha256, display_name, source_type, agency, ingest, flags,"
                 " extraction, parsed_meta, pii_counts, run_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                 (job["id"], cid, filename, sha, name, src, agency, ingest, J(flags), J(to_dict(ex)),
-                 J({"pages": doc.pages, "needs_ocr": doc.needs_ocr, "hidden_spans": doc.hidden_spans, "meta": doc.meta, "names": list(masked.names)}),
+                 J({"pages": doc.pages, "needs_ocr": doc.needs_ocr, "hidden_spans": doc.hidden_spans, "meta": doc.meta, "names": list(masked.names),
+                    **({"duplicate_note": dup_note} if dup_note else {})}),
                  J(counts), run_id),
             )
             cv_id = cur.fetchone()["id"]
@@ -213,10 +318,8 @@ class Engine:
                 emit(cur, "extraction.cached", {**base, "cv_id": cv_id, "cost_usd": 0, "cached": True, "model": ex.model})
             if ex.fallback_reason:
                 emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason, "cost_usd": 0})
-                if ex.fallback_reason == "ai_quota" and time.time() - float(setting(cur, "quota_noted_at", 0) or 0) > QUOTA_NOTE_S:
-                    set_setting(cur, "quota_noted_at", time.time())  # one Inspector event per circuit-breaker window, not one per CV
-                    emit(cur, "ai.quota", {**base, "cost_usd": 0})
-                    log.error("AI provider usage limit reached: scoring by keyword rules until it clears")
+                if ex.fallback_reason == "ai_quota" and degraded.open_provider(cur):
+                    log.error("AI provider usage limit reached: scoring by keyword rules until the probe succeeds")
         return cv_id
 
     # ---- runs -----------------------------------------------------------------------------
@@ -272,6 +375,16 @@ class Engine:
             r = cur.fetchone()
             emit(cur, "run.finished", {"run_id": run_id, "job_id": r["job_id"], "cost_usd": float(a["c"]), "failed": failed,
                                        "cvs": a["n"], "cache_hits": a["h"], "ai_calls": a["ai"], "duration_s": round(float(r["d"]), 1)})
+            cur.execute("SELECT fallback_reason AS r, count(*) AS n FROM ai_calls WHERE run_id=%s AND screened_by='rules_only' AND fallback_reason IS NOT NULL"
+                        " AND fallback_reason<>'low_confidence' GROUP BY 1", (run_id,))
+            fb = {x["r"]: x["n"] for x in cur.fetchall()}
+            if fb and not self._is_rescore(cur, run_id):  # one roll-up per run besides the per-CV fallbacks
+                emit(cur, "run.degraded", {"run_id": run_id, "job_id": r["job_id"], "n": sum(fb.values()), "cause": next(iter(fb)) if len(fb) == 1 else "mixed"})
+
+    @staticmethod
+    def _is_rescore(cur, run_id) -> bool:
+        cur.execute("SELECT kind FROM runs WHERE id=%s", (run_id,))
+        return (cur.fetchone() or {}).get("kind") == "rescore"
 
     def run_sync(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]]):
         self.start_run(run_id)
@@ -290,3 +403,78 @@ class Engine:
 
         await asyncio.gather(*(one(f) for f in files))
         await asyncio.to_thread(self.finish_run, run_id)
+
+    # ---- re-score keyword rows once the AI is back ---------------------------------------------
+    RESCORABLE = ("ai_off", "ai_quota", "budget", "ai_timeout", "ai_error")  # low_confidence is the CV itself: a re-score will not fix it
+
+    def fallback_rows(self, cur, job_id: str) -> list[dict]:
+        cur.execute("SELECT d.id, d.extraction->>'fallback_reason' AS reason FROM cv_documents d WHERE d.job_id=%s"
+                    " AND d.extraction->>'screened_by'='rules_only' ORDER BY d.id", (job_id,))
+        return [r for r in cur.fetchall() if r["reason"] in self.RESCORABLE]
+
+    def rescore_cv(self, job: dict, cv_id: int, run_id: int, credited: bool) -> tuple[str, str, str]:
+        from ats_core import views
+
+        crit = criteria_of(job["criteria"])
+        with self.db.tx() as cur:
+            cur.execute("SELECT parsed_meta, pii_counts FROM cv_documents WHERE id=%s", (cv_id,))
+            d = cur.fetchone()
+            cur.execute("SELECT band FROM scores WHERE cv_id=%s AND job_id=%s", (cv_id, job["id"]))
+            old = cur.fetchone()["band"]
+            lines = views.lines_for(cur, [cv_id])[cv_id]
+        pm = d["parsed_meta"] or {}
+        masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=False, pages=pm.get("pages", 1), names=pm.get("names", []))
+        ctx = self.make_ctx(ignore_budget=credited)
+        ex = assess(masked, crit, ctx)
+        sc = score(ex, crit, lines)
+        with self.db.tx() as cur:
+            cur.execute("UPDATE cv_documents SET extraction=%s WHERE id=%s", (J(to_dict(ex)), cv_id))
+            cur.execute("UPDATE scores SET score=%s, band=%s, bucket=%s, reason=%s, rule_version=%s, detail=%s, screened_by=%s WHERE cv_id=%s AND job_id=%s",
+                        (sc.score, sc.band, sc.bucket, sc.reason, sc.rule_version, J(to_dict(sc)), sc.screened_by, cv_id, job["id"]))
+            cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, credited)"
+                        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                        (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd, ex.cache_hit,
+                         getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason, credited and ex.screened_by == "ai"))
+            cur.execute("UPDATE run_items SET cv_id=%s, stage='scored' WHERE run_id=%s AND filename=%s", (cv_id, run_id, f"cv-{cv_id}"))
+            cur.execute("UPDATE runs SET done=done+1, status='running' WHERE id=%s", (run_id,))
+        return old, sc.band, ex.screened_by
+
+    def rescore_run(self, run_id: int, job: dict, rows: list[dict], actor: str | None = None) -> dict:
+        self.start_run(run_id)
+        changed, done_ids, cost = 0, [], 0.0
+        for r in rows:
+            try:
+                old, new, by = self.rescore_cv(job, r["id"], run_id, r["reason"] == "ai_quota")
+            except Exception:
+                log.exception("rescore failed for cv-%s", r["id"])
+                continue
+            if by == "ai":
+                done_ids.append(r["id"])
+                changed += old != new
+                r["old"], r["new"] = old, new
+        with self.db.tx() as cur:
+            cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c FROM ai_calls WHERE run_id=%s", (run_id,))
+            cost = float(cur.fetchone()["c"])
+            cur.execute("UPDATE runs SET status='done', cost_usd=%s, finished_at=now() WHERE id=%s", (cost, run_id))
+            before_after = [{"cv_id": r["id"], "from": r["old"], "to": r["new"]} for r in rows if r["id"] in done_ids]
+            emit(cur, "ai.rescored", {"run_id": run_id, "job_id": job["id"], "n": len(done_ids), "changed": changed, "cost_usd": cost, "rows": before_after}, actor=actor)
+            self._note_links(cur, job["id"], {r["id"]: r for r in rows if r["id"] in done_ids})
+        return {"n": len(done_ids), "changed": changed, "cost_usd": cost}
+
+    def _note_links(self, cur, job_id: str, done: dict[int, dict]) -> None:
+        """Tell the sender of every link that carried keyword-only people we just re-scored. The guest link itself is not touched."""
+        cur.execute("SELECT l.id, l.shortlist_id, l.keyword_cv_ids FROM guest_links l JOIN shortlists s ON s.id=l.shortlist_id"
+                    " WHERE s.job_id=%s AND l.keyword_only_count>0", (job_id,))
+        for l in cur.fetchall():
+            ids = [i for i in l["keyword_cv_ids"] if i in done]
+            if not ids:
+                continue
+            d = sum(1 for i in ids if done[i].get("old") != done[i].get("new"))
+            note = {"k": len(l["keyword_cv_ids"]), "changed": d}
+            cur.execute("UPDATE guest_links SET rescored_note=%s WHERE id=%s", (J(note), l["id"]))
+            cur.execute("SELECT actor FROM events WHERE name='guest.link_sent' AND props->>'link_id'=%s ORDER BY id LIMIT 1", (str(l["id"]),))
+            who = cur.fetchone()
+            emit(cur, "link.rescored_note", {"job_id": job_id, "link_id": l["id"], "shortlist_id": l["shortlist_id"], **note}, actor=who["actor"] if who else None)
+
+    async def rescore_async(self, run_id: int, job: dict, rows: list[dict], actor: str | None = None):
+        await asyncio.to_thread(self.rescore_run, run_id, job, rows, actor)

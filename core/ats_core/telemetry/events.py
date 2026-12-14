@@ -13,19 +13,21 @@ from ats_core.db import J
 from ats_core.telemetry.registry import REGISTRY, UnknownEvent
 
 ICT = timezone(timedelta(hours=7))
-TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager"}
+TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager", "support_name": "Support"}
 MAX_LEN = 90
-GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "identity.hidden"}
-WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown"}
-COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished"}
+GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
+WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded"}
+COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished", "ai.rescored"}
 COST_COLUMN = COST | {"ai.fallback"}
 
 ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Guest"}
 INGEST = {"complete": "text complete", "partial": "partial text", "failed": "could not be read", "needs_ocr": "no readable text, needs a person"}
-REASON = {"ai_off": "AI is paused", "ai_timeout": "AI took too long", "ai_error": "AI returned an error",
+REASON = {"ai_off": "AI is paused", "budget": "AI allowance used", "ai_timeout": "AI took too long", "ai_error": "AI returned an error",
           "ai_quota": "AI provider limit reached — scored by keyword rules",
           "low_confidence": "AI was unsure", "no_text": "no readable text"}
-FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence"}
+FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence", "provider_limit": "provider limit"}
+CAUSE = {"ai_off": "AI paused", "ai_quota": "AI provider limit", "budget": "AI allowance used", "ai_timeout": "AI timeout", "ai_error": "AI error",
+         "low_confidence": "AI unsure", "mixed": "AI unavailable"}
 KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget", "cost_modal": "Cold-batch cost", "ai_off": "AI-paused"}
 WHERE = {"ingest": "Reading", "parse": "Reading", "score": "Scoring", "export": "Export", "save": "Saving"}
 
@@ -190,6 +192,28 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} reset the demo data: {x.get('jobs', 0)} jobs reseeded"
         if name == "error.shown":
             return f"{WHERE.get(x.get('where'), 'A step')} failed for {cv}: {x.get('cause') or x.get('error') or 'unknown cause'}. Nothing else was lost"
+        if name == "incident.opened":
+            return "AI provider limit reached: new CVs use keyword rules" + (f". Ticket {x['ticket_id']} opened" if x.get("ticket_id") else "")
+        if name == "incident.resolved":
+            return f"AI is back after {_dur(x.get('duration_s'))}: {x.get('n', 0)} CVs were scored by keyword rules"
+        if name == "support.ticket_opened":
+            return f"Support ticket {x.get('ticket_id')} opened: first reply within {x.get('target_min')} min"
+        if name == "support.ticket_updated":
+            return f"Support update on {x.get('ticket_id') or 'ticket'}: {str(x.get('note') or '')[:40]}"
+        if name == "allowance.requested":
+            return f"{a} asked for {_usd2(x.get('amount_usd'))} more AI allowance: \"{str(x.get('reason') or '')[:30]}\""
+        if name == "allowance.approved":
+            return f"{TENANT.get('support_name')} approved {_usd2(x.get('amount_usd'))} more AI allowance; cap now {_usd2(x.get('new_cap'))}"
+        if name == "allowance.declined":
+            return f"{TENANT.get('support_name')} declined {_usd2(x.get('amount_usd'))} more AI allowance" + (f": \"{str(x['note'])[:30]}\"" if x.get("note") else "")
+        if name == "ai.rescored":
+            return f"Re-score done: {x.get('n', 0)} CVs, {x.get('changed', 0)} bands changed, {_usd(x.get('cost_usd'))}"
+        if name == "link.rescored_note":
+            return f"{x.get('k', 0)} people on link {x.get('link_id')} were keyword-scored; {x.get('changed', 0)} bands changed after re-score"
+        if name == "shortlist.keyword_confirm":
+            return f"{a} chose {'Send anyway' if x.get('choice') != 'wait' else 'Wait for AI'} with {x.get('k', 0)} keyword-only of {x.get('n', 0)}"
+        if name == "run.degraded":
+            return f"Run {x.get('run_id')}: {x.get('n', 0)} CVs keyword-screened: {CAUSE.get(x.get('cause'), CAUSE['mixed'])}"
         if name == "rating.given":
             return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
         return name

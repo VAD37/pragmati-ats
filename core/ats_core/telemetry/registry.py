@@ -37,6 +37,17 @@ REGISTRY: dict[str, str | None] = {
     "demo.reset": None,
     "error.shown": None,
     "rating.given": "satisfaction",
+    "incident.opened": "degraded_minutes",
+    "incident.resolved": "degraded_minutes",
+    "support.ticket_opened": None,
+    "support.ticket_updated": None,
+    "allowance.requested": "budget",
+    "allowance.approved": "budget",
+    "allowance.declined": "budget",
+    "ai.rescored": "fallback_share",
+    "link.rescored_note": None,
+    "shortlist.keyword_confirm": "keyword_sent_share",
+    "run.degraded": "fallback_share",
 }
 
 
@@ -82,4 +93,15 @@ TEMPLATES: dict[str, str] = {
     "demo.reset": "{actor} reset the demo data: {jobs} jobs reseeded",
     "error.shown": "{where} failed for {cv}: {cause}. Nothing else was lost",
     "rating.given": "{actor} rated {score}/5 on {screen}",
+    "incident.opened": "AI provider limit reached: new CVs use keyword rules. Ticket {SUP-0412} opened",
+    "incident.resolved": "AI is back after {41 min}: {37} CVs were scored by keyword rules",
+    "support.ticket_opened": "Support ticket {SUP-0412} opened: first reply within {15} min",
+    "support.ticket_updated": "Support update on {SUP-0412}: {note}",
+    "allowance.requested": "{actor} asked for {$10.00} more AI allowance: \"{reason}\"",
+    "allowance.approved": "{support} approved {$10.00} more AI allowance; cap now {$15.00}",
+    "allowance.declined": "{support} declined {$10.00} more AI allowance: \"{note}\"",
+    "ai.rescored": "Re-score done: {37} CVs, {6} bands changed, {$0.0190}",
+    "link.rescored_note": "{k} people on link {4} were keyword-scored; {d} bands changed after re-score",
+    "shortlist.keyword_confirm": "{actor} chose {Send anyway / Wait for AI} with {k} keyword-only of {n}",
+    "run.degraded": "Run {3}: {5} CVs keyword-screened: {AI provider limit}",
 }

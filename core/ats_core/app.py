@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from ats_core import export, locks, metrics, outbox, views
+from ats_core import allowance, degraded, export, locks, metrics, outbox, support, views
 from ats_core import guest as guestmod
 from ats_core import reset as resetmod
 from ats_core.config import ROOT, Tenant, load_tenant
@@ -47,6 +47,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     tevents.TENANT["name"] = tenant.name
     tevents.TENANT["hcm"] = bool((tenant.get("ui") or {}).get("showCoreHcmChrome"))
     tevents.TENANT["role_labels"] = tenant.role_labels
+    tevents.TENANT["support_name"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("support_name") or "Support"
     tevents.TENANT["hiring_manager"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("hiring_manager") or "Hiring manager"
     ai_mode = os.environ.get("ATS_AI", "mock")
 
@@ -57,17 +58,33 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         resetmod.sync_rls_tiers(db, tenant)
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
         log.info("AI mode=%s model=%s tenant budget hard stop $%.2f (AI_BUDGET_USD): new CVs use keyword rules once spent; "
-                 "a provider usage-limit 400 maps to ai_quota with a 10 minute breaker", ai_mode, tenant.model, tenant.budget_usd)
+                 "a provider usage-limit 400 maps to ai_quota and opens a persistent hold (probe every 5 min)", ai_mode, tenant.model, tenant.budget_usd)
         app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
         app.state.ports = load_adapters(tenant.adapters, {"tenant": tenant, "get_app": lambda: app})
         for r in app.state.ports.routers:
             app.include_router(r)
         app.state.outbox = outbox.Outbox(db, app.state.ports)
         app.state.tasks = set()
+
+        async def probe_loop():
+            while True:
+                await asyncio.sleep(30)
+                try:
+                    with db.tx() as cur:
+                        due = degraded.probe_due(cur)
+                    if due:
+                        await asyncio.to_thread(eng.probe_ai)
+                        await app.state.outbox.run_once()
+                except Exception:
+                    log.exception("probe loop")
+
+        probe_task = asyncio.create_task(probe_loop()) if os.environ.get("ATS_PROBE_LOOP", "1") == "1" else None
         loop_task = asyncio.create_task(app.state.outbox.loop()) if os.environ.get("ATS_OUTBOX_LOOP", "1") == "1" else None
         yield
         if loop_task:
             loop_task.cancel()
+        if probe_task:
+            probe_task.cancel()
         for t in list(app.state.tasks):
             t.cancel()
         db.close()
@@ -99,11 +116,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     # ---- basics ----------------------------------------------------------------------------
     @app.get("/api/health")
     def health(request: Request):
-        ai_on, fault = True, None
+        ai_on, fault, deg = True, None, None
         with contextlib.suppress(Exception), request.app.state.db.tx() as cur:  # must answer even if the DB is briefly away
             ai_on, fault = bool(setting(cur, "ai_on", True)), setting(cur, "fault")
+            deg = degraded.sync(cur)
         return {"ok": True, "tenant_theme": tenant.theme, "commit": os.environ.get("GIT_COMMIT", "dev"), "ai_mode": ai_mode,
-                "ai_on": ai_on, "fault": fault}
+                "ai_on": ai_on, "fault": fault, "degraded": deg}
 
     @app.get("/api/tenant")
     def get_tenant():
@@ -189,7 +207,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 cold = n
         est = round(cold * tenant.est_cost_per_cv(), 4)
         mode = tenant.cost.get("cold_batch_modal", "never")
-        return {"est_cost_usd": est, "cold": cold > 0, "cold_files": cold, "n_files": n,
+        with s.db.tx() as cur:
+            deg = degraded.current(cur)
+        if deg:  # nothing will be spent: the UI must stop promising AI
+            return {"est_cost_usd": 0.0, "cold": False, "cold_files": cold, "n_files": n, "modal": False, "modal_kind": "degraded_notice",
+                    "degraded": True, "cause": deg["cause"], "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd")}
+        return {"degraded": False, "est_cost_usd": est, "cold": cold > 0, "cold_files": cold, "n_files": n,
                 "modal": mode == "always" and cold > 0, "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd")}
 
     def launch(s, job, files, role):
@@ -369,13 +392,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             sl = cur.fetchone()
             if not sl:
                 raise HTTPException(404, "shortlist not found")
-            link = guestmod.new_link(cur, sid, hours, blind)
+            cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
+            ids = [r["cv_id"] for r in cur.fetchall()]
+            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, views.get_job(cur, sl["job_id"]), emit_event=False, include_bench=True)["rows"]}
+            kw = [i for i in ids if rk.get(i, {}).get("keyword_only")]
+            if kw and body.get("confirm_keyword_only") is not True:
+                return JSONResponse({"needs_confirm": True, "keyword_only_count": len(kw)}, status_code=409)
+            link = guestmod.new_link(cur, sid, hours, blind, kw)
+            if kw:
+                emit(cur, "shortlist.keyword_confirm", {"job_id": sl["job_id"], "k": len(kw), "n": len(ids), "choice": "send"})
             if blind:
                 profs, comp = guestmod.profiles(cur, tenant, sid, True)
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
-            emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours})
-            return {**link, "notices": send_notices(request, sl["job_id"])}
+            emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours,
+                                       "keyword_only_count": len(kw), "n_items": len(ids)})
+            return {**link, "keyword_only_count": len(kw), "notices": send_notices(request, sl["job_id"])}
 
     @app.post("/api/links/{lid}/revoke")
     def revoke(lid: int, request: Request, role: str = Depends(need())):
@@ -401,10 +433,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             l = live_link(cur, token)
             cur.execute("SELECT s.job_id, j.title, j.unit FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
             sl = cur.fetchone()
-            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"])
+            kwids = list(l["keyword_cv_ids"] or [])
+            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"], keyword_ids=kwids)
+            disclosure = {"keyword_only_count": l["keyword_only_count"], "text_key": "keyword_screened"} if l["keyword_only_count"] else None
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
             return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
-                    "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp}
+                    "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp, "disclosure": disclosure}
 
     @app.post("/api/guest/{token}/answer")
     async def guest_answer(token: str, request: Request):
@@ -447,6 +481,104 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                                {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
                                f"placement-{s['candidate_id']}-{sid}")
             return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"])}
+
+    # ---- degraded mode: health, probe, allowance, re-score ---------------------------------------
+    @app.get("/api/inspector/health")
+    def insp_health(request: Request, role: str = Depends(need("fde", "admin"))):
+        with st(request).db.tx(role) as cur:
+            cur_state = degraded.sync(cur)
+            m = degraded.shares(cur)
+            return {"current": cur_state, "windows": degraded.windows(cur), "incidents": degraded.incidents(cur), **m}
+
+    @app.post("/api/ai/probe")
+    async def probe(request: Request, role: str = Depends(need("fde"))):
+        s = st(request)
+        r = await asyncio.to_thread(s.engine.probe_ai, role)
+        await s.outbox.run_once()
+        return r
+
+    @app.post("/api/ai/incidents/updates")
+    async def incident_update(request: Request, role: str = Depends(need("fde"))):
+        body = await request.json()
+        note = str(body.get("note") or "").strip()
+        if not note:
+            raise HTTPException(400, "note required")
+        s = st(request)
+        with s.db.tx(role) as cur:
+            hold = setting(cur, "provider_hold")
+            if not hold or not support.post_update(cur, hold["ref"], note, role):
+                raise HTTPException(409, "no open incident")
+        await s.outbox.run_once()
+        return {"ok": True}
+
+    @app.get("/api/allowance")
+    def get_allowance(request: Request, role: str = Depends(need(*tenant.permission("show_cost")))):
+        with st(request).db.tx(role) as cur:
+            return allowance.overview(cur, tenant)
+
+    @app.post("/api/allowance/requests", status_code=201)
+    async def allowance_request(request: Request, role: str = Depends(need(*tenant.permission("allowance_request", ("admin",))))):
+        body = await request.json()
+        try:
+            amount = round(float(body.get("amount_usd")), 2)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "amount_usd must be a number") from None
+        reason = str(body.get("reason") or "").strip()
+        if amount <= 0 or amount > 1000:
+            raise HTTPException(400, "amount_usd out of range")
+        if len(reason) < allowance.MIN_REASON:
+            raise HTTPException(422, "reason too short")
+        s = st(request)
+        with s.db.tx(role) as cur:
+            r = allowance.request(cur, amount, reason, role)
+        await s.outbox.run_once()  # the ticket id comes back through the outbox
+        with s.db.tx(role) as cur:
+            cur.execute("SELECT * FROM allowance_requests WHERE id=%s", (r["id"],))
+            return allowance.row_view(cur, cur.fetchone())
+
+    async def _decide(rid: int, approve: bool, request: Request, role: str):
+        body = {}
+        with contextlib.suppress(Exception):
+            body = await request.json()
+        s = st(request)
+        with s.db.tx(role) as cur:
+            if not allowance.decide(cur, tenant, rid, approve, (body.get("note") or None), role):
+                raise HTTPException(409, "request not pending")
+            degraded.sync(cur)
+        await s.outbox.run_once()
+        with s.db.tx(role) as cur:
+            cur.execute("SELECT * FROM allowance_requests WHERE id=%s", (rid,))
+            return allowance.row_view(cur, cur.fetchone())
+
+    @app.post("/api/allowance/requests/{rid}/approve")
+    async def allowance_approve(rid: int, request: Request, role: str = Depends(need(*tenant.permission("allowance_approve", ("fde",))))):
+        return await _decide(rid, True, request, role)
+
+    @app.post("/api/allowance/requests/{rid}/decline")
+    async def allowance_decline(rid: int, request: Request, role: str = Depends(need(*tenant.permission("allowance_approve", ("fde",))))):
+        return await _decide(rid, False, request, role)
+
+    @app.post("/api/jobs/{job_id}/rescore-ai", status_code=202)
+    async def rescore_ai(job_id: str, request: Request, role: str = Depends(need(*tenant.permission("rescore_ai")))):
+        body = await request.json()
+        if body.get("scope") != "fallback":
+            raise HTTPException(400, "scope must be 'fallback'")
+        s = st(request)
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            deg = degraded.sync(cur)
+            if deg:
+                return JSONResponse({"detail": "AI is still unavailable", "degraded": deg["cause"]}, status_code=409)
+            rows = s.engine.fallback_rows(cur, job_id)
+        if not rows:
+            raise HTTPException(409, "nothing to re-score")
+        rid = s.engine.create_run(job_id, [f"cv-{r['id']}" for r in rows], role, emit_upload=False)
+        with s.db.tx(role) as cur:
+            cur.execute("UPDATE runs SET kind='rescore' WHERE id=%s", (rid,))
+        t = asyncio.create_task(s.engine.rescore_async(rid, j, rows, role))
+        s.tasks.add(t)
+        t.add_done_callback(s.tasks.discard)
+        return {"run_id": rid, "n": len(rows), "est_cost_usd": round(len(rows) * tenant.est_cost_per_cv(), 4)}
 
     export.register(app)
 
@@ -491,17 +623,21 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             set_setting(cur, "ai_on", on)
             set_setting(cur, "kill_reason", None if on else body.get("reason"))
             emit(cur, "ai.on" if on else "ai.off", {"reason": body.get("reason"), "role": role})
+            degraded.sync(cur)
         return {"ai_on": on}
 
     @app.post("/api/inspector/fault")
     async def fault(request: Request, role: str = Depends(need("fde"))):
         body = await request.json()
         f = body.get("fault")
-        if f not in (None, "ai_timeout", "low_confidence"):
+        if f not in (None, "ai_timeout", "low_confidence", "provider_limit"):
             raise HTTPException(400, "unknown fault")
         with st(request).db.tx(role) as cur:
             set_setting(cur, "fault", f)
             emit(cur, "fault.set", {"fault": f})
+            if f == "provider_limit":
+                degraded.open_provider(cur, actor=role, reason="injected fault")
+            degraded.sync(cur)
         return {"fault": f}
 
     @app.post("/api/events")
