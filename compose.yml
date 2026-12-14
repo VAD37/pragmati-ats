@@ -1,0 +1,32 @@
+# Local dev/test: one db + one api (tenant from ATS_TENANT, default carbon), mock AI.
+# docker compose up --build   ->  http://localhost:8000/api/health
+name: ats-dev
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ats
+      POSTGRES_PASSWORD: ats
+      POSTGRES_DB: ats
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ats -d ats"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes: [dbdata:/var/lib/postgresql/data]
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      args: { GIT_COMMIT: "${GIT_COMMIT:-dev}" }
+    environment:
+      ATS_TENANT: ${ATS_TENANT:-carbon}
+      ATS_AI: mock
+      DATABASE_URL: postgresql://ats:ats@db:5432/ats
+      APP_SECRET_KEY: dev-secret
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  dbdata:

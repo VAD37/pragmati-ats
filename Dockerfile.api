@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+FROM ghcr.io/astral-sh/uv:0.5 AS uv
+FROM python:3.12-slim
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+# Whitelisted by .dockerignore: core/ adapters/ tenants/ db/ fixtures/ shared-core.json (missing dirs are skipped).
+COPY . /app
+ARG GIT_COMMIT=dev
+ENV GIT_COMMIT=$GIT_COMMIT PATH=/opt/venv/bin:$PATH PYTHONPATH=/app/core:/app ATS_TENANT=carbon ATS_AI=mock PORT=8000
+RUN useradd -r -u 1000 ats && chown -R ats /app
+USER ats
+EXPOSE 8000
+HEALTHCHECK --interval=20s --timeout=5s --start-period=60s --retries=5 \
+  CMD python -c "import urllib.request,os;urllib.request.urlopen('http://127.0.0.1:%s/api/health'%os.environ.get('PORT','8000'),timeout=4)"
+# The app runs db migrations at startup.
+CMD ["sh", "-c", "exec uvicorn ats_core.app:app --host 0.0.0.0 --port ${PORT}"]

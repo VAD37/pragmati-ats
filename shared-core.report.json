@@ -1,0 +1,73 @@
+{
+  "axes": [
+    {
+      "axis": "functional_modules",
+      "loc": 0,
+      "core_pct": 0.0,
+      "adapter_pct": 0.0,
+      "config_pct": 0.0
+    },
+    {
+      "axis": "core_workflows",
+      "loc": 0,
+      "core_pct": 0.0,
+      "adapter_pct": 0.0,
+      "config_pct": 0.0
+    },
+    {
+      "axis": "backend_ai_services",
+      "loc": 0,
+      "core_pct": 0.0,
+      "adapter_pct": 0.0,
+      "config_pct": 0.0
+    },
+    {
+      "axis": "api_contracts",
+      "loc": 0,
+      "core_pct": 0.0,
+      "adapter_pct": 0.0,
+      "config_pct": 0.0
+    },
+    {
+      "axis": "base_ui_components",
+      "loc": 349,
+      "core_pct": 78.8,
+      "adapter_pct": 0.0,
+      "config_pct": 21.2
+    }
+  ],
+  "total_loc": 349,
+  "total_core_pct": 78.8,
+  "total_adapter_pct": 0.0,
+  "total_config_pct": 21.2,
+  "units": [
+    {
+      "path": "core/ats_core/__init__.py",
+      "axis": "backend_ai_services",
+      "class": "core",
+      "note": "package root",
+      "loc": 0
+    },
+    {
+      "path": "adapters/__init__.py",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "adapter package root",
+      "loc": 0
+    },
+    {
+      "path": "web/src/core/**",
+      "axis": "base_ui_components",
+      "class": "core",
+      "note": "shared UI, tokens, api client",
+      "loc": 275
+    },
+    {
+      "path": "web/src/tenant/**",
+      "axis": "base_ui_components",
+      "class": "config",
+      "note": "tenant themes",
+      "loc": 74
+    }
+  ]
+}

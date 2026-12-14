@@ -1,0 +1,84 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: ats, POSTGRES_PASSWORD: ats, POSTGRES_DB: ats }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ats" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      ATS_AI: mock
+      DATABASE_URL: postgresql://ats:ats@localhost:5432/ats
+      APP_SECRET_KEY: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: uv run ruff check core adapters scripts
+      - run: uv run pytest -q
+        if: ${{ hashFiles('core/tests/**') != '' }}
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: web present
+        id: w
+        run: echo "ok=$([ -f web/package.json ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.w.outputs.ok == 'yes'
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - if: steps.w.outputs.ok == 'yes'
+        run: cd web && npm ci && npx tsc --noEmit && npx vitest run && npm run build
+
+  shared-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/shared_core.py
+
+  guard-eval:
+    runs-on: ubuntu-latest
+    env: { ATS_AI: mock }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: guard eval
+        run: |
+          if [ -f scripts/guard_eval.py ]; then uv sync --frozen && uv run python scripts/guard_eval.py; else echo "no guard_eval.py yet"; fi
+
+  promote:
+    needs: [python, web, shared-core, guard-eval]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: fast-forward live to the tested commit
+        run: git push origin "${GITHUB_SHA}:refs/heads/live"
+
+  deploy-check:
+    needs: promote
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/deploy_check.py "${GITHUB_SHA}" --timeout-min 20

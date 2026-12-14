@@ -1,0 +1,94 @@
+# Node stack, project `ats`. Run from the repo root:
+#   docker compose -p ats -f deploy/compose.node.yml --env-file .env up -d --build
+name: ats
+
+x-db: &db
+  image: postgres:16
+  restart: unless-stopped
+  mem_limit: 200m
+  memswap_limit: 200m
+  command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=40", "-c", "work_mem=4MB"]
+  environment:
+    POSTGRES_USER: ${POSTGRES_USER:-ats}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    POSTGRES_DB: ${POSTGRES_DB:-ats}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 20s
+  networks: [internal]
+
+x-api: &api
+  build:
+    context: ..
+    dockerfile: Dockerfile.api
+    args: { GIT_COMMIT: "${GIT_COMMIT:-dev}" }
+  restart: unless-stopped
+  mem_limit: 300m
+  memswap_limit: 300m
+  networks: [internal]
+
+x-api-env: &api-env
+  ATS_AI: ${ATS_AI:-anthropic}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  AI_BUDGET_USD: ${AI_BUDGET_USD:-5}
+  AI_BUDGET_WARN_USD: ${AI_BUDGET_WARN_USD:-3}
+  APP_SECRET_KEY: ${APP_SECRET_KEY:?set APP_SECRET_KEY in .env}
+  GIT_COMMIT: ${GIT_COMMIT:-dev}
+
+services:
+  db-carbon:
+    <<: *db
+    volumes: [db-carbon:/var/lib/postgresql/data]
+  db-silico:
+    <<: *db
+    volumes: [db-silico:/var/lib/postgresql/data]
+
+  api-carbon:
+    <<: *api
+    environment:
+      <<: *api-env
+      ATS_TENANT: carbon
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ats}:${POSTGRES_PASSWORD}@db-carbon:5432/${POSTGRES_DB:-ats}
+    depends_on:
+      db-carbon: { condition: service_healthy }
+  api-silico:
+    <<: *api
+    environment:
+      <<: *api-env
+      ATS_TENANT: silico
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ats}:${POSTGRES_PASSWORD}@db-silico:5432/${POSTGRES_DB:-ats}
+    depends_on:
+      db-silico: { condition: service_healthy }
+
+  # Must be named `proxy`: the tunnel ingress points at http://proxy:80.
+  proxy:
+    build:
+      context: ..
+      dockerfile: Dockerfile.web
+      args: { GIT_COMMIT: "${GIT_COMMIT:-dev}" }
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 64m
+    networks: [internal, edge]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    mem_limit: 64m
+    memswap_limit: 64m
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    networks: [edge]
+    depends_on: [proxy]
+
+networks:
+  internal: {}
+  edge: {}
+
+volumes:
+  db-carbon: {}
+  db-silico: {}

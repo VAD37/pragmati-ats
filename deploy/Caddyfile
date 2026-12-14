@@ -1,0 +1,45 @@
+# Cloudflare terminates HTTPS; the tunnel sends plain HTTP with the original Host header.
+{
+	auto_https off
+	admin off
+}
+
+(site) {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	handle /deploy-version {
+		root * /srv
+		header Content-Type text/plain
+		header Cache-Control no-store
+		file_server
+	}
+	handle /api/* {
+		reverse_proxy {args[0]}:8000
+	}
+	handle /mock/* {
+		reverse_proxy {args[0]}:8000
+	}
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		header /index.html Cache-Control no-cache
+		file_server
+	}
+}
+
+http://ats-carbon.vad37.com {
+	import site api-carbon
+}
+
+http://ats-silico.vad37.com {
+	import site api-silico
+}
+
+# Unknown host: 404.
+http:// {
+	respond 404
+}
