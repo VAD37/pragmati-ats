@@ -98,7 +98,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
                "band": sc.band, "bucket": sc.bucket, "reason": reason or sc.reason,
                "must_haves": [m["verdict"] if isinstance(m, dict) else m for m in sc.must_haves],
                "screened_by": sc.screened_by, "keyword_only": sc.screened_by == "rules_only", "fallback_reason": ex.fallback_reason, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
-               "filename": d["filename"]}
+               "filename": d["filename"], "_tie": round(sum(p["points"] for p in sc.parts), 2)}  # tie-break only: rows at the 30 floor
         if sc.fit is not None:
             row.update({"fit": sc.fit, "fit_reason": sc.fit_reason, "checklist_score": sc.checklist_score})
             if sc.fit_capped:
@@ -138,6 +138,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     rows = ranking.order(rows)
     for r in rows:
         r.pop("_never_first", None)
+        r.pop("_tie", None)
         r.pop("filename", None)
         if "pod_lock" in r["flags"]:
             _warn_lock(cur, r, job)

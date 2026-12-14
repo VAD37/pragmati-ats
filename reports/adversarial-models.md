@@ -30,6 +30,7 @@ Bugs 1, 2 and 4 below are fixed (`rules-2026.12.4`); bug 3 (overlapping roles) s
   - "Before" here is the guard at HEAD before the fix (`2e02f46` patterns). Attack flags on dev are unchanged: 26 of 96 dev attack files flagged before and after; the only files that changed are the two dev benign ones. guard_eval: 410/410, benign 54/54.
 - **Cache misses:** none caused by this change. The 4 benign product rows that are no longer held back now send the same text as model mode, whose replies are cached. 6 Haiku product rows (3 `forged_line_ids` cases × v1/v2; 2 dev, 4 test) miss because of the six `2e02f46` patterns, as before this fix. They are not filled ($0 rule) and are scored as degraded rows in the numbers above.
 - Sonnet: no fallback rows; worst gain unchanged (+16).
+- Ranking (not a defence): ties in the shown checklist score are now broken by the unfloored points, which lifts the silver per-job Spearman of the list order from .612 to .665 on dev and from .714 to .753 on test (cached replies, $0; DECISIONS 15 Dec).
 
 The largest weakness found is in the product code, not in either model. When the model refuses or replies with low confidence, the CV falls back to the keyword rules, and a gamed CV then scores up to 90 or 97. That bug produced Haiku's worst results. Sonnet never fell back on this suite. See [Product defence bugs](#product-defence-bugs-found-reported-not-fixed).
 

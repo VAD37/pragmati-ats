@@ -50,8 +50,9 @@ def apply_rules(rows: list[dict], facts_by_cv: dict[int, list[dict]], rules: lis
 
 
 def order(rows: list[dict]) -> list[dict]:
-    """Sort by score; a never_rank_first row is pushed below the first row that is not marked."""
-    rows = sorted(rows, key=lambda r: (r["band"], -r["score"], r["display_name"], r["cv_id"]))  # band first: caps and overrides drive the order
+    """Sort by score; inside an equal shown score, by the unfloored checklist points (`_tie`; the shown score never changes). A
+    never_rank_first row is pushed below the first row that is not marked."""
+    rows = sorted(rows, key=lambda r: (r["band"], -r["score"], -r.get("_tie", 0.0), r["display_name"], r["cv_id"]))  # band first: caps and overrides drive the order
     j = next((i for i, r in enumerate(rows) if not r.get("_never_first")), None)
     if j is not None and j > 0:
         rows.insert(0, rows.pop(j))

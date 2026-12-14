@@ -180,3 +180,13 @@ def test_build_fixture_cache_merges_and_never_shrinks(tmp_path, monkeypatch):
     d2 = json.loads(p.read_text())
     assert d2["entries"] == d["entries"] and set(d2["unassessed"]) == {"old-miss"}
     assert "build_fixture_cache" in sys.modules
+
+
+# ---- ranking: a tie in the shown score is broken by the unfloored checklist points (silver dev rho .612 -> .665, test .714 -> .753)
+def test_equal_scores_sort_by_unfloored_points():
+    from ats_core import ranking
+
+    rows = [{"cv_id": i, "display_name": n, "band": "C", "score": 30, "_tie": t} for i, n, t in ((1, "Anh", 4.0), (2, "Binh", 17.5), (3, "Chi", 0.0))]
+    rows.append({"cv_id": 4, "display_name": "Dung", "band": "B", "score": 60, "_tie": 60.0})
+    assert [r["cv_id"] for r in ranking.order(rows)] == [4, 2, 1, 3]
+    assert [r["score"] for r in rows] == [30, 30, 30, 60]  # shown scores untouched
