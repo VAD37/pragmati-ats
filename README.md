@@ -168,6 +168,10 @@ It never sees names, emails, phones or IDs (masked first), outputs a score or ba
 - **Fallback.** On timeout, error, low confidence or the kill switch, the CV is scored by rules only and the row says so (`fallback_reason`). A CV with no text is Band D, "Manual Review Required", never a zero card. OCR is not implemented.
 - **Measured cost on live** (STATUS.md): about $0.0004 per cold CV with Haiku (about 1,600 tokens in, 500 out); re-sorts $0.00. In the silver benchmark below, E1 cost $0.00068 per cold CV.
 
+### Cost on live
+
+The live node runs with `ATS_AUTOMATED_AI=off`: no code path calls the AI unless a person did something in that request. There is no provider probe loop (FDE "Probe now" only), no automatic re-score after an incident (press "Re-score with AI"), and a reset never calls the model. Resets replay `fixtures/ai_cache/<tenant>.json`, real-model replies recorded locally with `ATS_DEV_AI_CAP_USD=0.50 uv run python scripts/build_fixture_cache.py all --confirm-spend` (synthetic CVs, ledger-capped, rebuild after any prompt, mask or criteria change). A stale key scores that CV by keyword rules with a warn event, and `scripts/seed_check.py` counts those rows. `scripts/demo-reset.sh` fails if a reset moved the AI spend. The one thing that spends on live is a person dropping the demo batch, capped by `AI_BUDGET_USD`. `scripts/e2e.sh live` is a GET-only smoke; full walks run locally with mock AI.
+
 ### Silver benchmark
 
 A set of 249 CVs against 10 job descriptions, labelled by claude-fable-5-2. Four engines feed the same deterministic rule. `bench/run.py` scores them on a held-out split; the report keeps ids and aggregates only. CV text and labels stay in `.agents/local/silver/` and never in git. Spend so far: $6.74 of a $15 cap.

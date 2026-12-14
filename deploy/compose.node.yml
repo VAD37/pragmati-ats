@@ -32,6 +32,7 @@ x-api: &api
 
 x-api-env: &api-env
   ATS_AI: ${ATS_AI:-anthropic}
+  ATS_AUTOMATED_AI: ${ATS_AUTOMATED_AI:-off}   # live spends only when a human acts: no probe loop, no auto re-score, reset replays fixtures/ai_cache
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   AI_BUDGET_USD: ${AI_BUDGET_USD:-5}
   AI_BUDGET_WARN_USD: ${AI_BUDGET_WARN_USD:-3}

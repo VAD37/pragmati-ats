@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end walks. Usage:
 #   scripts/e2e.sh local <carbon|silico|all>   build + run a throwaway stack (project ats-e2e-<tenant>), mock AI
-#   scripts/e2e.sh live  <carbon|silico|all>   run against ATS_CARBON_URL / ATS_SILICO_URL (default the vad37.com hosts)
+#   scripts/e2e.sh live  <carbon|silico|all>   READ-ONLY smoke (GETs only) of ATS_CARBON_URL / ATS_SILICO_URL: no uploads, resets, toggles or AI
 # Results: tests/e2e/out/<tenant>/*.png and results.json. Exit 1 if any step failed.
 set -uo pipefail
 MODE="${1:?usage: e2e.sh local|live carbon|silico|all}"
@@ -10,10 +10,16 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 E2E="$ROOT/tests/e2e"
 [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1
 [ "$WHICH" = all ] && WHICH="carbon silico"
-# live walks write to the public demo (uploads, overrides, links) and need the ops code. Freeze safety: opt in, every time.
-if [ "$MODE" = live ] && [ "${E2E_LIVE_OK:-}" != 1 ]; then
-  echo "refusing: e2e live writes to the public demo. Set E2E_LIVE_OK=1 (and E2E_OPS_CODE) to run it. It never resets live unless E2E_LIVE_RESET=1." >&2
-  exit 3
+# Zero AI cost on live: `live` is a read-only smoke (GETs only, scripts/live_smoke.py). Full walks run only locally with mock AI.
+if [ "$MODE" = live ]; then
+  RC=0
+  for T in $WHICH; do
+    case "$T" in carbon|silico) ;; *) echo "bad tenant $T" >&2; exit 2;; esac
+    if [ "$T" = carbon ]; then BASE="${ATS_CARBON_URL:-https://ats-carbon.vad37.com}"; else BASE="${ATS_SILICO_URL:-https://ats-silico.vad37.com}"; fi
+    echo "== live smoke $T against $BASE (GET only) =="
+    uv run --no-project python "$ROOT/scripts/live_smoke.py" "$BASE" "$T" || RC=1
+  done
+  exit $RC
 fi
 
 cd "$E2E"
@@ -39,16 +45,9 @@ for T in $WHICH; do
     for i in $(seq 1 90); do curl -fsS "$BASE/api/health" >/dev/null 2>&1 && break; sleep 2; done
     curl -fsS "$BASE/api/health" >/dev/null 2>&1 || { echo "api never became healthy" >&2; "${DC[@]}" logs --tail 60 api >&2; FAIL=1; cleanup; trap - EXIT; continue; }
     "${DC[@]}" exec -T api python -m ats_core.reset >/dev/null 2>&1 || true   # also reset via CLI; the walk resets via API too
-  else
-    if [ "$T" = carbon ]; then BASE="${ATS_CARBON_URL:-https://ats-carbon.vad37.com}"; else BASE="${ATS_SILICO_URL:-https://ats-silico.vad37.com}"; fi
   fi
   echo "== walk $T against $BASE ($MODE) =="
   E2E_TENANT="$T" E2E_MODE="$MODE" E2E_BASE_URL="$BASE" npx playwright test || FAIL=1
-  if [ "$MODE" = live ] && [ "${E2E_LIVE_RESET:-}" = 1 ]; then
-    # opt-in only: leave the demo clean, through the app only
-    curl -fsS -X POST -H 'Content-Type: application/json' -d "{\"role\":\"fde\",\"ops_code\":\"${E2E_OPS_CODE:?set E2E_OPS_CODE}\"}" -c /tmp/e2e-cj.$$ "$BASE/api/session" >/dev/null 2>&1 \
-      && curl -fsS -X POST -b /tmp/e2e-cj.$$ "$BASE/api/admin/reset?wait=1" >/dev/null 2>&1; rm -f /tmp/e2e-cj.$$
-  fi
   if [ "$MODE" = local ]; then
     if [ -n "${E2E_KEEP:-}" ]; then echo "E2E_KEEP set: stack $PROJ left up at $BASE (remove: docker compose -p $PROJ down -v)"; trap - EXIT; else cleanup; trap - EXIT; fi
   fi

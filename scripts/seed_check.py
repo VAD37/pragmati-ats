@@ -13,6 +13,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def keyword_only(base: str, job: str) -> int | None:
+    """Rows scored by keyword rules only (None when the ranked list cannot be read)."""
+    req = urllib.request.Request(f"{base}/api/jobs/{job}/ranked", headers={"Cookie": "ats_role=fde", "User-Agent": "ats-seed-check/1"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return sum(bool(x.get("keyword_only")) for x in json.load(r).get("rows", []))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def main(argv: list[str]) -> int:
     base, tenant = argv[1].rstrip("/"), argv[2]
     seed = json.loads((ROOT / "fixtures" / "seed" / f"{tenant}.json").read_text())
@@ -29,6 +39,7 @@ def main(argv: list[str]) -> int:
     with urllib.request.urlopen(req, timeout=20) as r:
         got = {j["id"]: j["cv_count"] for j in json.load(r)}
     bad = 0
+    kw = 0
     for job, n in sorted(want.items()):
         have = got.get(job)
         if have is None and not code:
@@ -37,6 +48,11 @@ def main(argv: list[str]) -> int:
         ok = have is not None and have >= n
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {job}: {have} CVs, seed preloads {n}")
+        k = keyword_only(base, job)
+        kw += k or 0
+        if k:
+            print(f"warn {job}: {k} preloaded rows are keyword_only (stale fixture AI cache: rebuild with scripts/build_fixture_cache.py)")
+    print(f"keyword_only preloaded rows: {kw}" + ("  <- rebuild the fixture cache before the demo" if kw else ""))
     return 1 if bad else 0
 
 

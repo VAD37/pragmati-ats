@@ -9,13 +9,16 @@ scripts/e2e.sh local carbon      # builds web, brings up project ats-e2e-carbon 
 scripts/e2e.sh local silico
 scripts/e2e.sh local all
 E2E_KEEP=1 scripts/e2e.sh local carbon   # leave the stack up (http://localhost:18081, silico 18082) to debug
-scripts/e2e.sh live all          # https://ats-carbon.vad37.com and https://ats-silico.vad37.com
+scripts/e2e.sh live all          # READ-ONLY smoke of https://ats-carbon.vad37.com and https://ats-silico.vad37.com (GETs only)
 ATS_CARBON_URL=... ATS_SILICO_URL=... scripts/e2e.sh live carbon
+ATS_LIVE_COOKIE='...' ATS_GUEST_URL=... scripts/e2e.sh live carbon   # optional: login cookie for the jobs checks, an existing guest link
 ```
 
 Against a stack that is already up: `cd tests/e2e && E2E_TENANT=carbon E2E_BASE_URL=http://localhost:18081 npx playwright test`.
 
-Needs docker, node 22+, and `npx playwright install chromium` (the script does it). Local mode never prunes docker. Live mode changes data only through the app (demo batch, uploads, links) and finishes with `POST /api/admin/reset` as `fde`. Every walk also starts with a reset, so the walk is deterministic.
+Needs docker, node 22+, and `npx playwright install chromium` (the script does it). Local mode never prunes docker and uses mock AI.
+
+Live is zero AI cost (`ATS_AUTOMATED_AI=off` on the node): `e2e.sh live` runs `scripts/live_smoke.py`, GET requests only. It checks the page loads, `/api/health`, `/deploy-version`, that the jobs list and the first ranked list render, and an existing guest link if `ATS_GUEST_URL` is set. It does no uploads, no resets, no kill-switch toggles and no AI. The full walks below run only locally with mock AI; they start with a reset, so the walk is deterministic.
 
 ## Step ids (from docs/ux/walks.md; inserts use the `05a` style)
 
