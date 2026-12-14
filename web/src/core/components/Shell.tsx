@@ -97,8 +97,8 @@ function TopBar({ crumbTitle }: { crumbTitle: string | null }) {
       )}
       {!topnav && <span className="grow" />}
       {pill}
-      {sync && <span className="badge badge-ok" title="Downstream sync health"><i className="dot" /> {sync}</span>}
-      <span className="badge" title="Row-level security scopes every read">{term('isolation', cfg.ui.showCoreHcmChrome ? S.vpc : S.isolation)}</span>
+      {sync && <span className="badge badge-ok" title="Simulated Bench ERP: this demo does not connect to a live system"><i className="dot" /> {sync}</span>}
+      <span className="badge" title={cfg.ui.showCoreHcmChrome ? 'Personal details are masked before every AI call' : "Pod leads see only their own pod's requisitions; the database enforces it"}>{term('isolation', cfg.ui.showCoreHcmChrome ? S.vpc : S.isolation)}</span>
       {canInspect && (
         <button className="btn btn-secondary btn-sm" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>{S.inspector}</button>
       )}

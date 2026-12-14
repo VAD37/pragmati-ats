@@ -30,7 +30,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
       terminology: {
         support_name: 'Support', support_inline: 'support', keyword_screened: '{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile.',
         job: 'Pod Demand', unit: 'Client Pod', hiring_manager: 'Client Engineering Lead', internal_source: 'Internal Bench (Rolling Off)',
-        nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform', job_plural: 'Active Demands', bench_chip: 'Include Bench Roll-Offs', sync_pill: 'Bench ERP Synced', isolation: 'Pod Isolation Active', send_shortlist: 'Send blind shortlist', create_link: 'Create client link', shortlist_title: 'Send {n} engineers to the client, blind', guest_strip: 'Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side', guest_prepared: 'Prepared for {unit} · {n} engineers',
+        nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform', job_plural: 'Active Demands', bench_chip: 'Include Bench Roll-Offs', sync_pill: 'Bench ERP (demo data)', isolation: 'Pod Isolation Active', send_shortlist: 'Send blind shortlist', create_link: 'Create client link', shortlist_title: 'Send {n} engineers to the client, blind', guest_strip: 'Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side', guest_prepared: 'Prepared for {unit} · {n} engineers',
       },
       brand: { productName: 'Silico Talent Platform', wordmark: 'SILICO|TALENT' },
       guestActions: ['Request Interview', 'Hold / Keep in Pool', 'Pass'],

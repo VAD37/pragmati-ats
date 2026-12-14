@@ -52,3 +52,12 @@ export function stripReason(r: string): string {
 export const isKw = (r: { keyword_only?: boolean; screened_by?: string }): boolean => r.keyword_only ?? r.screened_by === 'rules_only';
 /** Evidence pane only: keyword points rounded to the nearest 5. */
 export const round5 = (n: number): number => Math.round(n / 5) * 5;
+
+/** Plain-words summary of what a blind profile hid, for the person who receives the link. */
+export function hiddenSummary(removed: Record<string, number>): string {
+  const out = ['Names, contact details and pay are hidden.'];
+  if ((removed.employers ?? 0) > 0) out.push('Past employers are shown under a generic name.');
+  if ((removed.injection_lines ?? 0) > 0) out.push('Text in the CV that tried to instruct the screening AI was removed.');
+  if ((removed.header_footer_lines ?? 0) > 0 || (removed.pdf_meta_fields ?? 0) > 0) out.push('Page headers, footers and file properties were removed.');
+  return out.join(' ');
+}

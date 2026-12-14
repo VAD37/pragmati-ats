@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import type { Guest, GuestProfile, ScorePart } from '../types';
 import { useApp } from '../state';
+import { hiddenSummary } from '../util';
 import { BandBadge, HiddenChips } from '../components/ui';
 import { countdown, partLabel, spanLabel } from '../util';
 import { Wordmark } from '../tenantSlot';
@@ -113,7 +114,7 @@ export function GuestPage() {
           </div>
           <div>
             <span className="field-label">Hidden before sharing</span>
-            <div>{Object.keys(p.removed).map((k) => k.replace(/_/g, ' ')).join(', ') || 'name, phone, email, salary'}</div>
+            <div>{hiddenSummary(p.removed)}</div>
           </div>
         </section>
         <section className="stack" aria-label="Evidence">

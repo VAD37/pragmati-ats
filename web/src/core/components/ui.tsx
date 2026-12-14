@@ -56,10 +56,12 @@ export function RowFlags({ row }: { row: Row }) {
   );
 }
 
-const PH_WORD: Record<string, string> = { NAME: 'name', EMAIL: 'email', PHONE: 'phone', SALARY: 'salary', ID: 'ID number', URL: 'link', ADDRESS: 'address' };
+const PH_WORD: Record<string, string> = { NAME: 'name', EMAIL: 'email', PHONE: 'phone', SALARY: 'salary', ID: 'ID number', URL: 'link', ADDRESS: 'address', EMPLOYER: 'employer' };
 /** Placeholders like [NAME] read as small neutral chips ("name hidden") on pages a person reads. */
 export function HiddenChips({ text }: { text: string }) {
-  return <>{text.split(/(\[[A-Z_]+\])/g).map((p, i) => {
+  return <>{text.split(/(\[[A-Z_]+\]|Undisclosed Employer [A-Z])/g).map((p, i) => {
+    const a = /^Undisclosed Employer ([A-Z])$/.exec(p);
+    if (a) return <span key={i} className="badge badge-redacted" style={{ margin: '0 2px' }}>employer {a[1]} hidden</span>;
     const m = /^\[([A-Z_]+)\]$/.exec(p);
     return m ? <span key={i} className="badge badge-redacted" style={{ margin: '0 2px' }}>{PH_WORD[m[1]] ?? m[1].toLowerCase().replace(/_/g, ' ')} hidden</span> : <span key={i}>{p}</span>;
   })}</>;

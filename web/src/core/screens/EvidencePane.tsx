@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
 import type { Band, ErasureReceipt, Evidence, ScorePart } from '../types';
 import { useApp } from '../state';
-import { BandBadge, ErrorState, IngestBadge, Tabs } from '../components/ui';
+import { BandBadge, ErrorState, HiddenChips, IngestBadge, Tabs } from '../components/ui';
 import { isKw, partLabel, round5, spanLabel } from '../util';
 import { DEG, FALLBACK_LINE, S } from '../strings';
 
@@ -25,7 +25,7 @@ function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id
             {part.evidence.map((s, i) => (
               <div key={i} className="stack" style={{ gap: 2 }}>
                 <span><button className="span-chip" onClick={() => onSpan(s.line_id)} title="Scroll the CV to this line">{spanLabel(s.line_id)}</button></span>
-                <span className="quote">“{s.quote}”</span>
+                <span className="quote">“<HiddenChips text={s.quote} />”</span>
               </div>
             ))}
           </div>
@@ -139,7 +139,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
                   {(ev.score.fit_evidence ?? []).map((s, i) => (
                     <div key={i} className="stack" style={{ gap: 2 }}>
                       <span><button className="span-chip" onClick={() => goSpan(s.line_id)} title="Scroll the CV to this line">{spanLabel(s.line_id)}</button></span>
-                      <span className="quote">“{s.quote}”</span>
+                      <span className="quote">“<HiddenChips text={s.quote} />”</span>
                     </div>
                   ))}
                   <span className="muted">{S.fitNote}{ev.score.checklist_score != null ? ` ${S.checklistScore(ev.score.checklist_score)}.` : ''}</span>

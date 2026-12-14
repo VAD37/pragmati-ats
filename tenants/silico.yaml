@@ -32,7 +32,7 @@ ui:
     support_inline: support
     keyword_screened: "{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile."
     bench_chip: Include Bench Roll-Offs
-    sync_pill: Bench ERP Synced
+    sync_pill: Bench ERP (demo data)
   brand:
     productName: Silico Talent
     wordmark: SILICO|TALENT
