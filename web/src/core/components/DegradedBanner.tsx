@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../state';
 import { api } from '../api';
 import { DEG, S } from '../strings';
-import { ictTime, usd } from '../util';
+import { ictTime, plural, usd } from '../util';
 import { Banner, Modal } from './ui';
 
 const hhmm = (iso: string | undefined | null) => (iso ? ictTime(iso).slice(0, 5) : '');
@@ -91,9 +91,9 @@ export function DegradedBanner({ openHealth, openControls }: { openHealth: () =>
       sessionStorage.setItem('ats_kw_peak', String(Math.max(peak, kw.count)));
       const est = kw.count * DEG.perCv;
       const dismiss = <button className="btn btn-ghost btn-sm" aria-label="Dismiss" onClick={() => { sessionStorage.setItem('ats_back_dismissed', '1'); setDismissed(true); }}>x</button>;
-      if (persona === 'recruiter') return <Banner kind="info"><strong>{DEG.back}</strong> — {finops ? `${kw.count} CVs still keyword-screened; your admin can re-score them` : `${kw.count} CVs are still keyword-screened`}{dismiss}</Banner>;
+      if (persona === 'recruiter') return <Banner kind="info"><strong>{DEG.back}</strong> — {finops ? `${plural(kw.count, 'CV')} still keyword-screened; your admin can re-score ${kw.count === 1 ? 'it' : 'them'}` : `${plural(kw.count, 'CV')} ${kw.count === 1 ? 'is' : 'are'} still keyword-screened`}{dismiss}</Banner>;
       return (
-        <Banner kind="info"><strong>{DEG.back}</strong> · {kw.count} CVs still have keyword scores
+        <Banner kind="info"><strong>{DEG.back}</strong> · {plural(kw.count, 'CV')} still {kw.count === 1 ? 'has a keyword score' : 'have keyword scores'}
           {btn(`${DEG.rescore} · est. ${usd(est, est < 0.1 ? 4 : 2)}`, () => void kw.rescore())}{dismiss}
         </Banner>
       );

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Wordmark } from '../tenantSlot';
 import { useApp } from '../state';
-import { usd } from '../util';
+import { money } from '../util';
 import { Banner, Toasts } from './ui';
 import { AllowanceModal, DegradedBanner } from './DegradedBanner';
 import { S, roleLabel } from '../strings';
@@ -34,7 +34,7 @@ function AvatarMenu() {
                 const needsCode = (session.ops_roles ?? []).includes(r);
                 if (needsCode && session.ops_configured === false) { toast(S.opsNotConfigured, 'err'); setOpen(false); return; }
                 const code = needsCode ? window.prompt(S.opsCodePrompt) : undefined;
-                if (needsCode && !code) { setOpen(false); return; }
+                if (needsCode && !code) { toast(S.opsCodeNeeded, 'err'); setOpen(false); return; }
                 setRole(r, code ?? undefined).then(() => toast(`Role set to ${rl(r)}`)).catch(() => toast(needsCode ? S.opsCodeWrong : 'Could not change role', 'err'));
                 setOpen(false);
               }}>
@@ -73,7 +73,7 @@ function TopBar({ crumbTitle }: { crumbTitle: string | null }) {
       ? <span className="badge badge-warn" title="AI scoring state">AI paused · keyword triage</span>
       : persona === 'admin' && pctUsed >= 80
         ? <button className="badge badge-warn num" onClick={() => setRequestOpen(true)}>AI Quota: {pctUsed}% Used — Request more</button>
-        : <span className="badge num" title="AI spend against the monthly cap">AI Quota: {usd(metrics.budget.spent_usd, 0)} / {usd(metrics.budget.cap_usd, 0)} ({pctUsed}%)</span>
+        : <span className="badge num" title="AI spend against the monthly cap">AI Quota: {money(metrics.budget.spent_usd)} of {money(metrics.budget.cap_usd)} ({pctUsed}%)</span>
   );
   const onJobs = loc.pathname === '/' || loc.pathname.startsWith('/jobs');
   const links = [

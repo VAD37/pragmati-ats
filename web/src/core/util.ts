@@ -17,6 +17,12 @@ export function spanLabel(lineId: string): string {
 export function usd(n: number | null | undefined, digits = 2): string {
   return n == null ? '--' : `$${n.toFixed(digits)}`;
 }
+/** "1 CV", "2 CVs". */
+export function plural(n: number, one: string, many = `${one}s`): string { return `${n} ${n === 1 ? one : many}`; }
+/** Round to one decimal and drop a trailing .0: 8.333 -> "8.3", 8 -> "8". */
+export function num1(n: number): string { return String(Math.round(n * 10) / 10); }
+/** Money for small amounts: cents under $10 ("$0.02", "$1.00"), whole dollars above. */
+export function money(n: number | null | undefined): string { return n == null ? '--' : n < 10 ? `$${n.toFixed(2)}` : `$${Math.round(n)}`; }
 export function pct(n: number | null | undefined): string {
   return n == null ? '--' : `${(n <= 1 ? n * 100 : n).toFixed(0)}%`;
 }

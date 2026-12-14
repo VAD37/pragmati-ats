@@ -5,7 +5,7 @@ import type { Band, Job, JobSummary, Ranked, Row, Weights, Estimate, UploadSourc
 import { useApp } from '../state';
 import { BandBadge, ErrorState, Modal, MustStrip, RowFlags } from '../components/ui';
 import { useCrumbTitle, useRailCollapse } from '../components/Shell';
-import { isKw, stripReason, usd } from '../util';
+import { isKw, plural, stripReason, usd } from '../util';
 import { DEG, S } from '../strings';
 import { KeywordConfirm } from './KeywordConfirm';
 import { UploadDrawer } from './UploadDrawer';
@@ -132,7 +132,7 @@ export function RankedList() {
       const changed = r.rows.filter((x) => prev[x.cv_id] && !isKw(x) && prev[x.cv_id] !== (x.overridden_band ?? x.band));
       const wb = { ...wasBands, ...Object.fromEntries(changed.map((x) => [x.cv_id, prev[x.cv_id]])) };
       setWasBands(wb); localStorage.setItem('ats_was_bands', JSON.stringify(wb));
-      toast(`Re-score done: ${Object.keys(prev).length} CVs, ${changed.length} bands changed`);
+      toast(`Re-score done: ${plural(Object.keys(prev).length, 'CV')}, ${changed.length} bands changed`);
       let note: { job: string; ids: string[]; at: number } | null = null;
       try { note = JSON.parse(localStorage.getItem('ats_kw_sent') ?? 'null'); } catch { /* none */ }
       if (note && note.job === id) {
@@ -258,9 +258,9 @@ function RowView({ r, was, selected, open, onOpen, onCheck }: { r: Row; was?: st
       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected} onChange={(e) => onCheck(e.target.checked)} aria-label={`Select ${r.display_name}`} /></td>
       <td><div className="name-cell"><strong>{r.display_name}</strong><RowFlags row={r} /></div></td>
       <td className={isKw(r) && !manual ? 'muted-col-kw' : ''}>
-        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.original_band ?? r.band}`} style={{ marginLeft: 4 }}>was {r.original_band ?? r.band}</span>}
+        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} showKwScore />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.original_band ?? r.band}`} style={{ marginLeft: 4 }}>was {r.original_band ?? r.band}</span>}
       </td>
-      <td className="reason" title={r.reason}>{manual ? 'No readable text. Needs OCR or a person to read the file.' : stripReason(r.reason)}</td>
+      <td className="reason" title={r.reason}><div className="reason-clamp">{manual ? 'No readable text. Needs OCR or a person to read the file.' : stripReason(r.reason)}</div></td>
       <td><MustStrip verdicts={r.must_haves} /></td>
       <td><button className="btn btn-ghost btn-sm" onClick={onOpen}>Open</button></td>
     </tr>

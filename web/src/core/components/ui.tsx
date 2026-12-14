@@ -4,11 +4,11 @@ import { BAND_LABEL, isKw, mustCounts } from '../util';
 import { useApp } from '../state';
 import { DEG, FALLBACK_WORD, S } from '../strings';
 
-export function BandBadge({ band, score, manual, keyword }: { band: Band; score?: number; manual?: boolean; keyword?: boolean }) {
+export function BandBadge({ band, score, manual, keyword, showKwScore }: { band: Band; score?: number; manual?: boolean; keyword?: boolean; showKwScore?: boolean }) {
   return (
     <span className="band-score">
       <span className={`badge ${keyword && !manual ? `badge-kw badge-kw-${band.toLowerCase()}` : `badge-${band.toLowerCase()}`}`}>{manual ? `D · ${BAND_LABEL.D}` : `${band} · ${BAND_LABEL[band]}`}</span>
-      {score !== undefined && !manual && !keyword && <span className="s num">{score}</span>}
+      {score !== undefined && !manual && (!keyword || showKwScore) && <span className="s num">{score}</span>}
     </span>
   );
 }
@@ -42,7 +42,7 @@ export function RowFlags({ row }: { row: Row }) {
   const lockMsg = row.lock?.message ?? term('lock_message', '');
   return (
     <span className="flags">
-      {kw && <span className="pill-keyword" title={DEG.tooltip}>{DEG.pill} · {fb ?? 'AI paused'}</span>}
+      {kw && <span className="pill-keyword" title={`${DEG.pill} · ${fb ?? 'AI paused'}. ${DEG.tooltip}`}>{DEG.pillShort}</span>}
       {f.includes('prompt_injection') && <span className="badge badge-info" title="This CV contains text that tries to instruct the AI. It was ignored and the CV was scored on its normal text only.">Instruction in CV ignored</span>}
       {f.includes('needs_ocr') && <span className="badge badge-d" title="Never a 0, never an empty card.">Needs OCR or human read</span>}
       {f.includes('assessment_failed') && <span className="badge badge-lock" title="Failed coding assessment. Never ranked first.">Codility: FAIL</span>}

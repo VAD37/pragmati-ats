@@ -4,13 +4,17 @@ import type { Link, Row, SendNotice } from '../types';
 import { useApp } from '../state';
 import { Modal } from '../components/ui';
 import { absUrl, countdown, isKw } from '../util';
-import { S } from '../strings';
+import { S, roleLabel } from '../strings';
 import { KeywordConfirm } from './KeywordConfirm';
 import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
 
 /** Guest-ReviewTokenModal (560). */
 export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '' }: { jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string }) {
-  const { cfg, toast, term } = useApp();
+  const { cfg, toast, term, session, setRole } = useApp();
+  // The server refuses writes from a read-only viewer. Say so here; switch only when the person clicks.
+  const readOnly = session.role === 'viewer';
+  const sendRole = (session.roles.length ? session.roles : cfg.roles).find((r) => !(session.ops_roles ?? []).includes(r));
+  const sendRoleLabel = sendRole ? (cfg.role_labels?.[sendRole] ?? roleLabel(sendRole)) : '';
   const alwaysBlind = cfg.guest.always_blind;
   const [hours, setHours] = useState<24 | 48 | 72>(72);
   const [blind, setBlind] = useState(false);
@@ -53,9 +57,14 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={() => onClose(!!link)}
       footer={link
         ? <button className="btn btn-primary" onClick={() => onClose(true)}>{S.done}</button>
-        : <><button className="btn btn-secondary" onClick={() => onClose(false)}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length} onClick={() => void create()}>{term('create_link', S.createLink)}</button></>}>
+        : <><button className="btn btn-secondary" onClick={() => onClose(false)}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length || readOnly} onClick={() => void create()}>{term('create_link', S.createLink)}</button></>}>
       {!link ? (
         <>
+          {readOnly && (
+            <div className="missing" role="alert">{S.viewerCantSend}
+              {sendRole && <button className="btn btn-secondary btn-sm" style={{ marginLeft: 8 }} onClick={() => void setRole(sendRole).then(() => toast(`Role set to ${sendRoleLabel}`)).catch(() => toast('Could not change role', 'err'))}>{S.viewerSwitch(sendRoleLabel)}</button>}
+            </div>
+          )}
           {held.length > 0 && (
             <div className="missing" role="note">
               {held.map((h) => (

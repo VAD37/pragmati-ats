@@ -112,6 +112,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           <IngestBadge ingest={manual ? 'needs_ocr' : 'complete'} />
         </div>
         <p className="sec" style={{ margin: 0 }}>{manual ? S.manualBody : kw ? ev.score.reason.replace(/^\s*\d{1,3}\s*·\s*/, '') : ev.score.reason}</p>
+        {current === 'D' && !manual && !shortlisted && <div className="muted" role="note">{S.bandDNote}</div>}
         <div className="row">
           {shortlisted
             ? <><span className="badge badge-ok">{S.onShortlist}</span><button className="btn btn-ghost btn-sm" onClick={() => onShortlist(false)}>{S.remove}</button></>

@@ -5,7 +5,7 @@ import { DEG, FAULT_WORD, INSPECTOR as I, S } from '../strings';
 import { useApp } from '../state';
 import { Banner, Modal, Tabs } from '../components/ui';
 import { INSPECTOR_TAB_KEY } from '../components/Shell';
-import { ictTime, pct, usd } from '../util';
+import { ictTime, pct, plural, usd } from '../util';
 
 type Lvl = 'info' | 'cost' | 'warn' | 'guard';
 // Icon shape carries the level; colour is only a second signal (logs.md section 2).
@@ -59,7 +59,7 @@ function RunLine({ runId, evs, run, fb }: { runId: string; evs: InspectorEvent[]
     : `Run ${runId} · ${evs.length} events · ${cost4(sum)} so far`;
   const newest = evs[0] ?? fb[0];
   const reasons = Array.from(new Set(fb.map((e) => FB_REASON[String(e.props?.fallback_reason ?? e.props?.reason ?? '')] ?? 'AI unavailable')));
-  const fbText = fb.length ? `Run ${runId}: ${fb.length} CVs keyword-screened — ${reasons.join(', ')}` : null;
+  const fbText = fb.length ? `Run ${runId}: ${plural(fb.length, 'CV')} keyword-screened — ${reasons.join(', ')}` : null;
   return (
     <div className={`ev-row ${fb.length ? 'ev-warn' : 'ev-cost'}`}>
       {fbText && <div className="row"><span className="mono num muted" style={{ flex: 'none' }}>{ictTime(fb[0].ts)}</span><span className="badge badge-warn" aria-label="warn">{ICON.warn}</span><span className="grow">{fbText}</span></div>}
