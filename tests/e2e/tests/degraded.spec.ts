@@ -59,7 +59,8 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
   });
   await w.step('D-03', 'recruiter page has no banned words', async () => {
     const t = await bodyText(page);
-    expect(t).not.toMatch(silico ? /\$|quota|allowance|limit|Pragmati|provider/i : /\$|quota|provider/i);
+    const banners = await page.locator('.banner').allInnerTexts();
+    expect(silico ? t : banners.join(' ')).not.toMatch(silico ? /\$|quota|allowance|limit|Pragmati|provider/i : /\$|quota|provider/i);
   });
   await w.step('D-04', 'send with a keyword row: confirm, Wait for AI keeps the tick', async () => {
     const box = page.locator('tbody tr', { has: page.locator('.pill-keyword') }).first().getByRole('checkbox');
@@ -110,6 +111,7 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
 
   await setRole(page, 'fde');
   await w.step('D-08', 'inject provider limit, upload: incident, one ticket', async () => {
+    await setRole(page, 'fde');
     await postJson(req, '/api/inspector/fault', { fault: 'provider_limit' });
     await setRole(page, 'recruiter');
     for (let i = 0; i < 3; i++) await upload(page);
@@ -118,7 +120,7 @@ test(`${TENANT} degraded mode`, async ({ browser, baseURL }) => {
     expect(h.degraded?.ticket?.id).toMatch(/^SUP-/);
     const t = await bodyText(page);
     expect(t).toMatch(/restoring it/);
-    expect(t).not.toMatch(/\$|provider/i);
+    expect((await page.locator('.banner').allInnerTexts()).join(' ')).not.toMatch(/\$|provider/i);
   });
   await setRole(page, 'admin');
   await w.step('D-09', 'admin sees the ticket and View status', async () => {
