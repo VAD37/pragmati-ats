@@ -1,28 +1,43 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, fire } from '../api';
-import type { AiCall, InspectorEvent, InspectorRun, Metrics } from '../types';
-import { S } from '../strings';
+import type { InspectorEvent, InspectorRun, Metrics } from '../types';
+import { FAULT_WORD, INSPECTOR as I, S } from '../strings';
 import { useApp } from '../state';
 import { Modal, Tabs } from '../components/ui';
+import { INSPECTOR_TAB_KEY } from '../components/Shell';
 import { ictTime, pct, usd } from '../util';
 
-const ICON = { info: 'i', warn: '!', guard: '✓' } as const;
-const LEVEL_CLS = { info: 'badge-info', warn: 'badge-warn', guard: 'badge-ok' } as const;
-const cost4 = (n: number | null | undefined) => (n ? `$${n.toFixed(4)}` : '$0.00');
+type Lvl = 'info' | 'cost' | 'warn' | 'guard';
+// Icon shape carries the level; colour is only a second signal (logs.md section 2).
+const ICON: Record<Lvl, string> = { info: '●', cost: '$', guard: '⛨', warn: '▲' };
+const LEVEL_CLS: Record<Lvl, string> = { info: 'badge', cost: 'badge', guard: 'badge-info', warn: 'badge-warn' };
+const cost4 = (n: number) => `$${n.toFixed(4)}`;
 
-function EventRow({ e }: { e: InspectorEvent }) {
+/** Cost cell per logs.md: blank when null; cached and no-AI words; 4 decimals otherwise. */
+function costCell(e: InspectorEvent): string {
+  if (e.name === 'ai.fallback') return '$0.00 (no AI)';
+  if (e.cached) return '$0.00 (cached)';
+  if (e.cost_usd == null) return '';
+  return cost4(e.cost_usd);
+}
+function dur(s: number | null | undefined): string {
+  if (s == null) return I.noData;
+  const t = Math.round(s);
+  return t < 60 ? `${t} s` : `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`;
+}
+
+function Line({ e, count, sub }: { e: InspectorEvent; count?: number; sub?: boolean }) {
   const [raw, setRaw] = useState(false);
-  const lvl = e.level ?? 'info';
+  const lvl = (e.level ?? 'info') as Lvl;
   return (
-    <div className="ev-row">
+    <div className={`ev-row ev-${lvl}`} style={sub ? { paddingLeft: 'var(--prg-space-4)' } : undefined}>
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <span className="mono num muted" style={{ flex: 'none' }}>{ictTime(e.ts)}</span>
+        <span className="mono num muted" style={{ flex: 'none' }} title={e.ts}>{ictTime(e.ts)}</span>
         <span className={`badge ${LEVEL_CLS[lvl]}`} title={lvl} aria-label={lvl} style={{ flex: 'none' }}>{ICON[lvl]}</span>
-        <span className="grow">{e.summary ?? e.name}</span>
-        <span className="mono num" style={{ flex: 'none' }}>{cost4(e.cost_usd)}</span>
+        <span className="grow">{e.summary ?? e.name}{count && count > 1 ? ` ×${count}` : ''}</span>
+        <span className="mono num" style={{ flex: 'none', fontWeight: lvl === 'cost' ? 700 : 400 }}>{costCell(e)}</span>
       </div>
       <div className="row" style={{ paddingLeft: 'var(--prg-space-1)' }}>
-        <span className="mono muted">{e.name}{e.actor ? ` · ${e.actor}` : ''}</span>
         {e.metric && <span className="badge badge-info">{e.metric}</span>}
         <span className="grow" />
         <button className="btn btn-ghost btn-sm" aria-expanded={raw} onClick={() => setRaw(!raw)}>{raw ? S.hideRaw : S.showRaw}</button>
@@ -32,78 +47,88 @@ function EventRow({ e }: { e: InspectorEvent }) {
   );
 }
 
-function RunsTab({ m }: { m: Metrics | null }) {
-  const [runs, setRuns] = useState<InspectorRun[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
-  const [calls, setCalls] = useState<AiCall[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    const tick = () => api.runs().then((r) => live && setRuns(r)).catch(() => live && setRuns([]));
-    tick(); const t = setInterval(tick, 4000);
-    return () => { live = false; clearInterval(t); };
-  }, []);
-  useEffect(() => { setCalls(null); if (open) api.aiCalls(open).then(setCalls).catch(() => setCalls([])); }, [open]);
-  const latest = runs?.length ? runs[0] : null;
+function RunLine({ runId, evs, run }: { runId: string; evs: InspectorEvent[]; run?: InspectorRun }) {
+  const [open, setOpen] = useState(false);
+  const guards = evs.filter((e) => e.level === 'guard').length;
+  const warns = evs.filter((e) => e.level === 'warn').length;
+  const sum = evs.reduce((a, e) => a + (e.cost_usd ?? 0), 0);
+  const done = run?.status === 'done' || run?.status === 'partial' || evs.some((e) => e.name === 'run.finished');
+  const text = run
+    ? `Run ${runId} · ${run.cvs} CVs · ${run.cache_hits} cached${done ? ` · ${run.ai_calls} AI calls · ${cost4(run.cost_usd)} · ${dur(run.duration_s)}` : ` · ${cost4(run.cost_usd)} so far`}`
+    : `Run ${runId} · ${evs.length} events · ${cost4(sum)} so far`;
+  const newest = evs[0];
   return (
-    <>
-      <div className="card mono num" style={{ padding: 'var(--prg-space-3)' }}>
-        <div>Cost this run: <strong>{cost4(latest?.cost_usd ?? m?.cost_per_run_usd)}</strong></div>
-        <div>Cached cost per eval: <strong>{cost4(m?.cost_per_eval_cached_usd)}</strong></div>
-        <div>Budget: <strong>{m ? `${usd(m.budget.spent_usd)} / ${usd(m.budget.cap_usd, 0)}` : '--'}</strong></div>
+    <div className="ev-row ev-cost">
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <span className="mono num muted" style={{ flex: 'none' }} title={newest.ts}>{ictTime(newest.ts)}</span>
+        <span className="badge" aria-label="cost" style={{ flex: 'none' }}>{ICON.cost}</span>
+        <span className="grow">{text}</span>
+        {guards > 0 && <span className="badge badge-info" aria-label={`${guards} guards`}>{ICON.guard} {guards}</span>}
+        {warns > 0 && <span className="badge badge-warn" aria-label={`${warns} fallbacks or warnings`}>{ICON.warn} {warns}</span>}
+        <button className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Open'}</button>
       </div>
-      {runs && runs.length === 0 && <div className="empty muted">No runs yet.</div>}
-      <div className="table-wrap" style={{ maxHeight: 'none' }}>
-        <table className="grid">
-          <thead><tr><th>Run</th><th className="r">CVs</th><th className="r">Cache hits</th><th className="r">AI calls</th><th className="r">Cost</th><th className="r">Time</th></tr></thead>
-          <tbody>
-            {runs?.map((r) => (
-              <Fragment key={r.run_id}>
-                <tr onClick={() => setOpen(open === r.run_id ? null : r.run_id)} aria-expanded={open === r.run_id}>
-                  <td className="mono">{r.run_id}</td><td className="r num">{r.cvs}</td><td className="r num">{r.cache_hits}</td><td className="r num">{r.ai_calls}</td>
-                  <td className="r mono num">{cost4(r.cost_usd)}</td><td className="r num">{r.duration_s}s</td>
-                </tr>
-                {open === r.run_id && (
-                  <tr style={{ cursor: 'default' }}><td colSpan={6}>
-                    {!calls ? <span className="muted">Loading…</span> : (
-                      <table className="grid"><thead><tr><th>Model</th><th className="r">In</th><th className="r">Out</th><th className="r">Cost</th><th className="r">Latency</th><th>Cache</th></tr></thead>
-                        <tbody>{calls.map((c, i) => (
-                          <tr key={i} style={{ cursor: 'default' }}><td className="mono">{c.model}</td><td className="r num">{c.tokens_in}</td><td className="r num">{c.tokens_out}</td>
-                            <td className="r mono num">{cost4(c.cost_usd)}</td><td className="r num">{c.latency_ms} ms</td><td>{c.cache_hit ? 'hit' : 'miss'}</td></tr>
-                        ))}</tbody></table>
-                    )}
-                  </td></tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+      {open && evs.map((e) => <Line key={e.id} e={e} sub />)}
+    </div>
   );
 }
 
-function Tile({ k, v }: { k: string; v: string }) { return <div className="tile"><div className="k">{k}</div><div className="v">{v}</div></div>; }
+function Gate({ v, limit }: { v: number | null | undefined; limit: number }) {
+  if (v == null) return null;
+  return <span className="badge" style={{ marginLeft: 6 }}>{v <= limit ? '✓ under' : '▲ over'}</span>;
+}
+
+function CostHeader({ m, run }: { m: Metrics | null; run: InspectorRun | null }) {
+  const spentPct = m && m.budget.cap_usd > 0 ? Math.round((m.budget.spent_usd / m.budget.cap_usd) * 100) : 0;
+  const row = (k: string, v: string, extra?: ReactNode) => <div className="row"><span className="muted" style={{ width: 150, flex: 'none' }}>{k}</span><span className="mono num grow">{v}</span>{extra}</div>;
+  const nd = (n: number | null | undefined) => (n == null ? I.noData : cost4(n));
+  const blended = m?.cost_per_eval_blended_usd ?? m?.cost_per_eval_cached_usd;
+  return (
+    <div className="card stack" style={{ padding: 'var(--prg-space-3)', gap: 4 }} aria-label="Cost header">
+      {row(I.thisRun, run ? `${cost4(run.cost_usd)} · ${run.cvs} CVs · ${run.cache_hits} cached` : I.noData)}
+      {row(I.perCold, nd(m?.cost_per_cv_cold_usd))}
+      {row(I.perEval, `${nd(blended)} · ${I.gateEval}`, <Gate v={blended} limit={0.08} />)}
+      {row(I.perRun, `${nd(m?.cost_per_run_usd)} · ${I.gateRun}`, <Gate v={m?.cost_per_run_usd} limit={0.12} />)}
+      {row(I.budget, m ? `${usd(m.budget.spent_usd)} of ${usd(m.budget.cap_usd)} (${spentPct}%)` : I.noData)}
+      <div className="progress" role="progressbar" aria-valuenow={spentPct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${Math.min(100, spentPct)}%`, background: spentPct >= 100 ? 'var(--prg-lock-solid)' : spentPct >= 80 ? 'var(--prg-band-b-solid)' : undefined }} /></div>
+    </div>
+  );
+}
+
+function buyLabel(k: string, v: number | string): string {
+  const n = typeof v === 'number' ? usd(v, 0) : v;
+  if (/hirepulse|vendor/i.test(k)) return `HirePulse ${n} / year`;
+  if (/build/i.test(k)) return `Internal build ${n} / month`;
+  return `${k.replace(/_/g, ' ')} ${n}`;
+}
 
 /** FDE Inspector drawer (480): Events and Controls. */
 export function Inspector() {
-  const { setInspectorOpen, isFde, aiOff, setAiOn, toast, cfg, metrics: shared } = useApp();
-  const [tab, setTab] = useState<'events' | 'runs' | 'controls'>('events');
+  const { setInspectorOpen, isFde, aiOff, setAiOn, toast, cfg, health, metrics: shared } = useApp();
+  const [tab, setTab] = useState<'events' | 'controls'>(() => (sessionStorage.getItem(INSPECTOR_TAB_KEY) === 'controls' ? 'controls' : 'events'));
   const [events, setEvents] = useState<InspectorEvent[]>([]);
+  const [runs, setRuns] = useState<InspectorRun[]>([]);
   const [m, setM] = useState<Metrics | null>(shared);
+  const [evErr, setEvErr] = useState(false);
+  const [filter, setFilter] = useState<(typeof I.filters)[number]>('All');
   const [confirm, setConfirm] = useState(false);
   const [reason, setReason] = useState('');
-  const [fault, setFault] = useState<string | null>(null);
+  const [fault, setFault] = useState<string | null>(health?.fault ?? null);
   const last = useRef(0);
 
+  useEffect(() => { sessionStorage.removeItem(INSPECTOR_TAB_KEY); }, []);
+  useEffect(() => { if (health && health.fault !== undefined) setFault(health.fault ?? null); }, [health]);
   useEffect(() => {
     let live = true;
     const tick = () => {
       api.events(last.current).then((ev) => {
-        if (!live || !ev.length) return;
+        if (!live) return;
+        setEvErr(false);
+        if (!ev.length) return;
         last.current = Math.max(last.current, ...ev.map((e) => e.id));
-        setEvents((cur) => [...ev.slice().reverse(), ...cur].slice(0, 200));
-      }).catch(() => undefined);
+        setEvents((cur) => [...ev.slice().reverse(), ...cur].slice(0, 300));
+      }).catch(() => live && setEvErr(true));
       api.metrics().then((x) => live && setM(x)).catch(() => undefined);
+      api.runs().then((r) => live && setRuns(r)).catch(() => undefined);
     };
     tick();
     const t = setInterval(tick, 2000);
@@ -111,73 +136,110 @@ export function Inspector() {
   }, []);
 
   const toggleAi = async (on: boolean, why: string) => {
-    try { const r = await api.kill(on, why); setAiOn(r.ai_on); toast(r.ai_on ? 'AI scoring is on' : 'AI scoring is off for this tenant'); setConfirm(false); setReason(''); }
-    catch { toast('Could not change the kill switch', 'err'); }
+    try { const r = await api.kill(on, why); setAiOn(r.ai_on); toast(r.ai_on ? 'AI scoring is on' : 'AI scoring is off for this deployment'); setConfirm(false); setReason(''); }
+    catch { toast('The switch did not change. Nothing was lost. Retry', 'err'); }
   };
   const setF = async (f: string | null) => {
-    try { const r = await api.fault(f); setFault(r.fault); toast(f ? `Fault set: ${f}` : 'Faults cleared'); } catch { toast('Could not set the fault', 'err'); }
+    try { const r = await api.fault(f); setFault(r.fault); toast(f ? `Fault set: ${FAULT_WORD[f] ?? f}` : 'Fault cleared'); } catch { toast('The fault did not change. Retry', 'err'); }
   };
-  const bvb = cfg.cost.build_vs_buy ?? {};
+
+  // Display list: hide folded events, roll a run's events into one line, merge repeated re-sorts within 10 s.
+  const items = useMemo(() => {
+    const vis = events.filter((e) => !e.props?.folded && (filter === 'All' || (filter === 'Guards' && e.level === 'guard') || (filter === 'Cost' && (e.level === 'cost' || e.cost_usd != null)) || (filter === 'Guest' && e.name.startsWith('guest.'))));
+    const out: ({ kind: 'run'; runId: string; evs: InspectorEvent[] } | { kind: 'ev'; e: InspectorEvent; count: number })[] = [];
+    const seen = new Set<string>();
+    for (const e of vis) {
+      if (e.run_id != null && e.run_id !== '') {
+        const id = String(e.run_id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push({ kind: 'run', runId: id, evs: vis.filter((x) => String(x.run_id) === id) });
+        continue;
+      }
+      const prev = out[out.length - 1];
+      if (e.name === 'list.filtered' && prev?.kind === 'ev' && prev.e.name === 'list.filtered' && Math.abs(Date.parse(prev.e.ts) - Date.parse(e.ts)) < 10_000) { prev.count++; continue; }
+      out.push({ kind: 'ev', e, count: 1 });
+    }
+    return out;
+  }, [events, filter]);
+
+  const latest = runs.length ? runs[0] : null;
+  const aiOffEv = events.find((e) => e.name === 'ai.off');
+  const status = aiOff ? I.statusOff(aiOffEv ? ictTime(aiOffEv.ts).slice(0, 5) : '') : health?.ai_mode === 'mock' ? I.statusMock : I.statusReal;
+  const bvb = m?.roi.build_vs_buy ?? cfg.cost.build_vs_buy ?? {};
+  const faultWord = fault ? FAULT_WORD[fault] ?? fault : null;
+  const assumed = m?.roi.assumption;
 
   return (
     <>
-      <aside className="drawer under-top" aria-label="FDE Inspector">
-        <header><h2 className="grow">FDE Inspector</h2><button className="btn btn-ghost btn-sm" onClick={() => setInspectorOpen(false)}>Close</button></header>
-        <Tabs value={tab} onChange={setTab} tabs={[{ id: 'events', label: S.tabEvents }, { id: 'runs', label: S.tabRuns }, { id: 'controls', label: S.tabControls }]} />
+      <aside className="drawer under-top" aria-label={S.inspector}>
+        <header><h2 className="grow">{S.inspector}</h2><button className="btn btn-ghost btn-sm" onClick={() => setInspectorOpen(false)}>{S.close}</button></header>
+        <div className="row" style={{ padding: 'var(--prg-space-2) var(--prg-space-4)' }} title={health?.ai_mode ? `Mode: ${health.ai_mode}` : undefined}>
+          <span className={`badge ${aiOff ? 'badge-warn' : 'badge-ok'}`}>{status}</span>
+          <span className="grow" />
+          <span className="muted">{I.only(cfg.ui.brand.productName)}</span>
+        </div>
+        <Tabs value={tab} onChange={setTab} tabs={[{ id: 'events', label: S.tabEvents }, { id: 'controls', label: S.tabControls }]} />
         <div className="body">
-          {tab === 'runs' ? <RunsTab m={m} /> : tab === 'events' ? (
+          <div className="tiles">
+            <div className="tile"><div className="k">{I.tts}</div><div className="v">{dur(m?.time_to_shortlist_s)}</div></div>
+            <div className="tile"><div className="k">{I.saved}{assumed ? ` · ${I.assumption}` : ''}</div>
+              <div className="v">{m ? `${Math.round(m.roi.minutes_saved)} min · ${usd(m.roi.usd_saved, 0)}` : I.noData}</div></div>
+          </div>
+          {tab === 'events' ? (
             <>
-              <div className="muted">Live, newest first. Each event feeds one metric.</div>
-              {events.length === 0 && <div className="empty muted">No events yet. Upload or re-sort to see them.</div>}
-              {events.map((e) => <EventRow key={e.id} e={e} />)}
+              <CostHeader m={m} run={latest} />
+              <div className="row" role="group" aria-label="Filter events">
+                {I.filters.map((f) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}
+              </div>
+              {evErr && <div className="field-err">{I.eventsErr}</div>}
+              {items.length === 0 && !evErr && <div className="empty muted">{S.noEvents}</div>}
+              {items.map((it) => it.kind === 'run'
+                ? <RunLine key={`run-${it.runId}`} runId={it.runId} evs={it.evs} run={runs.find((r) => String(r.run_id) === it.runId)} />
+                : <Line key={it.e.id} e={it.e} count={it.count} />)}
             </>
           ) : (
             <>
               <div className="card stack" style={{ padding: 'var(--prg-space-3)' }}>
                 <div className="switch-row">
-                  <div><strong>AI scoring</strong><div className="muted">{aiOff ? 'Off: keyword rules only' : 'On'}</div></div>
+                  <div><strong>{I.aiScoring}</strong><div className="muted">{aiOff ? I.offRules : I.on}</div></div>
                   {aiOff
                     ? <button className="btn btn-primary" onClick={() => void toggleAi(true, 'restore')}>{S.aiOn}</button>
                     : <button className="btn btn-danger" onClick={() => setConfirm(true)}>{S.killSwitch}</button>}
                 </div>
               </div>
               <div className="card stack" style={{ padding: 'var(--prg-space-3)' }}>
-                <strong>Fault injection</strong>
+                <strong>{I.faults}</strong>
                 <div className="row" style={{ flexWrap: 'wrap' }}>
-                  <button className="btn btn-secondary" disabled={!isFde} aria-pressed={fault === 'ai_timeout'} onClick={() => void setF('ai_timeout')}>AI timeout</button>
-                  <button className="btn btn-secondary" disabled={!isFde} aria-pressed={fault === 'low_confidence'} onClick={() => void setF('low_confidence')}>Low confidence</button>
-                  <button className="btn btn-ghost" disabled={!isFde} onClick={() => void setF(null)}>Clear</button>
+                  <button className="btn btn-secondary" disabled={!isFde} aria-pressed={fault === 'ai_timeout'} onClick={() => void setF('ai_timeout')}>{S.injectTimeout}</button>
+                  <button className="btn btn-secondary" disabled={!isFde} aria-pressed={fault === 'low_confidence'} onClick={() => void setF('low_confidence')}>{S.injectLow}</button>
+                  <button className="btn btn-ghost" disabled={!isFde} onClick={() => void setF(null)}>{S.clearFault}</button>
                 </div>
-                {!isFde && <span className="muted">Only the FDE role can inject faults.</span>}
-                {fault && <span className="badge badge-warn">Active: {fault}</span>}
+                {!isFde && <span className="muted">{S.fdeOnly}</span>}
+                {faultWord && <span className="badge badge-warn">{I.faultOn(faultWord)}</span>}
               </div>
               <div className="tiles">
-                <Tile k="Time to shortlist" v={m?.time_to_shortlist_s != null ? `${Math.round(m.time_to_shortlist_s / 60)} min` : '--'} />
-                <Tile k="Cache hit rate" v={pct(m?.cache_hit_rate)} />
-                <Tile k="Cost per run" v={usd(m?.cost_per_run_usd)} />
-                <Tile k="Cached cost per eval" v={usd(m?.cost_per_eval_cached_usd, 4)} />
-                <Tile k="Guardrail catch rate" v={pct(m?.guardrail_catch_rate)} />
-                <Tile k="Override rate" v={pct(m?.override_rate)} />
-                <Tile k="Budget" v={m ? `${usd(m.budget.spent_usd)} / ${usd(m.budget.cap_usd, 0)}` : '--'} />
-                <Tile k="Saved this batch" v={m ? `${Math.round(m.roi.minutes_saved)} min · ${usd(m.roi.usd_saved, 0)}` : '--'} />
+                <div className="tile"><div className="k">Cache hit rate</div><div className="v">{pct(m?.cache_hit_rate)}</div></div>
+                <div className="tile"><div className="k">Guardrail catch rate</div><div className="v">{pct(m?.guardrail_catch_rate)}</div></div>
+                <div className="tile"><div className="k">Override rate</div><div className="v">{pct(m?.override_rate)}</div></div>
               </div>
-              <div className="card" style={{ padding: 'var(--prg-space-3)' }}>
-                <strong>ROI against build or buy</strong>
-                <div className="mono num" style={{ marginTop: 4 }}>
-                  Measured: {m ? usd(m.roi.usd_saved, 0) : '--'} saved
-                  {Object.entries(bvb).map(([k, v]) => <div key={k}>{k.replace(/_/g, ' ')}: {typeof v === 'number' ? usd(v, 0) : v}</div>)}
-                </div>
+              <div className="card stack" style={{ padding: 'var(--prg-space-3)', gap: 2 }}>
+                <strong>ROI</strong>
+                <span className="num">Saved this batch {m ? `${Math.round(m.roi.minutes_saved)} min · ${usd(m.roi.usd_saved, 0)}` : I.noData}</span>
+                {m?.roi.minutes_assumption && <span className="muted">{I.assumption}: minutes per CV done by hand is not measured.</span>}
+                {m?.roi.rate_assumption && <span className="muted">{I.assumption}: recruiter rate ${m.roi.rate_usd_per_hour}/h is implied, not quoted.</span>}
+                {Object.entries(bvb).map(([k, v]) => <span key={k} className="num">{buyLabel(k, v)}</span>)}
               </div>
-              {isFde && <div><button className="btn btn-secondary" onClick={() => { void api.reset().then(() => { toast('Demo reset'); setEvents([]); last.current = 0; fire('inspector.toggled', { reset: true }); }); }}>Reset demo data</button></div>}
+              {isFde && <div><button className="btn btn-secondary" onClick={() => { void api.reset().then(() => { toast('Demo data reset'); setEvents([]); last.current = 0; fire('inspector.toggled', { reset: true }); }); }}>{I.reset}</button></div>}
             </>
           )}
         </div>
       </aside>
       {confirm && (
-        <Modal title="Turn AI scoring off?" onClose={() => setConfirm(false)}
-          footer={<><button className="btn btn-secondary" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-danger" disabled={reason.trim().length < 5} onClick={() => void toggleAi(false, reason.trim())}>Turn AI off</button></>}>
-          <p>Scoring falls back to deterministic keyword rules for this tenant only. People are not rejected automatically.</p>
-          <label><span className="field-label">Reason (logged)</span><textarea className="textarea" rows={2} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <Modal title={S.turnOffTitle} onClose={() => setConfirm(false)}
+          footer={<><button className="btn btn-secondary" onClick={() => setConfirm(false)}>{S.cancel}</button><button className="btn btn-danger" disabled={reason.trim().length < 5} onClick={() => void toggleAi(false, reason.trim())}>{S.killSwitch}</button></>}>
+          <p>{S.turnOffBody}</p>
+          <label><span className="field-label">{I.reasonLogged}</span><textarea className="textarea" rows={2} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         </Modal>
       )}
     </>

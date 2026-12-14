@@ -25,13 +25,13 @@ describe('screens (mock api)', () => {
 
   it('shows manual review for scanned CVs', async () => {
     mount('/jobs/job-1');
-    await waitFor(() => expect(screen.getByText(/Manual Review Required/)).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getAllByText(/Manual Review Required/).length).toBeGreaterThan(0), { timeout: 3000 });
   });
 
   it('renders the shared-core panel', async () => {
     mount('/core');
     await waitFor(() => expect(screen.getByText('Split per axis')).toBeTruthy(), { timeout: 3000 });
-    expect(screen.getByText(/Total core/)).toBeTruthy();
+    expect(screen.getByText(/% core across/)).toBeTruthy();
   });
 
   it('uses the topnav shell without HCM chrome for the standalone tenant', async () => {

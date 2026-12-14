@@ -113,3 +113,30 @@ export const ROLE_LABEL: Record<string, string> = {
 export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 export const FAULT_WORD: Record<string, string> = { ai_timeout: 'AI timeout', low_confidence: 'low confidence' };
+
+export const INSPECTOR = {
+  statusReal: 'AI on · real calls',
+  statusMock: 'AI on · mock replies',
+  statusOff: (since: string) => `AI off${since ? ` since ${since} ICT` : ''} · keyword rules`,
+  only: (product: string) => `${product} only`,
+  tts: 'Time to shortlist',
+  noData: 'no data yet',
+  saved: 'Saved this batch',
+  thisRun: 'This run',
+  perCold: 'Cost per CV, cold',
+  perEval: 'Blended cost per eval',
+  perRun: 'Cost per run',
+  budget: 'Budget',
+  gateEval: 'target ≤ $0.08',
+  gateRun: 'Deal Desk gate ≤ $0.12 · was $4.12',
+  assumption: 'Assumption',
+  filters: ['All', 'Guards', 'Cost', 'Guest'] as const,
+  aiScoring: 'AI scoring',
+  on: 'On',
+  offRules: 'Off: keyword rules only',
+  faults: 'Faults',
+  faultOn: (f: string) => `Fault on: ${f} · next new CVs fall back`,
+  reasonLogged: 'Reason (logged)',
+  reset: 'Reset demo data',
+  eventsErr: 'Events did not load. Retrying.',
+} as const;

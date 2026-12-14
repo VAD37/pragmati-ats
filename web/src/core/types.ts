@@ -65,13 +65,14 @@ export interface Guest {
 }
 export interface InspectorEvent {
   id: number; ts: string; name: string; props: Record<string, unknown>; metric?: string | null;
-  summary?: string; cost_usd?: number | null; level?: 'info' | 'warn' | 'guard'; actor?: string; run_id?: string | null; cv_id?: string | null;
+  summary?: string; cost_usd?: number | null; level?: 'info' | 'cost' | 'warn' | 'guard'; cached?: boolean; actor?: string; run_id?: string | null; cv_id?: string | null;
 }
-export interface InspectorRun { run_id: string; cvs: number; cache_hits: number; ai_calls: number; cost_usd: number; duration_s: number }
+export interface InspectorRun { run_id: string; cvs: number; cache_hits: number; ai_calls: number; cost_usd: number; duration_s: number; status?: string }
 export interface AiCall { model: string; tokens_in: number; tokens_out: number; cost_usd: number; latency_ms: number; cache_hit: boolean; cv_id?: string | null }
 export interface Metrics {
   time_to_shortlist_s: number | null; cache_hit_rate: number | null; cost_per_run_usd: number | null;
-  cost_per_eval_cached_usd: number | null; guardrail_catch_rate: number | null; override_rate: number | null;
-  budget: { spent_usd: number; cap_usd: number }; roi: { minutes_saved: number; usd_saved: number };
+  cost_per_eval_cached_usd?: number | null; cost_per_cv_cold_usd?: number | null; cost_per_eval_blended_usd?: number | null; guardrail_catch_rate: number | null; override_rate: number | null;
+  budget: { spent_usd: number; cap_usd: number }; roi: { minutes_saved: number; usd_saved: number; assumption?: boolean; minutes_assumption?: boolean; rate_assumption?: boolean; rate_usd_per_hour?: number; build_vs_buy?: Record<string, number | string> };
+  ai_on?: boolean; fault?: string | null;
 }
 export interface Manifest { axes: { axis: string; core_pct: number; adapter_pct: number; config_pct: number }[]; total_core_pct: number; units: { path: string; axis: string; class: 'core' | 'adapter' | 'config' }[] }

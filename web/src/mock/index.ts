@@ -15,9 +15,9 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     theme: null, tenant_mode: 'with_hcm', roles: ['recruiter', 'ta_lead', 'branch_manager', 'admin', 'fde'], adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true,
-      terminology: { job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee' },
+      terminology: { job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Vietnam Sovereign VPC · RLS Active', footer: 'Pragmati TalentFlow HCM' },
       brand: { productName: 'Pragmati TalentFlow', wordmark: 'pragmati' },
-      guestActions: ['Request Changes / Hold', 'Decline', 'Approve Candidate'],
+      guestActions: ['Approve Candidate', 'Request Changes / Hold', 'Decline'],
     },
     cost: { cold_batch_modal_usd: 0.25, recruiter_cost_per_hour_usd: 18, build_vs_buy: { vendor_per_year_usd: 75000, internal_build_per_month_usd: 2000 } },
   },
@@ -27,7 +27,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
       shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false,
       terminology: {
         job: 'Pod Demand', unit: 'Client Pod', hiring_manager: 'Client Engineering Lead', internal_source: 'Internal Bench (Rolling Off)',
-        nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform',
+        nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform', job_plural: 'Active Demands', bench_chip: 'Include Bench Roll-Offs', sync_pill: 'Bench ERP Synced', isolation: 'Pod Isolation Active', send_shortlist: 'Send blind shortlist', create_link: 'Create client link', shortlist_title: 'Send {n} engineers to the client, blind', guest_strip: 'Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side', guest_prepared: 'Prepared for {unit} · {n} engineers',
       },
       brand: { productName: 'Silico Talent Platform', wordmark: 'silico' },
       guestActions: ['Request Interview', 'Hold / Keep in Pool', 'Pass'],
@@ -221,7 +221,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) } };
   }
   if (pathname === '/api/jobs/job-1/ranked') return ranked(q);
-  if (pathname === '/api/jobs/job-1/estimate') { const n = Number(b.n_files ?? 0); const est = Math.round(n * 0.0032 * 100) / 100; return { est_cost_usd: est, cold: !state.uploaded, modal: CONFIG[t].cost.cold_batch_modal_usd != null && est > (CONFIG[t].cost.cold_batch_modal_usd as number) }; }
+  if (pathname === '/api/jobs/job-1/estimate') { const n = Number(b.n_files ?? 0); const est = Math.round(n * 0.0032 * 100) / 100; return { est_cost_usd: est, cold: !state.uploaded, ceiling_usd: CONFIG[t].cost.cold_batch_modal_usd, n_files: n, cold_files: n, modal: CONFIG[t].cost.cold_batch_modal_usd != null && est > (CONFIG[t].cost.cold_batch_modal_usd as number) }; }
   if (pathname === '/api/jobs/job-1/cvs' || pathname === '/api/jobs/job-1/demo-batch') {
     const id = `run-${++state.runSeq}`;
     state.runs[id] = { start: Date.now(), total: files?.length ? Math.max(files.length, 3) : 12 };
@@ -270,7 +270,15 @@ export async function handle(method: string, path: string, body?: unknown, files
   }
   if (pathname === '/api/inspector/kill') { state.aiOn = !!b.ai_on; ev(state.aiOn ? 'ai.on' : 'ai.off', { reason: b.reason }); return { ai_on: state.aiOn }; }
   if (pathname === '/api/inspector/fault') { state.fault = (b.fault as string | null) ?? null; ev('fault.set', { fault: state.fault }); return { fault: state.fault }; }
-  if (pathname === '/api/core/manifest') return MANIFEST;
+  if (pathname === '/api/core/manifest') {
+    return {
+      ...MANIFEST, method: 'capability', total_adapter_pct: 15, total_config_pct: 16.8,
+      axes: MANIFEST.axes.map((a) => ({ ...a, capabilities: 10, carbon_pct: 15, silico_pct: 15 })),
+      capabilities: MANIFEST.units.map((u, i) => ({ id: `C${i + 1}`, name: u.path, axis: u.axis, class: u.class, tenant: null, evidence: [u.path] })),
+      loc_view: { axes: MANIFEST.axes.map((a) => ({ axis: a.axis, loc: 1000, core_pct: 90, adapter_pct: 5, config_pct: 5 })), total_loc: 5000, total_core_pct: 90 },
+      target: { low: 60, high: 75, in_range: true },
+    };
+  }
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
   if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });

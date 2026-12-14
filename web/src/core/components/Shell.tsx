@@ -13,7 +13,7 @@ const Layout = createContext<(v: boolean) => void>(() => undefined);
 export const useRailCollapse = () => useContext(Layout);
 
 const CrumbCtx = createContext<(t: string | null) => void>(() => undefined);
-/** A screen calls this with its title so the Carbon crumb reads "Job Requisitions / {title}". */
+/** A screen calls this with its title so the page crumb reads "Job Requisitions / {title}". */
 export const useCrumbTitle = () => useContext(CrumbCtx);
 export const INSPECTOR_TAB_KEY = 'ats_inspector_tab';
 
