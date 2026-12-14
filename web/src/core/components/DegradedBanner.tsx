@@ -50,7 +50,7 @@ export function DegradedBanner({ openHealth, openControls }: { openHealth: () =>
   const spent = allowance?.spent_usd ?? metrics?.budget.spent_usd ?? 0;
   const cap = allowance?.cap_usd ?? metrics?.budget.cap_usd ?? 0;
   const pending = allowance?.requests.find((r) => r.status === 'pending') ?? null;
-  const last = allowance?.requests.length ? allowance.requests[allowance.requests.length - 1] : null;
+  const last = allowance?.requests.length ? allowance.requests[0] : null;
   const btn = (label: string, on: () => void) => <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={on}>{label}</button>;
 
   if (d?.cause === 'kill_switch') {
@@ -70,8 +70,8 @@ export function DegradedBanner({ openHealth, openControls }: { openHealth: () =>
     }
     const sent = pending ?? (last?.status === 'declined' ? last : null);
     const text = pending
-      ? `Request ${pending.ticket_id ?? ''} sent · reply within 4 business hours`.replace('  ', ' ')
-      : sent ? `Request ${sent.ticket_id ?? ''} declined` : `Monthly AI allowance used: ${usd(spent)} of ${usd(cap)} · new CVs use keyword rules`;
+      ? `Request ${pending.ticket?.id ?? ''} sent · reply within 4 business hours`.replace('  ', ' ')
+      : sent ? `Request ${sent.ticket?.id ?? ''} declined` : `Monthly AI allowance used: ${usd(spent)} of ${usd(cap)} · new CVs use keyword rules`;
     return (
       <>
         <Banner kind="lock"><span className="num">{text}</span>
@@ -91,7 +91,7 @@ export function DegradedBanner({ openHealth, openControls }: { openHealth: () =>
       sessionStorage.setItem('ats_kw_peak', String(Math.max(peak, kw.count)));
       const est = kw.count * DEG.perCv;
       const dismiss = <button className="btn btn-ghost btn-sm" aria-label="Dismiss" onClick={() => { sessionStorage.setItem('ats_back_dismissed', '1'); setDismissed(true); }}>x</button>;
-      if (persona === 'recruiter') return <Banner kind="info"><strong>{DEG.back}</strong> — {DEG.rescoring(kw.count)}{dismiss}</Banner>;
+      if (persona === 'recruiter') return <Banner kind="info"><strong>{DEG.back}</strong> — {finops ? `${kw.count} CVs still keyword-screened; your admin can re-score them` : `${kw.count} CVs are still keyword-screened`}{dismiss}</Banner>;
       return (
         <Banner kind="info"><strong>{DEG.back}</strong> · {kw.count} CVs still have keyword scores
           {btn(`${DEG.rescore} · est. ${usd(est, est < 0.1 ? 4 : 2)}`, () => void kw.rescore())}{dismiss}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, fire } from '../api';
-import type { InspectorEvent, InspectorHealth, InspectorRun, Metrics, Allowance } from '../types';
+import type { DeadLetter, InspectorEvent, InspectorHealth, InspectorRun, Metrics, Allowance } from '../types';
 import { DEG, FAULT_WORD, INSPECTOR as I, S } from '../strings';
 import { useApp } from '../state';
 import { Banner, Modal, Tabs } from '../components/ui';
@@ -119,9 +119,11 @@ function HealthTab({ allowance, persona, onRequest, refresh }: { allowance: Allo
   const { degraded, toast } = useApp();
   const [h, setH] = useState<InspectorHealth | null>(null);
   const [err, setErr] = useState(false);
+  const [note, setNote] = useState('');
+  const [dead, setDead] = useState<DeadLetter[]>([]);
   useEffect(() => {
     let live = true;
-    const tick = () => api.inspectorHealth().then((x) => { if (live) { setH(x); setErr(false); } }).catch(() => live && setErr(true));
+    const tick = () => { api.deadLetters().then((d) => live && setDead(d.items)).catch(() => undefined); return api.inspectorHealth().then((x) => { if (live) { setH(x); setErr(false); } }).catch(() => live && setErr(true)); };
     void tick();
     const t = setInterval(tick, 3000);
     return () => { live = false; clearInterval(t); };
@@ -130,17 +132,17 @@ function HealthTab({ allowance, persona, onRequest, refresh }: { allowance: Allo
   const mins = (n?: number | null) => (n == null ? I.noData : n < 1 ? `${Math.round(n * 60)} s` : `${Math.round(n)} min`);
   const share = (n?: number | null) => (n == null ? I.noData : `${Math.round(n <= 1 ? n * 100 : n)}%`);
   const pending = allowance?.requests.filter((r) => r.status === 'pending') ?? [];
-  const decide = (id: string, ok: boolean) => { void api.decideAllowance(id, ok).then(() => { toast(ok ? 'Request approved' : 'Request declined'); refresh(); }).catch(() => toast('Did not save. Retry', 'err')); };
-  const events = [...(h?.windows ?? []).map((w) => ({ ts: w.started_at, text: `${CAUSE_WORD[w.cause] ?? w.cause} began${w.ticket_id ? ` · ${w.ticket_id}` : ''}` })),
-    ...(h?.windows ?? []).filter((w) => w.ended_at).map((w) => ({ ts: w.ended_at as string, text: `${CAUSE_WORD[w.cause] ?? w.cause} ended${w.duration_min != null ? ` after ${mins(w.duration_min)}` : ''} · ${w.cvs_affected ?? 0} CVs on keywords` })),
-    ...(h?.incidents ?? []).map((i) => ({ ts: i.ts ?? '', text: `${i.kind ?? 'update'}${i.note ? `: ${i.note}` : ''}${i.ticket_id ? ` · ${i.ticket_id}` : ''}` }))]
+  const decide = (id: string | number, ok: boolean) => { void api.decideAllowance(id, ok).then(() => { toast(ok ? 'Request approved' : 'Request declined'); refresh(); }).catch(() => toast('Did not save. Retry', 'err')); };
+  const events = [...(h?.windows ?? []).map((w) => ({ ts: w.started_at, text: `${CAUSE_WORD[w.cause] ?? w.cause} began${w.ticket ? ` · ${w.ticket.id}` : ''}` })),
+    ...(h?.windows ?? []).filter((w) => w.ended_at).map((w) => ({ ts: w.ended_at as string, text: `${CAUSE_WORD[w.cause] ?? w.cause} ended${w.minutes != null ? ` after ${mins(w.minutes)}` : ''} · ${w.cvs_affected ?? 0} CVs on keywords` })),
+    ...(h?.incidents ?? []).map((i) => ({ ts: i.opened_at ?? '', text: `Ticket ${i.id ?? i.ref ?? ''} (${i.kind ?? ''}) ${i.status ?? ''}${Array.isArray(i.notes) && i.notes.length ? ` · last update: ${String((i.notes[i.notes.length - 1] as { note?: string })?.note ?? i.notes[i.notes.length - 1])}` : ''}` }))]
     .sort((a, b) => b.ts.localeCompare(a.ts));
   return (
     <>
       <div className="card stack" style={{ padding: 'var(--prg-space-3)' }} aria-label="Current AI state">
         {cur?.cause
           ? <><strong>{CAUSE_WORD[cur.cause] ?? cur.cause}{cur.since ? ` since ${ictTime(cur.since).slice(0, 5)} ICT` : ''}</strong>
-            <span className="num muted">{persona === 'fde' || cur.cause !== 'provider_limit' ? `${(h?.current as { cvs_affected?: number } | null)?.cvs_affected ?? 0} CVs on keywords` : ''}{cur.ticket ? ` · ${cur.ticket.id} · ${cur.ticket.status} · opened ${ictTime(cur.ticket.opened_at).slice(0, 5)} · target ${cur.ticket.target_minutes} min` : ''}</span></>
+            <span className="num muted">{persona === 'fde' || cur.cause !== 'provider_limit' ? `${(h?.windows ?? []).find((w) => !w.ended_at)?.cvs_affected ?? 0} CVs on keywords` : ''}{cur.ticket ? ` · ${cur.ticket.id} · ${cur.ticket.status} · opened ${ictTime(cur.ticket.opened_at).slice(0, 5)} · target ${cur.ticket.target_minutes} min` : ''}</span></>
           : <strong>AI on · real calls</strong>}
         {err && <span className="field-err">Health did not load. Retrying.</span>}
       </div>
@@ -154,10 +156,19 @@ function HealthTab({ allowance, persona, onRequest, refresh }: { allowance: Allo
           <strong>Allowance {allowance.month}</strong>
           <span className="num">{usd(allowance.spent_usd)} of {usd(allowance.cap_usd)}</span>
           {allowance.requests.map((r) => (
-            <div key={r.id} className="row"><span className="grow num">{r.ticket_id ?? r.id} · {usd(r.amount_usd)} · “{r.reason}”</span><span className="badge">{r.status}</span>
+            <div key={r.id} className="row"><span className="grow num">{r.ticket?.id ?? r.id} · {usd(r.amount_usd)} · “{r.reason}”</span><span className="badge">{r.status}</span>
               {persona === 'fde' && r.status === 'pending' && <><button className="btn btn-primary btn-sm" onClick={() => decide(r.id, true)}>Approve request</button><button className="btn btn-ghost btn-sm" onClick={() => decide(r.id, false)}>Decline</button></>}</div>
           ))}
           {persona === 'admin' && pending.length === 0 && <div><button className="btn btn-secondary" onClick={onRequest}>{DEG.requestMore}</button></div>}
+        </div>
+      )}
+      {dead.length > 0 && (
+        <div className="card stack" style={{ padding: 'var(--prg-space-3)' }} aria-label="Dead letters">
+          <strong>Not delivered ({dead.length})</strong>
+          {dead.map((d) => (
+            <div key={d.id} className="row"><span className="grow num">{d.kind} · cand-{d.candidate_id ?? '?'} · {d.attempts} tries · {d.last_error ?? 'no detail'}</span>
+              {persona === 'fde' && <button className="btn btn-secondary btn-sm" onClick={() => void api.retryDead(d.id).then(() => { toast('Sent again'); setDead(dead.filter((x) => x.id !== d.id)); }).catch(() => toast('Still failing. Retry later', 'err'))}>Retry now</button>}</div>
+          ))}
         </div>
       )}
       <div className="stack" style={{ gap: 0 }} aria-label="Timeline">
@@ -168,6 +179,11 @@ function HealthTab({ allowance, persona, onRequest, refresh }: { allowance: Allo
       {persona === 'fde' && cur?.cause === 'provider_limit' && (
         <div className="card stack" style={{ padding: 'var(--prg-space-3)' }} aria-label="Runbook">
           <strong>Runbook: provider limit</strong>
+          <div className="row">
+            <button className="btn btn-secondary btn-sm" onClick={() => void api.probe().then(() => toast('Probe sent')).catch(() => toast('Probe did not run. Retry', 'err'))}>Probe now</button>
+            <input className="input grow" maxLength={120} placeholder="Update for the ticket (120 characters)" aria-label="Update note" value={note} onChange={(e) => setNote(e.target.value)} />
+            <button className="btn btn-secondary btn-sm" disabled={!note.trim()} onClick={() => void api.postUpdate(note.trim()).then(() => { toast('Update posted'); setNote(''); }).catch(() => toast('Update did not post. Retry', 'err'))}>Post update</button>
+          </div>
           <ol style={{ margin: 0, paddingLeft: 18 }}>{RUNBOOK.map((r) => <li key={r}>{r}</li>)}</ol>
         </div>
       )}

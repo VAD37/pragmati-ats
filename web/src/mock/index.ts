@@ -16,7 +16,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     guest: { always_blind: false, wordmark_header: false, reason_min: { Decline: 20, 'Request Changes / Hold': 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
-      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Vietnam Sovereign VPC · RLS Active', footer: 'Pragmati TalentFlow HCM' },
+      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
       brand: { productName: 'Pragmati TalentFlow', wordmark: 'pragmati' },
       guestActions: ['Approve Candidate', 'Request Changes / Hold', 'Decline'],
     },
@@ -76,7 +76,7 @@ const state = {
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
   links: {} as Record<string, Link & { shortlist: string; revoked: boolean }>, shortlists: {} as Record<string, { job_id: string; cv_ids: string[] }>,
   events: [] as InspectorEvent[], evSeq: 0, answered: 0,
-  kw: new Set<string>(), capUsd: 25, spentUsd: 4.2, requests: [] as { id: string; amount_usd: number; reason: string; status: string; ticket_id: string | null }[], reqSeq: 412,
+  kw: new Set<string>(), capUsd: 25, spentUsd: 4.2, requests: [] as { id: number; amount_usd: number; reason: string; status: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null }[], reqSeq: 412,
   window: null as null | { cause: string; since: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null },
   windows: [] as { id: number; cause: string; started_at: string; ended_at: string | null; ticket_id: string | null; cvs_affected: number }[],
   shortlistKw: {} as Record<string, string[]>,
@@ -104,7 +104,7 @@ function syncWindow() {
   }
   if (state.window?.cause === 'tenant_budget') {
     const r = state.requests.find((x) => x.status === 'pending');
-    state.window.ticket = r ? { id: r.ticket_id ?? '', status: 'open', opened_at: state.window.since, target_minutes: 240 } : null;
+    state.window.ticket = r ? r.ticket : null;
   }
   return state.window;
 }
@@ -317,19 +317,22 @@ export async function handle(method: string, path: string, body?: unknown, files
   }
   if (pathname === '/api/allowance' && method === 'GET') return { month: new Date().toISOString().slice(0, 7), spent_usd: state.spentUsd, cap_usd: state.capUsd, requests: state.requests };
   if (pathname === '/api/allowance/requests') {
-    const r = { id: `req-${state.requests.length + 1}`, amount_usd: Number(b.amount_usd), reason: String(b.reason), status: 'pending', ticket_id: `SUP-${String(++state.reqSeq).padStart(4, '0')}` };
-    state.requests.push(r); ev('allowance.requested', { amount_usd: r.amount_usd }); return r;
+    const r = { id: state.requests.length + 1, amount_usd: Number(b.amount_usd), reason: String(b.reason), status: 'pending', ticket: { id: `SUP-${String(++state.reqSeq).padStart(4, '0')}`, status: 'open', opened_at: new Date().toISOString(), target_minutes: 240 } };
+    state.requests.unshift(r); ev('allowance.requested', { amount_usd: r.amount_usd }); return r;
   }
   if ((m = /^\/api\/allowance\/requests\/([^/]+)\/(approve|decline)$/.exec(pathname))) {
-    const r = state.requests.find((x) => x.id === m![1]); if (!r) throw Object.assign(new Error('no request'), { status: 404 });
+    const r = state.requests.find((x) => String(x.id) === m![1]); if (!r) throw Object.assign(new Error('no request'), { status: 404 });
     r.status = m[2] === 'approve' ? 'approved' : 'declined';
     if (m[2] === 'approve') state.capUsd += r.amount_usd;
     ev(m[2] === 'approve' ? 'allowance.approved' : 'allowance.declined', { amount_usd: r.amount_usd }); return r;
   }
+  if (pathname === '/api/inspector/outbox/dead') return { max_attempts: 13, items: [] };
+  if (pathname === '/api/ai/probe') return { ok: true };
+  if (pathname === '/api/ai/incidents/updates') { ev('incident.updated', { note: b.note }); return { ok: true }; }
   if (pathname === '/api/inspector/health') {
     const cur = syncWindow(); const w = state.windows;
     const mins = w.reduce((a, x) => a + ((x.ended_at ? Date.parse(x.ended_at) : Date.now()) - Date.parse(x.started_at)) / 60000, 0);
-    return { current: cur ? { ...cur, cvs_affected: state.kw.size } : null, windows: w.map((x) => ({ ...x, cvs_affected: state.kw.size })), incidents: state.events.filter((e) => e.name.startsWith('incident.') || e.name.startsWith('allowance.')).map((e) => ({ id: e.id, ts: e.ts, kind: e.name, note: '' })),
+    return { current: cur, windows: w.slice().reverse().map((x) => ({ ...x, ticket: x.ticket_id ? { id: x.ticket_id, status: 'open', opened_at: x.started_at, target_minutes: 15 } : null, cvs_affected: state.kw.size })), incidents: [],
       degraded_minutes: Math.round(mins * 100) / 100, fallback_share: state.kw.size / Math.max(1, SEEDS[t].length), keyword_sent_share: 0 };
   }
   if (pathname === '/api/core/manifest') {

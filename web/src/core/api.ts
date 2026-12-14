@@ -1,6 +1,6 @@
 import type {
   AiCall, Allowance, AllowanceRequest, Estimate, InspectorHealth, NeedsConfirm, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
-  Session, Shortlist, TenantConfig, Row,
+  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter,
 } from './types';
 
 export class ApiError extends Error {
@@ -18,6 +18,7 @@ async function req<T>(method: string, path: string, body?: unknown, files?: File
   if (files) {
     const fd = new FormData();
     files.forEach((f) => fd.append('files[]', f));
+    if (body && typeof body === 'object') Object.entries(body as Record<string, string>).forEach(([k, v]) => v && fd.append(k, v));
     init.body = fd;
   } else if (body !== undefined) {
     (init.headers as Record<string, string>)['Content-Type'] = 'application/json';
@@ -42,12 +43,14 @@ export const api = {
   tenant: () => get<TenantConfig>('/api/tenant'),
   health: () => get<Health>('/api/health'),
   session: () => get<Session>('/api/session'),
-  setRole: (role: string, ops_code?: string) => post<Session>('/api/session', ops_code ? { role, ops_code } : { role }),
+  setRole: (role: string, ops_code?: string, pod?: string) => post<Session>('/api/session', { role, ...(ops_code ? { ops_code } : {}), ...(pod ? { pod } : {}) }),
   jobs: () => get<JobSummary[]>('/api/jobs'),
   job: (id: string) => get<Job>(`/api/jobs/${id}`),
   ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),
   estimate: (id: string, n_files: number, demo_batch = false) => post<Estimate>(`/api/jobs/${id}/estimate`, demo_batch ? { demo_batch: true } : { n_files }),
-  upload: (id: string, files: File[]) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, undefined, files),
+  upload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, source, files),
+  deadLetters: () => get<{ max_attempts: number; items: DeadLetter[] }>('/api/inspector/outbox/dead'),
+  retryDead: (id: number) => post<{ ok: boolean }>(`/api/inspector/outbox/${id}/retry`),
   demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),
   run: (id: string) => get<Run>(`/api/runs/${id}`),
   evidence: (cv: string, job: string) => get<Evidence>(`/api/cvs/${cv}?job_id=${encodeURIComponent(job)}`),
@@ -58,7 +61,9 @@ export const api = {
   rescoreAi: (job: string) => post<{ run_id: string; n: number; est_cost_usd: number }>(`/api/jobs/${job}/rescore-ai`, { scope: 'fallback' }),
   allowance: () => get<Allowance>('/api/allowance'),
   requestAllowance: (amount_usd: number, reason: string) => post<AllowanceRequest>('/api/allowance/requests', { amount_usd, reason }),
-  decideAllowance: (id: string, ok: boolean) => post<AllowanceRequest>(`/api/allowance/requests/${id}/${ok ? 'approve' : 'decline'}`),
+  decideAllowance: (id: string | number, ok: boolean) => post<AllowanceRequest>(`/api/allowance/requests/${id}/${ok ? 'approve' : 'decline'}`),
+  probe: () => post<{ ok?: boolean }>('/api/ai/probe'),
+  postUpdate: (note: string) => post<{ ok: boolean }>('/api/ai/incidents/updates', { note }),
   inspectorHealth: () => get<InspectorHealth>('/api/inspector/health'),
   revokeLink: (id: string) => post<Link>(`/api/links/${id}/revoke`),
   guest: (token: string) => get<Guest>(`/api/guest/${token}`),

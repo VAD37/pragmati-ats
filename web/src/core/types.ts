@@ -30,16 +30,18 @@ export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' |
 export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }
 export interface Degraded { cause: DegradedCause; since: string; ticket: Ticket | null; message_key?: string }
 export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null; degraded?: Degraded | null }
-export interface AllowanceRequest { id: string; amount_usd: number; reason: string; status: 'pending' | 'approved' | 'declined' | string; ticket_id: string | null }
+export interface AllowanceRequest { id: number | string; amount_usd: number; reason: string; status: 'pending' | 'approved' | 'declined' | string; note?: string | null; ticket: (Ticket & { last_update?: string | null }) | null }
 export interface Allowance { month: string; spent_usd: number; cap_usd: number; requests: AllowanceRequest[] }
-export interface HealthWindow { id?: string | number; cause: string; started_at: string; ended_at?: string | null; ticket_id?: string | null; cvs_affected?: number; duration_min?: number }
-export interface HealthIncident { id?: string | number; ts?: string; kind?: string; note?: string; ticket_id?: string | null }
+export interface HealthWindow { id?: string | number; cause: string; started_at: string; ended_at?: string | null; ticket?: Ticket | null; cvs_affected?: number; minutes?: number }
+export interface HealthIncident { ref?: string; kind?: string; id?: string | null; status?: string; opened_at?: string; notes?: unknown }
 export interface InspectorHealth {
-  current: (Partial<Degraded> & { cvs_affected?: number; duration_min?: number; detail?: string }) | null;
+  current: Partial<Degraded> | null;
   windows: HealthWindow[]; incidents: HealthIncident[];
   degraded_minutes: number | null; fallback_share: number | null; keyword_sent_share: number | null;
 }
-export interface Session { role: string; roles: string[]; ops_roles?: string[]; ops_configured?: boolean }
+export interface Session { role: string; roles: string[]; ops_roles?: string[]; ops_configured?: boolean; pod?: string | null; pod_roles?: string[]; pods?: { id: string; name: string }[] }
+export type UploadSource = 'external_direct' | 'external_agency' | 'internal_bench';
+export interface DeadLetter { id: number; kind: string; port: string; attempts: number; last_error: string | null; created_at: string; candidate_id: string | null }
 export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 

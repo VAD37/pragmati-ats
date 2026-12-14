@@ -3,6 +3,11 @@
 export const S = {
   // actions
   chooseFiles: 'Choose files',
+  sourceLabel: 'Source',
+  sourceDirect: 'Direct',
+  sourceAgency: 'Agency',
+  sourceBench: 'Internal bench',
+  agencyName: 'Agency name',
   demoBatch: 'Load demo batch',
   send: 'Send shortlist',
   sendCount: (label: string, n: number) => `${label} (${n})`,
@@ -48,7 +53,7 @@ export const S = {
   turnAiOn: 'Turn AI on',
   budget: 'AI budget reached',
   budgetRest: 'New CVs use keyword rules · Cached results still work',
-  vpc: 'Vietnam Sovereign VPC · RLS Active',
+  vpc: 'Demo host · AI via Anthropic API · PII masked before every call',
   isolation: 'Pod Isolation Active',
   roleLabel: 'Role',
   opsCodePrompt: 'Ops code (needed once for this role)',

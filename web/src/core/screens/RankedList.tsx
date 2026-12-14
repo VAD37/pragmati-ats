@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
-import type { Band, Job, JobSummary, Ranked, Row, Weights, Estimate } from '../types';
+import type { Band, Job, JobSummary, Ranked, Row, Weights, Estimate, UploadSource } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, Modal, MustStrip, RowFlags } from '../components/ui';
 import { useCrumbTitle, useRailCollapse } from '../components/Shell';
@@ -39,6 +39,8 @@ export function RankedList() {
   const [open, setOpen] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const [source, setSource] = useState<UploadSource>('external_direct');
+  const [agency, setAgency] = useState('');
   const [costGate, setCostGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; total: number } | null>(null);
   const [shortlisting, setShortlisting] = useState(false);
   const [pauseGate, setPauseGate] = useState<{ files: File[] | null } | null>(null);
@@ -93,7 +95,7 @@ export function RankedList() {
 
   const startRun = async (files: File[] | null) => {
     try {
-      const { run_id } = files ? await api.upload(id, files) : await api.demoBatch(id);
+      const { run_id } = files ? await api.upload(id, files, source === 'external_direct' ? undefined : { source_type: source, agency: agency.trim() }) : await api.demoBatch(id);
       setCostGate(null); setRunId(run_id);
     } catch { toast(S.uploadErr, 'err'); }
   };
@@ -109,7 +111,7 @@ export function RankedList() {
     }
     await startRun(files);
   };
-  const onFiles = (fl: FileList | null) => { if (fl && fl.length) void begin(Array.from(fl)); };
+  const onFiles = (fl: FileList | null) => { if (!fl || !fl.length) return; if (source === 'external_agency' && !agency.trim()) { toast(S.agencyName, 'err'); return; } void begin(Array.from(fl)); };
 
   const rescore = useCallback(async () => {
     try {
@@ -170,7 +172,11 @@ export function RankedList() {
         <div className={`dropzone ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
           <span className="grow">{S.dropHint}</span>
           <input ref={fileRef} type="file" multiple hidden accept=".pdf,.docx,.txt,.md" onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label="Choose CV files" />
-          <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}>{S.chooseFiles}</button>
+          <select className="input" aria-label={S.sourceLabel} value={source} onChange={(e) => setSource(e.target.value as UploadSource)}>
+            <option value="external_direct">{S.sourceDirect}</option><option value="external_agency">{S.sourceAgency}</option><option value="internal_bench">{S.sourceBench}</option>
+          </select>
+          {source === 'external_agency' && <input className="input" maxLength={80} placeholder={S.agencyName} aria-label={S.agencyName} value={agency} onChange={(e) => setAgency(e.target.value)} />}
+          <button className="btn btn-secondary" disabled={source === 'external_agency' && !agency.trim()} onClick={() => fileRef.current?.click()}>{S.chooseFiles}</button>
           {canInspect && summary?.demo_batch_size !== 0 && <button className="btn btn-ghost" onClick={() => void begin(null)}>{S.demoBatch}</button>}
         </div>
 

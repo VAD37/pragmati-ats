@@ -34,9 +34,9 @@ export function IngestBadge({ ingest, pages }: { ingest: string; pages?: number 
 }
 
 export function RowFlags({ row }: { row: Row }) {
-  const { term, aiOff } = useApp();
+  const { term } = useApp();
   const f = row.flags;
-  const kw = isKw(row) || (aiOff && row.screened_by === 'ai');
+  const kw = isKw(row);
   const fb = row.fallback_reason ? FALLBACK_WORD[row.fallback_reason] : null;
   const lock = row.lock?.status === 'hard' ? 'Hard-Locked' : 'Soft-Locked';
   const lockMsg = row.lock?.message ?? term('lock_message', '');

@@ -41,6 +41,12 @@ function AvatarMenu() {
               <span>{rl(r)}</span>{r === session.role && <span>✓</span>}
             </button>
           ))}
+          {(session.pod_roles ?? []).includes(session.role) && (session.pods ?? []).map((p) => (
+            <button key={p.id} role="menuitemradio" aria-checked={p.id === session.pod} className="menu-item"
+              onClick={() => { setRole(session.role, undefined, p.id).then(() => toast(`Pod set to ${p.name}`)).catch(() => toast('Could not change pod', 'err')); setOpen(false); }}>
+              <span>{p.name}</span>{p.id === session.pod && <span>✓</span>}
+            </button>
+          ))}
           {canInspect && cfg.ui.shellLayout === 'topnav' && (
             <Link to="/core" className="menu-item" role="menuitem" onClick={() => setOpen(false)}>{S.sharedCore}</Link>
           )}
