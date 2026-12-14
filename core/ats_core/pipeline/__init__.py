@@ -1,7 +1,7 @@
 """ats_core.pipeline: parse -> mask -> guard -> extract -> score -> redact. Pure functions, no DB."""
 
+from .assess import PROMPT_VERSION, Assessment, assess, assess_key, criteria_hash
 from .extract import (
-    PROMPT_VERSION,
     AIError,
     AIPort,
     AITimeout,
@@ -22,8 +22,35 @@ from .redact import BlindProfile, blind_profile, residual_pii_scan
 from .score import RULE_VERSION, Criteria, Score, score
 
 __all__ = [
-    "PROMPT_VERSION", "RULE_VERSION", "AIError", "AIPort", "AITimeout", "AnthropicAI", "BlindProfile", "Criteria",
-    "DictCache", "Extraction", "ExtractionCache", "Fact", "Flag", "Line", "MaskedDoc", "MockAI", "ParsedDoc",
-    "PipelineCtx", "Score", "blind_profile", "cache_key", "extract", "mask", "parse_file", "residual_pii_scan",
-    "scan_injection", "score",
+    "PROMPT_VERSION",
+    "RULE_VERSION",
+    "AIError",
+    "AIPort",
+    "AITimeout",
+    "AnthropicAI",
+    "Assessment",
+    "BlindProfile",
+    "Criteria",
+    "DictCache",
+    "Extraction",
+    "ExtractionCache",
+    "Fact",
+    "Flag",
+    "Line",
+    "MaskedDoc",
+    "MockAI",
+    "ParsedDoc",
+    "PipelineCtx",
+    "Score",
+    "assess",
+    "assess_key",
+    "blind_profile",
+    "cache_key",
+    "criteria_hash",
+    "extract",
+    "mask",
+    "parse_file",
+    "residual_pii_scan",
+    "scan_injection",
+    "score",
 ]

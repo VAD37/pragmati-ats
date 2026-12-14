@@ -38,7 +38,7 @@ Tests: `core/tests/` (pytest; pipeline tests under `core/tests/pipeline/`, api t
 def parse_file(filename: str, data: bytes) -> ParsedDoc          # .pdf (PyMuPDF), .txt, .md, .docx optional
 @dataclass class MaskedDoc: lines: list[Line]  # same ids, masked text: [NAME] [EMAIL] [PHONE] [ID] [URL] [ADDRESS] [SALARY]
                             counts: dict[str, int]
-def mask(doc: ParsedDoc, known_names: list[str] = ()) -> MaskedDoc  # runs before ANY AI call
+def mask(doc: ParsedDoc, known_names: list[str] = (), employers: list[str] = ()) -> MaskedDoc  # runs before ANY AI call; masks names, contact data, addresses, employers ([EMPLOYER])
 @dataclass class Flag: kind: str  # "prompt_injection"
                        line_id: str | None; snippet: str
 def scan_injection(doc: ParsedDoc) -> list[Flag]  # flagged CV is still scored normally; injected text never reaches the prompt as instructions
@@ -49,11 +49,12 @@ def scan_injection(doc: ParsedDoc) -> list[Flag]  # flagged CV is still scored n
     confidence: float; model: str | None; prompt_version: str
     tokens_in: int; tokens_out: int; cost_usd: float; cache_hit: bool; latency_ms: int
     fallback_reason: str | None   # "ai_off"|"ai_timeout"|"ai_error"|"low_confidence"|"no_text"|None
-class AIPort(Protocol): def extract(self, masked: MaskedDoc, prompt_version: str) -> dict  # raises AITimeout/AIError
+class AIPort(Protocol): def assess(self, masked: MaskedDoc, crit: Criteria, prompt_version: str) -> dict  # raises AITimeout/AIError; one call per (CV, job)
 class ExtractionCache(Protocol): def get(self, key) -> dict | None; def put(self, key, value: dict) -> None
 @dataclass class PipelineCtx: ai: AIPort | None; ai_enabled: bool; fault: str | None  # None|"ai_timeout"|"low_confidence"
                               cache: ExtractionCache; model: str
-def extract(masked: MaskedDoc, ctx: PipelineCtx) -> Extraction  # cache key sha256(masked text + prompt_version + model); fallback to rules-only
+@dataclass class Assessment(Extraction): items: list[dict] | None; relevant_years: float; years_line_ids: list[str]  # items = [{id m1../n1../s1.., verdict met|partial|not_found, line_ids}]
+def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment  # prompt assess_v1; cache key sha256(masked text + criteria hash + prompt_version + model); fallback to keyword rules (rules_only); facts are rules-derived (blind profile, Silico rule)
 @dataclass class Criteria: title: str; role_family: str; required_years: float
     must_haves: list[dict]   # {id, text, keywords: [..]}
     skills: list[str]; nice_to_haves: list[dict]  # {id, text, keywords}
@@ -61,8 +62,9 @@ def extract(masked: MaskedDoc, ctx: PipelineCtx) -> Extraction  # cache key sha2
     parts: list[dict]        # {part: "must_haves"|"years"|"skills"|"nice", points: float, max: int, evidence: [{line_id, quote}], detail: str}
     must_haves: list[dict]   # {id, text, verdict: "met"|"partial"|"not_found", line_ids}
     screened_by: str
-def score(ex: Extraction, crit: Criteria, lines: list[Line], weights: dict | None = None) -> Score
+def score(ex: Assessment, crit: Criteria, lines: list[Line], weights: dict | None = None) -> Score
     # weights default {"must_haves":50,"years":20,"skills":20,"nice":10}; quotes copied by code from `lines` by id; a part with no quote scores 0
+    # floor 30 outside wrong_placement; backend/data/devops are adjacent families; families also mobile, qa, non_swe
     # needs_person (no text) -> band "D", bucket "manual_review", reason "Needs OCR or human read", never 0-card
 @dataclass class BlindProfile: payload: dict; removed: dict[str, int]; pii_tokens_masked_count: int; residual_pii_scan: str  # "PASS"|"FAIL"
 def blind_profile(doc: ParsedDoc, ex: Extraction, sc: Score, employer_aliases: dict[str, str]) -> BlindProfile

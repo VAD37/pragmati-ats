@@ -66,7 +66,8 @@ class Extraction:
 
 
 class AIPort(Protocol):
-    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict: ...
+    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict: ...  # E1 baseline (bench only)
+    def assess(self, masked: MaskedDoc, crit, prompt_version: str) -> dict: ...  # the product call
 
 
 class ExtractionCache(Protocol):
@@ -137,6 +138,16 @@ class MockAI:
             "confidence": self.confidence,
             "usage": {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)},
         }
+
+    def assess(self, masked: MaskedDoc, crit, prompt_version: str) -> dict:
+        from .assess import rules_data
+
+        self.calls += 1
+        self.seen.append(masked)
+        d = rules_data(masked.lines, crit)
+        tin = sum(len(ln.text) for ln in masked.lines) // 4 + 600
+        tout = 25 * len(d["items"]) + 40
+        return {**d, "confidence": self.confidence, "usage": {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}}
 
 
 _FACT_FIELDS = ["name", "title", "org", "start", "end", "level", "status"]
@@ -213,6 +224,37 @@ class AnthropicAI:
                 value = {"level": f["title"]}
             facts.append({"kind": f.get("kind"), "value": value, "line_ids": f.get("line_ids", [])})
         return {"facts": facts, "role_family": data.get("role_family"), "confidence": data.get("confidence"), "usage": usage}
+
+
+    def assess(self, masked: MaskedDoc, crit, prompt_version: str) -> dict:
+        import anthropic
+
+        from .assess import PROMPT_PATH as ASSESS_PROMPT
+        from .assess import SCHEMA as ASSESS_SCHEMA
+        from .assess import render_user
+
+        try:
+            resp = self._c().messages.create(
+                model=self.model,
+                max_tokens=3000,
+                system=ASSESS_PROMPT.read_text(encoding="utf-8"),
+                messages=[{"role": "user", "content": render_user(masked, crit)}],
+                output_config={"effort": "low", "format": {"type": "json_schema", "schema": ASSESS_SCHEMA}},
+            )
+        except anthropic.APITimeoutError as e:
+            raise AITimeout(str(e)) from e
+        except anthropic.APIError as e:
+            raise AIError(str(e)) from e
+        if resp.stop_reason == "refusal":
+            raise AIError("refusal")
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+        usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return {"_partial": True, "usage": usage}
+        return {**data, "usage": usage}
 
 
 def _validate(raw: dict, ids: set[str]) -> tuple[list[Fact], str | None, float] | None:

@@ -8,6 +8,7 @@ Compares scoring engines to the silver labels (claude-fable-5-2, 249 CVs x 10 JD
 | E1 | haiku-5-5 extracts JD-independent facts, keywords match them | `ats_core.pipeline` |
 | E2 | haiku-5-5 per (CV, JD): verdict met/partial/not_found + line ids per criterion, years + role line ids | `bench/engines/jdaware.py` |
 | E3 | as E2 with sonnet-5-5, dev60 subset only | same |
+| core | the product path: `pipeline.assess` (prompt assess_v1) + `pipeline.score`; run `--engine core` to prove parity with E2 | `ats_core.pipeline` |
 
 Rule variants applied to every engine in `run.py` (candidates for core, see `reports/silver-benchmark.md`): score floor 30 outside wrong_placement (scoring.md anchors), backend/data/devops count as adjacent families. E2/E3 also know the families mobile, qa, non_swe.
 

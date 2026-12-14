@@ -32,3 +32,20 @@ def test_norm_date_cases():
     n = rules.norm_date
     assert (n("2019"), n("2019", True), n("2019-3"), n("2019/03"), n("nay", True), n("Present", True), n("soon")) == \
         ("2019-01", "2019-12", "2019-03", "2019-03", "present", "present", "")
+
+
+def test_assess_year_only_dates():
+    from ats_core.pipeline import Criteria, assess
+
+    class A:
+        def assess(self, m, c, v):
+            ln = next(x.id for x in m.lines if "Java Developer" in x.text)
+            return {"cv_role_family": "backend", "relevant_years": 5, "years_line_ids": [ln], "confidence": 0.9, "usage": {},
+                    "items": [{"id": "m1", "verdict": "met", "line_ids": [ln]}]}
+
+    crit = Criteria("Dev", "backend", 3, [{"id": "m1", "text": "Java", "keywords": ["java"]}], [], [])
+    m = mask(parse_file("a.txt", "\n".join(LINES).encode()))
+    ex = assess(m, crit, PipelineCtx(A(), True, None, DictCache()))
+    assert ex.screened_by == "ai" and ex.relevant_years == 5
+    r = [f.value for f in ex.facts if f.kind == "role"]
+    assert r and r[0]["start"] == "2019-01" and r[0]["end"] == "2024-12"

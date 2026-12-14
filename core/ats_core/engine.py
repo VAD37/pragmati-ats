@@ -11,13 +11,12 @@ from ats_core.cache import DbCache
 from ats_core.config import Tenant
 from ats_core.db import DB, J, set_setting, setting
 from ats_core.pipeline import (  # noqa: F401  (contract signatures)
-    PROMPT_VERSION,
+    Assessment,
     Criteria,
-    Extraction,
     Line,
     PipelineCtx,
-    cache_key,
-    extract,
+    assess,
+    assess_key,
     mask,
     parse_file,
     scan_injection,
@@ -70,7 +69,7 @@ def load_extraction(d: dict):
     from ats_core.pipeline import Fact
 
     facts = [build(Fact, f) for f in d.get("facts", [])]
-    return build(Extraction, d, facts=facts)
+    return build(Assessment, d, facts=facts)
 
 
 def criteria_of(d: dict):
@@ -101,12 +100,12 @@ class Engine:
         return PipelineCtx(ai=self.ai, ai_enabled=ai_on and not held, fault=fault or None,
                            cache=self.cache, model=self.tenant.model)
 
-    def extraction_key(self, filename: str, data: bytes) -> str:
-        """The extraction-cache key this file gets on ingest (same parse and mask path as ingest_cv)."""
+    def extraction_key(self, filename: str, data: bytes, criteria: dict) -> str:
+        """The assessment-cache key this file gets for this job on ingest (same parse and mask path as ingest_cv)."""
         doc = parse_file(filename, data)
         for ln in doc.lines:
             ln.text = nonul(ln.text)
-        return cache_key(mask(doc, [guess_name(doc, filename)], list(self.tenant.employer_aliases)), PROMPT_VERSION, self.tenant.model)
+        return assess_key(mask(doc, [guess_name(doc, filename)], list(self.tenant.employer_aliases)), criteria_of(criteria), self.tenant.model)
 
     # ---- one CV ---------------------------------------------------------------------------
     @staticmethod
@@ -132,9 +131,9 @@ class Engine:
         inj = scan_injection(doc)
         ctx = self.make_ctx()
         t0 = time.time()
-        ex = extract(masked, ctx)
-        latency = getattr(ex, "latency_ms", 0) or int((time.time() - t0) * 1000)
         crit = criteria_of(job["criteria"])
+        ex = assess(masked, crit, ctx)
+        latency = getattr(ex, "latency_ms", 0) or int((time.time() - t0) * 1000)
         sc = score(ex, crit, masked.lines)
         flags = []
         if inj:

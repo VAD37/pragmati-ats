@@ -1,0 +1,206 @@
+"""JD-aware assessment (E2 in reports/silver-benchmark.md): per (CV, job) the model returns a verdict met|partial|not_found with
+line ids for each criterion, plus relevant years with role line ids. Code validates the ids, copies the quotes and scores.
+The model never returns a score, band, bucket or rank."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from . import rules
+from .extract import (
+    MIN_CONFIDENCE,
+    AITimeout,
+    Extraction,
+    Fact,
+    PipelineCtx,
+    prompt_doc,
+)
+from .guard import scan_lines
+from .mask import MaskedDoc
+from .parse import Line
+
+if TYPE_CHECKING:
+    from .score import Criteria
+
+PROMPT_VERSION = "assess_v1"
+PROMPT_PATH = Path(__file__).parent / "prompts" / "assess_v1.md"
+VERDICTS = ("met", "partial", "not_found")
+FAMS = list(rules.FAMILIES)
+MAX_YEARS = 60.0
+
+SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["cv_role_family", "relevant_years", "years_line_ids", "confidence", "items"],
+    "properties": {
+        "cv_role_family": {"type": "string", "enum": FAMS},
+        "relevant_years": {"type": "number"},
+        "years_line_ids": {"type": "array", "items": {"type": "string"}},
+        "confidence": {"type": "number"},
+        "items": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["id", "verdict", "line_ids"],
+            "properties": {"id": {"type": "string"}, "verdict": {"type": "string", "enum": list(VERDICTS)},
+                           "line_ids": {"type": "array", "items": {"type": "string"}}}}},
+    },
+}
+
+
+@dataclass
+class Assessment(Extraction):
+    """Extraction plus the verdicts. `items is None` marks a row stored before assess_v1 (scored from keyword rules)."""
+    items: list[dict] | None = None  # [{id, verdict, line_ids}] for m1.. (must-have), s1.. (skill), n1.. (nice)
+    relevant_years: float = 0.0
+    years_line_ids: list[str] = field(default_factory=list)
+
+
+def crit_items(c: Criteria) -> list[tuple[str, str, str]]:
+    """(id, kind, text) in a stable order: m = must-have, n = nice-to-have, s = skill."""
+    out = [(f"m{i}", "must_have", m.get("text", "")) for i, m in enumerate(c.must_haves, 1)]
+    out += [(f"n{i}", "nice", m.get("text", "")) for i, m in enumerate(c.nice_to_haves, 1)]
+    out += [(f"s{i}", "skill", s) for i, s in enumerate(c.skills, 1)]
+    return out
+
+
+def criteria_hash(c: Criteria) -> str:
+    return hashlib.sha256(json.dumps([c.title, c.role_family, c.required_years, crit_items(c)], sort_keys=True).encode()).hexdigest()[:16]
+
+
+def assess_key(masked: MaskedDoc, crit: Criteria, model: str) -> str:
+    """sha256(masked text + criteria hash + prompt version + model). Weights are not in it: re-weighting never calls the AI."""
+    text = "\n".join(f"{ln.id}\t{ln.text}" for ln in masked.lines)
+    return hashlib.sha256(f"{text}|{criteria_hash(crit)}|{PROMPT_VERSION}|{model}".encode()).hexdigest()
+
+
+def render_user(sent: MaskedDoc, c: Criteria) -> str:
+    from .extract import render_data
+
+    rows = "\n".join(f"{i}\t[{k}]\t{t}" for i, k, t in crit_items(c))
+    head = f"<job>\ntitle: {c.title}\nrole_family: {c.role_family}\nrequired_years: {c.required_years:g}\n</job>\n<criteria>\n{rows}\n</criteria>\n"
+    return head + render_data(sent)
+
+
+# ---- rules: the same JSON shape without a model (MockAI, the fallback, and rows stored before assess_v1)
+def match_term(term: str, lines: list[Line]) -> list[Line]:
+    pats = []
+    for alias in term.split("|"):
+        if alias.strip():
+            pats += rules.term_patterns(alias)
+    return [ln for ln in lines if any(p.search(ln.text) for p in pats)]
+
+
+def eval_keywords(item: dict | str, lines: list[Line]) -> tuple[str, list[Line]]:
+    """Keywords are all required (each may be 'a|b' aliases). met = all, partial = some, not_found = none."""
+    kws = item if isinstance(item, list) else item.get("keywords") or [item.get("text", "")]
+    hit: list[Line] = []
+    n_hit = 0
+    for kw in kws:
+        got = match_term(kw, lines)
+        if got:
+            n_hit += 1
+            hit += got[:2]
+    verdict = "met" if n_hit == len(kws) else "partial" if n_hit else "not_found"
+    return verdict, list({ln.id: ln for ln in hit}.values())
+
+
+def usable_lines(lines: list[Line]) -> list[Line]:
+    bad = {f.line_id for f in scan_lines(lines)}
+    return [ln for ln in lines if not ln.zone and ln.id not in bad]
+
+
+def rules_data(lines: list[Line], crit: Criteria) -> dict:
+    """Keyword verdicts and role-family years from the dictionary rules (what E0 scored)."""
+    text_lines = usable_lines(lines)
+    facts, fam, _ = rules.extract_rules(text_lines)
+    items = []
+    for i, m in enumerate(crit.must_haves, 1):
+        v, got = eval_keywords(m, text_lines)
+        items.append({"id": f"m{i}", "verdict": v, "line_ids": [x.id for x in got]})
+    for i, m in enumerate(crit.nice_to_haves, 1):
+        v, got = eval_keywords(m, text_lines)
+        items.append({"id": f"n{i}", "verdict": v, "line_ids": [x.id for x in got]})
+    for i, s in enumerate(crit.skills, 1):
+        got = match_term(s, text_lines)[:2]
+        items.append({"id": f"s{i}", "verdict": "met" if got else "not_found", "line_ids": [x.id for x in got]})
+    roles = [f for f in facts if f["kind"] == "role" and rules.families_match(f["value"].get("family", "other"), crit.role_family)]
+    return {"cv_role_family": fam, "relevant_years": rules.union_years(roles), "years_line_ids": [f["line_ids"][0] for f in roles],
+            "confidence": 0.6 if facts else 0.0, "items": items}
+
+
+def _facts(masked: MaskedDoc) -> list[Fact]:
+    facts, _, _ = rules.extract_rules(masked.lines)
+    return [Fact(f["kind"], f["value"], f["line_ids"]) for f in facts]
+
+
+def _build(masked: MaskedDoc, d: dict, screened_by: str, model: str | None, t0: float, hit: bool = False, reason: str | None = None,
+           usage: dict | None = None) -> Assessment:
+    facts = _facts(masked)
+    roles = [{"value": f.value} for f in facts if f.kind == "role"]
+    u = usage or {}
+    return Assessment(
+        facts=facts, role_family=d["cv_role_family"], total_years=rules.union_years(roles), screened_by=screened_by,
+        confidence=d["confidence"], model=model, prompt_version=PROMPT_VERSION,
+        tokens_in=0 if hit else int(u.get("tokens_in", 0)), tokens_out=0 if hit else int(u.get("tokens_out", 0)),
+        cost_usd=0.0 if hit else float(u.get("cost_usd", 0.0)), cache_hit=hit, latency_ms=int((time.monotonic() - t0) * 1000),
+        fallback_reason=reason, items=d["items"], relevant_years=d["relevant_years"], years_line_ids=d["years_line_ids"])
+
+
+def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float) -> Assessment:
+    return _build(masked, rules_data(masked.lines, crit), "rules_only", None, t0, reason=reason)
+
+
+def _validate(raw, ids: set[str], crit: Criteria) -> dict | None:
+    """None for a garbled reply. Drops line ids that are not in the CV; a met/partial verdict without a valid id becomes not_found."""
+    if not isinstance(raw, dict) or raw.get("_partial") or not isinstance(raw.get("items"), list):
+        return None
+    got = {}
+    for it in raw["items"]:
+        if isinstance(it, dict) and isinstance(it.get("id"), str):
+            lids = [i for i in (it.get("line_ids") or []) if isinstance(i, str) and i in ids]
+            v = it.get("verdict")
+            got[it["id"]] = (v if v in ("met", "partial") and lids else "not_found", lids if v in ("met", "partial") else [])
+    items = [{"id": i, "verdict": got.get(i, ("not_found", []))[0], "line_ids": got.get(i, ("not_found", []))[1]}
+             for i, _, _ in crit_items(crit)]
+    ylids = [i for i in (raw.get("years_line_ids") or []) if isinstance(i, str) and i in ids]
+    try:
+        yrs = min(MAX_YEARS, max(0.0, float(raw.get("relevant_years") or 0)))
+    except (TypeError, ValueError):
+        yrs = 0.0
+    try:
+        conf = float(raw.get("confidence", 0))
+    except (TypeError, ValueError):
+        conf = 0.0
+    fam = raw.get("cv_role_family") or raw.get("role_family")
+    return {"cv_role_family": rules.norm_family(fam), "relevant_years": yrs if ylids else 0.0, "years_line_ids": ylids,
+            "confidence": conf, "items": items}
+
+
+def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
+    t0 = time.monotonic()
+    if masked.needs_ocr or not any(ln.text.strip() for ln in masked.lines):
+        return Assessment([], "other", 0.0, "needs_person", 0.0, None, PROMPT_VERSION, fallback_reason="no_text", items=[])
+    if not ctx.ai_enabled or ctx.ai is None:
+        return _rules_only(masked, crit, "ai_off", t0)
+    if ctx.fault in ("ai_timeout", "low_confidence"):
+        return _rules_only(masked, crit, ctx.fault, t0)
+    key = assess_key(masked, crit, ctx.model)
+    cached = ctx.cache.get(key)
+    if cached and cached.get("items") is not None:
+        return _build(masked, cached, "ai", cached.get("model"), t0, hit=True)
+    sent = prompt_doc(masked)
+    try:
+        raw = ctx.ai.assess(sent, crit, PROMPT_VERSION)
+    except AITimeout:
+        return _rules_only(masked, crit, "ai_timeout", t0)
+    except Exception:  # noqa: BLE001  AIError or anything the adapter leaks
+        return _rules_only(masked, crit, "ai_error", t0)
+    d = _validate(raw, {ln.id for ln in sent.lines}, crit)
+    if d is None or d["confidence"] < MIN_CONFIDENCE:
+        return _rules_only(masked, crit, "low_confidence", t0)
+    u = raw.get("usage", {})
+    ctx.cache.put(key, {**d, "model": ctx.model, "tokens_in": int(u.get("tokens_in", 0)), "tokens_out": int(u.get("tokens_out", 0)),
+                        "cost_usd": float(u.get("cost_usd", 0.0))})
+    return _build(masked, d, "ai", ctx.model, t0, usage=u)

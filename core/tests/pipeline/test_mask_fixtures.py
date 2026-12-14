@@ -75,3 +75,11 @@ def test_name_label_and_reversed_forms():
     doc = parse_file("a.txt", "Họ tên: Trần Quốc Khánh\nKhánh Trần Quốc works here; tran quoc khanh; KHANH\n".encode())
     blob = "\n".join(ln.text for ln in mask(doc).lines).lower()
     assert unicodedata.normalize("NFC", blob).count("khánh") == 0 and "khanh" not in blob and "quốc" not in blob
+
+
+def test_address_keyword_never_swallows_next_line():
+    m = mask(parse_file("a.txt", b"Dist. 3, Ho Chi Minh City\nJuly 2023 - October 2023\nBuilt things\n"))
+    assert "July 2023" in m.lines[1].text
+    from ats_core.pipeline.mask import find_pii
+
+    assert not any(find_pii("\n".join(ln.text for ln in m.lines)).values())

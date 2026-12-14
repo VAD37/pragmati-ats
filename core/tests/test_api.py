@@ -251,7 +251,7 @@ def test_reset_makes_demo_batch_cold_and_keeps_preloaded_cached(hcm):
     s = hcm.app_.state
     seed = resetmod.read_seed(s.tenant)
     job = next(j for j in seed["jobs"] if j.get("demo_batch") and j.get("preloaded"))
-    key = lambda f: s.engine.extraction_key(f, resetmod.cv_bytes(s.tenant, f))
+    key = lambda f: s.engine.extraction_key(f, resetmod.cv_bytes(s.tenant, f), job["criteria"])
     pre, demo = key(job["preloaded"][0]), key(job["demo_batch"][0])
     assert pre != demo
     s.engine.cache.put(demo, {"model": "x", "cost_usd": 0.01})  # a rehearsal warmed the batch

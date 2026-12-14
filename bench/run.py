@@ -38,9 +38,9 @@ RES = LOCAL / "results"
 REPORT = ROOT / "reports/silver-benchmark.md"
 BAND = {"best_fit": "A", "good": "B", "bad_fit": "C", "junior": "C", "wrong_placement": "D"}
 BANDS, BUCKETS = "ABCD", ["best_fit", "good", "junior", "bad_fit", "wrong_placement", "manual_review"]
-ENGINES = {"e0": "E0 rules-only", "e1": "E1 haiku-5-5 facts + keywords", "e2": "E2 haiku-5-5 JD-aware", "e3": "E3 sonnet-5-5 JD-aware"}
+ENGINES = {"core": "CORE haiku-5-5 (core/ats_core/pipeline assess + score)", "e0": "E0 rules-only", "e1": "E1 haiku-5-5 facts + keywords", "e2": "E2 haiku-5-5 JD-aware", "e3": "E3 sonnet-5-5 JD-aware"}
 FLOOR = 30  # scoring.md anchors: bad_fit 30-54, junior 30-69; only wrong_placement may fall below 30
-MODEL = {"e0": None, "e1": "claude-haiku-5-5", "e2": "claude-haiku-5-5", "e3": "claude-sonnet-5-5"}
+MODEL = {"core": "claude-haiku-5-5", "e0": None, "e1": "claude-haiku-5-5", "e2": "claude-haiku-5-5", "e3": "claude-sonnet-5-5"}
 
 
 def jl(p):
@@ -70,6 +70,27 @@ class TimedAI(AnthropicAI):
                     if not v[k]:
                         v.pop(k)
         return raw
+
+
+class CoreAI(AnthropicAI):
+    """The product adapter with the call latency stored beside the cached reply (so reruns can still report cold latency)."""
+
+    def __init__(self, cache: DiskCache, **kw):
+        super().__init__(**kw)
+        self.cache = cache
+
+    def assess(self, masked, crit, prompt_version):
+        t = time.monotonic()
+        try:
+            return super().assess(masked, crit, prompt_version)
+        finally:
+            self.cache.tl.lat = int((time.monotonic() - t) * 1000)
+
+
+def legacy(ex):
+    """E0/E1 baselines: a JD-independent Extraction scored by core's keyword rules (items=None path) on the stored lines."""
+    from ats_core.pipeline import Assessment
+    return Assessment(**{f: getattr(ex, f) for f in ex.__dataclass_fields__})
 
 
 def spearman(x, y):
@@ -127,15 +148,28 @@ def run_cv(engine, cv, crits, st):
         if ex.cache_hit:
             p = st["cache"].get(cache_key(m, "extract_v1", DEFAULT_MODEL))
             cold_cost, cold_ms = p["cost_usd"], p.get("cold_latency_ms", 0)
-        rows = {jd: sd(score(ex, c, m.lines)) for jd, c in crits.items()}
+        rows = {jd: sd(score(legacy(ex), c, m.lines)) for jd, c in crits.items()}
         return rows, [{"cost": cold_cost, "cold_ms": cold_ms, "run_ms": ex.latency_ms, "hit": ex.cache_hit,
                        "fallback": ex.fallback_reason, "ai": ex.screened_by == "ai", "fresh": not ex.cache_hit and ex.screened_by == "ai"}]
+    if engine == "core":  # the product path: assess() then score(); one AI call per (CV, job)
+        from ats_core.pipeline import assess, assess_key
+        rows, calls = {}, []
+        for jd, c in crits.items():
+            a = assess(m, c, st["ctx"])
+            rows[jd] = sd(score(a, c, m.lines))
+            cold_cost, cold_ms = a.cost_usd, a.latency_ms
+            if a.cache_hit:
+                p = st["cache"].get(assess_key(m, c, DEFAULT_MODEL))
+                cold_cost, cold_ms = p["cost_usd"], p.get("cold_latency_ms", 0)
+            calls.append({"cost": cold_cost, "cold_ms": cold_ms, "run_ms": a.latency_ms, "hit": a.cache_hit, "fallback": a.fallback_reason,
+                          "ai": a.screened_by == "ai", "fresh": not a.cache_hit and a.screened_by == "ai"})
+        return rows, calls
     rows, calls = {}, []
     for jd, c in crits.items():
         r = st["jd"].call(m, c)
         if r["data"] is None:  # fall back to the rules-only score for this pair
             ex = extract(m, st["ctx0"])
-            rows[jd] = sd(score(ex, c, m.lines))
+            rows[jd] = sd(score(legacy(ex), c, m.lines))
         else:
             rows[jd] = score_from_verdicts(r["data"], c, m.lines)
         calls.append({"cost": r["cost"], "cold_ms": r["cold_ms"], "run_ms": r["run_ms"], "hit": r["hit"], "fallback": r["error"],
@@ -160,7 +194,11 @@ def run(args):
         os.environ["ANTHROPIC_API_KEY"] = key
         workers = 8
         import anthropic
-        if engine == "e1":
+        if engine == "core":
+            cache = DiskCache(LOCAL / "extract_cache_core")
+            st["cache"] = cache
+            st["ctx"] = PipelineCtx(ai=CoreAI(cache, model=DEFAULT_MODEL, timeout=90), ai_enabled=True, fault=None, cache=cache, model=DEFAULT_MODEL)
+        elif engine == "e1":
             cache = DiskCache(LOCAL / "extract_cache")
             st["cache"] = cache
             st["ctx"] = PipelineCtx(ai=TimedAI(cache, model=DEFAULT_MODEL, timeout=90), ai_enabled=True, fault=None, cache=cache, model=DEFAULT_MODEL)

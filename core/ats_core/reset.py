@@ -41,7 +41,7 @@ def cold_demo_batches(db: DB, engine: Engine, tenant: Tenant, seed: dict) -> int
         for names, bucket in ((j.get("preloaded", []), keep), (j.get("demo_batch", []), drop)):
             for f in names:
                 try:
-                    bucket.add(engine.extraction_key(f, cv_bytes(tenant, f)))
+                    bucket.add(engine.extraction_key(f, cv_bytes(tenant, f), j["criteria"]))
                 except FileNotFoundError:
                     log.warning("demo file missing: %s", f)
     return engine.cache.delete(sorted(drop - keep))

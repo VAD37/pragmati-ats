@@ -66,7 +66,7 @@ def fold(s: str) -> str:
 ADDR_KW = re.compile(
     r"(?<![\w.])(?:Quận|Huyện|Phường|Xã|Thị\s+xã|Thị\s+trấn|Thành\s+phố|Tỉnh|Đường|Phố|Ngõ|Ngách|Hẻm|Khu\s+phố|Q\.|H\.|P\.|Đ\.|TP\.?|Tp\.?"
     r"|District|Ward|Commune|Province|City|Street|St\.)(?![\w])", re.IGNORECASE)
-_ADDR_WORD = re.compile(r"[\s,.]*([^\W_][\w.]*)")
+_ADDR_WORD = re.compile(r"[ \t,.]*([^\W_][\w.]*)")  # never crosses a line break: "City\nJuly 2023" is not an address
 DISTRICTS = [
     "Bình Thạnh", "Hoàn Kiếm", "Ninh Kiều", "Cầu Giấy", "Thủ Đức", "Thủ Dầu Một", "Tân Bình", "Gò Vấp", "Phú Nhuận", "Hai Bà Trưng",
     "Đống Đa", "Ba Đình", "Thanh Xuân", "Hà Đông", "Long Biên", "Tây Hồ", "Nam Từ Liêm", "Bắc Từ Liêm", "Hải Châu", "Thanh Khê",

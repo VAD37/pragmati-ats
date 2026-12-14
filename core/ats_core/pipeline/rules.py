@@ -8,7 +8,10 @@ from datetime import date
 from .mask import fold
 from .parse import Line
 
-FAMILIES = ("backend", "frontend", "data", "devops", "security", "credit", "teller", "management", "fullstack", "other")
+FAMILIES = ("backend", "frontend", "data", "devops", "security", "credit", "teller", "management", "fullstack",
+            "mobile", "qa", "non_swe", "other")
+# Silver treats these as adjacent (bad_fit/junior), never wrong_placement, for each other.
+ADJACENT = ({"backend", "data"}, {"backend", "devops"}, {"data", "devops"})
 FAMILY_ALIAS = {
     "platform": "devops", "sre": "devops", "infra": "devops", "infrastructure": "devops",
     "appsec": "security", "infosec": "security", "banking": "credit", "credit_banking": "credit",
@@ -25,7 +28,7 @@ def norm_family(f: str | None) -> str:
 
 def families_match(a: str, b: str) -> bool:
     a, b = norm_family(a), norm_family(b)
-    if a == b:
+    if a == b or {a, b} in ADJACENT:
         return True
     return "fullstack" in (a, b) and (a in ("backend", "frontend") or b in ("backend", "frontend"))
 
@@ -89,6 +92,8 @@ FAMILY_KW = [
     ("security", ["security", "appsec", "pentest", "penetration", "soc analyst", "bao mat", "an ninh"]),
     ("devops", ["devops", "sre", "site reliability", "platform engineer", "infrastructure", "cloud engineer", "sysadmin", "ha tang"]),
     ("data", ["data engineer", "data scientist", "data analyst", "machine learning", "bi developer", "etl", "analytics", "du lieu"]),
+    ("mobile", ["android", "ios developer", "ios engineer", "mobile", "flutter", "react native", "swift developer"]),
+    ("qa", ["qa ", "qc ", "tester", "test engineer", "sdet", "quality assurance", "quality engineer", "automation test", "kiem thu"]),
     ("frontend", ["frontend", "front-end", "front end", "ui developer", "react developer", "web developer"]),
     ("backend", ["backend", "back-end", "back end", "java", "golang", "python developer", ".net", "php", "software engineer",
                  "software developer", "developer", "lap trinh", "architect"]),

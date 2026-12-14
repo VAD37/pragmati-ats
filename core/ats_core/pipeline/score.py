@@ -6,13 +6,13 @@ import math
 from dataclasses import dataclass, field
 
 from . import rules
-from .extract import Extraction
-from .guard import scan_lines
+from .assess import Assessment, rules_data, usable_lines
 from .parse import Line
 
-RULE_VERSION = "rules-2026.12.1"
+RULE_VERSION = "rules-2026.12.2"
 DEFAULT_WEIGHTS = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
 WRONG_CAP, JUNIOR_CAP = 29, 69
+FLOOR = 30  # scoring.md anchors: in-family scores are never below 30 (bad_fit 30-54, junior 30-69); only wrong_placement may go lower
 NEEDS_PERSON_REASON = "Needs OCR or human read"
 
 
@@ -52,32 +52,6 @@ def _weights(w: dict | None) -> dict:
     return {k: max(0, v) * 100 / tot for k, v in w.items()}
 
 
-def _match_term(term: str, lines: list[Line]) -> list[Line]:
-    pats = []
-    for alias in term.split("|"):
-        if alias.strip():
-            pats += rules.term_patterns(alias)
-    return [ln for ln in lines if any(p.search(ln.text) for p in pats)]
-
-
-def _eval_item(item: dict | str, lines: list[Line]) -> tuple[str, list[Line], list[str]]:
-    """Keywords are all required (each may be 'a|b' aliases). met = all, partial = some, not_found = none."""
-    kws = item if isinstance(item, list) else item.get("keywords") or [item.get("text", "")]
-    hit_lines: list[Line] = []
-    missing: list[str] = []
-    n_hit = 0
-    for kw in kws:
-        got = _match_term(kw, lines)
-        if got:
-            n_hit += 1
-            hit_lines += got[:2]
-        else:
-            missing.append(kw.split("|")[0])
-    verdict = "met" if n_hit == len(kws) else "partial" if n_hit else "not_found"
-    uniq = list({ln.id: ln for ln in hit_lines}.values())
-    return verdict, uniq, missing
-
-
 def _evidence(lns: list[Line], cap: int = 4) -> list[dict]:
     return [{"line_id": ln.id, "quote": ln.text} for ln in lns[:cap]]
 
@@ -86,50 +60,47 @@ def _cap(s: str) -> str:
     return s[:1].upper() + s[1:] if s.islower() else s
 
 
-def score(ex: Extraction, crit: Criteria, lines: list[Line], weights: dict | None = None) -> Score:
-    if ex.screened_by == "needs_person":
+def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None = None) -> Score:
+    """Verdicts and line ids come from the assessment; code checks the ids, copies the quotes and does the arithmetic."""
+    if a.screened_by == "needs_person":
         return Score(0, "D", "manual_review", NEEDS_PERSON_REASON, RULE_VERSION, [], [], "needs_person")
     w = _weights(weights)
-    injected = {f.line_id for f in scan_lines(lines)}
-    text_lines = [ln for ln in lines if ln.id not in injected and not ln.zone]
-    byid = {ln.id: ln for ln in lines}
+    byid = {ln.id: ln for ln in usable_lines(lines)}
+    items, rel_years, yr_ids = a.items, a.relevant_years, a.years_line_ids
+    if items is None:  # a row stored before assess_v1: keyword rules on the stored lines
+        d = rules_data(lines, crit)
+        items, rel_years, yr_ids = d["items"], d["relevant_years"], d["years_line_ids"]
+    ver = {}
+    for it in items:
+        ids = [i for i in it.get("line_ids", []) if i in byid]
+        v = it.get("verdict")
+        ver[it.get("id")] = (v if v in ("met", "partial") and ids else "not_found", ids)
 
-    # must-haves
-    mh_out, mh_units, mh_lines, mh_missing = [], 0.0, [], []
-    for it in crit.must_haves:
-        v, got, missing = _eval_item(it, text_lines)
-        mh_out.append({"id": it.get("id"), "text": it.get("text", ""), "verdict": v, "line_ids": [x.id for x in got]})
-        mh_units += 1.0 if v == "met" else 0.5 if v == "partial" else 0.0
-        mh_lines += got
-        if v != "met":
-            mh_missing.append(missing[0] if missing else it.get("text", ""))
-    n_met = sum(1 for m in mh_out if m["verdict"] == "met")
+    def unit(v):
+        return 1.0 if v == "met" else 0.5 if v == "partial" else 0.0
 
-    # years: roles in the job's family
-    rel_roles = [f for f in ex.facts if f.kind == "role" and rules.families_match(f.value.get("family", "other"), crit.role_family)]
-    rel_years = rules.union_years([{"value": f.value} for f in rel_roles])
-    yr_lines = [byid[i] for f in rel_roles for i in f.line_ids[:1] if i in byid]
+    def group(prefix, n):
+        res = [ver.get(f"{prefix}{i}", ("not_found", [])) for i in range(1, n + 1)]
+        return res, sum(unit(v) for v, _ in res), [byid[i] for _, ids in res for i in ids[:2]]
+
+    mh, mh_units, mh_lines = group("m", len(crit.must_haves))
+    nh, nice_units, nice_lines = group("n", len(crit.nice_to_haves))
+    sk, sk_units, sk_lines = group("s", len(crit.skills))
+    mh_out = [{"id": it.get("id"), "text": it.get("text", ""), "verdict": v, "line_ids": ids} for it, (v, ids) in zip(crit.must_haves, mh)]
+    mh_missing = [it.get("text", "") for it, (v, _) in zip(crit.must_haves, mh) if v != "met"]
+    n_met = sum(1 for v, _ in mh if v == "met")
+    nice_met = sum(1 for v, _ in nh if v == "met")
+    sk_hit = sum(1 for v, _ in sk if v != "not_found")
+    yr_lines = [byid[i] for i in yr_ids if i in byid]
+    rel_years = max(0.0, float(rel_years or 0)) if yr_lines else 0.0
     req = crit.required_years
-
-    # skills
-    sk_hit = [s for s in crit.skills if _match_term(s, text_lines)]
-    sk_lines = [ln for s in sk_hit for ln in _match_term(s, text_lines)[:1]]
-
-    # nice
-    nice_units, nice_lines, nice_met = 0.0, [], 0
-    for it in crit.nice_to_haves:
-        v, got, _ = _eval_item(it, text_lines)
-        nice_units += 1.0 if v == "met" else 0.5 if v == "partial" else 0.0
-        nice_met += v == "met"
-        nice_lines += got
 
     spec = [
         ("must_haves", len(crit.must_haves), mh_units / max(1, len(crit.must_haves)), mh_lines,
          f"{n_met}/{len(crit.must_haves)} must-haves"),
         ("years", 1 if (req > 0 or rel_years) else 0, min(1.0, rel_years / req) if req > 0 else (1.0 if rel_years else 0.0),
          yr_lines, f"{rel_years:g} years ({req:g} asked)"),
-        ("skills", len(crit.skills), len(sk_hit) / max(1, len(crit.skills)), sk_lines,
-         f"{len(sk_hit)}/{len(crit.skills)} skills"),
+        ("skills", len(crit.skills), sk_units / max(1, len(crit.skills)), sk_lines, f"{sk_hit}/{len(crit.skills)} skills"),
         ("nice", len(crit.nice_to_haves), nice_units / max(1, len(crit.nice_to_haves)), nice_lines,
          f"{nice_met}/{len(crit.nice_to_haves)} nice-to-haves"),
     ]
@@ -144,19 +115,19 @@ def score(ex: Extraction, crit: Criteria, lines: list[Line], weights: dict | Non
     raw = _round(total)
 
     # buckets, precedence order
-    cv_fam = rules.norm_family(ex.role_family)
+    cv_fam = rules.norm_family(a.role_family)
     if cv_fam != "other" and not rules.families_match(cv_fam, crit.role_family):
         final, bucket = min(raw, WRONG_CAP), "wrong_placement"
     elif req > 0 and rel_years < req / 2:
-        final, bucket = min(raw, JUNIOR_CAP), "junior"
+        final, bucket = max(FLOOR, min(raw, JUNIOR_CAP)), "junior"
     else:
-        final = raw
+        final = max(FLOOR, raw)
         bucket = "bad_fit" if final < 55 else "good" if final < 80 or n_met < len(crit.must_haves) else "best_fit"
 
     band = band_of(final)
     label = crit.skills[0] if crit.skills else crit.role_family
     bits = [f"{final}", band, f"{n_met}/{len(crit.must_haves)} must-haves"
-            + (f" (no {', '.join(_cap(m) for m in mh_missing[:3])})" if mh_missing else ""),
-            f"{rel_years:g} years {_cap(label)} ({req:g} asked)", f"{len(sk_hit)}/{len(crit.skills)} skills",
+            + (f" (no {', '.join(_cap(m[:40]) for m in mh_missing[:3])})" if mh_missing else ""),
+            f"{rel_years:g} years {_cap(label)} ({req:g} asked)", f"{sk_hit}/{len(crit.skills)} skills",
             f"{nice_met}/{len(crit.nice_to_haves)} nice-to-haves"]
-    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, ex.screened_by)
+    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by)

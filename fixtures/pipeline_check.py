@@ -7,7 +7,7 @@ from pathlib import Path
 warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "core"))
-from ats_core.pipeline import Criteria, DictCache, MockAI, PipelineCtx, extract, mask, parse_file, score  # noqa: E402
+from ats_core.pipeline import Criteria, DictCache, MockAI, PipelineCtx, assess, mask, parse_file, score  # noqa: E402
 
 BAND_ORDER = "DCBA"
 
@@ -23,7 +23,7 @@ def main(verbose=True) -> int:
             doc = parse_file(p.name, p.read_bytes())
             m = mask(doc)
             ctx = PipelineCtx(ai=MockAI(), ai_enabled=True, fault=None, cache=DictCache(), model="claude-haiku-5-5")
-            ex = extract(m, ctx)
+            ex = assess(m, jobs[e["job_id"]], ctx)
             s = score(ex, jobs[e["job_id"]], doc.lines)
             lo, hi = e["band_range"]
             i = sorted(BAND_ORDER.index(x) for x in (lo, hi)); ok = i[0] <= BAND_ORDER.index(s.band) <= i[1]
