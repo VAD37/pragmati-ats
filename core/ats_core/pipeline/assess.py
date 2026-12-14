@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -158,7 +159,15 @@ def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float
 
 
 def _validate(raw, ids: set[str], crit: Criteria) -> dict | None:
-    """None for a garbled reply. Drops line ids that are not in the CV; a met/partial verdict without a valid id becomes not_found."""
+    """None for a garbled reply (the caller falls back to keyword rules; an upload never crashes on a bad reply).
+    Drops line ids that are not in the CV; a met/partial verdict without a valid id becomes not_found; numbers must be finite."""
+    try:
+        return _validate_checked(raw, ids, crit)
+    except Exception:  # noqa: BLE001  any shape we did not expect is a bad reply
+        return None
+
+
+def _validate_checked(raw, ids: set[str], crit: Criteria) -> dict | None:
     if not isinstance(raw, dict) or raw.get("_partial") or not isinstance(raw.get("items"), list):
         return None
     got = {}
@@ -166,18 +175,23 @@ def _validate(raw, ids: set[str], crit: Criteria) -> dict | None:
         if isinstance(it, dict) and isinstance(it.get("id"), str):
             lids = [i for i in (it.get("line_ids") or []) if isinstance(i, str) and i in ids]
             v = it.get("verdict")
-            got[it["id"]] = (v if v in ("met", "partial") and lids else "not_found", lids if v in ("met", "partial") else [])
+            ok = isinstance(v, str) and v in ("met", "partial") and bool(lids)
+            got[it["id"]] = (v if ok else "not_found", lids if ok else [])
     items = [{"id": i, "verdict": got.get(i, ("not_found", []))[0], "line_ids": got.get(i, ("not_found", []))[1]}
              for i, _, _ in crit_items(crit)]
     ylids = [i for i in (raw.get("years_line_ids") or []) if isinstance(i, str) and i in ids]
     try:
-        yrs = min(MAX_YEARS, max(0.0, float(raw.get("relevant_years") or 0)))
+        yrs = float(raw.get("relevant_years") or 0)
+        yrs = min(MAX_YEARS, max(0.0, yrs)) if math.isfinite(yrs) else 0.0
     except (TypeError, ValueError):
         yrs = 0.0
     try:
         conf = float(raw.get("confidence", 0))
     except (TypeError, ValueError):
         conf = 0.0
+    if isinstance(raw.get("confidence"), bool) or not math.isfinite(conf):
+        return None  # NaN / inf / true: not a usable confidence -> low_confidence fallback
+    conf = min(1.0, max(0.0, conf))
     fam = raw.get("cv_role_family") or raw.get("role_family")
     return {"cv_role_family": rules.norm_family(fam), "relevant_years": yrs if ylids else 0.0, "years_line_ids": ylids,
             "confidence": conf, "items": items}

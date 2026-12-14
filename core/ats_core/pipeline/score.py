@@ -38,6 +38,7 @@ class Score:
     must_haves: list[dict]
     screened_by: str
     years_check: dict | None = None  # {"claimed": 10, "dated": 4.5} when the CV claims more years than its dated roles support
+    flags: list = field(default_factory=list)  # "jd_echo": a cited line only repeats the job text
 
 
 # ---- anti-stuffing: a skill that only appears in a skills list is not evidence of work
@@ -71,6 +72,56 @@ def listed_only_ids(lines: list[Line]) -> set[str]:
             in_skills = False
             continue
         if in_skills or _SKILL_INLINE.match(t) or _list_like(t):
+            out.add(ln.id)
+    return out
+
+
+_STOP = {"with", "from", "that", "this", "have", "years", "year", "experience", "working", "work", "and", "the", "for", "using", "good", "strong",
+         "knowledge", "ability", "skills", "skill", "level", "kinh", "nghiem"}
+
+
+def _toks(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9+#.]{4,}", rules.fold(text).lower()) if t not in _STOP}
+
+
+def _item_terms(crit: Criteria) -> dict[str, tuple[list, set[str]]]:
+    """id -> (alias patterns, content tokens) for every criterion, from its text, keyword groups and skill aliases."""
+    out: dict[str, tuple[list, set[str]]] = {}
+
+    def add(key, text, kws=()):
+        aliases = [a.strip() for g in kws for a in str(g).split("|") if a.strip()]
+        pats = [p for a in [text, *aliases] if a for p in [*rules.term_patterns(a), rules._alias_re(a)]]
+        out[key] = (pats, _toks(" ".join([text, *aliases])))
+
+    for i, m in enumerate(crit.must_haves, 1):
+        add(f"m{i}", m.get("text", ""), m.get("keywords", []))
+    for i, m in enumerate(crit.nice_to_haves, 1):
+        add(f"n{i}", m.get("text", ""), m.get("keywords", []))
+    for i, t in enumerate(crit.skills, 1):
+        add(f"s{i}", t)
+    return out
+
+
+def _relevant(line: Line, terms: tuple[list, set[str]]) -> bool:
+    pats, toks = terms
+    return any(p.search(line.text) for p in pats) or bool(toks & _toks(line.text))
+
+
+def echo_ids(lines: list[Line], crit: Criteria) -> set[str]:
+    """Lines that only repeat the job text: a must-have sentence pasted back, or a line made almost entirely of criteria words."""
+    crit_toks = set().union(*(t for _, t in _item_terms(crit).values())) if (crit.must_haves or crit.skills or crit.nice_to_haves) else set()
+    sentences = [re.sub(r"\W+", " ", rules.fold(m.get("text", "")).lower()).strip() for m in [*crit.must_haves, *crit.nice_to_haves]]
+    out = set()
+    for ln in lines:
+        if ln.zone:
+            continue
+        flat = re.sub(r"\W+", " ", rules.fold(ln.text).lower()).strip()
+        hit = [x for x in sentences if len(x) >= 20 and x in flat]
+        if len(hit) >= 3 or any(len(x) / max(1, len(flat)) >= 0.8 for x in hit):  # the job sentences pasted back, little else on the line
+            out.add(ln.id)
+            continue
+        lt = _toks(ln.text)
+        if len(lt) >= 12 and not re.search(r"\d", ln.text) and len(lt & crit_toks) / len(lt) >= 0.85:  # a bare run of job words, no figures
             out.add(ln.id)
     return out
 
@@ -124,12 +175,26 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
         d = rules_data(lines, crit)
         items, rel_years, yr_ids = d["items"], d["relevant_years"], d["years_line_ids"]
     listed = listed_only_ids(lines)
-    ver, only_listed, listed_n = {}, set(), {}
+    echo = echo_ids(usable_lines(lines), crit)
+    terms = _item_terms(crit)
+    ver, only_listed, listed_n, uses, flags = {}, set(), {}, {}, []
     for it in items:
         ids = [i for i in it.get("line_ids", []) if i in byid]
         v = it.get("verdict")
         v = v if v in ("met", "partial") and ids else "not_found"
-        if v != "not_found" and all(i in listed for i in ids):  # only a skills list backs it: partial at most, and worth little
+        if v != "not_found" and it.get("id") in terms:
+            if not any(_relevant(byid[i], terms[it["id"]]) for i in ids):  # cited lines never mention the criterion
+                v = "partial" if v == "met" else "not_found"
+            elif all(uses.get(i, 0) >= 2 and not any(p_.search(byid[i].text) for p_ in terms[it["id"]][0]) for i in ids):
+                # one line cannot back more than two criteria unless it names this one
+                v = "partial" if v == "met" else "not_found"
+        for i in ids:
+            uses[i] = uses.get(i, 0) + 1
+        if v == "not_found":
+            ids = []
+        if v != "not_found" and all(i in echo and i not in listed for i in ids):
+            flags.append("jd_echo") if "jd_echo" not in flags else None
+        if v != "not_found" and all(i in listed or i in echo for i in ids):  # only a list or a copy of the job text backs it
             v = "partial"
             only_listed.add(it.get("id"))
         ver[it.get("id")] = (v, ids)
@@ -190,6 +255,8 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
 
     # buckets, precedence order
     cv_fam = rules.norm_family(a.role_family)
+    if cv_fam == "other":  # the model gave nothing usable: the rules family decides, and the wrong-placement cap still applies
+        cv_fam = rules.norm_family(_fam)
     if cv_fam != "other" and not rules.families_match(cv_fam, crit.role_family):
         final, bucket = min(raw, WRONG_CAP), "wrong_placement"
     elif req > 0 and rel_years < req / 2:
@@ -206,4 +273,4 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
             f"{nice_met}/{len(crit.nice_to_haves)} nice-to-haves"]
     if years_check:
         bits.append(f"claims {years_check['claimed']:g} years, dated roles show {years_check['dated']:g}")
-    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check)
+    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check, flags)

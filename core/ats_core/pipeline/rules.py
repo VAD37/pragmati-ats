@@ -20,8 +20,8 @@ FAMILY_ALIAS = {
 }
 
 
-def norm_family(f: str | None) -> str:
-    f = (f or "other").strip().lower().replace(" ", "_")
+def norm_family(f) -> str:
+    f = (f if isinstance(f, str) and f else "other").strip().lower().replace(" ", "_")
     f = FAMILY_ALIAS.get(f, f)
     return f if f in FAMILIES else "other"
 
@@ -137,6 +137,12 @@ _END = rf"(?:{_TOK}|{_PRESENT})(?![\w])"
 RANGE = re.compile(rf"(?P<s>{_TOK})\s*(?:-|–|—|to|until|till|đến|tới|den|->|→)\s*(?:đến\s+|den\s+)?(?P<e>{_END})", re.IGNORECASE)
 
 
+def _clamp(ym: tuple[int, int]) -> tuple[int, int]:
+    """A date in the future is not history: clamp to today (a role cannot have lasted longer than that)."""
+    t = today()
+    return min(ym, (t.year, t.month))
+
+
 def _tok(tok: str, end: bool) -> tuple[int, int]:
     tok = tok.strip().lower()
     if re.fullmatch(_PRESENT, tok):
@@ -146,11 +152,11 @@ def _tok(tok: str, end: bool) -> tuple[int, int]:
     for pat in (rf"th[aáà]ng\s*({_M})", rf"^t\s*({_M})\s*[/.\-]", rf"^({_M})\s*[/.\-]", rf"{_Y}\s*[/.\-]\s*({_M})(?!\d)"):
         m = re.search(pat, tok)
         if m:
-            return y, int(m.group(1))
+            return _clamp((y, int(m.group(1))))
     mn = re.match(r"([a-z]{3})", tok)
     if mn and mn.group(1) in MONTHS:
-        return y, MONTHS[mn.group(1)]
-    return y, 12 if end else 1
+        return _clamp((y, MONTHS[mn.group(1)]))
+    return _clamp((y, 12 if end else 1))
 
 
 def parse_range(text: str):
@@ -252,7 +258,8 @@ def norm_date(x, end: bool = False) -> str:
     if not m:
         return ""
     mo = int(m.group(2)) if m.group(2) else (12 if end else 1)
-    return f"{m.group(1)}-{min(max(mo, 1), 12):02d}"
+    y, mo = _clamp((int(m.group(1)), min(max(mo, 1), 12)))
+    return f"{y:04d}-{mo:02d}"
 
 
 def finalize_roles(facts: list[dict]) -> None:

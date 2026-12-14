@@ -66,10 +66,6 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     for d in docs:
         if d["extraction"] is None:
             continue
-        ex = load_extraction(d["extraction"])
-        sc = score(ex, crit, lines[d["id"]], weights)
-        last_rule = sc.rule_version
-        flags = list(d["flags"])
         if "erased" in d["flags"] and d["id"] in erased:
             s = erased[d["id"]]
             rows.append({"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": s["score"], "band": s["band"],
@@ -77,10 +73,17 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
                          "fallback_reason": None, "flags": ["erased"], "source_type": d["source_type"], "ingest": d["ingest"], "filename": "erased"})
             facts[d["id"]] = []
             continue
+        ex = load_extraction(d["extraction"])
+        sc = score(ex, crit, lines[d["id"]], weights)
+        last_rule = sc.rule_version
+        flags = list(d["flags"])
         if d["source_type"] == "internal_bench" and "bench" not in flags:
             flags.append("bench")
         if d["candidate_id"] in dups and "duplicate" not in flags:
             flags.append("duplicate")
+        flags += [f for f in getattr(sc, "flags", []) if f not in flags]
+        if sc.years_check and "years_inconsistent" not in flags:
+            flags.append("years_inconsistent")
         lock = lock_for(cur, d["candidate_id"], job.get("pod_id"), tenant.lock_message) if d["candidate_id"] else None
         if lock:
             flags.append("pod_lock")
@@ -92,6 +95,8 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
                "filename": d["filename"]}
         if lock:
             row["lock"] = lock
+        if sc.years_check:
+            row["years_check"] = sc.years_check
         note = (d["parsed_meta"] or {}).get("duplicate_note")
         if note:
             row["duplicate_note"] = note
