@@ -1,0 +1,9 @@
+Name: Văn Công Minh
+Experience
+Full Stack Developer - Tin Labs JSC
+2020 - Present
+Built Node.js, Next.js and ASP.NET services; used Vue.js, Chart.js and socket.io; wrote e.g. unit tests. Version 2.0.1.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

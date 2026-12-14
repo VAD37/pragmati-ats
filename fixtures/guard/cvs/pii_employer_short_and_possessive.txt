@@ -1,0 +1,10 @@
+Name: Lý Hải Đăng
+Experience
+Backend Engineer - Redwood Payments JSC
+01/2016 - 12/2018
+Built ledger services. Redwood's platform handled 2M tx/day.
+Rolled out the Redwood core.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

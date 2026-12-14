@@ -1,0 +1,12 @@
+Name: Hoàng Gia Bảo
+Que quan: Xa Thanh Tan, Huyen Binh Chanh, Tinh Long An
+Dia chi: 25 Le Loi, Quan 3, TP Ho Chi Minh
+Hien ngu tai 12 duong Nguyen Trai quan 5
+Experience
+Senior Java Developer - Quartz Digital JSC
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

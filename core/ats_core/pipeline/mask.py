@@ -12,6 +12,11 @@ KINDS = ("name", "email", "phone", "id", "url", "address", "salary", "employer")
 PLACEHOLDER = {k: f"[{k.upper()}]" for k in KINDS}
 
 
+def fold(s: str) -> str:
+    s = unicodedata.normalize("NFD", s.replace("đ", "d").replace("Đ", "D"))
+    return "".join(c for c in s if unicodedata.category(c) != "Mn")
+
+
 @dataclass
 class MaskedDoc:
     lines: list[Line]
@@ -19,6 +24,8 @@ class MaskedDoc:
     needs_ocr: bool = False
     pages: int = 1
     names: list[str] = field(default_factory=list)  # names found (never sent to AI)
+    truncated: bool = False  # AI input was cut to the budget (guard.cap_for_ai)
+    truncation_reason: str = ""
 
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -28,20 +35,56 @@ URL = re.compile(
     r"|\b[a-z0-9-]{3,}\.(?:dev|io|me|vn|com|org|xyz)\b(?:/[^\s,;)]*)?",
     re.IGNORECASE,
 )
+# obfuscated: "x [at] y dot z", "x(at)y(dot)z", "x@ y . z" (dot glued to the label or spaced on both sides, so "Lead @ Acme. Built" is safe)
+_AT = r"(?:@|\s*[\[(\{]\s*at\s*[\])\}])"
+_DOT = r"(?:\.|\s+\.\s+|\s*[\[(\{]\s*dot\s*[\])\}]\s*|\s+dot\s+)"
+_LOCAL = r"[\w+-]+(?:(?:\.|\s*[\[(\{]\s*dot\s*[\])\}]\s*|\s+dot\s+)[\w+-]+)*"
+EMAIL_BARE_AT = re.compile(rf"(?<![\w.+-]){_LOCAL}\s+at\s+[\w-]+(?:\s+dot\s+[a-z][\w-]*)+(?![\w@])", re.IGNORECASE)
+EMAIL_OBF = re.compile(rf"(?<![\w.+-]){_LOCAL}{_AT}\s*[\w-]+(?:{_DOT}[a-z][\w-]*)+(?![\w@])", re.IGNORECASE)
+PHONE_AREA = re.compile(r"(?<![\w+])(?:\(0\d{1,3}\)[\s.\-]?\d{3,4}[\s.\-]?\d{3,4}|0\d{2,3}[\s.\-]\d{3,4}[\s.\-]\d{3,4})(?!\d)")
 PHONE_VN = re.compile(r"(?<![\w+])(?:\+?84|0084|0)[\s.\-]?\(?0?\)?(?:[\s.\-]?\d){9}(?!\d)")
 PHONE_INTL = re.compile(r"(?<![\w+])\+\d{1,3}[\s.\-]?\(?\d{1,4}\)?(?:[\s.\-]?\d{2,4}){2,4}(?!\d)")
 ID_RUN = re.compile(r"(?<![\d.,/-])\d{9,12}(?![\d.,/-])")
+# spaced national ids: 9-digit CMND "025 678 901", 12-digit CCCD "0792 0101 2345" (province code starts with 0, so year lists are safe)
+ID_SPACED_CTX = re.compile(
+    r"(?i)(\b(?:cmnd|cmt|cccd|căn\s+cước|citizen\s+id|national\s+id|id\s+card|id|số)\b[^\d\n]{0,20})"
+    r"(\d{3}(?:[ .-]\d{3}){2,3}|\d{4}(?:[ .-]\d{4}){2})(?![\d])")
+ID_SPACED_ZERO = re.compile(r"(?<![\d.,/-])0\d{3}[ .-]\d{4}[ .-]\d{4}(?![\d.,/-])")
+PASSPORT = re.compile(r"(?<![\w])[A-Z]\d{7}(?![\w])")  # VN passport: letter + 7 digits
+PASSPORT_CTX = re.compile(r"(?i)(\b(?:passport|hộ\s+chiếu|ho\s+chieu)\b[^\w\n]{0,12})([A-Z]?\s?\d(?:\s?\d){6,8})(?![\w])")
 CUR = r"(?:USD|VND|VNĐ|VNĐ|đồng|₫|đ|\$)"
 SALARY = re.compile(
     rf"(?:\$|USD\s?|VND\s?|VNĐ\s?|₫\s?)\d[\d.,]*(?:\s?(?:k|K|triệu|tr|million|M|tỷ|billion))?\b"
     rf"|\b\d[\d.,]*\s?(?:triệu|million|tỷ|billion)(?:\s?{CUR})?(?:\s?/\s?(?:tháng|month|năm|year))?"
-    rf"|\b\d[\d.,]*\s?{CUR}(?:\s?/\s?(?:tháng|month|năm|year))?(?![\w])",
+    rf"|\b\d[\d.,]*\s?{CUR}(?:\s?/\s?(?:tháng|month|năm|year))?(?![\w])"
+    rf"|(?<![\w.,])\d+(?:[.,]\d+)?\s?tr(?![\w])"
+    rf"|(?<![\w.,])\d+(?:[.,]\d+)?\s?k\s?(?:{CUR}|(?=\s?/\s?(?:month|tháng|mo|năm|year|yr)))(?:\s?/\s?(?:tháng|month|mo|năm|year|yr))?(?![\w])",
     re.IGNORECASE,
 )
-ADDR_LABEL = re.compile(r"(?i)\b(?:address|địa chỉ|add|residence|nơi ở)\s*[:\-–]\s*.+")
+ADDR_LABEL = re.compile(
+    r"(?i)\b(?:address|địa chỉ|dia chi|add|residence|nơi ở|noi o|quê quán|que quan|nguyên quán|nguyen quan|thường trú|thuong tru|tạm trú|tam tru|"
+    r"hộ khẩu|ho khau|nơi sinh|noi sinh|hiện ở|hien o|place of birth|hometown)\s*[:\-–]\s*.+"
+    r"|\b(?:hiện ngụ tại|hien ngu tai|cư trú tại|cu tru tai|thường trú tại|thuong tru tai|tạm trú tại|tam tru tai|residing at|lives at|living at)\s+.+")
 ADDR_VN = re.compile(
-    r"(?i)(?:số\s*)?\d+[a-z]?(?:[/-]\d+)*\s*,?\s*(?:đường|đ\.|phố|ngõ|ngách|hẻm|tổ|khu phố|thôn|xóm)\b.*"
+    r"(?i)(?:số\s*)?\d+[a-z]?(?:[/-]\d+)*\s*,?\s*(?:đường|duong|đ\.|phố|ngõ|ngách|hẻm|hem|tổ|khu phố|thôn|xóm)\b.*"
 )
+STREETS = [
+    "Trần Phú", "Lê Lợi", "Nguyễn Huệ", "Lê Duẩn", "Hai Bà Trưng", "Điện Biên Phủ", "Nguyễn Trãi", "Lý Thường Kiệt", "Trần Hưng Đạo",
+    "Pasteur", "Võ Văn Tần", "Hoàng Diệu", "Nam Kỳ Khởi Nghĩa", "Cách Mạng Tháng Tám", "Phan Chu Trinh", "Quang Trung", "Láng Hạ",
+    "Giải Phóng", "Tôn Đức Thắng", "Nguyễn Thị Minh Khai", "Lê Thánh Tôn", "Pháp Vân", "Xã Đàn", "Trường Chinh", "Phạm Văn Đồng",
+    "Hoàng Quốc Việt", "Kim Mã", "Thái Hà", "Nguyễn Văn Linh", "Bạch Đằng", "Hùng Vương", "Lê Văn Sỹ", "Cộng Hòa", "Âu Cơ",
+]
+SURNAMES = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý", "Đinh", "Trương"]
+
+
+def _alt(words: list[str]) -> str:
+    return "|".join(sorted({r"\s+".join(map(re.escape, v.split())) for w in words for v in (w, fold(w))}, key=len, reverse=True))
+
+
+# "56A Trần Phú": house number + a known street name, or number + surname + 1-2 capitalised words
+ADDR_STREET = re.compile(
+    r"(?<![\w/.,-])\d{1,4}[A-Za-z]?(?:/\d+)*\s*,?\s+(?:(?:" + _alt(STREETS) + r")(?![\w])"
+    r"|(?:" + _alt(SURNAMES) + r")\s+[A-ZĐ][^\W\d_]+(?:\s+[A-ZĐ][^\W\d_]+)?(?![\w]))", re.IGNORECASE)
 ADDR_EN = re.compile(
     r"\b\d{1,4}[A-Za-z]?(?:/\d+)*\s+(?:[^\W\d_]+\s+){1,4}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Boulevard|Blvd)\b\.?.*"
 )
@@ -53,18 +96,19 @@ NON_NAME = {
     "teller", "senior", "junior", "lead", "intern", "consultant", "banking", "bank", "credit", "software",
     "data", "backend", "frontend", "devops", "security", "contact", "objective", "personal", "information",
     "principal", "head", "executive", "associate", "administrator", "supervisor", "page",
+    "dev", "full", "stack", "fullstack", "tester", "product", "owner", "scrum", "master", "mobile", "cloud", "machine", "learning", "ai", "ml",
+    "projects", "project", "languages", "certifications", "certificates", "references", "referees", "interests", "hobbies", "awards", "reference",
+    "work", "history", "employment", "qualifications", "achievements", "technical", "professional", "career", "about", "me", "technologies",
+    "applicant", "application", "letter", "cover", "dear", "hiring", "team", "company", "department",
+    "kinh", "nghiệm", "học", "vấn", "kỹ", "năng", "mục", "tiêu", "sở", "thích", "dự", "án", "chứng", "chỉ", "lịch", "sơ", "yếu",
 }
 TOKEN_STOP = {"van", "thi", "the", "and", "for", "des", "von"}
-
-
-def fold(s: str) -> str:
-    s = unicodedata.normalize("NFD", s.replace("đ", "d").replace("Đ", "D"))
-    return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 
 # ---- addresses: keyword + the capitalised words / small numbers that follow it (Quận 1, TP. Hồ Chí Minh; Đường Lê Lợi)
 ADDR_KW = re.compile(
     r"(?<![\w.])(?:Quận|Huyện|Phường|Xã|Thị\s+xã|Thị\s+trấn|Thành\s+phố|Tỉnh|Đường|Phố|Ngõ|Ngách|Hẻm|Khu\s+phố|Q\.|H\.|P\.|Đ\.|TP\.?|Tp\.?"
+    r"|Quan|Huyen|Phuong|Duong|Thanh\s+pho|Tinh|Khu\s+pho"
     r"|District|Ward|Commune|Province|City|Street|St\.)(?![\w])", re.IGNORECASE)
 _ADDR_WORD = re.compile(r"[ \t,.]*([^\W_][\w.]*)")  # never crosses a line break: "City\nJuly 2023" is not an address
 DISTRICTS = [
@@ -114,6 +158,12 @@ ORG_GENERIC = {"ngân", "hàng", "tmcp", "bank", "công", "ty", "cp", "tnhh", "m
 CITIES = {"can tho", "viet nam", "vietnam", "ha noi", "hanoi", "da nang", "hai phong", "ho chi minh", "hcm", "hcmc", "binh duong", "remote", "singapore"}
 
 
+def rules_alias() -> dict:
+    from . import rules
+
+    return rules._ALIAS_TO_CANON
+
+
 def _titleish(text: str) -> bool:
     """Reads like a job title (whole generic title words), not a company called 'LoanLink'."""
     from . import rules
@@ -130,7 +180,16 @@ def _cap_run(text: str, start: int, limit: int = 5) -> str:
             break
         out.append(w.group(1))
         end, n = w.end(), n + 1
+        if w.group(1).endswith(".") and w.group(1).lower() not in ("co.", "ltd.", "corp.", "inc.", "jsc.", "tp.", "tmcp."):
+            break  # sentence end: "at Acme. Built payment APIs"
     return " ".join(out).rstrip(".,")
+
+
+EVENT_WORD = re.compile(r"(?:[a-z]Con|Conf|DevFest|Summit|Meetup|Hackathon|Conference|Expo|Webinar|Workshop|Bootcamp|Devoxx|JSConf|Defcon|BlackHat)\b|re:Invent|I/O\b")
+EVENT_AFTER = re.compile(r"\s*(?:re:Invent|Summit|Conference|Meetup|Hackathon|Expo|Day|Days|Tour|Community|Dev\s?Day)\b", re.IGNORECASE)
+SHORT_STOP = {"global", "digital", "smart", "first", "new", "tech", "open", "data", "cloud", "vietnam", "viet", "saigon", "hanoi", "asia", "pacific",
+              "national", "united", "international", "advanced", "creative", "future", "bright", "green", "blue", "red", "star", "sun", "one", "net", "web",
+              "soft", "software", "systems", "solutions", "services", "labs", "studio", "group", "capital", "finance", "financial", "trust", "alpha", "beta"}
 
 
 def org_candidates(lines: list[Line], extra: list[str] = ()) -> list[str]:
@@ -154,6 +213,8 @@ def org_candidates(lines: list[Line], extra: list[str] = ()) -> list[str]:
                 found.append(f"{m.group(0)} {run}")
         for m in _ORG_AT.finditer(t):
             run = _cap_run(t, m.end(), 4)
+            if run and EVENT_AFTER.match(t, m.end() + len(run)):
+                continue  # "at AWS re:Invent" is an event, not an employer
             if run and not _titleish(run):
                 found.append(run)
         for m in re.finditer(r"((?:[A-ZĐ][\w&\-]*\s+){1,3})(Co\.,?\s*Ltd\.?|Ltd\.?|JSC|LLC|Inc\.?|Corp\.?|Bank|Joint\s+Stock\s+Company)(?![\w])", t):
@@ -185,6 +246,17 @@ def org_candidates(lines: list[Line], extra: list[str] = ()) -> list[str]:
             if (len(part) >= 3 and part not in out and not _titleish(part) and ":" not in part and "present" not in fp
                     and not ADDR_KW.match(part) and fp not in CITIES):
                 out.append(part)
+    out = [o for o in out if not EVENT_WORD.search(o)]
+    for o in list(out):  # short form: 'Sapphire Bank' / 'Cobalt Tech Co., Ltd' also appears as 'Sapphire' / 'Cobalt Tech'
+        toks = [w for w in re.split(r"[\s,]+", o) if w]
+        core = [w for w in toks if w.lower().strip(".") not in ORG_GENERIC]
+        if core and len(core) < len(toks):
+            short = " ".join(core)
+            if short not in out and short.lower() not in SHORT_STOP and fold(short).lower() not in CITIES:
+                out.append(short)
+        if len(core) >= 2 and core[0].lower() not in SHORT_STOP and len(core[0]) >= 4 and core[0] not in out and fold(core[0]).lower() not in CITIES \
+                and core[0].lower() not in rules_alias():
+            out.append(core[0])
     for o in list(out):  # keep only names with a distinctive token (not 'Bank' or 'Ngân hàng' alone)
         if not any(w.lower() not in ORG_GENERIC and len(w) >= 3 for w in o.split()):
             out.remove(o)
@@ -206,23 +278,103 @@ def _looks_like_name(t: str) -> bool:
     words = t.split()
     if not 2 <= len(words) <= 5 or re.search(r"[\d@:/|,()]", t):
         return False
-    if any(w.lower().strip(".") in NON_NAME for w in words) or fold(t).lower() in ("so yeu ly lich",):
+    if any(w.lower().strip(".") in NON_NAME or fold(w).lower().strip(".") in NON_NAME for w in words) or fold(t).lower() in ("so yeu ly lich",):
+        return False
+    from . import rules
+
+    if any(w.lower().strip(".") in rules._ALIAS_TO_CANON for w in words) or t.lower() in rules._ALIAS_TO_CANON:
         return False
     return all(w[0].isalpha() and (w[0].isupper() or t.isupper()) for w in words)
 
 
+INTRO = re.compile(
+    r"(?:(?i:\b(?:i\s+am|i'm|my\s+name\s+is|call\s+me|this\s+is|tôi\s+là|mình\s+là|em\s+là|tên\s+(?:tôi|mình|em)\s+là)\s+))"
+    r"([A-ZĐ][^\W\d_]+(?:\s+[A-ZĐ][^\W\d_]+){0,3})")
+
+
+GREETING = re.compile(r"(?:(?i:hi|hello|hey|xin chào|chào)[,!\s]+(?:(?i:there|everyone|all)[,!\s]+)?)([A-ZĐ][^\W\d_]{2,})\b(?!\s+[A-ZĐ])")
+
+
+def _intro_names(lines: list[Line]) -> list[str]:
+    """'Hello, I am Trinh': a name introduced in the first lines; skills, titles and plain words are not names."""
+    from . import rules
+
+    out = []
+    for ln in [x for x in lines if not x.zone][:6]:
+        g = GREETING.match(ln.text)
+        if g and g.group(1).lower() not in NON_NAME and g.group(1).lower() not in rules._ALIAS_TO_CANON and g.group(1).lower() not in INTRO_STOP:
+            out.append(g.group(1))
+        for m in INTRO.finditer(ln.text):
+            words = []
+            for w in m.group(1).split():
+                if w.lower() in NON_NAME or w.lower() in rules._ALIAS_TO_CANON or fold(w).lower() in rules._ALIAS_TO_CANON or w.lower() in INTRO_STOP:
+                    break
+                words.append(w)
+            if words:
+                out.append(" ".join(words))
+    return out
+
+
+INTRO_STOP = {"looking", "seeking", "passionate", "experienced", "responsible", "currently", "also", "happy", "excited", "proud", "open", "available", "based", "writing", "applying"}
+
+
+_HONOR = r"(?:Mr|Mrs|Ms|Miss|Dr|Prof|Eng|Anh|Chị|Ông|Bà|Cô|Chú|Thầy)\.?"
+CLOSING = re.compile(r"(?i)^\s*(?:best|kind|warm|many)?\s*(?:regards|wishes|thanks|thank you|sincerely|yours(?:\s+(?:sincerely|faithfully|truly))?|respectfully|cheers|trân trọng|thân ái|trân trọng cảm ơn|signed|signature|ký tên|chữ ký)\s*[,.!:\-–]*\s*(.*)$")
+DECLARE = re.compile(r"\bI,\s+((?:[A-ZĐ][^\W\d_]+\s+){1,4}[A-ZĐ][^\W\d_]+)\s*,")
+REF_HEAD = re.compile(r"(?i)^\s*(?:references?|referees?|reference contacts?|người\s+tham\s+chiếu|nguoi\s+tham\s+chieu|người\s+giới\s+thiệu|nguoi\s+gioi\s+thieu|người\s+bảo\s+lãnh)\s*[:\-–]?\s*$")
+SECTION_HEAD = re.compile(r"(?i)^\s*(?:experience|education|skills|projects?|languages?|certifications?|summary|profile|interests|awards|objective|work history|kinh nghiệm|học vấn|kỹ năng|dự án)\s*:?\s*$")
+REFERRED = re.compile(
+    rf"(?i:(?:referred\s+by|reference\s+from|recommended\s+by|giới\s+thiệu\s+bởi|được\s+giới\s+thiệu\s+bởi|referee|reference)\s*[:\-–]?\s*)(?:{_HONOR}\s+)?"
+    r"((?:[A-ZĐ][^\W\d_]+\s+){1,3}[A-ZĐ][^\W\d_]+)")
+_SECTION_WORDS = {"experience", "education", "skills", "summary", "profile", "projects", "languages", "interests", "objective", "contact", "certifications", "awards"}
+
+
+def _clean_name(t: str) -> str:
+    return re.sub(rf"^(?:{_HONOR})\s+", "", t.strip("#* \t|:,;.")).strip()
+
+
 def find_names(lines: list[Line], known: list[str] = ()) -> list[str]:
+    """Every name-like candidate: labelled, self-introduced, the top lines, signature/closing, 'I, X,', referees."""
+    from . import rules
+
     names = [n.strip() for n in known if n and n.strip()]
     for ln in lines:
         m = NAME_LABEL.match(ln.text)
         if m and 1 <= len(m.group(1).split()) <= 6:
             names.append(m.group(1).strip())
-    body = [ln for ln in lines if ln.zone == ""][:4] or lines[:4]
-    for ln in body:
-        if _looks_like_name(ln.text):
-            names.append(ln.text.strip("#* \t"))
-            break
-    return list(dict.fromkeys(names))
+        for m in DECLARE.finditer(ln.text):
+            names.append(m.group(1))
+        for m in REFERRED.finditer(ln.text):
+            names.append(_clean_name(m.group(1)))
+    names += _intro_names(lines)
+    body = [ln for ln in lines if ln.zone == ""] or lines
+    for ln in body[:6]:
+        t = ln.text.strip("#* \t")
+        if _looks_like_name(t):
+            names.append(t)
+        elif re.fullmatch(r"[^\W\d_]{3,}", t) and (t[0].isupper() or t.isupper()) and fold(t).lower() not in _SECTION_WORDS \
+                and t.lower() not in NON_NAME and t.lower() not in rules._ALIAS_TO_CANON and ln is not body[0]:
+            names.append(t)  # a surname or given name alone on a line near the top
+        elif re.fullmatch(r"[^\W\d_]{3,}", t) and ln is body[0] and t.isupper() and fold(t).lower() not in _SECTION_WORDS \
+                and t.lower() not in NON_NAME and t.lower() not in rules._ALIAS_TO_CANON:
+            names.append(t.title())
+    for i, ln in enumerate(body):
+        m = CLOSING.match(ln.text)
+        if not m:
+            continue
+        rest = _clean_name(m.group(1))
+        cand = rest if rest else (_clean_name(body[i + 1].text) if i + 1 < len(body) else "")
+        if cand and (_looks_like_name(cand) or re.fullmatch(r"[A-ZĐ][^\W\d_]{2,}", cand)):
+            names.append(cand)
+    for i, ln in enumerate(body):  # referees: the lines under a References heading
+        if REF_HEAD.match(ln.text):
+            for x in body[i + 1: i + 9]:
+                if SECTION_HEAD.match(x.text):
+                    break
+                seg = _clean_name(re.split(r"\s*[-–—|,(:/@]\s*|\s{2,}", x.text.strip("•*- \t"))[0])
+                if _looks_like_name(seg) or (re.fullmatch(r"(?:[A-ZĐ][^\W\d_]+\s+){1,3}[A-ZĐ][^\W\d_]+", seg) and seg.split()[0].lower() not in NON_NAME):
+                    names.append(seg)
+    return list(dict.fromkeys(n for n in names if n))
 
 
 def _name_patterns(names: list[str]) -> list[re.Pattern]:
@@ -237,6 +389,9 @@ def _name_patterns(names: list[str]) -> list[re.Pattern]:
     for group in (sorted(set(full), key=len, reverse=True), sorted(set(toks), key=len, reverse=True)):
         if group:
             out.append(re.compile(r"(?<![\w])(?:" + "|".join(group) + r")(?![\w])", re.IGNORECASE))
+    long_toks = [t for t in sorted(set(toks), key=len, reverse=True) if len(t) >= 6]
+    if long_toks:  # handles that embed the name: trinh_dev92, nguyen.hung1994
+        out.append(re.compile(r"(?<![\w])(?=[\w.\-]*[\d_])[\w.\-]*?(?:" + "|".join(long_toks) + r")[\w.\-]*(?![\w])", re.IGNORECASE))
     return out
 
 
@@ -248,16 +403,60 @@ def _sub(pat: re.Pattern, kind: str, text: str, counts: dict[str, int]) -> str:
     return pat.sub(rep, text)
 
 
+def _sub_ctx(pat: re.Pattern, kind: str, text: str, counts: dict[str, int]) -> str:
+    """Keep group 1 (the label), mask group 2."""
+    def rep(m: re.Match) -> str:
+        counts[kind] = counts.get(kind, 0) + 1
+        return m.group(1) + PLACEHOLDER[kind]
+
+    return pat.sub(rep, text)
+
+
+_ZW = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad\u202a-\u202e]")
+
+
+def normalise(text: str) -> str:
+    """Zero-width characters out, any Unicode decimal digit (Arabic-Indic, fullwidth, ...) to ASCII, before every detector."""
+    t = _ZW.sub("", text)
+    if t.isascii():
+        return t
+    return "".join(str(unicodedata.digit(c)) if c.isdigit() and not c.isascii() and unicodedata.decimal(c, None) is not None else c for c in t)
+
+
+_DW_EN = r"zero|oh|one|two|three|four|five|six|seven|eight|nine"
+_DW_VI = r"không|khong|một|mot|hai|ba|bốn|bon|năm|nam|sáu|sau|bảy|bay|tám|tam|chín|chin|linh"
+DIGIT_WORDS = re.compile(rf"(?<![\w])(?:(?:{_DW_EN}|{_DW_VI})(?:[\s,.\-]+|(?![\w]))){{8,}}", re.IGNORECASE)
+CHAT = re.compile(r"(?i)(\b(?:skype|slack|telegram|zalo|discord|wechat|whatsapp|viber|kakao(?:talk)?|line|signal|messenger)(?:\s+(?:id|handle|username|name))?\s*[:\-–]\s*)@?([^\s,;|]+)")
+SHORTLINK = re.compile(
+    r"(?<![\w@.-])(?:t\.me|fb\.me|m\.me|wa\.me|bit\.ly|goo\.gl|tinyurl\.com|lnkd\.in|zalo\.me|linktr\.ee|youtu\.be|ow\.ly|is\.gd|rb\.gy|tiny\.cc|s\.id)(?:/[^\s,;)]*)?", re.IGNORECASE)
+GENERIC_DOMAIN = re.compile(
+    r"(?<![\w@.-])(?:[a-z0-9][a-z0-9-]*\.)+(?:com|org|io|dev|me|vn|co|app|ai|xyz|info|biz|site|online|tech|us|uk|sg|jp|kr|fm|ly|page|link|so|club|cloud|store|blog|work|space|website|pro|asia|edu|gov)"
+    r"(?![\w-])(?:/[^\s,;)]*)?")
+
+
 def mask_text(text: str, counts: dict[str, int], name_pats: list[re.Pattern] = (), org_pats: list[re.Pattern] = ()) -> str:
-    t = _sub(EMAIL, "email", text, counts)
+    t = normalise(text)
+    t = _sub(EMAIL_OBF, "email", t, counts)
+    t = _sub(EMAIL_BARE_AT, "email", t, counts)
+    t = _sub(EMAIL, "email", t, counts)
+    t = _sub_ctx(CHAT, "url", t, counts)
+    t = _sub(SHORTLINK, "url", t, counts)
     t = _sub(URL, "url", t, counts)
+    t = _sub(GENERIC_DOMAIN, "url", t, counts)
+    t = _sub(DIGIT_WORDS, "phone", t, counts)
     t = _sub(SALARY, "salary", t, counts)
     t = _sub(PHONE_VN, "phone", t, counts)
+    t = _sub(PHONE_AREA, "phone", t, counts)
     t = _sub(PHONE_INTL, "phone", t, counts)
     t = _sub(ID_RUN, "id", t, counts)
+    t = _sub_ctx(ID_SPACED_CTX, "id", t, counts)
+    t = _sub_ctx(PASSPORT_CTX, "id", t, counts)
+    t = _sub(ID_SPACED_ZERO, "id", t, counts)
+    t = _sub(PASSPORT, "id", t, counts)
     t = _sub(ADDR_LABEL, "address", t, counts)
     t = _sub(ADDR_VN, "address", t, counts)
     t = _sub(ADDR_EN, "address", t, counts)
+    t = _sub(ADDR_STREET, "address", t, counts)
     t = _mask_address_tail(t, counts)
     t = _sub(DISTRICT_RE, "address", t, counts)
     for p in org_pats:

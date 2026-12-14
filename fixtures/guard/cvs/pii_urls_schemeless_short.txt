@@ -1,0 +1,15 @@
+Name: Ngô Thanh Tùng
+Site: tungngo.co
+Chat: t.me/tungngo88
+fb.me/tung.ngo.99
+Link: bit.ly/3xTung
+zalo.me/0903456789
+Blog tungngo.blog/cv
+Experience
+Senior Java Developer - Basalt Labs Ltd
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

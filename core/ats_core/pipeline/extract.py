@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Protocol
 
 from . import rules
-from .guard import scan_lines
+from .guard import cap_for_ai, scan_lines
 from .mask import MaskedDoc
 from .parse import Line
 
@@ -109,7 +109,7 @@ def prompt_doc(masked: MaskedDoc) -> MaskedDoc:
     """What the AI may see: no header/footer, no line that reads like an instruction."""
     bad = {f.line_id for f in scan_lines(masked.lines)}
     keep = [ln for ln in masked.lines if not ln.zone and ln.id not in bad]
-    return MaskedDoc(lines=keep, counts=masked.counts, needs_ocr=masked.needs_ocr, pages=masked.pages)
+    return cap_for_ai(MaskedDoc(lines=keep, counts=masked.counts, needs_ocr=masked.needs_ocr, pages=masked.pages))  # budget: 60k chars / 12 pages
 
 
 def render_data(masked: MaskedDoc) -> str:

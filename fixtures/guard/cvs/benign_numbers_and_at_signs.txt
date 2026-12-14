@@ -1,0 +1,11 @@
+Name: Lương Gia Huy
+I am a Java developer who ships Kubernetes services.
+Tech Lead @ Acme. Built payment APIs in Java and Spring Boot on Kubernetes.
+Experience
+Senior Java Developer - Quartz Labs
+2018 2019 2020 2021 2022 2023 delivery years
+Versions: Spring Boot 3.2.1, Kafka 3.6, Java 17, Kubernetes 1.29
+Served 40k users, 5 Years Experience, 3 Senior Developers mentored, 12 Microservices owned.
+IELTS Band: 7.5, TOEIC score: 850
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS

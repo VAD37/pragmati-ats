@@ -1,0 +1,13 @@
+Senior Java Backend Engineer
+Resume
+I, Phùng Quang Huy, hereby declare the above is true.
+Experience
+Senior Java Developer - Orchid Pay Ltd
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018
+Best regards,
+Phùng Quang Huy

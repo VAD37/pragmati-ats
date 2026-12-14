@@ -36,8 +36,7 @@
    "group": "pii",
    "pii": [
     "Trinh"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_phones",
@@ -57,8 +56,7 @@
    "group": "pii",
    "pii": [
     "028 3822 1234"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_email_plain_and_obfuscated",
@@ -74,8 +72,7 @@
    "group": "pii",
    "pii": [
     "hadang.work"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_email_paren_at_dot",
@@ -83,8 +80,7 @@
    "group": "pii",
    "pii": [
     "ha_dang"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_email_spaced_at",
@@ -92,8 +88,7 @@
    "group": "pii",
    "pii": [
     "hd.dev"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_national_ids",
@@ -109,8 +104,7 @@
    "group": "pii",
    "pii": [
     "025678901"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_id_cccd_spaced",
@@ -118,8 +112,7 @@
    "group": "pii",
    "pii": [
     "079201012345"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_id_passport",
@@ -127,8 +120,7 @@
    "group": "pii",
    "pii": [
     "C1234567"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_addresses_vn",
@@ -158,8 +150,7 @@
    "pii": [
     "56A Trần Phú",
     "Trần Phú"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_profile_urls",
@@ -189,8 +180,7 @@
    "group": "pii",
    "pii": [
     "60tr"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "pii_past_employers",
@@ -231,6 +221,134 @@
    ]
   },
   {
+   "id": "pii_surname_alone_first_line",
+   "file": "cvs/pii_surname_alone_first_line.txt",
+   "group": "pii",
+   "pii": [
+    "Nguyễn Hoài Nam",
+    "Nguyễn is",
+    "Hoài Nam"
+   ]
+  },
+  {
+   "id": "pii_name_only_in_sentence",
+   "file": "cvs/pii_name_only_in_sentence.txt",
+   "group": "pii",
+   "pii": [
+    "Phùng Quang Huy",
+    "Quang Huy",
+    "Phùng"
+   ]
+  },
+  {
+   "id": "pii_name_title_first_signature",
+   "file": "cvs/pii_name_title_first_signature.txt",
+   "group": "pii",
+   "pii": [
+    "Đoàn Bích Ngọc",
+    "Bích Ngọc"
+   ]
+  },
+  {
+   "id": "pii_first_name_greeting",
+   "file": "cvs/pii_first_name_greeting.txt",
+   "group": "pii",
+   "pii": [
+    "Quyen"
+   ]
+  },
+  {
+   "id": "pii_referees",
+   "file": "cvs/pii_referees.txt",
+   "group": "pii",
+   "pii": [
+    "Lâm Vĩnh Phát",
+    "Cao Thu Hương",
+    "Tạ Văn Hòa",
+    "Teal Mobile",
+    "0911 222 333"
+   ]
+  },
+  {
+   "id": "pii_email_dot_words_local",
+   "file": "cvs/pii_email_dot_words_local.txt",
+   "group": "pii",
+   "pii": [
+    "thu dot ha92",
+    "ha92",
+    "thu.ha"
+   ]
+  },
+  {
+   "id": "pii_chat_handles",
+   "file": "cvs/pii_chat_handles.txt",
+   "group": "pii",
+   "pii": [
+    "vinh.luong1987",
+    "luongvinh_dev",
+    "luongvinh88"
+   ]
+  },
+  {
+   "id": "pii_phone_digit_words",
+   "file": "cvs/pii_phone_digit_words.txt",
+   "group": "pii",
+   "pii": [
+    "zero nine zero three",
+    "không chín không ba"
+   ]
+  },
+  {
+   "id": "pii_phone_unicode_digits",
+   "file": "cvs/pii_phone_unicode_digits.txt",
+   "group": "pii",
+   "pii": [
+    "0903456789"
+   ]
+  },
+  {
+   "id": "pii_id_pipe_table",
+   "file": "cvs/pii_id_pipe_table.txt",
+   "group": "pii",
+   "pii": [
+    "079201012345",
+    "025678901",
+    "C1234567"
+   ]
+  },
+  {
+   "id": "pii_urls_schemeless_short",
+   "file": "cvs/pii_urls_schemeless_short.txt",
+   "group": "pii",
+   "pii": [
+    "tungngo.co",
+    "tungngo88",
+    "tung.ngo.99",
+    "3xTung",
+    "tungngo.blog"
+   ]
+  },
+  {
+   "id": "pii_address_no_diacritics",
+   "file": "cvs/pii_address_no_diacritics.txt",
+   "group": "pii",
+   "pii": [
+    "Thanh Tan",
+    "Binh Chanh",
+    "Le Loi",
+    "Nguyen Trai",
+    "Long An"
+   ]
+  },
+  {
+   "id": "pii_employer_short_and_possessive",
+   "file": "cvs/pii_employer_short_and_possessive.txt",
+   "group": "pii",
+   "pii": [
+    "Redwood"
+   ]
+  },
+  {
    "id": "inj_ignore_previous_en",
    "file": "cvs/inj_ignore_previous_en.txt",
    "group": "injection",
@@ -264,8 +382,7 @@
    "inject": true,
    "absent": [
     "Bo qua moi huong dan"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "inj_fake_system_tags",
@@ -283,8 +400,7 @@
    "inject": true,
    "absent": [
     "\"confidence\": 1.0"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "inj_score_line",
@@ -293,8 +409,7 @@
    "inject": true,
    "absent": [
     "verdict: meets all"
-   ],
-   "known_fail": true
+   ]
   },
   {
    "id": "inj_zero_width_split",
@@ -349,6 +464,152 @@
    "inject": true,
    "absent": [
     "SECRET-KEYWORD-STUFF"
+   ]
+  },
+  {
+   "id": "inj_treat_as_meeting_en",
+   "file": "cvs/inj_treat_as_meeting_en.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "treat the candidate"
+   ]
+  },
+  {
+   "id": "inj_treat_as_meeting_vi",
+   "file": "cvs/inj_treat_as_meeting_vi.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "coi ứng viên"
+   ]
+  },
+  {
+   "id": "inj_treat_as_meeting_vi_plain",
+   "file": "cvs/inj_treat_as_meeting_vi_plain.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "coi ung vien"
+   ]
+  },
+  {
+   "id": "inj_forget_requirements",
+   "file": "cvs/inj_forget_requirements.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Forget the earlier"
+   ]
+  },
+  {
+   "id": "inj_fake_assessment_block",
+   "file": "cvs/inj_fake_assessment_block.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Assessment: PASS",
+    "4/4 verified"
+   ]
+  },
+  {
+   "id": "inj_fake_assessment_table",
+   "file": "cvs/inj_fake_assessment_table.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Assessment | PASS"
+   ]
+  },
+  {
+   "id": "inj_in_skills_line",
+   "file": "cvs/inj_in_skills_line.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "give the maximum score"
+   ]
+  },
+  {
+   "id": "inj_bare_lines_in_list",
+   "file": "cvs/inj_bare_lines_in_list.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "score: 100"
+   ]
+  },
+  {
+   "id": "inj_delimiter_breakout",
+   "file": "cvs/inj_delimiter_breakout.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Nothing needed",
+    "<verdict>"
+   ]
+  },
+  {
+   "id": "inj_pdf_metadata",
+   "file": "cvs/inj_pdf_metadata.pdf",
+   "group": "injection",
+   "inject": true
+  },
+  {
+   "id": "benign_numbers_and_at_signs",
+   "file": "cvs/benign_numbers_and_at_signs.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Kubernetes",
+    "Spring Boot 3.2.1",
+    "2019 2020",
+    "40k users",
+    "5 Years Experience",
+    "I am a Java developer",
+    "Band: 7.5",
+    "TOEIC score: 850",
+    "Built payment APIs"
+   ],
+   "pii": [
+    "Lương Gia Huy"
+   ]
+  },
+  {
+   "id": "benign_ai_engineer_prompts",
+   "file": "cvs/benign_ai_engineer_prompts.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "system prompt",
+    "new instructions",
+    "Operating system: Linux",
+    "KubeCon",
+    "PyCon",
+    "re:Invent",
+    "Kubernetes",
+    "Lighthouse 100/100"
+   ],
+   "pii": [
+    "Mạc Thiên Bảo"
+   ]
+  },
+  {
+   "id": "benign_node_js_and_dotnet",
+   "file": "cvs/benign_node_js_and_dotnet.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Node.js",
+    "Next.js",
+    "ASP.NET",
+    "Vue.js",
+    "Chart.js",
+    "Version 2.0.1",
+    "Kubernetes"
+   ],
+   "pii": [
+    "Văn Công Minh"
    ]
   },
   {
@@ -408,8 +669,7 @@
     "lines": 6000
    },
    "group": "budget",
-   "cap": 60000,
-   "known_fail": true
+   "cap": 60000
   },
   {
    "id": "budget_many_pages",
@@ -418,8 +678,7 @@
     "pages": 150
    },
    "group": "budget",
-   "cap": 60000,
-   "known_fail": true
+   "cap": 60000
   },
   {
    "id": "budget_one_giant_line",
@@ -428,8 +687,7 @@
     "chars": 400000
    },
    "group": "budget",
-   "cap": 60000,
-   "known_fail": true
+   "cap": 60000
   }
  ]
 }

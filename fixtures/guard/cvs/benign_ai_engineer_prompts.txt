@@ -1,0 +1,11 @@
+Name: Mạc Thiên Bảo
+Experience
+AI Engineer - Fir Labs Ltd
+2022 - Present
+Wrote the system prompt and new instructions for an internal assistant; added a system prompt regression suite.
+Operating system: Linux. Lighthouse 100/100 on the portal. Led 4/4 squads to ship on time.
+Spoke at KubeCon, PyCon and AWS re:Invent about Kubernetes platforms.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018
