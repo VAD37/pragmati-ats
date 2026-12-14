@@ -130,6 +130,7 @@ class Engine:
             fault = setting(cur, "fault")
             spent, cap = self.spent(cur), allowance.cap(cur, self.tenant)
             held = spent >= cap and not ignore_budget
+            credit_stop = ignore_budget and allowance.credited_left(cur, self.tenant) <= 0  # credited ledger has its own monthly cap
             allowance.check_warn(cur, self.tenant, spent, cap)
             if held and not setting(cur, "budget_held", False):
                 set_setting(cur, "budget_held", True)
@@ -139,7 +140,7 @@ class Engine:
                 set_setting(cur, "budget_held", False)  # a new month or an approved request
             if setting(cur, "provider_hold") or fault == "provider_limit":
                 fault = "provider_limit"
-            elif held:
+            elif held or credit_stop:
                 fault = "budget"
             degraded.sync(cur)
         return PipelineCtx(ai=self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model)
@@ -183,7 +184,8 @@ class Engine:
             if degraded.current(cur):
                 return []
             left = allowance.cap(cur, self.tenant) - allowance.month_spent(cur)
-            budget_n = int(max(0.0, left) / max(self.tenant.est_cost_per_cv(), 1e-9))
+            left = allowance.credited_left(cur, self.tenant)  # auto re-score is credited: its own cap, not the tenant allowance
+            budget_n = int(left / max(self.tenant.est_cost_per_cv(), 1e-9))
             cur.execute("SELECT id FROM jobs ORDER BY id")
             jobs = [r["id"] for r in cur.fetchall()]
         out = []
@@ -451,7 +453,7 @@ class Engine:
             cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, credited)"
                         " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                         (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd, ex.cache_hit,
-                         getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason, credited and ex.screened_by == "ai"))
+                         getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason, credited and (ex.screened_by == "ai" or ex.cost_usd > 0)))
             cur.execute("UPDATE run_items SET cv_id=%s, stage='scored' WHERE run_id=%s AND filename=%s", (cv_id, run_id, f"cv-{cv_id}"))
             cur.execute("UPDATE runs SET done=done+1, status='running' WHERE id=%s", (run_id,))
         return old, sc.band, ex.screened_by

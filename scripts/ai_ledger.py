@@ -81,9 +81,13 @@ def _read(p: Path) -> list[dict]:
     return out
 
 
-def settle(rows: list[dict]) -> list[dict]:
+STALE_S = 15 * 60  # an open reservation older than this is a crashed run: it stops counting (and --reconcile closes it)
+
+
+def settle(rows: list[dict], now: float | None = None) -> list[dict]:
     """Collapse reserve/commit/release lines into one row per call: committed usd wins, a released reserve is 0,
-    an open reserve counts at its estimate (a crashed run is charged, on purpose)."""
+    an open reserve counts at its estimate for 15 minutes, then it is stale: 0 and flagged."""
+    now = time.time() if now is None else now
     by: dict[str, dict] = {}
     out: list[dict] = []
     for r in rows:
@@ -100,7 +104,19 @@ def settle(rows: list[dict]) -> list[dict]:
                 row.update(usd=r["usd"], tin=r.get("tin", 0), tout=r.get("tout", 0), committed=True)
         else:
             out.append({**r, "tin": r.get("tin", 0), "tout": r.get("tout", 0)})
+    for row in out:
+        if row.get("kind") == "reserve" and not row.get("committed") and row["usd"] and now - row.get("ts", now) > STALE_S:
+            row["stale"], row["usd"] = True, 0.0
     return out
+
+
+def reconcile(close: bool = True) -> list[dict]:
+    """Stale open reservations (never committed or released). Closes them with a release line so they are listed once."""
+    stale = [r for r in settle(_read(path())) if r.get("stale")]
+    if close:
+        for r in stale:
+            _append({"kind": "release", "id": r["id"], "ts": int(time.time()), "stale": True})
+    return stale
 
 
 def total_usd(rows: list[dict] | None = None, since: float | None = None) -> float:
@@ -201,6 +217,12 @@ def report() -> str:
 
 
 if __name__ == "__main__":
+    if "--reconcile" in sys.argv:
+        st = reconcile()
+        for r in st:
+            age = int((time.time() - r["ts"]) / 60)
+            print(f"stale reservation {r['id']} {r.get('tool', '?')} {r.get('model', '?')} est ${r['est_usd']:.4f}, open {age} min: closed, not counted")
+        print(f"{len(st)} stale reservation(s) closed")
     if "--backfill" in sys.argv:
         print(f"backfilled {backfill()} rows")
     print(report())

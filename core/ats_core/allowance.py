@@ -7,7 +7,7 @@ from ats_core.telemetry import emit
 
 MIN_REASON = 20
 TZ = "Asia/Ho_Chi_Minh"  # the allowance month is the ICT calendar month (Grafana and the invoice agree), not the DB's UTC
-MAX_REQUEST_USD, MAX_MONTH_USD = 25.0, 100.0  # defaults; the tenant yaml `allowance:` block overrides
+MAX_REQUEST_USD, MAX_MONTH_USD, CREDITED_MONTH_USD = 25.0, 100.0, 2.0  # defaults; the tenant yaml `allowance:` block overrides
 # first instant of the ICT month, as timestamptz
 _MONTH_START = "(date_trunc('month', now() AT TIME ZONE %(tz)s) AT TIME ZONE %(tz)s)"
 
@@ -31,6 +31,20 @@ def billing_line(tenant) -> str:
 def month_spent(cur) -> float:
     cur.execute(f"SELECT COALESCE(SUM(cost_usd),0) AS s FROM ai_calls WHERE ts >= {_MONTH_START} AND NOT credited", {"tz": TZ})
     return float(cur.fetchone()["s"])
+
+
+def month_credited(cur) -> float:
+    """Credited re-scores (provider-incident recovery) never touch month_spent; they have their own ledger and cap."""
+    cur.execute(f"SELECT COALESCE(SUM(cost_usd),0) AS s FROM ai_calls WHERE ts >= {_MONTH_START} AND credited", {"tz": TZ})
+    return float(cur.fetchone()["s"])
+
+
+def credited_cap(tenant) -> float:
+    return float((tenant.raw.get("allowance") or {}).get("credited_month_usd", CREDITED_MONTH_USD))
+
+
+def credited_left(cur, tenant) -> float:
+    return max(0.0, credited_cap(tenant) - month_credited(cur))
 
 
 def cap(cur, tenant) -> float:
@@ -62,7 +76,8 @@ def overview(cur, tenant) -> dict:
     per, mon = limits(tenant)
     return {"month": month(cur), "spent_usd": round(month_spent(cur), 6), "cap_usd": cap(cur, tenant), "requests": reqs,
             "warn_usd": tenant.warn_usd, "warned": warned_month(cur) == month(cur),
-            "max_request_usd": per, "max_month_usd": mon, "approved_month_usd": approved_this_month(cur)}
+            "max_request_usd": per, "max_month_usd": mon, "approved_month_usd": approved_this_month(cur),
+            "credited_usd": round(month_credited(cur), 6), "credited_cap_usd": credited_cap(tenant)}
 
 
 def warned_month(cur) -> str | None:

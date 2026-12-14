@@ -153,3 +153,54 @@ def test_approval_limits_self_approval_audit_and_billing_line(env):
     ev = next(e for e in c.get("/api/inspector/events").json() if e["name"] == "allowance.approved")
     assert ev["actor"] and ev["props"]["approved_by"] == "fde" and ev["props"]["requested_by"] == "admin"
     assert ev["props"]["reason"].startswith("Need more") and ev["props"]["note"] == "burn checked, unique files"
+
+
+def test_credited_ledger_has_own_cap_and_stops(env):
+    from ats_core import allowance
+    c = env
+    eng = c.app.state.engine
+    t = eng.tenant
+    t.raw["allowance"] = {**(t.raw.get("allowance") or {}), "credited_month_usd": 2}
+    base_spent = c.get("/api/allowance").json()["spent_usd"]
+    with eng.db.tx() as cur:
+        cur.execute("INSERT INTO ai_calls(cost_usd, screened_by, credited) VALUES (1.5, 'ai', true)")
+        assert allowance.credited_left(cur, t) == pytest.approx(0.5)
+    al = c.get("/api/allowance").json()
+    assert al["spent_usd"] == pytest.approx(base_spent) and al["credited_usd"] == pytest.approx(1.5) and al["credited_cap_usd"] == 2
+    assert eng.make_ctx(ignore_budget=True).fault is None
+    with eng.db.tx() as cur:
+        cur.execute("INSERT INTO ai_calls(cost_usd, screened_by, credited) VALUES (0.6, 'ai', true)")
+    assert eng.make_ctx(ignore_budget=True).fault == "budget"  # credited cap reached: the re-score stops
+    assert eng.make_ctx().fault is None  # normal scoring is a different ledger
+
+
+def test_manual_rescore_refused_when_estimate_exceeds_allowance(env):
+    c = env
+    eng = c.app.state.engine
+    jid = job(c)
+    upload(c, jid, ["m1", "m2"])
+    with eng.db.tx() as cur:  # two rows kept by rules because the AI was off: reason ai_off is not credited
+        cur.execute("UPDATE cv_documents SET extraction = extraction || '{\"screened_by\":\"rules_only\",\"fallback_reason\":\"ai_off\"}'::jsonb WHERE job_id=%s", (jid,))
+        cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s", (jid,))
+        n = cur.fetchone()["n"]
+    assert n >= 2
+    with eng.db.tx() as cur:
+        cur.execute("INSERT INTO settings VALUES ('test_cap_usd', '0') ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value")
+    r = c.post(f"/api/jobs/{jid}/rescore-ai", json={"scope": "fallback"})
+    assert r.status_code == 409 and "allowance_left_usd" in r.json() and r.json()["est_cost_usd"] > 0
+
+
+def test_ledger_stale_reservation_expires_and_reconciles(tmp_path, monkeypatch):
+    import sys
+    import time
+    sys.path.insert(0, "scripts")
+    import ai_ledger as L
+    monkeypatch.setenv("ATS_AI_LEDGER", str(tmp_path / "l.jsonl"))
+    monkeypatch.setenv("ATS_DEV_AI_START", "2020-01-01")
+    L._append({"kind": "reserve", "id": "old", "ts": int(time.time()) - 16 * 60, "tool": "t", "model": "claude-haiku-5-5", "est_usd": 3.0})
+    r = L.reserve(1.0, tool="t", model="claude-haiku-5-5")
+    assert L.total_usd() == pytest.approx(1.0)  # the crashed 16-minute-old reservation no longer over-counts, the fresh one does
+    st = L.reconcile()
+    assert [x["id"] for x in st] == ["old"] and L.reconcile() == []
+    r.release()
+    assert L.total_usd() == 0
