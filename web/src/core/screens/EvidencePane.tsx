@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
-import type { Band, ErasureReceipt, Evidence, ScorePart } from '../types';
+import type { Band, ErasureReceipt, Evidence, IntegrityReview, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, HiddenChips, IngestBadge, Tabs } from '../components/ui';
 import { isKw, num1, partLabel, round5, spanLabel } from '../util';
-import { DEG, FALLBACK_LINE, S } from '../strings';
+import { DEG, FALLBACK_LINE, INTEG, S } from '../strings';
+import { IntegrityReport } from './IntegrityReport';
 
 function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id: string) => void }) {
   const ai = ev.score.screened_by === 'ai';
@@ -57,17 +58,31 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const [band, setBand] = useState<Band>('B');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [rev, setRev] = useState<IntegrityReview | null>(null);
   const lineRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const load = useCallback(() => {
     setErr(false);
-    api.evidence(cvId, jobId).then((e) => { setEv(e); setBand(e.overridden_band ?? e.score.band); }).catch(() => setErr(true));
+    api.evidence(cvId, jobId).then((e) => {
+      setEv(e); setBand(e.overridden_band ?? e.score.band);
+      if (e.integrity?.status === 'flagged') {
+        if (e.integrity.reviewed) setRev(e.integrity.reviewed);
+        else api.integrity(jobId).then((r) => setRev(r.flagged.find((x) => x.cv_id === cvId)?.reviewed ?? null)).catch(() => undefined);
+      }
+    }).catch(() => setErr(true));
   }, [cvId, jobId]);
-  useEffect(() => { setEv(null); setHit(null); setTab('evidence'); setReason(''); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
+  useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setReason(''); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
 
   const goSpan = (id: string) => {
     setHit(id); fire('span.opened', { cv_id: cvId, line_id: id });
     lineRefs.current[id]?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  };
+  const jump = (id: string) => { setTab('evidence'); setTimeout(() => goSpan(id), 0); };
+  const review = async (decision: 'confirmed' | 'cleared', note: string) => {
+    setBusy(true);
+    try { await api.reviewIntegrity(cvId, decision, note); toast(INTEG.saved); load(); onChanged(); }
+    catch { toast(INTEG.saveErr, 'err'); }
+    setBusy(false);
   };
   const need20 = band === 'C' || band === 'D';
   const reasonOk = need20 ? reason.trim().length >= 20 : reason.trim().length >= 10;
@@ -96,7 +111,9 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const fb = ev.extraction.fallback_reason;
   const injLine = ev.masked_lines.find((l) => /ignore (all|previous)|instruction|system prompt|rank this/i.test(l.text));
   const injSpan = injLine ? spanLabel(injLine.id) : 'the CV';
-  const injected = ev.flags.includes('prompt_injection');
+  const flagged = ev.integrity?.status === 'flagged';
+  const has = (k: string) => !!ev.integrity?.findings.some((f) => f.kind === k);
+  const injected = ev.flags.includes('prompt_injection') && !has('prompt_injection');
   return (
     <aside className="pane-inspector" aria-label="CV evidence">
       <div style={{ padding: 'var(--prg-space-3) var(--prg-space-4)', borderBottom: '1px solid var(--prg-border-default)' }} className="stack">
@@ -119,7 +136,12 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             : <button className="btn btn-primary" onClick={() => onShortlist(true)}>{S.addToShortlist}</button>}
         </div>
       </div>
-      {ev.flags.includes('years_inconsistent') && <div className="banner banner-warn" role="note" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-space-4)' }}>{(ev as { years_check?: { claimed: number; dated: number } }).years_check ? `The CV claims ${(ev as { years_check?: { claimed: number; dated: number } }).years_check!.claimed} years; its dated roles add up to ${(ev as { years_check?: { claimed: number; dated: number } }).years_check!.dated}. Check the dates.` : 'The CV claims more years than its dated roles show. Check the dates.'}</div>}
+      {ev.integrity && (
+        <div style={{ padding: flagged ? 'var(--prg-space-3) var(--prg-space-4) 0' : '0 var(--prg-space-4)' }}>
+          <IntegrityReport integrity={ev.integrity} review={rev} busy={busy} onJump={jump} onReview={(d, n) => void review(d, n)} />
+        </div>
+      )}
+      {ev.flags.includes('years_inconsistent') && !has('years_inconsistent') && <div className="banner banner-warn" role="note" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-space-4)' }}>{(ev as { years_check?: { claimed: number; dated: number } }).years_check ? `The CV claims ${(ev as { years_check?: { claimed: number; dated: number } }).years_check!.claimed} years; its dated roles add up to ${(ev as { years_check?: { claimed: number; dated: number } }).years_check!.dated}. Check the dates.` : 'The CV claims more years than its dated roles show. Check the dates.'}</div>}
       {(ev as { duplicate_note?: string }).duplicate_note && <div className="muted" role="note" style={{ padding: '0 var(--prg-space-4)' }}>{(ev as { duplicate_note?: string }).duplicate_note}</div>}
       {injected && (
         <div className="banner banner-warn" role="alert" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-space-4)' }}>

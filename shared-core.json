@@ -998,6 +998,18 @@
    "note": ""
   },
   {
+   "path": "web/src/core/screens/IntegrityReport.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/FlaggedPanel.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
    "path": "web/src/core/screens/Guest.tsx",
    "axis": "core_workflows",
    "class": "core",

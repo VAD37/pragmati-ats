@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
-import type { Band, Job, JobSummary, Ranked, Row, Weights, Estimate, UploadSource } from '../types';
+import type { Band, Job, JobSummary, Ranked, Row, Run, Weights, Estimate, UploadSource } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, Modal, MustStrip, RowFlags } from '../components/ui';
 import { useCrumbTitle, useRailCollapse } from '../components/Shell';
 import { isKw, plural, stripReason, usd } from '../util';
-import { DEG, S } from '../strings';
+import { DEG, INTEG, S } from '../strings';
+import { FlaggedPanel } from './FlaggedPanel';
 import { KeywordConfirm } from './KeywordConfirm';
 import { UploadDrawer } from './UploadDrawer';
 import { EvidencePane } from './EvidencePane';
@@ -19,11 +20,14 @@ const BLOCKING = ['assessment_failed', 'pod_lock', 'needs_ocr', 'duplicate'];
 const preTick = (r: Row) => !isKw(r) && (r.overridden_band ?? r.band) === 'A' && !r.flags.some((f) => BLOCKING.includes(f));
 const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
 
+const isFlagged = (r: Row) => r.integrity?.status === 'flagged';
+const PULL_ROLES = ['recruiter', 'fde', 'admin'];
+
 export function RankedList() {
   const { id = '' } = useParams();
   const [sp] = useSearchParams();
   const changedOnly = sp.get('changed') === '1';
-  const { cfg, aiOff, term, metrics, toast, canInspect, degraded, setKw } = useApp();
+  const { cfg, aiOff, term, metrics, toast, canInspect, degraded, setKw, session } = useApp();
   const collapseRail = useRailCollapse();
   const setCrumb = useCrumbTitle();
   const [job, setJob] = useState<Job | null>(null);
@@ -47,6 +51,12 @@ export function RankedList() {
   const [kwOnly, setKwOnly] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [confirmAsk, setConfirmAsk] = useState(false);
+  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [flaggedFirst, setFlaggedFirst] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [pullResult, setPullResult] = useState<{ n: number; flagged: number } | null>(null);
+  const [panelVer, setPanelVer] = useState(0);
+  const pulling = useRef<number | null>(null); // received count of the intake run in flight
   const [wasBands, setWasBands] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('ats_was_bands') ?? '{}'); } catch { return {}; } });
   const before = useRef<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,15 +89,18 @@ export function RankedList() {
   const rows = useMemo(() => {
     let r = data?.rows ?? [];
     if (kwOnly) r = r.filter(isKw);
+    if (flaggedOnly) r = r.filter(isFlagged);
+    else if (flaggedFirst) r = [...r].sort((a, b) => Number(isFlagged(b)) - Number(isFlagged(a)));
     if (changedOnly && Object.keys(wasBands).length) r = r.filter((x) => wasBands[x.cv_id]);
     return bands.length > 1 ? r.filter((x) => bands.includes(x.band)) : r;
-  }, [data, bands, kwOnly, changedOnly, wasBands]);
+  }, [data, bands, kwOnly, flaggedOnly, flaggedFirst, changedOnly, wasBands]);
 
   useEffect(() => { const t = job?.title ?? summary?.title ?? null; setCrumb(t); return () => setCrumb(null); }, [job, summary, setCrumb]);
   const sel = useMemo(() => picked ?? new Set((data?.rows ?? []).filter(preTick).map((r) => r.cv_id)), [picked, data]);
   const setSel = (f: (s: Set<string>) => Set<string>) => setPicked(f(sel));
   const bandA = (data?.rows ?? []).filter(preTick).length;
   const keywordPicked = (data?.rows ?? []).filter((r) => sel.has(r.cv_id) && isKw(r));
+  const flaggedCount = (data?.rows ?? []).filter(isFlagged).length;
   const benchN = (data?.rows ?? []).filter((r) => r.flags.includes('bench')).length;
 
   const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
@@ -124,7 +137,15 @@ export function RankedList() {
   rescoreRef.current = rescore;
   useEffect(() => { setKw(data ? { jobId: id, count: kwCount, rescore: () => rescoreRef.current() } : null); }, [data, kwCount, id, setKw]);
   useEffect(() => () => setKw(null), [setKw]);
-  const afterRun = () => {
+  const pull = async () => {
+    try { const r = await api.pullIntake(id); pulling.current = r.received; setPullResult(null); setRunId(r.run_id); }
+    catch { toast(INTEG.pullErr, 'err'); }
+  };
+  const afterRun = (run?: Run) => {
+    if (pulling.current !== null) {
+      setPullResult({ n: pulling.current, flagged: run?.flagged ?? 0 }); pulling.current = null; setPanelVer((v) => v + 1);
+      load(); return;
+    }
     const prev = before.current;
     if (!Object.keys(prev).length) { load(); return; }
     before.current = {};
@@ -163,11 +184,20 @@ export function RankedList() {
             {picked === null && bandA > 0 && <div className="sec" role="status">{kwCount > 0 ? DEG.tickedLine(bandA, kwCount) : S.bandA(bandA)}</div>}
           </div>
           <div className="stack" style={{ alignItems: 'flex-end', gap: 2 }}>
+            {cfg.intake?.enabled && (PULL_ROLES.includes(session.role)
+              ? <button className="btn btn-secondary" onClick={() => void pull()} disabled={!!runId}>{INTEG.pull(cfg.intake.source_label)}</button>
+              : <><button className="btn btn-secondary" disabled>{INTEG.pull(cfg.intake.source_label)}</button><span className="muted">{INTEG.viewerOnly}</span></>)}
             <button className="btn btn-primary" disabled={!sel.size} onClick={() => (keywordPicked.length && !confirmed ? setConfirmAsk(true) : setShortlisting(true))}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</button>
             {!sel.size && <span className="muted">{S.tickToSend}</span>}
           </div>
         </div>
 
+        {pullResult && (
+          <div className="sec row" role="status" data-testid="pull-result">
+            <span>{pullResult.n === 0 ? INTEG.resultNone : INTEG.result(pullResult.n, pullResult.flagged)}</span>
+            {pullResult.flagged > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { setFlaggedOnly(true); setPanel(false); }}>{INTEG.showFlagged}</button>}
+          </div>
+        )}
         {degraded && degraded.cause !== 'slow_ai' && <div className="sec" role="note">{DEG.dropLine}</div>}
         <div className={`dropzone ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
           <span className="grow">{S.dropHint}</span>
@@ -182,6 +212,9 @@ export function RankedList() {
 
         <div className="toolbar" role="group" aria-label="Filters">
           {BANDS.map((b) => <button key={b} className="chip" aria-pressed={bands.includes(b)} onClick={() => toggleBand(b)}>Band {b}{summary ? <span className="num muted">{summary.band_counts[b]}</span> : null}</button>)}
+          {flaggedCount > 0 && <button className="chip" aria-pressed={flaggedOnly} onClick={() => setFlaggedOnly(!flaggedOnly)}>{INTEG.flaggedChip}<span className="num muted">{flaggedCount}</span></button>}
+          {flaggedCount > 0 && <button className="chip" aria-pressed={flaggedFirst} onClick={() => setFlaggedFirst(!flaggedFirst)}>{INTEG.flaggedFirst}</button>}
+          {flaggedCount > 0 && <button className="chip" aria-pressed={panel} onClick={() => setPanel(!panel)}>{INTEG.panelTab}</button>}
           {kwCount > 0 && <button className="chip" aria-pressed={kwOnly} onClick={() => setKwOnly(!kwOnly)}>{DEG.chip}<span className="num muted">{kwCount}</span></button>}
           {benchLabel && <button className="chip" aria-pressed={bench} onClick={() => setBench(!bench)}>{benchLabel}{bench ? ` (${benchN})` : ''}</button>}
           <input className="input" placeholder={S.searchPh} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -198,7 +231,8 @@ export function RankedList() {
           {touched && <button className="btn btn-ghost btn-sm" onClick={() => { touchedRef.current = false; seq.current++; setTouched(false); setW(DEFAULT_W); }}>{S.resetWeights}</button>}
         </div>
 
-        <div className="table-wrap">
+        {panel && <FlaggedPanel jobId={id} version={panelVer} onOpen={setOpen} onBack={() => setPanel(false)} />}
+        <div className="table-wrap" hidden={panel}>
           {err ? <ErrorState what={S.rankedErr} onRetry={load} /> : (
             <table className="grid">
               <thead>
@@ -219,7 +253,7 @@ export function RankedList() {
               {data.rows.length === 0 && !bands.length && !q ? (
                 <><span>{S.noCvs}</span><button className="btn btn-primary" onClick={() => fileRef.current?.click()}>{S.chooseFiles}</button></>
               ) : (
-                <><span>{S.noMatch}</span><button className="btn btn-primary" onClick={() => { setBands([]); setQ(''); setBench(false); }}>{S.clearFilters}</button></>
+                <><span>{S.noMatch}</span><button className="btn btn-primary" onClick={() => { setBands([]); setQ(''); setBench(false); setFlaggedOnly(false); }}>{S.clearFilters}</button></>
               )}
             </div>
           )}
@@ -227,7 +261,7 @@ export function RankedList() {
         {data && rows.length > 50 && <div className="muted" style={{ marginTop: 8 }}>Showing 50 of <span className="num">{rows.length}</span>. Filter to narrow.</div>}
       </div>
 
-      {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => setSel((cur) => { const n = new Set(cur); if (on) n.add(open); else n.delete(open); return n; })} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => setSel((cur) => { const n = new Set(cur); if (on) n.add(open); else n.delete(open); return n; })} onClose={() => setOpen(null)} onChanged={() => { load(); setPanelVer((v) => v + 1); }} />}
       {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={afterRun} />}
 
       {costGate && (

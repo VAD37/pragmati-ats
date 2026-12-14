@@ -67,3 +67,9 @@ export function hiddenSummary(removed: Record<string, number>): string {
   if ((removed.header_footer_lines ?? 0) > 0 || (removed.pdf_meta_fields ?? 0) > 0) out.push('Page headers, footers and file properties were removed.');
   return out.join(' ');
 }
+
+/** Finding line ref "p1 L12" (or "p1.L12") -> CV line id "p1.L12". */
+export function refToLineId(ref: string): string {
+  const m = /^p(\d+)[\s.]*L(\d+)$/i.exec(ref.trim());
+  return m ? `p${m[1]}.L${m[2]}` : ref;
+}

@@ -8,7 +8,7 @@ import { DEG, S } from '../strings';
 const STAGE: Record<string, string> = { queued: 'Queued', parsed: 'Parsed', redacted: 'Redacted', scored: 'Scored', failed: 'Parse Error — Manual Review' };
 
 /** ATS-AsyncBatchDrawer: polls /api/runs/{id}. */
-export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClose: () => void; onDone: () => void }) {
+export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClose: () => void; onDone: (r: Run) => void }) {
   const { cfg, degraded } = useApp();
   const t0 = useRef(Date.now());
   const [run, setRun] = useState<Run | null>(null);
@@ -20,7 +20,7 @@ export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClos
       api.run(runId).then((r) => {
         if (!live) return;
         setRun(r); setErr(false);
-        if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; onDone(); clearInterval(t); }
+        if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; onDone(r); clearInterval(t); }
       }).catch(() => live && setErr(true));
     };
     tick();

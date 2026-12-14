@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import type { Band, Row, Verdict } from '../types';
 import { BAND_LABEL, isKw, mustCounts } from '../util';
 import { useApp } from '../state';
-import { DEG, FALLBACK_WORD, S } from '../strings';
+import { DEG, FALLBACK_WORD, INTEG, S } from '../strings';
 
 export function BandBadge({ band, score, manual, keyword, showKwScore }: { band: Band; score?: number; manual?: boolean; keyword?: boolean; showKwScore?: boolean }) {
   return (
@@ -33,6 +33,13 @@ export function IngestBadge({ ingest, pages }: { ingest: string; pages?: number 
   return <span className="badge badge-d mono">Extraction Failed</span>;
 }
 
+/** Row marker for integrity.status=flagged. Warn colour, never error red. */
+export function IntegrityBadge({ row }: { row: { integrity?: { status: string; reviewed?: { decision: string } | null } } }) {
+  if (row.integrity?.status !== 'flagged') return null;
+  const r = row.integrity.reviewed;
+  return <span className="badge badge-warn" title={INTEG.badgeTitle}>{INTEG.badge}{r ? ` · ${r.decision === 'confirmed' ? 'excluded' : 'cleared'}` : ''}</span>;
+}
+
 export function RowFlags({ row }: { row: Row }) {
   const { term } = useApp();
   const f = row.flags;
@@ -42,6 +49,7 @@ export function RowFlags({ row }: { row: Row }) {
   const lockMsg = row.lock?.message ?? term('lock_message', '');
   return (
     <span className="flags">
+      <IntegrityBadge row={row} />
       {kw && <span className="pill-keyword" title={`${DEG.pill} · ${fb ?? 'AI paused'}. ${DEG.tooltip}`}>{DEG.pillShort}</span>}
       {f.includes('prompt_injection') && <span className="badge badge-info" title="This CV contains text that tries to instruct the AI. It was ignored and the CV was scored on its normal text only.">Instruction in CV ignored</span>}
       {f.includes('needs_ocr') && <span className="badge badge-d" title="Never a 0, never an empty card.">Needs OCR or human read</span>}

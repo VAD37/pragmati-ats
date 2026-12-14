@@ -25,6 +25,7 @@ export interface TenantConfig {
   guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number> };
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
+  intake?: { enabled: boolean; source_label: string };
 }
 export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' | 'slow_ai';
 export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }
@@ -45,6 +46,14 @@ export interface DeadLetter { id: number; kind: string; port: string; attempts: 
 export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
+export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply';
+export interface Finding { kind: FindingKind | string; label: string; line_refs: string[]; action: string }
+export interface IntegrityReview { decision: 'confirmed' | 'cleared'; by: string; at: string; note?: string | null }
+export interface Integrity { status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
+export interface IntegrityRow { cv_id: string; display_name: string; score: number; band: Band; status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
+export interface IntegrityReport { flagged: IntegrityRow[]; cleared: number; reviewed: number }
+export interface PullResult { run_id: string; received: number; already_ingested: number }
+
 export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
@@ -53,6 +62,7 @@ export interface Row {
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   fit?: number | null; fit_reason?: string; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null;
+  integrity?: Integrity;
   lock?: { status: string; message: string }; overridden_band?: Band; original_band?: Band; override?: { band: Band; reason: string; by_role: string; note: string };
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
@@ -61,7 +71,7 @@ export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean;
 export interface RunItem { cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string; keyword_only?: boolean }
 export interface Run {
   id: string; status: 'queued' | 'running' | 'done' | 'partial'; total: number; done: number; cost_usd: number; items: RunItem[];
-  cached?: number; fresh?: number; fallbacks?: number; pii_masked?: number; injection_flagged?: number;
+  flagged?: number; cached?: number; fresh?: number; fallbacks?: number; pii_masked?: number; injection_flagged?: number;
 }
 
 export interface Span { line_id: string; quote: string }
@@ -74,6 +84,7 @@ export interface Evidence {
   cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
   extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null };
   lines: Line[]; masked_lines: Line[]; pii_counts: Record<string, number>; flags: string[];
+  integrity?: Integrity;
   original_band: Band; overridden_band: Band | null; injection_span?: string | null;
   override?: { band: Band; reason: string | null; by_role: string; at: string } | null;
 }

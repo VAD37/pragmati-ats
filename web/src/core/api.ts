@@ -1,6 +1,6 @@
 import type {
   AiCall, Allowance, AllowanceRequest, Estimate, InspectorHealth, NeedsConfirm, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
-  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter, ErasureReceipt,
+  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter, ErasureReceipt, IntegrityReport, PullResult,
 } from './types';
 
 export class ApiError extends Error {
@@ -49,6 +49,9 @@ export const api = {
   ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),
   estimate: (id: string, n_files: number, demo_batch = false) => post<Estimate>(`/api/jobs/${id}/estimate`, demo_batch ? { demo_batch: true } : { n_files }),
   upload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, source, files),
+  pullIntake: (id: string) => post<PullResult>(`/api/jobs/${id}/intake/pull`),
+  integrity: (id: string) => get<IntegrityReport>(`/api/jobs/${id}/integrity`),
+  reviewIntegrity: (cv: string, decision: 'confirmed' | 'cleared', note: string) => post<{ ok?: boolean }>(`/api/cvs/${cv}/integrity/review`, { decision, note }),
   deadLetters: () => get<{ max_attempts: number; items: DeadLetter[] }>('/api/inspector/outbox/dead'),
   retryDead: (id: number) => post<{ ok: boolean }>(`/api/inspector/outbox/${id}/retry`),
   demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),

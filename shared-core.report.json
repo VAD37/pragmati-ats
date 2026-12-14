@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 2801,
+        "loc": 2937,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,23 +79,23 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 1430,
+        "loc": 1443,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 1234,
-        "core_pct": 92.0,
+        "loc": 1282,
+        "core_pct": 92.3,
         "adapter_pct": 0.0,
-        "config_pct": 8.0
+        "config_pct": 7.7
       }
     ],
-    "total_loc": 9165,
-    "total_core_pct": 95.4,
-    "total_adapter_pct": 1.6,
-    "total_config_pct": 3.1
+    "total_loc": 9362,
+    "total_core_pct": 95.5,
+    "total_adapter_pct": 1.5,
+    "total_config_pct": 3.0
   },
   "capabilities": [
     {
@@ -1102,14 +1102,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "",
-      "loc": 100
+      "loc": 103
     },
     {
       "path": "web/src/core/types.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "",
-      "loc": 105
+      "loc": 115
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1123,7 +1123,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 207
+      "loc": 229
+    },
+    {
+      "path": "web/src/core/screens/IntegrityReport.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "",
+      "loc": 48
+    },
+    {
+      "path": "web/src/core/screens/FlaggedPanel.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "",
+      "loc": 33
     },
     {
       "path": "web/src/core/screens/Guest.tsx",
@@ -1151,7 +1165,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 250
+      "loc": 283
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
@@ -1200,14 +1214,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 196
+      "loc": 232
     },
     {
       "path": "web/src/core/util.ts",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 65
+      "loc": 70
     },
     {
       "path": "web/src/core/components/Shell.tsx",
@@ -1221,7 +1235,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 114
+      "loc": 121
     },
     {
       "path": "web/src/core/styles/base.css",
