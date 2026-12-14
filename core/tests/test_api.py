@@ -170,7 +170,7 @@ def test_override_and_metrics(hcm):
     j = first_job(hcm)
     r = hcm.get(f"/api/jobs/{j}/ranked").json()["rows"][0]
     hcm.get(f"/api/cvs/{r['cv_id']}?job_id={j}")
-    assert hcm.post(f"/api/cvs/{r['cv_id']}/override", json={"job_id": j, "band": "A", "reason": "x"}).json() == {"ok": True}
+    assert hcm.post(f"/api/cvs/{r['cv_id']}/override", json={"job_id": j, "band": "A", "reason": "reviewed by hand, strong fit"}).json() == {"ok": True}
     m = hcm.get("/api/inspector/metrics").json()
     assert m["override_rate"] and "roi" in m and "cost_per_cv_cold_usd" in m and "cost_per_eval_blended_usd" in m and m["roi"]["assumption"] is not None
     runs = hcm.get("/api/inspector/runs").json()

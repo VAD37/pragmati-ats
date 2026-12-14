@@ -11,6 +11,7 @@ from ats_core.telemetry import emit
 
 DEFAULT_W = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
 LOCKERS = {"INTERVIEW_FINAL": "SOFT_LOCKED", "OFFER_ACCEPTED": "HARD_LOCKED", "PLACED": "PLACED"}
+BUCKET_OF_BAND = {"A": "best_fit", "B": "good", "C": "bad_fit", "D": "bad_fit"}
 RANK_STATUS = {"SOFT_LOCKED": 1, "HARD_LOCKED": 2, "PLACED": 3}
 
 
@@ -51,8 +52,8 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     docs = cur.fetchall()
     ids = [d["id"] for d in docs]
     lines = lines_for(cur, ids)
-    cur.execute("SELECT DISTINCT ON (cv_id) cv_id, band FROM overrides WHERE job_id=%s ORDER BY cv_id, id DESC", (job["id"],))
-    ovr = {r["cv_id"]: r["band"] for r in cur.fetchall()}
+    cur.execute("SELECT DISTINCT ON (cv_id) cv_id, band, reason, role FROM overrides WHERE job_id=%s ORDER BY cv_id, id DESC", (job["id"],))
+    ovr = {r["cv_id"]: r for r in cur.fetchall()}
     cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents GROUP BY candidate_id")
     dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
     crit = criteria_of(job["criteria"])
@@ -74,15 +75,21 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         row = {"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc.score,
                "band": sc.band, "bucket": sc.bucket, "reason": sc.reason,
                "must_haves": [m["verdict"] if isinstance(m, dict) else m for m in sc.must_haves],
-               "screened_by": sc.screened_by, "fallback_reason": ex.fallback_reason, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
+               "screened_by": sc.screened_by, "keyword_only": sc.screened_by == "rules_only", "fallback_reason": ex.fallback_reason, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
                "filename": d["filename"]}
         if lock:
             row["lock"] = lock
-        if d["id"] in ovr:
-            row["overridden_band"] = ovr[d["id"]]
         rows.append(row)
         facts[d["id"]] = [to_dict(f) for f in ex.facts]
     ranking.apply_rules(rows, facts, tenant.rules)
+    for r in rows:  # a person's override is the effective band: it drives sort, band filter, counts and the guest page
+        o = ovr.get(r["cv_id"])
+        r["original_band"] = r["band"]
+        if o:
+            r["overridden_band"] = r["band"] = o["band"]
+            r["bucket"] = BUCKET_OF_BAND[o["band"]]
+            r["override"] = {"band": o["band"], "reason": o["reason"], "by_role": o["role"],
+                             "note": f"Band changed by {o['role']}: {o['reason']}"}
     bench_count = sum(1 for r in rows if r["source_type"] == "internal_bench")
     if not include_bench:
         rows = [r for r in rows if r["source_type"] != "internal_bench"]
@@ -118,14 +125,27 @@ def get_job(cur, job_id: str) -> dict | None:
     return cur.fetchone()
 
 
-def jobs_list(cur) -> list[dict]:
+def band_counts(cur, tenant, job: dict) -> dict:
+    """Counts from the same ranked rows the list shows (tenant rules, overrides), bench excluded."""
+    bc = {"A": 0, "B": 0, "C": 0, "D": 0}
+    for r in ranked(cur, tenant, job, emit_event=False)["rows"]:
+        bc[r["band"]] += 1
+    return bc
+
+
+def jobs_list(cur, tenant=None) -> list[dict]:
     cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size FROM jobs ORDER BY id")
     out = []
     for j in cur.fetchall():
         cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s AND source_type<>'internal_bench'", (j["id"],))
         n = cur.fetchone()["n"]
-        cur.execute("SELECT s.band, count(*) AS n FROM scores s JOIN cv_documents d ON d.id=s.cv_id WHERE s.job_id=%s AND d.source_type<>'internal_bench' GROUP BY s.band", (j["id"],))
-        bc = {"A": 0, "B": 0, "C": 0, "D": 0}
-        bc.update({r["band"]: r["n"] for r in cur.fetchall()})
+        bc = band_counts(cur, tenant, get_job(cur, j["id"])) if tenant else _stored_counts(cur, j["id"])
         out.append({**j, "cv_count": n, "band_counts": bc})
     return out
+
+
+def _stored_counts(cur, job_id: str) -> dict:
+    cur.execute("SELECT s.band, count(*) AS n FROM scores s JOIN cv_documents d ON d.id=s.cv_id WHERE s.job_id=%s AND d.source_type<>'internal_bench' GROUP BY s.band", (job_id,))
+    bc = {"A": 0, "B": 0, "C": 0, "D": 0}
+    bc.update({r["band"]: r["n"] for r in cur.fetchall()})
+    return bc

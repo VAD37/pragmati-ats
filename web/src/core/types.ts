@@ -49,7 +49,7 @@ export interface Row {
   fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
-  lock?: { status: string; message: string }; overridden_band?: Band;
+  lock?: { status: string; message: string }; overridden_band?: Band; original_band?: Band; override?: { band: Band; reason: string; by_role: string; note: string };
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
 export interface Ranked { rows: Row[]; weights: Weights; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }

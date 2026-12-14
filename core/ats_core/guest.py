@@ -82,19 +82,27 @@ def _held(ref: str) -> dict:
 
 def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True) -> tuple[list[dict], dict]:
     cur.execute(
-        "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.score, s.band, s.bucket, s.reason, s.detail, d.candidate_id, d.flags"
+        "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.detail, d.candidate_id, d.flags"
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
         " WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
     rows = cur.fetchall()
     prefix = tenant.guest.get("ref_prefix", "Candidate")
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
     job_id = (cur.fetchone() or {}).get("job_id")
+    from ats_core import views  # local: views imports the pipeline, guest stays importable on its own
+
+    job = views.get_job(cur, job_id) if job_id else None
+    live = {x["cv_id"]: x for x in views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"]} if job else {}
     out, masked_fields, pii_total = [], set(), 0
     for r in rows:
         ref = f"{prefix} #{r['position']:02d}"
         sc = build(Score, r["detail"])
-        p = {"ref": ref, "score": r["score"], "band": r["band"], "reason": r["reason"],
-             "flags": [f for f in r["flags"] if f in ("assessment_failed", "needs_ocr")]}
+        lv = live.get(r["cv_id"])  # the live row the recruiter list shows: tenant rules, FAILED-assessment cap, overrides
+        sc_live = lv or {"score": sc.score, "band": sc.band, "reason": sc.reason, "flags": list(r["flags"])}
+        p = {"ref": ref, "score": sc_live["score"], "band": sc_live["band"], "reason": sc_live["reason"],
+             "flags": [f for f in sc_live["flags"] if f in ("assessment_failed", "needs_ocr")]}
+        if lv and lv.get("override"):
+            p["band_note"] = lv["override"]["note"]
         if blind:
             doc = _doc(cur, r["cv_id"], r)
             names = (r["parsed_meta"] or {}).get("names", [])

@@ -251,7 +251,7 @@ function RowView({ r, was, selected, open, onOpen, onCheck }: { r: Row; was?: st
       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected} onChange={(e) => onCheck(e.target.checked)} aria-label={`Select ${r.display_name}`} /></td>
       <td><div className="name-cell"><strong>{r.display_name}</strong><RowFlags row={r} /></div></td>
       <td className={isKw(r) && !manual ? 'muted-col-kw' : ''}>
-        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.band}`} style={{ marginLeft: 4 }}>was {r.band}</span>}
+        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.original_band ?? r.band}`} style={{ marginLeft: 4 }}>was {r.original_band ?? r.band}</span>}
       </td>
       <td className="reason" title={r.reason}>{manual ? 'No readable text. Needs OCR or a person to read the file.' : stripReason(r.reason)}</td>
       <td><MustStrip verdicts={r.must_haves} /></td>

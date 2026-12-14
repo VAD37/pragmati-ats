@@ -68,7 +68,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     lineRefs.current[id]?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   };
   const need20 = band === 'C' || band === 'D';
-  const reasonOk = need20 ? reason.trim().length >= 20 : reason.trim().length > 0;
+  const reasonOk = need20 ? reason.trim().length >= 20 : reason.trim().length >= 10;
   const current = ev ? ev.overridden_band ?? ev.score.band : 'B';
   const save = async () => {
     setBusy(true);

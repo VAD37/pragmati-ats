@@ -148,7 +148,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/jobs")
     def jobs(request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
-            return views.jobs_list(cur)
+            return views.jobs_list(cur, tenant)
 
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str, request: Request, role: str = Depends(need())):
@@ -286,14 +286,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         body = await request.json()
         if body.get("band") not in ("A", "B", "C", "D"):
             raise HTTPException(400, "band must be A-D")
+        reason = (body.get("reason") or "").strip() if isinstance(body.get("reason"), str) else ""
+        if len(reason) < 10:
+            raise HTTPException(400, "reason is required (at least 10 characters)")
         with st(request).db.tx(role) as cur:
             cur.execute("SELECT s.band FROM scores s WHERE s.cv_id=%s AND s.job_id=%s", (cv_id, body.get("job_id")))
             sc = cur.fetchone()
             if not sc:
                 raise HTTPException(404, "cv not found for job")
             cur.execute("INSERT INTO overrides(cv_id, job_id, band, original_band, reason, role) VALUES (%s,%s,%s,%s,%s,%s)",
-                        (cv_id, body["job_id"], body["band"], sc["band"], body.get("reason"), role))
-            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": (body.get("reason") or "")[:30]})
+                        (cv_id, body["job_id"], body["band"], sc["band"], reason, role))
+            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": reason[:30]})
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
