@@ -54,7 +54,7 @@
     "multi": true,
     "includeAll": true,
     "allValue": "",
-    "query": "info,warn,guard",
+    "query": "info,cost,guard,warn",
     "current": {
      "text": [
       "All"
@@ -106,7 +106,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  cost_usd::float AS \"Cost ($)\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  CASE WHEN cost_usd IS NULL THEN '' WHEN name IN ('extraction.cached','list.filtered') OR (name='ai.call' AND cost_usd=0) THEN '$0.00 (cached)'\n  WHEN name='ai.fallback' THEN '$0.00 (no AI)' ELSE '$' || to_char(cost_usd, 'FM990.0000') END AS \"Cost\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
     }
    ],
    "fieldConfig": {
@@ -115,20 +115,16 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "Cost ($)"
+       "options": "Cost"
       },
       "properties": [
        {
-        "id": "unit",
-        "value": "currencyUSD"
-       },
-       {
-        "id": "decimals",
-        "value": 4
-       },
-       {
         "id": "custom.width",
-        "value": 90
+        "value": 120
+       },
+       {
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -193,6 +189,10 @@
            "info": {
             "text": "info",
             "color": "blue"
+           },
+           "cost": {
+            "text": "cost",
+            "color": "green"
            },
            "warn": {
             "text": "warn",

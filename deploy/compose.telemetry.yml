@@ -46,7 +46,7 @@ services:
       - ./telemetry/provisioning:/etc/grafana/provisioning:ro
       - ./telemetry/dashboards:/etc/grafana/dashboards:ro
     environment:
-      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://ats-carbon.vad37.com/telemetry/}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://ats.vad37.com/telemetry/}
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer

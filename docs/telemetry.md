@@ -13,7 +13,7 @@
 
 ## Open the dashboard
 
-`https://ats-carbon.vad37.com/telemetry/` (or `ats-silico`), pick the tenant top left. Times are ICT. Local: add `-f deploy/compose.telemetry.yml`, publish nothing, reach it through the proxy `/telemetry/`.
+`https://ats.vad37.com/telemetry/` (a shared host; client hosts stay white-label), pick the tenant top left. Times are ICT. Local: add `-f deploy/compose.telemetry.yml`, publish nothing, reach it through the proxy `/telemetry/`.
 
 Sections: Event log (newest first), Runs and cost, AI calls and spend vs cap, the five metrics, Guardrails.
 
@@ -33,4 +33,4 @@ Sections: Event log (newest first), Runs and cost, AI calls and spend vs cap, th
 ```
 {"ts":"2026-12-14T05:34:59Z","tenant":"carbon","name":"ai.call","level":"info","summary":"AI read cv-7.pdf with claude-haiku-5-5: 1,204 in / 180 out tokens, $0.0021, 1.4 s","cost_usd":0.0021,"run_id":5,"cv_id":7,"metric":"cost_per_run"}
 ```
-Read `summary` first. `level`: info normal, warn degraded (fallback, AI off, fault), guard a guardrail acted. `cost_usd` is that event's AI spend; `run_id` ties it to a run; `metric` names the metric it feeds. In Grafana the same row shows as time, level, sentence, cost to 4 decimals, metric, run.
+Read `summary` first. `level`: info normal, cost an AI or $0 re-sort line, warn degraded (fallback, AI off, fault), guard a guardrail acted. `cost_usd` is that event's AI spend; `run_id` ties it to a run; `metric` names the metric it feeds. In Grafana the same row shows as time, level, sentence, cost to 4 decimals, metric, run.

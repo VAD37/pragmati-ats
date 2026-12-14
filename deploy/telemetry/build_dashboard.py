@@ -25,17 +25,18 @@ def ov(name, **props):
     return {"matcher": {"id": "byName", "options": name}, "properties": [{"id": k, "value": v} for k, v in props.items()]}
 
 TF = "$__timeFilter(ts)"
-LVL = {"id": "mappings", "value": [{"type": "value", "options": {"info": {"text": "info", "color": "blue"}, "warn": {"text": "warn", "color": "orange"}, "guard": {"text": "guard", "color": "purple"}}}]}
+LVL = {"id": "mappings", "value": [{"type": "value", "options": {"info": {"text": "info", "color": "blue"}, "cost": {"text": "cost", "color": "green"}, "warn": {"text": "warn", "color": "orange"}, "guard": {"text": "guard", "color": "purple"}}}]}
 P = []
 y = 0
 P.append(row("Event log (newest first, ICT)", y)); y += 1
 P.append(panel("Event log", "table", 0, y, 24, 12,
   f"""SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS "Time (ICT)", level AS "Level", summary AS "What happened",
-  cost_usd::float AS "Cost ($)", COALESCE(metric, '') AS "Metric", COALESCE(run_id::text, '') AS "Run"
+  CASE WHEN cost_usd IS NULL THEN '' WHEN name IN ('extraction.cached','list.filtered') OR (name='ai.call' AND cost_usd=0) THEN '$0.00 (cached)'
+  WHEN name='ai.fallback' THEN '$0.00 (no AI)' ELSE '$' || to_char(cost_usd, 'FM990.0000') END AS "Cost", COALESCE(metric, '') AS "Metric", COALESCE(run_id::text, '') AS "Run"
 FROM events WHERE {TF} AND ('${{level:csv}}' = '' OR level = ANY(string_to_array('${{level:csv}}', ','))) ORDER BY ts DESC, id DESC LIMIT 500""",
   desc="One row per app event. Same sentences as the Inspector drawer.",
   opts={"showHeader": True, "cellHeight": "sm"},
-  overrides=[ov("Cost ($)", unit="currencyUSD", decimals=4, **{"custom.width": 90}), ov("Time (ICT)", **{"custom.width": 150}), ov("Run", **{"custom.width": 60}),
+  overrides=[ov("Cost", **{"custom.width": 120, "custom.align": "right"}), ov("Time (ICT)", **{"custom.width": 150}), ov("Run", **{"custom.width": 60}),
              ov("Metric", **{"custom.width": 150}), ov("Level", **{"custom.width": 70, "custom.cellOptions": {"type": "color-text"}, "mappings": LVL["value"]}),
              ov("What happened", **{"custom.width": 700})])); y += 12
 P.append(row("Runs and cost", y)); y += 1
@@ -110,7 +111,7 @@ dash = {"uid": "ats-telemetry", "title": "ATS telemetry", "tags": ["ats"], "time
   "templating": {"list": [
     {"name": "tenant", "label": "Tenant", "type": "datasource", "query": "grafana-postgresql-datasource", "pluginId": "postgres", "current": {"text": "carbon", "value": "carbon"}, "options": [], "includeAll": False, "refresh": 1},
     {"name": "budget", "label": "AI budget cap ($)", "type": "textbox", "query": "5", "current": {"text": "5", "value": "5"}, "options": [{"selected": True, "text": "5", "value": "5"}]},
-    {"name": "level", "label": "Levels", "type": "custom", "multi": True, "includeAll": True, "allValue": "", "query": "info,warn,guard",
+    {"name": "level", "label": "Levels", "type": "custom", "multi": True, "includeAll": True, "allValue": "", "query": "info,cost,guard,warn",
      "current": {"text": ["All"], "value": ["$__all"]}, "options": []}]},
   "panels": P}
 out = pathlib.Path(__file__).parent / "dashboards" / "ats.json"
