@@ -3,6 +3,7 @@
 Pragmati ATS prototype, rebuilt from the handover pack. One shared core, two deployments (Carbon Bank with the HCM module, Silico white label). Deadline: URLs live Tue 15 Dec 2026 20:00 GMT+7, then freeze.
 
 Index only.
+- [Screening brief](handover/screening-brief.md) covers the Anthropic provider, per-run ceiling, manipulation tests and spending history.
 - [handover/](handover/): the owner's pack (HANDOVER.md, product, requirements, scoring, design-system, lessons). Product truth.
 - [sources/](sources/): brief and 12 Dec clinic documents (data room v2.0, DS specs, previews). They win over everything.
 - [docs/contract.md](docs/contract.md): layout, ownership, interfaces, API, events. Read before any change.

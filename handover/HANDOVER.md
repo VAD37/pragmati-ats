@@ -29,6 +29,8 @@ You own all engineering: code, tests, CI, deploy, server setup, telemetry, guard
 
 ## Read first
 
+Start screening work with the [screening brief](screening-brief.md). Its strict per-run limit supersedes the earlier Sonnet pilot proposal.
+
 1. [handover/product.md](handover/product.md): the product, users, demo path, shape, cost, glossary.
 2. [handover/requirements.md](handover/requirements.md): the impact statement, five screens, must and should.
 3. [handover/scoring.md](handover/scoring.md): the 0 to 100 scorer, bands, benchmark.

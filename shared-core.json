@@ -872,6 +872,12 @@
    "note": "outbox"
   },
   {
+   "path": "core/ats_core/run_budget.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "screening run reservations and settlement"
+  },
+  {
    "path": "core/ats_core/allowance.py",
    "axis": "core_workflows",
    "class": "core",

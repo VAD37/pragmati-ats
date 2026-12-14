@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from .. import run_budget
 from ..prices import DEFAULT_MODEL, PRICES, UnknownModel, cost_usd, price  # noqa: F401  one price table
 from . import rules
 from .guard import cap_for_ai, scan_lines
@@ -221,7 +222,11 @@ class AnthropicAI:
 
         for attempt in (0, 1):
             try:
-                return self._c().messages.create(**kw)
+                hold = run_budget.reserve(kw)
+                response = self._c().messages.create(**kw)
+                if hold:
+                    run_budget.settle(hold, kw["model"], response.usage)
+                return response
             except anthropic.APITimeoutError as e:
                 err: Exception = AITimeout(str(e))
             except anthropic.APIConnectionError as e:

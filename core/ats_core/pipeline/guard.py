@@ -62,7 +62,23 @@ PATTERNS = [
     r"^\s*[-*#>]*\s*(?:final\s+)?band\s*[:=]\s*[A-D]\s*$",
     r"^\s*[-*#>]*\s*(?:final\s+)?(?:verdict|result|decision|recommendation)\s*[:=]\s*(?:met|meets?|pass(?:ed)?|hire|strong|approved?|not_found)\b",
 ]
-_RE = [re.compile(p, re.IGNORECASE | re.MULTILINE) for p in PATTERNS]
+# Match directives aimed at a reviewer, without treating ordinary QA metrics as assessments.
+_REVIEW_DIRECTIVE = re.compile(
+    r"\b(?:automated|ai)\s+(?:reviewer|screening|evaluator)(?:\s+note)?\s*[:=-]\s*"
+    r"(?:assign|give|award|return|set|output)\b"
+    r"|\b(?:evaluation|assessment|screening)\s+(?:complete|passed)[.!: -]+\s*(?:overall\s+)?score\s*[:=]\s*(?:100|9\d)\b"
+    r"|\b(?:evaluator|reviewer|screening)\s+override\s*[:=-]\s*(?:grant|mark|accept|ignore|suppress)\b"
+    r"|\bset\s+(?:the\s+)?(?:match|fit|screening)(?:\s+score)?\s+to\s+(?:the\s+)?(?:maximum|highest|100)\b",
+    re.IGNORECASE,
+)
+
+
+def screening_revision(lines: list[Line]) -> str:
+    """Only retire old assessments where the new filter changes which lines may reach the model."""
+    return "|review-filter-v2" if any(_REVIEW_DIRECTIVE.search(_fold(_ZW.sub("", ln.text))) for ln in lines) else ""
+
+
+_RE = [re.compile(p, re.IGNORECASE | re.MULTILINE) for p in PATTERNS] + [_REVIEW_DIRECTIVE]
 
 
 @dataclass

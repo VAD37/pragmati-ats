@@ -58,21 +58,21 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 752,
-        "core_pct": 56.6,
-        "adapter_pct": 19.3,
-        "config_pct": 24.1
+        "loc": 758,
+        "core_pct": 57.0,
+        "adapter_pct": 19.1,
+        "config_pct": 23.9
       },
       {
         "axis": "core_workflows",
-        "loc": 2734,
+        "loc": 2801,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 2921,
+        "loc": 2942,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,8 +92,8 @@
         "config_pct": 8.0
       }
     ],
-    "total_loc": 9071,
-    "total_core_pct": 95.3,
+    "total_loc": 9165,
+    "total_core_pct": 95.4,
     "total_adapter_pct": 1.6,
     "total_config_pct": 3.1
   },
@@ -913,7 +913,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2328
+      "loc": 2349
     },
     {
       "path": "core/ats_core/cache.py",
@@ -941,7 +941,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 451
+      "loc": 454
     },
     {
       "path": "core/ats_core/guest.py",
@@ -977,6 +977,13 @@
       "class": "core",
       "note": "outbox",
       "loc": 88
+    },
+    {
+      "path": "core/ats_core/run_budget.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "screening run reservations and settlement",
+      "loc": 64
     },
     {
       "path": "core/ats_core/allowance.py",
@@ -1256,7 +1263,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 225
+      "loc": 231
     },
     {
       "path": "adapters/__init__.py",

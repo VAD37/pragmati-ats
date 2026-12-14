@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..run_budget import RunLimit
 from . import rules
 from .extract import (
     FAULT_REASON,
@@ -25,7 +26,7 @@ from .extract import (
     PipelineCtx,
     prompt_doc,
 )
-from .guard import scan_lines
+from .guard import scan_lines, screening_revision
 from .mask import MaskedDoc
 from .parse import Line
 
@@ -97,7 +98,8 @@ def criteria_hash(c: Criteria) -> str:
 def assess_key(masked: MaskedDoc, crit: Criteria, model: str, prompt: str = PROMPT_VERSION) -> str:
     """sha256(masked text + criteria hash + prompt version + model). Weights are not in it: re-weighting never calls the AI."""
     text = "\n".join(f"{ln.id}\t{ln.text}" for ln in masked.lines)
-    return hashlib.sha256(f"{text}|{criteria_hash(crit)}|{prompt}|{model}".encode()).hexdigest()
+    key = f"{text}|{criteria_hash(crit)}|{prompt}|{model}" + screening_revision(masked.lines)
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 def render_user(sent: MaskedDoc, c: Criteria) -> str:
@@ -156,7 +158,7 @@ def rules_data(lines: list[Line], crit: Criteria) -> dict:
 
 
 def _facts(masked: MaskedDoc) -> list[Fact]:
-    facts, _, _ = rules.extract_rules(masked.lines)
+    facts, _, _ = rules.extract_rules(usable_lines(masked.lines))
     return [Fact(f["kind"], f["value"], f["line_ids"]) for f in facts]
 
 
@@ -255,6 +257,8 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
     sent = prompt_doc(masked)
     try:
         raw = ctx.ai.assess(sent, crit, pv)
+    except RunLimit:
+        return _rules_only(masked, crit, "budget", t0)
     except AINotAllowed:
         return _rules_only(masked, crit, "ai_off", t0)
     except AITimeout as e:

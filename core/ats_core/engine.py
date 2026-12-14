@@ -27,6 +27,7 @@ from ats_core.pipeline import (  # noqa: F401  (contract signatures)
 )
 from ats_core.pipeline.mask import find_names
 from ats_core.pipeline.parse import UNREADABLE_REASONS
+from ats_core.run_budget import screening_run
 from ats_core.serial import build, to_dict
 from ats_core.telemetry import emit
 
@@ -237,7 +238,8 @@ class Engine:
         ctx = self.make_ctx()
         t0 = time.time()
         crit = criteria_of(job["criteria"])
-        ex = assess(masked, crit, ctx)
+        with screening_run(self.db, run_id):
+            ex = assess(masked, crit, ctx)
         latency = getattr(ex, "latency_ms", 0) or int((time.time() - t0) * 1000)
         sc = score(ex, crit, masked.lines, sort_by=self.tenant.sort_by,
                    doc_flags=[f for f, on in (('prompt_injection', inj), ('hidden_text', doc.hidden_spans)) if on])
@@ -446,7 +448,8 @@ class Engine:
         pm = d["parsed_meta"] or {}
         masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=False, pages=pm.get("pages", 1), names=pm.get("names", []))
         ctx = self.make_ctx(ignore_budget=credited)
-        ex = assess(masked, crit, ctx)
+        with screening_run(self.db, run_id):
+            ex = assess(masked, crit, ctx)
         sc = score(ex, crit, lines, sort_by=self.tenant.sort_by)
         with self.db.tx() as cur:
             cur.execute("UPDATE cv_documents SET extraction=%s WHERE id=%s", (J(to_dict(ex)), cv_id))
