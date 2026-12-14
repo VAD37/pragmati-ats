@@ -22,7 +22,7 @@ from ats_core import export
 from ats_core.telemetry import UnknownEvent, emit
 from ats_core.telemetry import events as tevents
 
-STAGE = {"queued": "parsed", "scored": "scored", "failed": "failed"}
+STAGE: dict[str, str] = {}  # run_items.stage already uses the contract names (plus "queued" before parsing)
 
 
 def make_ai(tenant: Tenant):
@@ -37,6 +37,8 @@ def make_ai(tenant: Tenant):
 def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None) -> FastAPI:
     tenant = tenant or load_tenant()
     tevents.TENANT["name"] = tenant.name
+    tevents.TENANT["hcm"] = tenant.get("tenant_mode") == "with_hcm"
+    tevents.TENANT["hiring_manager"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("hiring_manager") or "Hiring manager"
     ai_mode = os.environ.get("ATS_AI", "mock")
 
     @asynccontextmanager
@@ -85,8 +87,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     # ---- basics ----------------------------------------------------------------------------
     @app.get("/api/health")
-    def health():
-        return {"ok": True, "tenant_theme": tenant.theme, "commit": os.environ.get("GIT_COMMIT", "dev"), "ai_mode": ai_mode}
+    def health(request: Request):
+        ai_on, fault = True, None
+        try:
+            with request.app.state.db.tx() as cur:
+                ai_on, fault = bool(setting(cur, "ai_on", True)), setting(cur, "fault")
+        except Exception:  # noqa: BLE001  (health must answer even if the DB is briefly away)
+            pass
+        return {"ok": True, "tenant_theme": tenant.theme, "commit": os.environ.get("GIT_COMMIT", "dev"), "ai_mode": ai_mode,
+                "ai_on": ai_on, "fault": fault}
 
     @app.get("/api/tenant")
     def get_tenant():
@@ -252,7 +261,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(404, "cv not found for job")
             cur.execute("INSERT INTO overrides(cv_id, job_id, band, original_band, reason, role) VALUES (%s,%s,%s,%s,%s,%s)",
                         (cv_id, body["job_id"], body["band"], sc["band"], body.get("reason"), role))
-            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"]})
+            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": (body.get("reason") or "")[:30]})
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
@@ -267,8 +276,18 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         ids = [r["cv_id"] for r in cur.fetchall()]
         by = {r["cv_id"]: r for r in rk}
         cur.execute("SELECT * FROM guest_links WHERE shortlist_id=%s ORDER BY id", (sid,))
-        return {"id": sid, "job_id": sl["job_id"], "items": [by[i] for i in ids if i in by],
-                "links": [guestmod.public_link(l) for l in cur.fetchall()]}
+        links = [guestmod.public_link(l) for l in cur.fetchall()]
+        # guest answers by ref ("<prefix> #NN" = position in the shortlist); latest wins
+        cur.execute("SELECT a.ref, a.action, a.reason, a.created_at FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
+                    " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
+        latest = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
+        prefix = tenant.guest.get("ref_prefix", "Candidate")
+        items = []
+        for pos, i in enumerate(ids, 1):
+            if i in by:
+                items.append({**by[i], "ref": f"{prefix} #{pos:02d}", "answer": latest.get(f"{prefix} #{pos:02d}")})
+        return {"id": sid, "job_id": sl["job_id"], "items": items, "links": links,
+                "answers": [{"ref": k, **v} for k, v in latest.items()]}
 
     @app.post("/api/shortlists")
     async def make_shortlist(request: Request, role: str = Depends(need())):
@@ -302,7 +321,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(404, "shortlist not found")
             link = guestmod.new_link(cur, sid, hours, blind)
             if blind:
-                emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid})
+                profs, comp = guestmod.profiles(cur, tenant, sid, True)
+                removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
+                emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
             emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours})
             return link
 
@@ -331,7 +352,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("SELECT s.job_id, j.title FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
             sl = cur.fetchone()
             profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"])
-            emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]})
+            emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
             return {"job_title": sl["title"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
                     "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp}
 
@@ -346,7 +367,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx("admin") as cur:
             l = live_link(cur, token)
             cur.execute("INSERT INTO guest_answers(link_id, ref, action, reason) VALUES (%s,%s,%s,%s)", (l["id"], body.get("ref", ""), action, reason))
-            emit(cur, "guest.answered", {"link_id": l["id"], "ref": body.get("ref"), "action": action})
+            emit(cur, "guest.answered", {"link_id": l["id"], "ref": body.get("ref"), "action": action}, actor="guest")
         return {"ok": True}
 
     # ---- pod locks, submittals -------------------------------------------------------------
@@ -383,13 +404,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/inspector/events")
     def insp_events(request: Request, after: int = 0, role: str = Depends(need("fde", "admin"))):
         with st(request).db.tx(role) as cur:
-            cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, level, actor, run_id, cv_id FROM events WHERE id>%s ORDER BY id LIMIT 500", (after,))
-            return [{**r, "ts": r["ts"].isoformat(), "cost_usd": float(r["cost_usd"])} for r in cur.fetchall()]
+            cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, cached, level, actor, run_id, cv_id FROM events WHERE id>%s ORDER BY id LIMIT 500", (after,))
+            return [{**r, "ts": r["ts"].isoformat(), "cost_usd": None if r["cost_usd"] is None else float(r["cost_usd"])} for r in cur.fetchall()]
 
     @app.get("/api/inspector/runs")
     def insp_runs(request: Request, role: str = Depends(need("fde", "admin"))):
         with st(request).db.tx(role) as cur:
-            cur.execute("""SELECT r.id, r.job_id, r.created_at AS started, r.finished_at AS finished, r.status, r.total AS cvs, r.cost_usd,
+            cur.execute("""SELECT r.id, r.id AS run_id, r.job_id, r.created_at AS started, r.finished_at AS finished, r.status, r.total AS cvs, r.cost_usd,
                  extract(epoch FROM (COALESCE(r.finished_at, now()) - r.created_at)) AS duration_s,
                  (SELECT count(*) FROM ai_calls a WHERE a.run_id=r.id AND a.cache_hit) AS cache_hits,
                  (SELECT count(*) FROM ai_calls a WHERE a.run_id=r.id AND NOT a.cache_hit AND a.screened_by='ai') AS ai_calls
@@ -437,6 +458,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     async def post_event(request: Request, role: str = Depends(need())):
         body = await request.json()
         try:
+            if body.get("name") == "cv.opened":  # the server emits it on GET /api/cvs/{id}; a UI copy would double override_rate's denominator
+                return {"ok": True, "ignored": True}
             with st(request).db.tx(role) as cur:
                 emit(cur, body.get("name", ""), body.get("props") or {})
         except UnknownEvent:

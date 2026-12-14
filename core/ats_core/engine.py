@@ -84,7 +84,7 @@ class Engine:
             if held and not setting(cur, "budget_held", False):
                 set_setting(cur, "budget_held", True)
                 emit(cur, "budget.held", {"spent_usd": spent, "cap_usd": self.tenant.budget_usd})
-                emit(cur, "guardrail.shown", {"kind": "budget"})
+                emit(cur, "guardrail.shown", {"kind": "budget", "folded": True})
         return PipelineCtx(ai=self.ai, ai_enabled=ai_on and not held, fault=fault or None,
                            cache=self.cache, model=self.tenant.model)
 
@@ -92,8 +92,10 @@ class Engine:
     def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None) -> int:
         meta = meta or {}
         doc = parse_file(filename, data)
+        self._stage(run_id, filename, "parsed")
         name = guess_name(doc, filename)
         masked = mask(doc, [name])
+        self._stage(run_id, filename, "redacted")
         inj = scan_injection(doc)
         ctx = self.make_ctx()
         t0 = time.time()
@@ -113,7 +115,7 @@ class Engine:
         agency = meta.get("agency")
         raw_lines = {ln.id: ln for ln in doc.lines}
         counts = dict(getattr(masked, "counts", {}) or {})
-        base = {"job_id": job["id"], "run_id": run_id, "file": filename}
+        base = {"job_id": job["id"], "run_id": run_id}
         with self.db.tx() as cur:
             cur.execute("SELECT id, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dedupe_hash(doc, name),))
             cand = cur.fetchone()
@@ -157,21 +159,20 @@ class Engine:
                 (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd,
                  ex.cache_hit, latency, ex.screened_by, ex.fallback_reason),
             )
-            emit(cur, "file.triaged", {**base, "cv_id": cv_id, "filename": filename, "ingest": ingest})
+            emit(cur, "file.triaged", {**base, "cv_id": cv_id, "pages": doc.pages, "ingest": ingest})
             if sum(counts.values()) > 0:
                 emit(cur, "pii.masked", {**base, "cv_id": cv_id, "counts": counts})
-                emit(cur, "guardrail.shown", {**base, "kind": "pii", "cv_id": cv_id})
+                emit(cur, "guardrail.shown", {**base, "kind": "pii", "cv_id": cv_id, "folded": True})
             if inj:
                 emit(cur, "cv.instruction_flagged", {**base, "cv_id": cv_id, "n": len(inj), "line_id": getattr(inj[0], "line_id", None)})
-                emit(cur, "guardrail.shown", {**base, "kind": "injection", "cv_id": cv_id})
-            if ex.screened_by == "ai":
-              emit(cur, "ai.call", {**base, "cv_id": cv_id, "model": ex.model, "tokens_in": ex.tokens_in, "tokens_out": ex.tokens_out,
-                                    "cost_usd": 0 if ex.cache_hit else ex.cost_usd, "cache_hit": ex.cache_hit, "latency_ms": latency,
-                                    "screened_by": ex.screened_by})
+                emit(cur, "guardrail.shown", {**base, "kind": "injection", "cv_id": cv_id, "folded": True})
+            if ex.screened_by == "ai" and not ex.cache_hit:
+                emit(cur, "ai.call", {**base, "cv_id": cv_id, "model": ex.model, "tokens_in": ex.tokens_in, "tokens_out": ex.tokens_out,
+                                      "cost_usd": ex.cost_usd, "latency_ms": latency, "screened_by": ex.screened_by})
             if ex.cache_hit:
-                emit(cur, "extraction.cached", {**base, "cv_id": cv_id})
+                emit(cur, "extraction.cached", {**base, "cv_id": cv_id, "cost_usd": 0, "cached": True, "model": ex.model})
             if ex.fallback_reason:
-                emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason})
+                emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason, "cost_usd": 0})
         return cv_id
 
     # ---- runs -----------------------------------------------------------------------------
@@ -185,18 +186,26 @@ class Engine:
                 emit(cur, "cvs.uploaded", {"job_id": job_id, "run_id": rid, "n": len(names)})
         return rid
 
+    def _stage(self, run_id: int | None, filename: str, stage: str) -> None:
+        """Progress for the batch drawer: queued -> parsed -> redacted -> scored|failed."""
+        if run_id is None:
+            return
+        with self.db.tx() as cur:
+            cur.execute("UPDATE run_items SET stage=%s, ingest=CASE WHEN %s='parsed' THEN 'partial' ELSE ingest END"
+                        " WHERE run_id=%s AND filename=%s AND cv_id IS NULL AND stage IN ('queued','parsed')", (stage, stage, run_id, filename))
+
     def process_item(self, run_id: int, job: dict, filename: str, data: bytes, meta: dict | None):
         try:
             cv_id = self.ingest_cv(job, filename, data, run_id, meta)
             with self.db.tx() as cur:
                 cur.execute("SELECT ingest FROM cv_documents WHERE id=%s", (cv_id,))
                 ing = cur.fetchone()["ingest"]
-                cur.execute("UPDATE run_items SET cv_id=%s, stage='scored', ingest=%s WHERE run_id=%s AND filename=%s AND cv_id IS NULL AND stage='queued'",
+                cur.execute("UPDATE run_items SET cv_id=%s, stage='scored', ingest=%s WHERE run_id=%s AND filename=%s AND cv_id IS NULL AND stage IN ('queued','parsed','redacted')",
                             (cv_id, ing, run_id, filename))
         except Exception as e:  # noqa: BLE001
             with self.db.tx() as cur:
-                cur.execute("UPDATE run_items SET stage='failed', ingest='failed' WHERE run_id=%s AND filename=%s AND stage='queued'", (run_id, filename))
-                emit(cur, "error.shown", {"run_id": run_id, "job_id": job["id"], "where": "ingest", "error": str(e)[:200]})
+                cur.execute("UPDATE run_items SET stage='failed', ingest='failed' WHERE run_id=%s AND filename=%s AND stage IN ('queued','parsed','redacted')", (run_id, filename))
+                emit(cur, "error.shown", {"run_id": run_id, "job_id": job["id"], "where": "ingest", "error": str(e)[:200], "detail": type(e).__name__})
         finally:
             with self.db.tx() as cur:
                 cur.execute("UPDATE runs SET done=done+1, status='running' WHERE id=%s", (run_id,))
@@ -209,7 +218,8 @@ class Engine:
 
     def finish_run(self, run_id):
         with self.db.tx() as cur:
-            cur.execute("SELECT COALESCE(SUM(cost_usd),0) AS c, count(*) AS n, count(*) FILTER (WHERE cache_hit) AS h FROM ai_calls WHERE run_id=%s", (run_id,))
+            cur.execute("SELECT COALESCE(SUM(cost_usd),0) AS c, count(*) AS n, count(*) FILTER (WHERE cache_hit) AS h,"
+                        " count(*) FILTER (WHERE screened_by='ai' AND NOT cache_hit) AS ai FROM ai_calls WHERE run_id=%s", (run_id,))
             a = cur.fetchone()
             cur.execute("SELECT count(*) FILTER (WHERE stage='failed') AS f FROM run_items WHERE run_id=%s", (run_id,))
             failed = cur.fetchone()["f"]
@@ -217,7 +227,7 @@ class Engine:
                         ("partial" if failed else "done", a["c"], run_id))
             r = cur.fetchone()
             emit(cur, "run.finished", {"run_id": run_id, "job_id": r["job_id"], "cost_usd": float(a["c"]), "failed": failed,
-                                       "cvs": a["n"], "cache_hits": a["h"], "duration_s": round(float(r["d"]), 1)})
+                                       "cvs": a["n"], "cache_hits": a["h"], "ai_calls": a["ai"], "duration_s": round(float(r["d"]), 1)})
 
     def run_sync(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]]):
         self.start_run(run_id)

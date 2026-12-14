@@ -170,7 +170,7 @@ def test_override_and_metrics(hcm):
     assert runs and {"id", "cache_hits", "ai_calls", "duration_s"} <= set(runs[0])
     assert isinstance(hcm.get("/api/inspector/ai-calls").json(), list)
     ev = hcm.get("/api/inspector/events").json()
-    assert all(e["summary"] and e["level"] in ("info", "warn", "guard") for e in ev)
+    assert all(e["summary"] and e["level"] in ("info", "cost", "warn", "guard") for e in ev)
 
 
 def test_reset_deterministic(sa):

@@ -35,9 +35,10 @@ def compute(cur, tenant) -> dict:
     # A catch = that file shown a pii/injection guardrail, or triaged as needs_ocr.
     seeded_files = {f for f, m in (setting(cur, "file_meta", {}) or {}).items() if m.get("guardrail")}
     seeded = len(seeded_files) or (setting(cur, "seeded_guardrail_cases", 0) or 0)
-    cur.execute("""SELECT DISTINCT props->>'file' AS f FROM events
-                   WHERE (name='guardrail.shown' AND props->>'kind' IN ('pii','injection'))
-                      OR (name='file.triaged' AND props->>'ingest'='needs_ocr')""")
+    # events carry no filename (PII): join the event's cv to its document to read the seed flag
+    cur.execute("""SELECT DISTINCT d.filename AS f FROM events e JOIN cv_documents d ON d.id = e.cv_id
+                   WHERE (e.name='guardrail.shown' AND e.props->>'kind' IN ('pii','injection'))
+                      OR (e.name='file.triaged' AND e.props->>'ingest'='needs_ocr')""")
     caught = len([r for r in cur.fetchall() if not seeded_files or r["f"] in seeded_files])
     gcr = (min(1.0, caught / seeded) if seeded else (1.0 if caught else None))
     cur.execute("SELECT count(*) FILTER (WHERE name='band.overridden') AS o, count(*) FILTER (WHERE name='cv.opened') AS c FROM events")

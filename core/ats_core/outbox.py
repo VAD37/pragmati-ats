@@ -72,14 +72,16 @@ class Outbox:
         with self.db.tx() as cur:
             if err is None:
                 cur.execute("UPDATE outbox SET status='sent', attempts=attempts+1, last_error=NULL WHERE id=%s", (it["id"],))
-                emit(cur, "outbox.sent", {"outbox_id": it["id"], "kind": it["kind"], "attempts": it["attempts"] + 1, "duplicate": dup})
+                emit(cur, "outbox.sent", {"outbox_id": it["id"], "kind": it["kind"], "attempts": it["attempts"] + 1, "duplicate": dup,
+                                        "candidate_id": (it["payload"] or {}).get("candidate_id")})
             else:
                 n = it["attempts"] + 1
                 dead = n >= MAX_ATTEMPTS
                 nxt = datetime.now(UTC) + timedelta(seconds=delay(n))
                 cur.execute("UPDATE outbox SET status=%s, attempts=%s, next_at=%s, last_error=%s WHERE id=%s",
                             ("dead" if dead else "pending", n, nxt, err, it["id"]))
-                emit(cur, "outbox.retry", {"outbox_id": it["id"], "kind": it["kind"], "attempts": n, "error": err, "dead": dead})
+                emit(cur, "outbox.retry", {"outbox_id": it["id"], "kind": it["kind"], "attempts": n, "error": err, "dead": dead,
+                                        "max": MAX_ATTEMPTS, "next_s": round(delay(n))})
 
     async def loop(self):
         while True:

@@ -1,83 +1,288 @@
+"""emit(): one event = one DB row + one stdout JSON line. describe() writes the sentence (docs/ux/logs.md).
+
+PII rule: no candidate name, filename, email or phone ever enters props, summary or stdout. CVs are `cv-{id}`.
+"""
 from __future__ import annotations
 
 import json
 import os
 import sys
-import time
+from datetime import timedelta, timezone
 
 from ats_core.db import J
 from ats_core.telemetry.registry import REGISTRY, UnknownEvent
 
-TENANT = {"name": "unknown"}
-GUARD = {"guardrail.shown", "pii.masked", "cv.instruction_flagged", "budget.held"}
-WARN = {"ai.fallback", "ai.off", "fault.set", "outbox.retry", "error.shown"}
+ICT = timezone(timedelta(hours=7))
+TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager"}
+MAX_LEN = 90
+GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "identity.hidden"}
+WARN = {"ai.fallback", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown"}
+COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished"}
+COST_COLUMN = COST | {"ai.fallback"}
+
+ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Guest", "pod_lead": "Pod lead", "exec_hr": "Exec HR"}
+INGEST = {"complete": "text complete", "partial": "partial text", "failed": "could not be read", "needs_ocr": "no readable text, needs a person"}
+REASON = {"ai_off": "AI is paused", "ai_timeout": "AI took too long", "ai_error": "AI returned an error",
+          "low_confidence": "AI was unsure", "no_text": "no readable text"}
+FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence"}
+KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget", "cost_modal": "Cold-batch cost", "ai_off": "AI-paused"}
+WHERE = {"ingest": "Reading", "parse": "Reading", "score": "Scoring", "export": "Export", "save": "Saving"}
 
 
 def _usd(v) -> str:
-    return f"${float(v or 0):.4f}".rstrip("0").rstrip(".") if float(v or 0) else "$0.00"
+    return f"${float(v or 0):.4f}"
+
+
+def _usd2(v) -> str:
+    return f"${float(v or 0):.2f}"
 
 
 def _cv(p) -> str:
-    return p.get("file") or (f"cv-{p['cv_id']}" if p.get("cv_id") else "a CV")
+    return f"cv-{p['cv_id']}" if p.get("cv_id") is not None else "a CV"
 
 
-def describe(name: str, p: dict) -> str:
-    c = _usd(p.get("cost_usd"))
-    t = {
-        "cvs.uploaded": lambda: f"{p.get('n', 0)} CVs dropped on job {p.get('job_id')}",
-        "file.triaged": lambda: f"Read {_cv(p)}: {p.get('ingest', 'ok')}",
-        "run.started": lambda: f"Run {p.get('run_id')} started on job {p.get('job_id')}",
-        "run.finished": lambda: (f"Run {p.get('run_id')} finished: {p.get('cvs', 0)} CVs scored, {p.get('cache_hits', 0)} from cache, "
-                                 f"cost {c}, {p.get('duration_s', 0)} s"),
-        "ai.call": lambda: (f"Cache hit for {_cv(p)}: re-scored at $0.00" if p.get("cache_hit") else
-                            f"AI read {_cv(p)} with {p.get('model') or 'rules'}: {p.get('tokens_in', 0):,} in / {p.get('tokens_out', 0):,} out tokens, "
-                            f"{c}, {p.get('latency_ms', 0) / 1000:.1f} s"),
-        "extraction.cached": lambda: f"Reused stored facts for {_cv(p)}",
-        "pii.masked": lambda: f"Masked {sum((p.get('counts') or {}).values())} personal details in {_cv(p)} before the AI call",
-        "cv.instruction_flagged": lambda: f"Flagged hidden instruction in {_cv(p)}{(' (line ' + p['line_id'] + ')') if p.get('line_id') else ''}; scored normally",
-        "guardrail.shown": lambda: f"Guardrail shown: {p.get('kind')}",
-        "ai.fallback": lambda: f"AI not used for {_cv(p)} ({p.get('reason')}); scored by keyword rules",
-        "ai.off": lambda: f"AI switched off for this deployment{(': ' + p['reason']) if p.get('reason') else ''}",
-        "ai.on": lambda: "AI switched back on for this deployment",
-        "fault.set": lambda: f"Fault injection set to {p.get('fault') or 'none'}",
-        "budget.held": lambda: f"AI budget reached (${float(p.get('spent_usd', 0)):.2f} of ${float(p.get('cap_usd', 0)):.2f}); new CVs use keyword rules",
-        "list.filtered": lambda: f"List re-sorted for {p.get('n', 0)} CVs from stored facts, cost $0.00",
-        "cv.opened": lambda: f"CV {p.get('cv_id')} opened",
-        "band.overridden": lambda: f"Band changed {p.get('from')} to {p.get('to')} for CV {p.get('cv_id')}",
-        "shortlist.added": lambda: f"{p.get('n', 0)} CVs added to shortlist {p.get('shortlist_id')}",
-        "identity.hidden": lambda: "Identity hidden for the guest link",
-        "guest.link_sent": lambda: f"Guest link created ({'blind, ' if p.get('blind') else ''}{p.get('expiry_hours')} h)",
-        "guest.opened": lambda: "Guest opened the shortlist",
-        "guest.answered": lambda: f"Guest answered: {p.get('action')}",
-        "link.revoked": lambda: f"Guest link {p.get('link_id')} revoked",
-        "outbox.sent": lambda: f"Message {p.get('outbox_id')} delivered{' (already had it)' if p.get('duplicate') else ''}",
-        "outbox.retry": lambda: f"Message {p.get('outbox_id')} not delivered ({p.get('error')}); attempt {p.get('attempts')}",
-        "pod.lock_warned": lambda: f"Candidate {p.get('candidate_id')} is locked by another pod ({p.get('lock_status')})",
-        "demo.reset": lambda: "Demo data reset",
-        "rating.given": lambda: f"Rated {p.get('score')}/5 on {p.get('screen')}",
-        "error.shown": lambda: f"Error: {p.get('error') or p.get('where')}",
-    }.get(name)
+def _dur(s) -> str:
+    s = round(float(s or 0))
+    return f"{s} s" if s < 60 else f"{s // 60} min {s % 60} s"
+
+
+def actor_label(role: str | None) -> str:
+    if role in (None, "", "system"):
+        return "System"
+    if role == "hiring_manager":
+        return TENANT.get("hiring_manager") or "Hiring manager"
+    return ACTORS.get(role) or role.replace("_", " ").capitalize()
+
+
+def plain_cause(err) -> str:
+    e = str(err or "").lower()
+    if not e:
+        return "unknown cause"
+    if "password" in e or "encrypt" in e:
+        return "the PDF is password-locked"
+    if "duplicate" in e or "unique" in e:
+        return "already uploaded"
+    if "timeout" in e or "timed out" in e or "connect" in e or "refused" in e or "no reply" in e:
+        return "no reply"
+    if e.startswith("http "):
+        return "the other system returned an error"
+    if "no hireeventport" in e:
+        return "no connection set up"
+    if "pdf" in e or "parse" in e or "decode" in e or "unicode" in e:
+        return "the file could not be read"
+    return "unexpected error"
+
+
+def port_label(p) -> str:
+    return "HCM hire sync" if TENANT.get("hcm", True) else "ERP sync"
+
+
+def _span(line_id) -> str:
+    # line ids look like p1.L14
+    s = str(line_id or "")
+    if s.startswith("p") and ".L" in s:
+        pg, ln = s[1:].split(".L", 1)
+        return f"p.{pg} · L{ln}"
+    return s or "a line"
+
+
+def _short(title, n=24) -> str:
+    t = str(title or "").strip()
+    return t if len(t) <= n else t[: max(1, n - 1)].rstrip() + "…"
+
+
+def describe(name: str, p: dict, actor: str | None = None, job_title: str | None = None, extra: dict | None = None) -> str:
+    """Sentence for one event. `extra` holds looked-up facts (score, band, pages…) that are not stored in props."""
+    x = {**p, **(extra or {})}
+    a = actor_label(actor)
+    ctx = {"title": 24}
+
+    def job():
+        return _short(job_title, ctx["title"]) if job_title else "this job"
+
+    def build() -> str:
+        cv = _cv(x)
+        if name == "cvs.uploaded":
+            return f"{a} dropped {x.get('n', 0)} CVs on {job()}"
+        if name == "file.triaged":
+            return f"{cv} read: {x.get('pages', 1)} pages, {INGEST.get(x.get('ingest'), 'text complete')}"
+        if name == "run.started":
+            return f"Run {x.get('run_id')} started: {x.get('n', 0)} CVs for {job()}"
+        if name == "run.finished":
+            failed, n = int(x.get("failed") or 0), int(x.get("n") or 0)
+            if failed:
+                return f"Run {x.get('run_id')} done, {failed} failed: {n - failed} of {n} CVs scored, {_usd(x.get('cost_usd'))}, {_dur(x.get('duration_s'))}"
+            return (f"Run {x.get('run_id')} done: {n} CVs, {x.get('cache_hits', 0)} cached, {x.get('ai_calls', 0)} AI calls, "
+                    f"{_usd(x.get('cost_usd'))}, {_dur(x.get('duration_s'))}")
+        if name == "ai.call":
+            mock = "Mock " if str(x.get("model") or "").startswith("mock") or os.environ.get("ATS_AI", "mock") == "mock" else ""
+            return f"{mock}AI read {cv}: {int(x.get('tokens_in') or 0):,} tokens in, {int(x.get('tokens_out') or 0):,} out, {int(x.get('latency_ms') or 0) / 1000:.1f} s"
+        if name == "extraction.cached":
+            return f"{cv} scored from cache: no AI call"
+        if name == "list.filtered":
+            return f"{a} re-sorted {x.get('n', 0)} CVs from stored facts: no AI call"
+        if name == "pii.masked":
+            counts = {k: v for k, v in (x.get("counts") or {}).items() if v}
+            kinds = ", ".join(k.lower() for k, _ in sorted(counts.items(), key=lambda kv: -kv[1])[:3])
+            return f"{cv}: hid {sum(counts.values())} personal details before the AI call ({kinds})"
+        if name == "cv.instruction_flagged":
+            return f"{cv}: hidden instruction at {_span(x.get('line_id'))} ignored; scored normally"
+        if name == "guardrail.shown":
+            return f"{KIND.get(x.get('kind'), 'Safety')} guard shown to {a}"
+        if name == "ai.fallback":
+            return f"{cv} scored by keyword rules: {REASON.get(x.get('reason'), 'AI was not used')}"
+        if name == "ai.off":
+            return f"{a} paused AI on this site: {x.get('reason') or 'no reason given'}"
+        if name == "ai.on":
+            return f"{a} turned AI back on"
+        if name == "fault.set":
+            if not x.get("fault"):
+                return f"{a} cleared the injected fault"
+            return f"{a} injected a fault: {FAULT.get(x['fault'], 'a fault')}. New CVs use keyword rules"
+        if name == "budget.held":
+            return f"AI budget used: {_usd2(x.get('spent_usd'))} of {_usd2(x.get('cap_usd'))}. New CVs use keyword rules"
+        if name == "identity.hidden":
+            return f"Identity hidden on the {job()} shortlist: {x.get('removed', 0)} details removed"
+        if name == "band.viewed":
+            return f"{a} filtered to Band {x.get('band')}: {x.get('n', 0)} CVs"
+        if name == "cv.opened":
+            return f"{a} opened {cv} ({x.get('score')} · {x.get('band')})"
+        if name == "reason.opened":
+            return f"{a} read why {cv} scored {x.get('score')} · {x.get('band')}"
+        if name == "span.opened":
+            return f"{a} checked the quote at {_span(x.get('line_id'))} in {cv}"
+        if name == "ai_input.opened":
+            return f"{a} viewed the masked text the AI saw for {cv}"
+        if name == "band.overridden":
+            r = str(x.get("reason") or "").strip()[:30]
+            return f"{a} moved {cv} from Band {x.get('from')} to {x.get('to')}" + (f': "{r}"' if r else "")
+        if name == "shortlist.added":
+            return f"{a} shortlisted {x.get('n', 0)} CVs for {job()}"
+        if name == "guest.link_sent":
+            t = x.get("after_s")
+            return (f"{a} sent a {'blind' if x.get('blind') else 'named'} guest link for {job()} ({x.get('expiry_hours')} h)"
+                    + (f", {_dur(t)} after upload" if t is not None else ""))
+        if name == "guest.opened":
+            return f"Guest opened the {job()} shortlist ({'blind' if x.get('blind') else 'named'})"
+        if name == "guest.answered":
+            return f"Guest chose {x.get('action')} for profile {x.get('ref')}"
+        if name == "link.revoked":
+            return f"{a} revoked the guest link for {job()}"
+        if name == "outbox.sent":
+            what = f"cand-{x['candidate_id']} placed" if x.get("candidate_id") is not None else "message sent"
+            return f"{port_label(x)} delivered: {what}" + (" (already had it, ignored)" if x.get("duplicate") else "")
+        if name == "outbox.retry":
+            cause = x.get("cause") or x.get("error") or "unknown cause"
+            if x.get("dead"):
+                return f"{port_label(x)} gave up after {x.get('attempts')} tries: {cause}"
+            return f"{port_label(x)} failed: {cause}. Try {x.get('attempts')} of {x.get('max', 6)}, next in {int(x.get('next_s') or 0)} s"
+        if name == "pod.lock_warned":
+            return f"cand-{x.get('candidate_id')} is interviewing in another pod: {x.get('lock_status')} lock, check before booking"
+        if name == "inspector.toggled":
+            return f"{a} {'closed' if x.get('open') is False else 'opened'} the Inspector"
+        if name == "core.viewed":
+            return f"{a} opened the shared-core panel: {x.get('pct', 0)}% core"
+        if name == "demo.reset":
+            return f"{a} reset the demo data: {x.get('jobs', 0)} jobs reseeded"
+        if name == "error.shown":
+            return f"{WHERE.get(x.get('where'), 'A step')} failed for {cv}: {x.get('cause') or x.get('error') or 'unknown cause'}. Nothing else was lost"
+        if name == "rating.given":
+            return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
+        return name
+
     try:
-        return t() if t else f"{name}"
+        s = build()
+        for ttl in (24, 14, 8):  # shrink the job title before cutting the sentence
+            if len(s) <= MAX_LEN:
+                break
+            ctx["title"] = ttl
+            s = build()
+        return s if len(s) <= MAX_LEN else s[: MAX_LEN - 1].rstrip() + "…"
     except Exception:  # noqa: BLE001
         return name
 
 
-def emit(cur, name: str, props: dict | None = None) -> int:
+def _level(name: str, p: dict) -> str:
+    if name == "file.triaged":
+        return "info" if p.get("ingest") in (None, "complete") else "warn"
+    if name == "run.finished":
+        return "warn" if p.get("failed") else "cost"
+    if name == "fault.set":
+        return "warn" if p.get("fault") else "info"
+    if name == "outbox.retry":
+        return "warn"
+    if name in GUARD:
+        return "guard"
+    if name in WARN:
+        return "warn"
+    if name in COST:
+        return "cost"
+    return "info"
+
+
+def _lookup(cur, name: str, p: dict) -> tuple[str | None, dict]:
+    """Job title and facts the sentence needs but props do not carry. Missing rows (RLS, deleted) just give blanks."""
+    extra: dict = {}
+    jid = p.get("job_id")
+    if jid is None and p.get("shortlist_id") is not None:
+        cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (p["shortlist_id"],))
+        r = cur.fetchone()
+        jid = r["job_id"] if r else None
+    title = None
+    if jid:
+        cur.execute("SELECT title FROM jobs WHERE id=%s", (jid,))
+        r = cur.fetchone()
+        title = r["title"] if r else None
+    if name in ("cv.opened", "reason.opened") and p.get("cv_id") is not None and (p.get("score") is None or p.get("band") is None):
+        cur.execute("SELECT score, band FROM scores WHERE cv_id=%s AND job_id=%s", (p["cv_id"], jid))
+        r = cur.fetchone()
+        if r:
+            extra.update(score=round(float(r["score"])), band=r["band"])
+    if name in ("run.started", "run.finished") and p.get("run_id") is not None:
+        cur.execute("SELECT total FROM runs WHERE id=%s", (p["run_id"],))
+        r = cur.fetchone()
+        extra["n"] = r["total"] if r else 0
+        if name == "run.started":
+            extra["cached"] = 0
+    if name == "guest.link_sent" and jid:
+        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name='cvs.uploaded' AND props->>'job_id'=%s", (jid,))
+        r = cur.fetchone()
+        if r and r["s"] is not None:
+            extra["after_s"] = float(r["s"])
+    return title, extra
+
+
+def emit(cur, name: str, props: dict | None = None, actor: str | None = None) -> int:
     if name not in REGISTRY:
         raise UnknownEvent(name)
     p = {"tenant": TENANT["name"] or os.environ.get("ATS_TENANT", "unknown"), **(props or {})}
-    summary = describe(name, p)
-    level = "guard" if name in GUARD else "warn" if name in WARN else "info"
-    cost = float(p.get("cost_usd") or 0)
+    for k in ("file", "filename", "display_name", "name_guess"):
+        p.pop(k, None)  # candidate names live in filenames; they never reach an event
+    cur.execute("SELECT COALESCE(%s, current_setting('app.role', true), 'system') AS a", (actor,))
+    who = cur.fetchone()["a"] or "system"
+    title, extra = _lookup(cur, name, p)
+    if "error" in p:  # raw exception text can hold names or paths: keep only the plain cause
+        extra["cause"] = p["error"] = plain_cause(p["error"])
+    cached = bool(p.get("cached") or p.get("cache_hit")) if name in COST_COLUMN else False
+    if name == "extraction.cached":
+        cached = True
+    summary = describe(name, p, who, title, extra)
+    level = _level(name, p)
+    cost = None
+    if name in COST_COLUMN:
+        cost = float(p.get("cost_usd") or 0)
     run_id = p.get("run_id") if isinstance(p.get("run_id"), int) else None
     cv_id = p.get("cv_id") if isinstance(p.get("cv_id"), int) else None
     cur.execute(
-        "INSERT INTO events(name, props, metric, summary, cost_usd, level, actor, run_id, cv_id)"
-        " VALUES (%s,%s,%s,%s,%s,%s,COALESCE(current_setting('app.role', true),'system'),%s,%s) RETURNING id, actor",
-        (name, J(p), REGISTRY[name], summary, cost, level, run_id, cv_id))
+        "INSERT INTO events(name, props, metric, summary, cost_usd, cached, level, actor, run_id, cv_id)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id, ts",
+        (name, J(p), REGISTRY[name], summary, cost, cached, level, who, run_id, cv_id))
     r = cur.fetchone()
-    print(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "tenant": p["tenant"], "name": name, "summary": summary,
-                      "cost_usd": cost, "level": level, "actor": r["actor"], "run_id": run_id, "cv_id": cv_id,
-                      "job_id": p.get("job_id")}, ensure_ascii=False), file=sys.stdout, flush=True)
+    line = {"ts": r["ts"].astimezone(ICT).isoformat(timespec="seconds"), "level": level, "summary": summary, "cost_usd": cost, "cached": cached,
+            "name": name, "metric": REGISTRY[name], "tenant": p["tenant"], "actor": who, "run_id": run_id, "job_id": p.get("job_id"), "cv_id": cv_id}
+    if os.environ.get("ATS_LOG_PROPS") == "1":
+        line["props"] = p
+    sys.stdout.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")  # one write: threads must not interleave lines
+    sys.stdout.flush()
     return r["id"]
+
