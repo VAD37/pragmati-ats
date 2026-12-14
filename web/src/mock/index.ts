@@ -1,5 +1,5 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
-import type { Band, Evidence, Finding, IntegrityReport, IntegrityReview, IntegrityRow, Guest, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
+import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, Guest, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
 function tenantId(): Tenant {
@@ -22,6 +22,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     },
     cost: { cold_batch_modal_usd: 0.25, recruiter_cost_per_hour_usd: 18, build_vs_buy: { vendor_per_year_usd: 75000, internal_build_per_month_usd: 2000 } },
     intake: { enabled: true, source_label: 'VietJobs board' },
+    second_pass: { enabled: true, label: 'Second check', model: 'claude-sonnet-5-5', max_cvs: 20 },
   },
   silico: {
     theme: 'silico', tenant_mode: 'standalone', roles: ['recruiter', 'pod_lead', 'admin', 'fde'], role_labels: { pod_lead: 'Pod lead' },
@@ -37,6 +38,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
       guestActions: ['Request Interview', 'Hold / Keep in Pool', 'Pass'],
     },
     cost: { cold_batch_modal_usd: null, recruiter_cost_per_hour_usd: 40, build_vs_buy: { vendor_per_year_usd: 75000, internal_build_per_month_usd: 2000 } },
+    second_pass: { enabled: true, label: 'Second check', model: 'claude-sonnet-5-5', max_cvs: 20 },
   },
 };
 
@@ -106,7 +108,10 @@ const state = {
   windows: [] as { id: number; cause: string; started_at: string; ended_at: string | null; ticket_id: string | null; cvs_affected: number }[],
   shortlistKw: {} as Record<string, string[]>,
   pulled: false, reviews: {} as Record<string, IntegrityReview>,
+  spStart: {} as Record<string, number>, removed: {} as Record<string, string[]>,
 };
+/** How long a mock second check shows as running. */
+const SP_MS = 500;
 /** Test hook: set the monthly cap (D-11 "set cap below spend"). */
 export function mockSetCap(cap: number) { state.capUsd = cap; }
 function causeNow(): string | null {
@@ -143,11 +148,12 @@ const SUMMARY: Record<string, (p: Record<string, unknown>) => string> = {
   'intake.pulled': (p) => `${p.received} new applications pulled from ${p.source_label}.`,
   'cv.integrity_flagged': (p) => `${p.cv_id}: possible manipulation (${p.what})`,
   'cv.integrity_reviewed': (p) => `A person ${p.decision === 'confirmed' ? 'confirmed the flag and excluded' : 'cleared'} ${p.cv_id}.`,
+  'second_pass.started': (p) => `Second check started on ${p.n} CVs (${p.model}).`, 'shortlist.check_failed': (p) => `Shortlist check failed: ${p.n} CVs show possible manipulation.`, 'shortlist.sent_unchecked': (p) => `Shortlist sent with ${p.n} CVs not checked.`,
   'link.revoked': () => 'A review link was revoked.', 'ai.off': () => 'AI scoring was turned off.', 'ai.on': () => 'AI scoring was turned on.', 'fault.set': (p) => `Fault set: ${p.fault ?? 'cleared'}.`,
 };
 function ev(name: string, props: Record<string, unknown> = {}, metric: string | null = null) {
   const cost = name === 'run.finished' ? Number(props.cost_usd ?? 0) : 0;
-  const level = name === 'guardrail.shown' || name === 'ai.off' || name === 'fault.set' ? (name === 'guardrail.shown' ? 'guard' : 'warn') : name === 'cv.integrity_flagged' ? 'guard' : 'info';
+  const level = name === 'guardrail.shown' || name === 'ai.off' || name === 'fault.set' ? (name === 'guardrail.shown' ? 'guard' : 'warn') : name === 'cv.integrity_flagged' || name === 'shortlist.check_failed' ? 'guard' : 'info';
   state.events.push({
     id: ++state.evSeq, ts: new Date().toISOString(), name, props: { tenant: tenantId(), ...props }, metric, cost_usd: cost, level,
     summary: (SUMMARY[name] ?? (() => name))(props), actor: state.role, run_id: (props.run_id as string) ?? null, cv_id: (props.cv_id as string) ?? null,
@@ -167,6 +173,47 @@ function integOf(s: Seed) {
   const reviewed = state.reviews[s.id] ?? null;
   return { status: (f.length ? 'flagged' : 'clear') as 'flagged' | 'clear', findings: f, ...(reviewed ? { reviewed } : {}) };
 }
+/** Seeded second checks. A CV not listed here shows status none until a run is started. */
+const SP_SEED: Record<string, { score?: number; unavailable?: string }> = {
+  'cv-01': { score: 78 }, 'cv-02': { score: 88 }, 'cv-05': { score: 41 }, 'cv-09': { unavailable: 'ai_off' },
+  'cv-11': { score: 90 }, 'cv-16': { unavailable: 'ai_off' },
+};
+const spFlag = (s: Seed): Finding[] => (s.flags?.includes('prompt_injection') ? [F('prompt_injection', 'Hidden instruction to the screening AI', ['p2 L13'], 'Held back from the AI')]
+  : s.integ?.some((f) => f.kind === 'hidden_text') ? [F('hidden_text', 'Text hidden from a person reading the page (white on white)', ['p1 L4'], 'Held back from the AI')] : []);
+const SP_BASE = { model: 'claude-sonnet-5-5', label: 'Second check' };
+function spOf(s: Seed, shown: number): SecondPass {
+  if (!CONFIG[tenantId()].second_pass?.enabled) return { status: 'none' };
+  const seed = SP_SEED[s.id]; const start = state.spStart[s.id];
+  if (seed?.unavailable) return { status: 'unavailable', ...SP_BASE, unavailable_reason: seed.unavailable };
+  if (start == null && !seed) return { status: 'none' };
+  if (start != null && Date.now() - start < SP_MS) return { status: 'pending', ...SP_BASE };
+  const def = scoreOf(s, DEFAULT_W);
+  const h = [...s.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const score = Math.max(0, Math.min(100, seed?.score ?? def + ((h % 25) - 10)));
+  const found = spFlag(s); const reviewed = state.reviews[s.id] ?? null;
+  const delta = score - shown;
+  return {
+    status: 'done', ...SP_BASE, score, band: bandOf(score), delta, disagrees: bandOf(score) !== bandOf(shown) || Math.abs(delta) >= 15,
+    reasons: [{ text: 'Credit analysis and Basel reporting are described with figures.', line_ids: ['p1.L2', 'p1.L4'] }, { text: 'Portfolio size is stated, but the years are not dated.', line_ids: ['p1.L5'] }],
+    integrity: { status: found.length ? 'flagged' : 'clear', findings: found, ...(reviewed && found.length ? { reviewed } : {}) }, cost_usd: 0.012, cached: false, at: new Date().toISOString(),
+  };
+}
+const cleared = (id: string) => state.reviews[id]?.decision === 'cleared';
+function checkOf(sid: string): { items: Row[]; check: ShortlistCheck } {
+  const sl = state.shortlists[sid]; const gone = state.removed[sid] ?? [];
+  const items = seedsOf(tenantId()).map((x) => rowOf(x, DEFAULT_W)).filter((r) => sl?.cv_ids.includes(r.cv_id) && !gone.includes(r.cv_id));
+  const reasons: CheckReason[] = [];
+  for (const r of items) {
+    if (cleared(r.cv_id)) continue;
+    const first = r.integrity?.status === 'flagged' ? r.integrity.findings[0] : null;
+    const second = r.second_pass?.status === 'done' && r.second_pass.integrity?.status === 'flagged' ? r.second_pass.integrity.findings[0] : null;
+    if (first) reasons.push({ cv_id: r.cv_id, display_name: r.display_name, kind: first.kind, label: first.label, source: 'first_pass' });
+    else if (second) reasons.push({ cv_id: r.cv_id, display_name: r.display_name, kind: second.kind, label: second.label, source: 'second_pass' });
+  }
+  const st = items.map((r) => r.second_pass?.status);
+  const status = reasons.length ? 'failed' : st.includes('pending') ? 'pending' : st.includes('unavailable') ? 'unavailable' : 'passed';
+  return { items, check: { status, reasons } };
+}
 function rowOf(s: Seed, w: Weights): Row {
   const noText = !!s.flags?.includes('needs_ocr');
   let score = noText ? 0 : scoreOf(s, w);
@@ -185,6 +232,7 @@ function rowOf(s: Seed, w: Weights): Row {
   };
   row.integrity = integOf(s);
   if (s.integ?.some((f) => f.action.startsWith('Score capped'))) { row.score = Math.min(row.score, 69); row.band = bandOf(row.score); }
+  row.second_pass = spOf(s, row.score);
   if (s.lock) row.lock = { status: 'soft', message: s.lock };
   if (ov) row.overridden_band = ov;
   return row;
@@ -224,7 +272,7 @@ function evidenceOf(cv: string): Evidence {
     },
     extraction: { screened_by: r.screened_by, model: r.screened_by === 'ai' ? 'mock-extractor-1' : null, cache_hit: true, cost_usd: 0, fallback_reason: r.screened_by === 'rules_only' ? 'ai_off' : null },
     lines: raw, masked_lines: masked, pii_counts: { EMAIL: 1, PHONE: 1, NAME: 2, ADDRESS: 1 }, flags: r.flags,
-    integrity: integOf(s), original_band: r.band, overridden_band: state.overrides[cv] ?? null,
+    integrity: integOf(s), second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
   };
 }
 
@@ -331,9 +379,42 @@ export async function handle(method: string, path: string, body?: unknown, files
   if ((m = /^\/api\/candidates\/(\d+)\/erase$/.exec(pathname))) return { receipt: 'ER-0001', candidate_ref: `cand-${m[1]}`, erased_at: new Date().toISOString(), erased_by: 'fde', record_sha256: 'a'.repeat(64), n_docs: 1 };
   if ((m = /^\/api\/cvs\/([^/]+)\/override$/.exec(pathname))) { state.overrides[m[1]] = b.band as Band; ev('band.overridden', { cv_id: m[1], band: b.band }, 'override_rate'); return { ok: true }; }
   if ((m = /^\/api\/cvs\/([^/]+)$/.exec(pathname))) return evidenceOf(m[1]);
-  if (pathname === '/api/shortlists') { const id = `sl-${Object.keys(state.shortlists).length + 1}`; state.shortlists[id] = { job_id: String(b.job_id), cv_ids: b.cv_ids as string[] }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => (b.cv_ids as string[]).includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id); ev('shortlist.added', { n: (b.cv_ids as string[]).length }); return { id, job_id: b.job_id, items: [] }; }
+  if (pathname === '/api/shortlists') {
+    const id = `sl-${Object.keys(state.shortlists).length + 1}`; const cvIds = b.cv_ids as string[];
+    state.shortlists[id] = { job_id: String(b.job_id), cv_ids: cvIds }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => cvIds.includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id);
+    ev('shortlist.added', { n: cvIds.length });
+    const todo = seedsOf(t).filter((x) => cvIds.includes(x.id) && spOf(x, 0).status === 'none' && CONFIG[t].second_pass?.enabled);
+    todo.forEach((x) => { state.spStart[x.id] = Date.now(); });
+    if (todo.length) ev('second_pass.started', { n: todo.length, model: 'Sonnet', trigger: 'shortlist' });
+    return { id, job_id: b.job_id, items: [], ...(todo.length ? { second_pass: { run_id: `sp-${++state.runSeq}`, pending: todo.length } } : {}) };
+  }
+  if ((m = /^\/api\/jobs\/([^/]+)\/second-pass$/.exec(pathname))) {
+    if (!CONFIG[t].second_pass?.enabled) throw Object.assign(new Error('not found'), { status: 404 });
+    if (!['recruiter', 'fde', 'admin'].includes(state.role)) throw Object.assign(new Error('forbidden'), { status: 403 });
+    const cvIds = (b.cv_ids as string[]) ?? [];
+    if (cvIds.length > (CONFIG[t].second_pass?.max_cvs ?? 20)) throw Object.assign(new Error('too many'), { status: 400 });
+    const seeds = seedsOf(t).filter((x) => cvIds.includes(x.id));
+    const done = seeds.filter((x) => spOf(x, 0).status !== 'none');
+    const todo = seeds.filter((x) => spOf(x, 0).status === 'none');
+    const estimate_usd = Math.round(todo.length * 0.012 * 100) / 100;
+    if (b.dry_run) return { n: todo.length, cached: 0, estimate_usd, already_done: done.length };
+    todo.forEach((x) => { state.spStart[x.id] = Date.now(); });
+    ev('second_pass.started', { n: todo.length, model: 'Sonnet', estimate_usd, trigger: 'manual' });
+    return { run_id: `sp-${++state.runSeq}`, n: todo.length, cached: 0, estimate_usd, already_done: done.length, __status: 202 };
+  }
+  if ((m = /^\/api\/shortlists\/([^/]+)\/items\/([^/]+)$/.exec(pathname)) && method === 'DELETE') {
+    if (!['recruiter', 'fde', 'admin'].includes(state.role)) throw Object.assign(new Error('forbidden'), { status: 403 });
+    state.removed[m[1]] = [...(state.removed[m[1]] ?? []), decodeURIComponent(m[2])]; return { ok: true };
+  }
   if ((m = /^\/api\/shortlists\/([^/]+)\/links$/.exec(pathname))) {
-    const kn = (state.shortlistKw[m[1]] ?? []).length;
+    const gate = checkOf(m[1]);
+    const gone = state.removed[m[1]] ?? [];
+    if (gate.check.status === 'failed') { ev('shortlist.check_failed', { n: gate.check.reasons.length }, 'guardrail_catch_rate'); throw Object.assign(new Error(JSON.stringify({ needs_review: true, check: gate.check })), { status: 409 }); }
+    if (gate.check.status === 'pending') throw Object.assign(new Error(JSON.stringify({ pending: true })), { status: 409 });
+    const nUnchecked = gate.items.filter((r) => r.second_pass?.status === 'unavailable').length;
+    if (gate.check.status === 'unavailable' && !b.confirm_unchecked) throw Object.assign(new Error(JSON.stringify({ needs_confirm_unchecked: true, n: nUnchecked })), { status: 409 });
+    if (gate.check.status === 'unavailable') ev('shortlist.sent_unchecked', { n: nUnchecked });
+    const kn = (state.shortlistKw[m[1]] ?? []).filter((c) => !gone.includes(c)).length;
     if (kn > 0 && !b.confirm_keyword_only) throw Object.assign(new Error(JSON.stringify({ needs_confirm: true, keyword_only_count: kn })), { status: 409 });
     if (kn > 0) ev('shortlist.keyword_confirm', { choice: 'Send anyway', k: kn });
     const id = `ln-${Object.keys(state.links).length + 1}`; const token = `tok${Math.random().toString(36).slice(2, 10)}`;
@@ -341,7 +422,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     const link = { id, url: `/g/${token}`, token, expires_at: new Date(Date.now() + Number(b.expiry_hours) * 3_600_000).toISOString(), blind, status: 'active', shortlist: m[1], revoked: false };
     state.links[token] = link; ev('guest.link_sent', { link_id: id }, 'time_to_shortlist'); return link;
   }
-  if ((m = /^\/api\/shortlists\/([^/]+)$/.exec(pathname))) { const sl = state.shortlists[m[1]]; return { id: m[1], job_id: sl?.job_id ?? 'job-1', items: ranked(new URLSearchParams()).rows.filter((r) => sl?.cv_ids.includes(r.cv_id)), links: Object.values(state.links).filter((l) => l.shortlist === m![1]) }; }
+  if ((m = /^\/api\/shortlists\/([^/]+)$/.exec(pathname))) { const sl = state.shortlists[m[1]]; const c = checkOf(m[1]); return { id: m[1], job_id: sl?.job_id ?? 'job-1', items: c.items, check: c.check, links: Object.values(state.links).filter((l) => l.shortlist === m![1]) }; }
   if ((m = /^\/api\/links\/([^/]+)\/revoke$/.exec(pathname))) { const l = Object.values(state.links).find((x) => x.id === m![1]); if (l) { l.revoked = true; l.status = 'revoked'; } ev('link.revoked', { link_id: m[1] }); return l; }
   if ((m = /^\/api\/guest\/([^/]+)\/answer$/.exec(pathname))) { state.answered++; ev('guest.answered', { action: b.action }); return { ok: true }; }
   if ((m = /^\/api\/guest\/([^/]+)$/.exec(pathname))) {
@@ -407,6 +488,6 @@ export async function handle(method: string, path: string, body?: unknown, files
     };
   }
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
-  if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; return { ok: true }; }
+  if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
 }

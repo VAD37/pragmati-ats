@@ -1,6 +1,6 @@
 import type {
   AiCall, Allowance, AllowanceRequest, Estimate, InspectorHealth, NeedsConfirm, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
-  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter, ErasureReceipt, IntegrityReport, PullResult,
+  Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter, ErasureReceipt, IntegrityReport, PullResult, SecondPassEstimate, ShortlistCheck,
 } from './types';
 
 export class ApiError extends Error {
@@ -26,7 +26,8 @@ async function req<T>(method: string, path: string, body?: unknown, files?: File
   }
   const res = await fetch(path, init);
   if (!res.ok) throw new ApiError(res.status, (await res.text().catch(() => '')) || res.statusText);
-  return (await res.json()) as T;
+  const text = await res.text();
+  return (text ? JSON.parse(text) : {}) as T;
 }
 const get = <T>(p: string) => req<T>('GET', p);
 const post = <T>(p: string, b?: unknown) => req<T>('POST', p, b ?? {});
@@ -61,7 +62,9 @@ export const api = {
   override: (cv: string, job_id: string, band: string, reason: string) => post<{ ok: boolean }>(`/api/cvs/${cv}/override`, { job_id, band, reason }),
   createShortlist: (job_id: string, cv_ids: string[]) => post<Shortlist>('/api/shortlists', { job_id, cv_ids }),
   shortlist: (id: string) => get<Shortlist>(`/api/shortlists/${id}`),
-  createLink: (sid: string, expiry_hours: number, blind: boolean, confirm_keyword_only = false) => post<Link>(`/api/shortlists/${sid}/links`, confirm_keyword_only ? { expiry_hours, blind, confirm_keyword_only: true } : { expiry_hours, blind }),
+  createLink: (sid: string, expiry_hours: number, blind: boolean, confirm_keyword_only = false, confirm_unchecked = false) => post<Link>(`/api/shortlists/${sid}/links`, { expiry_hours, blind, ...(confirm_keyword_only ? { confirm_keyword_only: true } : {}), ...(confirm_unchecked ? { confirm_unchecked: true } : {}) }),
+  removeFromShortlist: (sid: string, cv: string) => req<{ ok?: boolean }>('DELETE', `/api/shortlists/${sid}/items/${encodeURIComponent(cv)}`),
+  secondPass: (job: string, cv_ids: string[], dry_run = false) => post<SecondPassEstimate>(`/api/jobs/${job}/second-pass`, dry_run ? { cv_ids, dry_run: true } : { cv_ids }),
   rescoreAi: (job: string) => post<{ run_id: string; n: number; est_cost_usd: number }>(`/api/jobs/${job}/rescore-ai`, { scope: 'fallback' }),
   allowance: () => get<Allowance>('/api/allowance'),
   requestAllowance: (amount_usd: number, reason: string) => post<AllowanceRequest>('/api/allowance/requests', { amount_usd, reason }),
@@ -107,4 +110,15 @@ export function needsConfirm(e: unknown): NeedsConfirm | null {
     if (d.needs_confirm) return { needs_confirm: true, keyword_only_count: d.keyword_only_count ?? 0 };
   } catch { /* not JSON */ }
   return null;
+}
+
+/** What a 409 from POST /links says. Any field may be absent. */
+export interface LinkBlock { needs_review?: boolean; pending?: boolean; needs_confirm_unchecked?: boolean; n?: number; check?: ShortlistCheck }
+export function linkBlock(e: unknown): LinkBlock | null {
+  if ((e as { status?: number }).status !== 409) return null;
+  try {
+    const j = JSON.parse(String((e as Error).message)) as LinkBlock & { detail?: LinkBlock };
+    const d = j.detail && typeof j.detail === 'object' ? j.detail : j;
+    return d.needs_review || d.pending || d.needs_confirm_unchecked ? d : null;
+  } catch { return null; }
 }

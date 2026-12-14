@@ -73,3 +73,9 @@ export function refToLineId(ref: string): string {
   const m = /^p(\d+)[\s.]*L(\d+)$/i.exec(ref.trim());
   return m ? `p${m[1]}.L${m[2]}` : ref;
 }
+
+/** "claude-sonnet-5-5" -> "Sonnet". Unknown ids are shown as given. */
+export function shortModel(model: string | undefined): string {
+  const m = /(haiku|sonnet|opus)/i.exec(model ?? '');
+  return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : (model ?? 'AI');
+}

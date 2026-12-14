@@ -4,16 +4,16 @@ import { INTEG } from '../strings';
 import { refToLineId, spanLabel } from '../util';
 
 /** Integrity report at the top of the evidence pane. Flagged CVs get the findings and two decisions; clear CVs get one quiet line. */
-export function IntegrityReport({ integrity, review, busy, onJump, onReview }: {
-  integrity: Integrity; review: IntegrityReview | null | undefined; busy: boolean;
+export function IntegrityReport({ integrity, review, busy, onJump, onReview, heading = INTEG.reportTitle, testId = 'integrity-report' }: {
+  integrity: Integrity; review: IntegrityReview | null | undefined; busy: boolean; heading?: string; testId?: string;
   onJump: (lineId: string) => void; onReview: (decision: 'confirmed' | 'cleared', note: string) => void;
 }) {
   const [note, setNote] = useState('');
-  if (integrity.status !== 'flagged') return <div className="muted" role="note" data-testid="integrity-clear">{INTEG.none}</div>;
+  if (integrity.status !== 'flagged') return <div className="muted" role="note" data-testid={`${testId}-clear`}>{INTEG.none}</div>;
   const n = integrity.findings.length;
   return (
-    <section className="card-ai" aria-label={INTEG.reportTitle} data-testid="integrity-report" style={{ borderColor: 'var(--prg-band-b-border)' }}>
-      <header><strong className="grow">{INTEG.reportTitle}</strong><span className="badge badge-warn">{INTEG.badge}</span></header>
+    <section className="card-ai" aria-label={heading} data-testid={testId} style={{ borderColor: 'var(--prg-band-b-border)' }}>
+      <header><strong className="grow">{heading}</strong><span className="badge badge-warn">{INTEG.badge}</span></header>
       <div className="body">
         <div className="sec">{INTEG.reportLead(n)}</div>
         {integrity.findings.map((f, i) => (

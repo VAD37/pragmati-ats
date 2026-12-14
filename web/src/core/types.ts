@@ -26,6 +26,8 @@ export interface TenantConfig {
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
   intake?: { enabled: boolean; source_label: string };
+  /** Optional: absent means the second check is offered; the server answers 404 when a tenant has it off. */
+  second_pass?: { enabled: boolean; label?: string; model?: string; max_cvs?: number };
 }
 export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' | 'slow_ai';
 export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }
@@ -52,6 +54,14 @@ export interface IntegrityReview { decision: 'confirmed' | 'cleared'; by: string
 export interface Integrity { status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
 export interface IntegrityRow { cv_id: string; display_name: string; score: number; band: Band; status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
 export interface IntegrityReport { flagged: IntegrityRow[]; cleared: number; reviewed: number }
+export interface SecondReason { text: string; line_ids?: string[]; line_refs?: string[] }
+export interface SecondPass {
+  status: 'none' | 'pending' | 'done' | 'unavailable'; model?: string; label?: string; score?: number; band?: Band; delta?: number; disagrees?: boolean;
+  reasons?: (SecondReason | string)[]; integrity?: Integrity; cost_usd?: number; cached?: boolean; at?: string; unavailable_reason?: 'ai_off' | 'budget' | 'ai_quota' | 'ai_error' | string;
+}
+export interface SecondPassEstimate { run_id?: string; n: number; cached?: number; estimate_usd: number; already_done?: number }
+export interface CheckReason { cv_id: string; display_name: string; kind: string; label: string; source: 'first_pass' | 'second_pass' }
+export interface ShortlistCheck { status: 'passed' | 'pending' | 'failed' | 'unavailable'; reasons: CheckReason[] }
 export interface PullResult { run_id: string; received: number; already_ingested: number }
 
 export interface Row {
@@ -62,7 +72,7 @@ export interface Row {
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   fit?: number | null; fit_reason?: string; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null;
-  integrity?: Integrity;
+  integrity?: Integrity; second_pass?: SecondPass;
   lock?: { status: string; message: string }; overridden_band?: Band; original_band?: Band; override?: { band: Band; reason: string; by_role: string; note: string };
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
@@ -84,13 +94,13 @@ export interface Evidence {
   cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
   extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null };
   lines: Line[]; masked_lines: Line[]; pii_counts: Record<string, number>; flags: string[];
-  integrity?: Integrity;
+  integrity?: Integrity; second_pass?: SecondPass;
   original_band: Band; overridden_band: Band | null; injection_span?: string | null;
   override?: { band: Band; reason: string | null; by_role: string; at: string } | null;
 }
 export interface ErasureReceipt { receipt: string; candidate_ref: string; erased_at: string; erased_by: string; record_sha256: string; n_docs: number }
 export interface GuestAnswer { action: string; reason: string | null; at: string }
-export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[]; answers?: (GuestAnswer & { ref: string })[] }
+export interface Shortlist { id: string; job_id: string; items: Row[]; check?: ShortlistCheck; second_pass?: { run_id: string; pending: number }; links?: Link[]; answers?: (GuestAnswer & { ref: string })[] }
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }
 export interface NeedsConfirm { needs_confirm: true; keyword_only_count: number }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }

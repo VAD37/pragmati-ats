@@ -240,3 +240,6 @@ table.grid { width: 100%; border-collapse: collapse; font-size: var(--prg-text-t
   .guest-bar .row .btn { flex: 1 1 0; min-height: 44px; padding-left: var(--prg-space-2); padding-right: var(--prg-space-2); white-space: normal; }
   .modal.w440 { width: calc(100vw - 2 * var(--prg-space-3)); max-width: 440px; }
 }
+.spin { width: 14px; height: 14px; border: 2px solid var(--prg-border-default); border-top-color: currentColor; border-radius: 50%; display: inline-block; animation: prg-spin 0.8s linear infinite; flex: none; }
+@keyframes prg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

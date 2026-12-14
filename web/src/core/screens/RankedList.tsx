@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
-import type { Band, Job, JobSummary, Ranked, Row, Run, Weights, Estimate, UploadSource } from '../types';
+import type { Band, Job, JobSummary, Ranked, Row, Run, Weights, Estimate, UploadSource, SecondPassEstimate } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, Modal, MustStrip, RowFlags } from '../components/ui';
 import { useCrumbTitle, useRailCollapse } from '../components/Shell';
-import { isKw, plural, stripReason, usd } from '../util';
-import { DEG, INTEG, S } from '../strings';
+import { isKw, money, plural, shortModel, stripReason, usd } from '../util';
+import { DEG, INTEG, S, SECOND } from '../strings';
 import { FlaggedPanel } from './FlaggedPanel';
 import { KeywordConfirm } from './KeywordConfirm';
 import { UploadDrawer } from './UploadDrawer';
 import { EvidencePane } from './EvidencePane';
 import { ShortlistModal } from './ShortlistModal';
+import { SECOND_ROLES, SecondCheckConfirm, SecondPassChip } from './SecondCheck';
 
 const BANDS: Band[] = ['A', 'B', 'C', 'D'];
 const WLABEL: Record<keyof Weights, string> = { must_haves: 'Must-haves', years: 'Years', skills: 'Skills', nice: 'Nice-to-haves' };
@@ -22,6 +23,7 @@ const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
 
 const isFlagged = (r: Row) => r.integrity?.status === 'flagged';
 const PULL_ROLES = ['recruiter', 'fde', 'admin'];
+const SECOND_MAX = 20;
 
 export function RankedList() {
   const { id = '' } = useParams();
@@ -56,6 +58,9 @@ export function RankedList() {
   const [panel, setPanel] = useState(false);
   const [pullResult, setPullResult] = useState<{ n: number; flagged: number } | null>(null);
   const [panelVer, setPanelVer] = useState(0);
+  const [secondEst, setSecondEst] = useState<number | null>(null);
+  const [secondAsk, setSecondAsk] = useState<{ ids: string[]; est: SecondPassEstimate } | null>(null);
+  const [secondBusy, setSecondBusy] = useState(false);
   const pulling = useRef<number | null>(null); // received count of the intake run in flight
   const [wasBands, setWasBands] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('ats_was_bands') ?? '{}'); } catch { return {}; } });
   const before = useRef<Record<string, string>>({});
@@ -102,6 +107,32 @@ export function RankedList() {
   const keywordPicked = (data?.rows ?? []).filter((r) => sel.has(r.cv_id) && isKw(r));
   const flaggedCount = (data?.rows ?? []).filter(isFlagged).length;
   const benchN = (data?.rows ?? []).filter((r) => r.flags.includes('bench')).length;
+
+  const secondOn = cfg.second_pass?.enabled !== false;
+  const secondMax = cfg.second_pass?.max_cvs ?? SECOND_MAX;
+  const secondRole = SECOND_ROLES.includes(session.role);
+  const selKey = [...sel].sort().join(',');
+  useEffect(() => {
+    setSecondEst(null);
+    if (!secondOn || !secondRole || !sel.size || sel.size > secondMax) return;
+    const ids = [...sel]; let live = true;
+    const t = setTimeout(() => { api.secondPass(id, ids, true).then((e) => live && setSecondEst(e.estimate_usd)).catch(() => undefined); }, 250);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey, id, secondOn, secondRole, secondMax]);
+  const anyPending = (data?.rows ?? []).some((r) => r.second_pass?.status === 'pending');
+  useEffect(() => { if (!anyPending) return; const t = setTimeout(load, 1000); return () => clearTimeout(t); }, [anyPending, data, load]);
+  const askSecond = async () => {
+    const ids = [...sel];
+    try { setSecondAsk({ ids, est: await api.secondPass(id, ids, true) }); } catch { toast(SECOND.estimateErr, 'err'); }
+  };
+  const runSecond = async () => {
+    if (!secondAsk) return;
+    setSecondBusy(true);
+    try { await api.secondPass(id, secondAsk.ids); setSecondAsk(null); toast(SECOND.started); load(); }
+    catch { toast(SECOND.startErr, 'err'); }
+    setSecondBusy(false);
+  };
 
   const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
   const setWeight = (k: keyof Weights, v: number) => { touchedRef.current = true; seq.current++; setTouched(true); setW({ ...w, [k]: v }); };
@@ -187,6 +218,10 @@ export function RankedList() {
             {cfg.intake?.enabled && (PULL_ROLES.includes(session.role)
               ? <button className="btn btn-secondary" onClick={() => void pull()} disabled={!!runId}>{INTEG.pull(cfg.intake.source_label)}</button>
               : <><button className="btn btn-secondary" disabled>{INTEG.pull(cfg.intake.source_label)}</button><span className="muted">{INTEG.viewerOnly}</span></>)}
+            {secondOn && (secondRole
+              ? <button className="btn btn-secondary" disabled={!sel.size || sel.size > secondMax} onClick={() => void askSecond()}>{SECOND.action(sel.size, secondEst != null ? money(secondEst) : null)}</button>
+              : <><button className="btn btn-secondary" disabled>{SECOND.action(sel.size, null)}</button><span className="muted">{SECOND.viewerOnly}</span></>)}
+            {secondOn && secondRole && sel.size > secondMax && <span className="muted">{SECOND.tooMany(secondMax)}</span>}
             <button className="btn btn-primary" disabled={!sel.size} onClick={() => (keywordPicked.length && !confirmed ? setConfirmAsk(true) : setShortlisting(true))}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</button>
             {!sel.size && <span className="muted">{S.tickToSend}</span>}
           </div>
@@ -264,6 +299,7 @@ export function RankedList() {
       {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => setSel((cur) => { const n = new Set(cur); if (on) n.add(open); else n.delete(open); return n; })} onClose={() => setOpen(null)} onChanged={() => { load(); setPanelVer((v) => v + 1); }} />}
       {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={afterRun} />}
 
+      {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
       {costGate && (
         <Modal title={S.costTitle(costGate.fresh)} blocking
           footer={<><button className="btn btn-secondary" onClick={() => setCostGate(null)}>{S.cancel}</button><button className="btn btn-primary" onClick={() => void startRun(costGate.files)}>{S.confirmSpend(costGate.fresh)}</button></>}>
@@ -292,7 +328,7 @@ function RowView({ r, was, selected, open, onOpen, onCheck }: { r: Row; was?: st
       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected} onChange={(e) => onCheck(e.target.checked)} aria-label={`Select ${r.display_name}`} /></td>
       <td><div className="name-cell"><strong>{r.display_name}</strong><RowFlags row={r} /></div></td>
       <td className={isKw(r) && !manual ? 'muted-col-kw' : ''}>
-        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} showKwScore />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.original_band ?? r.band}`} style={{ marginLeft: 4 }}>was {r.original_band ?? r.band}</span>}
+        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} showKwScore />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.original_band ?? r.band}`} style={{ marginLeft: 4 }}>was {r.original_band ?? r.band}</span>}<SecondPassChip sp={r.second_pass} />
       </td>
       <td className="reason" title={r.reason}><div className="reason-clamp">{manual ? 'No readable text. Needs OCR or a person to read the file.' : stripReason(r.reason)}</div></td>
       <td><MustStrip verdicts={r.must_haves} /></td>

@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import { api, needsConfirm } from '../api';
-import type { Link, Row, SendNotice } from '../types';
+import { useCallback, useEffect, useState } from 'react';
+import { api, linkBlock, needsConfirm } from '../api';
+import type { Link, Row, SendNotice, Shortlist } from '../types';
 import { useApp } from '../state';
 import { Modal } from '../components/ui';
 import { absUrl, countdown, isKw } from '../util';
-import { S, roleLabel } from '../strings';
+import { S, SECOND, roleLabel } from '../strings';
 import { KeywordConfirm } from './KeywordConfirm';
 import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
+import { CheckBanner, SECOND_ROLES, uncheckedCount } from './SecondCheck';
+
+const POLL_MS = 800;
 
 /** Guest-ReviewTokenModal (560). */
 export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '' }: { jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string }) {
@@ -26,24 +29,48 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   const [ok, setOk] = useState(confirmed);
   const held = rows.filter((r) => r.flags.includes('pod_lock'));
   const failed = rows.filter((r) => r.flags.includes('assessment_failed'));
-  const ids = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
+  const baseIds = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
+  const key = baseIds.join(',');
+  const [sl, setSl] = useState<Shortlist | null>(null);
+  const [prepErr, setPrepErr] = useState(false);
+  const [askUnchecked, setAskUnchecked] = useState<number | null>(null);
+  const [okU, setOkU] = useState(false);
   const blindOn = alwaysBlind || blind;
+  const check = sl?.check;
+  const ids = sl ? sl.items.map((r) => r.cv_id) : baseIds;
 
-  const create = async (conf = ok) => {
+  // The shortlist exists as soon as the modal opens, so the check can run and show before Send.
+  useEffect(() => {
+    setSl(null); setPrepErr(false);
+    if (!baseIds.length || readOnly) return;
+    let live = true;
+    api.createShortlist(jobId, baseIds)
+      .then(async (c) => { localStorage.setItem(LAST_SHORTLIST, c.id); const full = await api.shortlist(c.id); if (live) setSl(full); })
+      .catch(() => live && setPrepErr(true));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, readOnly, jobId]);
+  const refresh = useCallback(() => { if (sl) api.shortlist(sl.id).then(setSl).catch(() => undefined); }, [sl?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (check?.status !== 'pending') return; const t = setTimeout(refresh, POLL_MS); return () => clearTimeout(t); }, [check?.status, sl, refresh]);
+
+  const create = async (conf = ok, unchecked = okU) => {
+    if (!sl) return;
     setBusy(true);
     try {
-      const sl = await api.createShortlist(jobId, ids);
-      localStorage.setItem(LAST_SHORTLIST, sl.id);
-      const l = await api.createLink(sl.id, hours, blindOn, conf);
-      const kwIds = rows.filter((r) => include[r.cv_id] && isKw(r)).map((r) => r.cv_id);
+      const l = await api.createLink(sl.id, hours, blindOn, conf, unchecked);
+      const kwIds = rows.filter((r) => ids.includes(r.cv_id) && isKw(r)).map((r) => r.cv_id);
       if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
       rememberLink(l.id, l.url || `/g/${l.token}`);
       setLink(l);
       setNotices(l.notices ?? []);
     } catch (e) {
+      const lb = linkBlock(e);
       const nc = needsConfirm(e);
-      if (nc) setAsk(nc.keyword_only_count);
-      else toast('Could not create the link. Nothing was sent.', 'err');
+      if (lb?.needs_review) { if (lb.check) setSl({ ...sl, check: lb.check }); else refresh(); toast(SECOND.needReview, 'err'); }
+      else if (lb?.pending) { refresh(); toast(SECOND.stillRunning); }
+      else if (lb?.needs_confirm_unchecked) setAskUnchecked(lb.n ?? uncheckedCount(sl.items));
+      else if (nc) setAsk(nc.keyword_only_count);
+      else toast(SECOND.sendErr, 'err');
     }
     setBusy(false);
   };
@@ -57,7 +84,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={() => onClose(!!link)}
       footer={link
         ? <button className="btn btn-primary" onClick={() => onClose(true)}>{S.done}</button>
-        : <><button className="btn btn-secondary" onClick={() => onClose(false)}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length || readOnly} onClick={() => void create()}>{term('create_link', S.createLink)}</button></>}>
+        : <><button className="btn btn-secondary" onClick={() => onClose(false)}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !sl || !ids.length || readOnly || check?.status === 'failed' || check?.status === 'pending'} onClick={() => (check?.status === 'unavailable' ? setAskUnchecked(uncheckedCount(sl?.items ?? [])) : void create())}>{term('create_link', S.createLink)}</button></>}>
       {!link ? (
         <>
           {readOnly && (
@@ -65,6 +92,8 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
               {sendRole && <button className="btn btn-secondary btn-sm" style={{ marginLeft: 8 }} onClick={() => void setRole(sendRole).then(() => toast(`Role set to ${sendRoleLabel}`)).catch(() => toast('Could not change role', 'err'))}>{S.viewerSwitch(sendRoleLabel)}</button>}
             </div>
           )}
+          {prepErr && <div className="missing" role="alert">{SECOND.sendErr}</div>}
+          {sl && check && <CheckBanner sid={sl.id} check={check} items={sl.items} canWrite={SECOND_ROLES.includes(session.role)} onChanged={refresh} />}
           {held.length > 0 && (
             <div className="missing" role="note">
               {held.map((h) => (
@@ -122,6 +151,12 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
           ))}
           <span className="muted">No login needed. Every open is logged.</span>
         </>
+      )}
+      {askUnchecked !== null && (
+        <Modal title={SECOND.uncheckedTitle} onClose={() => setAskUnchecked(null)}
+          footer={<><button className="btn btn-secondary" onClick={() => setAskUnchecked(null)}>{SECOND.uncheckedWait}</button><button className="btn btn-primary" onClick={() => { setAskUnchecked(null); setOkU(true); void create(ok, true); }}>{SECOND.uncheckedSend}</button></>}>
+          <p>{SECOND.uncheckedBody(askUnchecked)}</p>
+        </Modal>
       )}
       {ask !== null && <KeywordConfirm k={ask} n={ids.length} onWait={() => { setAsk(null); onClose(false); }} onSend={() => { setAsk(null); setOk(true); void create(true); }} />}
     </Modal>

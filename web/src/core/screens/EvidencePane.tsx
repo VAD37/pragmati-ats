@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
-import type { Band, ErasureReceipt, Evidence, IntegrityReview, ScorePart } from '../types';
+import type { Band, ErasureReceipt, Evidence, IntegrityReview, ScorePart, SecondPassEstimate } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, HiddenChips, IngestBadge, Tabs } from '../components/ui';
-import { isKw, num1, partLabel, round5, spanLabel } from '../util';
-import { DEG, FALLBACK_LINE, INTEG, S } from '../strings';
+import { isKw, num1, partLabel, round5, shortModel, spanLabel } from '../util';
+import { DEG, FALLBACK_LINE, INTEG, S, SECOND } from '../strings';
 import { IntegrityReport } from './IntegrityReport';
+import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection } from './SecondCheck';
 
 function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id: string) => void }) {
   const ai = ev.score.screened_by === 'ai';
@@ -48,7 +49,9 @@ function Masked({ text }: { text: string }) {
 }
 
 export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, onChanged }: { cvId: string; jobId: string; shortlisted: boolean; onShortlist: (on: boolean) => void; onClose: () => void; onChanged: () => void }) {
-  const { toast, session } = useApp();
+  const { toast, session, cfg } = useApp();
+  const [secondAsk, setSecondAsk] = useState<SecondPassEstimate | null>(null);
+  const [secondBusy, setSecondBusy] = useState(false);
   const [eraseOpen, setEraseOpen] = useState(false);
   const [receipt, setReceipt] = useState<ErasureReceipt | null>(null);
   const [ev, setEv] = useState<Evidence | null>(null);
@@ -65,13 +68,31 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     setErr(false);
     api.evidence(cvId, jobId).then((e) => {
       setEv(e); setBand(e.overridden_band ?? e.score.band);
-      if (e.integrity?.status === 'flagged') {
-        if (e.integrity.reviewed) setRev(e.integrity.reviewed);
+      const flaggedAny = e.integrity?.status === 'flagged' || e.second_pass?.integrity?.status === 'flagged';
+      if (flaggedAny) {
+        const had = e.integrity?.reviewed ?? e.second_pass?.integrity?.reviewed;
+        if (had) setRev(had);
         else api.integrity(jobId).then((r) => setRev(r.flagged.find((x) => x.cv_id === cvId)?.reviewed ?? null)).catch(() => undefined);
       }
     }).catch(() => setErr(true));
   }, [cvId, jobId]);
   useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setReason(''); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
+
+  const pendingSecond = ev?.second_pass?.status === 'pending';
+  useEffect(() => {
+    if (!pendingSecond) return;
+    const t = setTimeout(() => { api.evidence(cvId, jobId).then(setEv).catch(() => undefined); }, 1000);
+    return () => clearTimeout(t);
+  }, [pendingSecond, ev, cvId, jobId]);
+  const askSecond = async () => {
+    try { setSecondAsk(await api.secondPass(jobId, [cvId], true)); } catch { toast(SECOND.estimateErr, 'err'); }
+  };
+  const runSecond = async () => {
+    setSecondBusy(true);
+    try { await api.secondPass(jobId, [cvId]); setSecondAsk(null); toast(SECOND.started); load(); onChanged(); }
+    catch { toast(SECOND.startErr, 'err'); }
+    setSecondBusy(false);
+  };
 
   const goSpan = (id: string) => {
     setHit(id); fire('span.opened', { cv_id: cvId, line_id: id });
@@ -152,6 +173,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 'var(--prg-space-3) var(--prg-space-4)' }} className="stack">
         {tab === 'evidence' ? (
           <>
+            {cfg.second_pass?.enabled !== false && <SecondCheckSection sp={ev.second_pass} canRun={SECOND_ROLES.includes(session.role)} runBusy={secondBusy} onRun={() => void askSecond()} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />}
             {!manual && kw && <div className="missing" role="note">{fb && !['ai_off', 'ai_quota', 'budget'].includes(fb) ? `Scored by keyword rules: ${FALLBACK_LINE[fb] ?? fb}. About ${round5(ev.score.score)} of 100 keyword points, rounded: treat the band as rough.` : DEG.evidenceTop(round5(ev.score.score))}</div>}
             {!manual && !kw && ev.score.fit != null && (
               <section className="card-ai" aria-label="Fit">
@@ -215,6 +237,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           </>
         )}
       </div>
+      {secondAsk && <SecondCheckConfirm n={1} est={secondAsk} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
       {eraseOpen && (
         <div className="scrim"><div className="modal w440" role="dialog" aria-label={S.eraseAction}>
           <header><h2>{receipt ? S.eraseDone : S.eraseTitle}</h2></header>
