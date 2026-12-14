@@ -6,10 +6,9 @@ import json
 import time
 from pathlib import Path
 
-from ats_core.pipeline import Criteria, score as core_score  # noqa: F401  (rule parity reference)
-from ats_core.pipeline import rules
-from ats_core.pipeline.extract import PRICES, cost_usd, prompt_doc, render_data
-from ats_core.pipeline.score import DEFAULT_WEIGHTS, JUNIOR_CAP, WRONG_CAP, _cap, _round, band_of, _weights
+from ats_core.pipeline import Criteria, rules
+from ats_core.pipeline.extract import cost_usd, prompt_doc, render_data
+from ats_core.pipeline.score import JUNIOR_CAP, WRONG_CAP, _round, _weights, band_of
 
 from .common import DiskCache, sha
 
@@ -101,6 +100,8 @@ class JDAware:
                 return {**payload, "hit": False, "cold_ms": ms, "run_ms": ms, "error": None}
             except Exception as e:  # noqa: BLE001
                 err = type(e).__name__
+                if getattr(e, "status_code", 0) in range(400, 429) or getattr(e, "status_code", 0) in (431, 451):
+                    break  # a 4xx other than 429 fails the same way again: no retry
                 time.sleep(1.5)
         return {"data": None, "cost": 0.0, "tin": 0, "tout": 0, "cold_ms": 0, "run_ms": int((time.monotonic() - t0) * 1000), "hit": False, "error": err}
 

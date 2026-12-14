@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -39,6 +40,14 @@ class AITimeout(Exception):
 
 class AIError(Exception):
     pass
+
+
+class AIRejected(AIError):
+    """HTTP 400: the request itself (or the account) is refused. Never retried; the message is logged without any CV text."""
+
+
+log = logging.getLogger("ats.ai")
+RETRY_BACKOFF_S = 1.5
 
 
 @dataclass
@@ -192,22 +201,39 @@ class AnthropicAI:
             self._client = anthropic.Anthropic(timeout=self.timeout, max_retries=0)
         return self._client
 
-    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict:
+    def _create(self, **kw):
+        """One messages.create. 400 and other 4xx: AIRejected at once, no retry (the same request would fail again).
+        Timeout, connection error, 429, 5xx, 529: one retry after a short backoff, then AITimeout / AIError."""
         import anthropic
 
+        for attempt in (0, 1):
+            try:
+                return self._c().messages.create(**kw)
+            except anthropic.APITimeoutError as e:
+                err: Exception = AITimeout(str(e))
+            except anthropic.APIConnectionError as e:
+                err = AIError(f"connection: {e}")
+            except anthropic.APIStatusError as e:
+                if e.status_code in (429, 529) or e.status_code >= 500:
+                    err = AIError(f"{e.status_code} {e.message}")
+                else:
+                    log.error("ai request rejected: %s %s", e.status_code, str(e.message)[:300])
+                    raise AIRejected(f"{e.status_code} {e.message}") from e
+            except anthropic.APIError as e:
+                raise AIError(str(e)) from e
+            if attempt == 0:
+                time.sleep(RETRY_BACKOFF_S)
+        raise err
+
+    def extract(self, masked: MaskedDoc, prompt_version: str) -> dict:
         system = PROMPT_PATH.read_text(encoding="utf-8")
-        try:
-            resp = self._c().messages.create(
-                model=self.model,
-                max_tokens=4096,
-                system=system,
-                messages=[{"role": "user", "content": render_data(masked)}],
-                output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
-            )
-        except anthropic.APITimeoutError as e:
-            raise AITimeout(str(e)) from e
-        except anthropic.APIError as e:
-            raise AIError(str(e)) from e
+        resp = self._create(
+            model=self.model,
+            max_tokens=4096,
+            system=system,
+            messages=[{"role": "user", "content": render_data(masked)}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
+        )
         if resp.stop_reason == "refusal":
             raise AIError("refusal")
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
@@ -227,24 +253,17 @@ class AnthropicAI:
 
 
     def assess(self, masked: MaskedDoc, crit, prompt_version: str) -> dict:
-        import anthropic
-
         from .assess import PROMPT_PATH as ASSESS_PROMPT
         from .assess import SCHEMA as ASSESS_SCHEMA
         from .assess import render_user
 
-        try:
-            resp = self._c().messages.create(
-                model=self.model,
-                max_tokens=3000,
-                system=ASSESS_PROMPT.read_text(encoding="utf-8"),
-                messages=[{"role": "user", "content": render_user(masked, crit)}],
-                output_config={"effort": "low", "format": {"type": "json_schema", "schema": ASSESS_SCHEMA}},
-            )
-        except anthropic.APITimeoutError as e:
-            raise AITimeout(str(e)) from e
-        except anthropic.APIError as e:
-            raise AIError(str(e)) from e
+        resp = self._create(
+            model=self.model,
+            max_tokens=3000,
+            system=ASSESS_PROMPT.read_text(encoding="utf-8"),
+            messages=[{"role": "user", "content": render_user(masked, crit)}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": ASSESS_SCHEMA}},
+        )
         if resp.stop_reason == "refusal":
             raise AIError("refusal")
         text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
