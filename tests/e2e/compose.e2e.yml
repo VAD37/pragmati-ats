@@ -1,0 +1,31 @@
+# E2E stack for ONE tenant, mock AI. Used by scripts/e2e.sh local <tenant> with project `ats-e2e-<tenant>`.
+# Needs E2E_TENANT, E2E_PORT, WEB_DIST (absolute path of web/dist).
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: ats, POSTGRES_PASSWORD: ats, POSTGRES_DB: ats }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ats -d ats"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.api
+      args: { GIT_COMMIT: "e2e" }
+    environment:
+      ATS_TENANT: ${E2E_TENANT:?}
+      ATS_AI: mock
+      DATABASE_URL: postgresql://ats:ats@db:5432/ats
+      APP_SECRET_KEY: e2e-secret
+    depends_on:
+      db: { condition: service_healthy }
+  web:
+    image: caddy:2
+    volumes:
+      - ./Caddyfile.e2e:/etc/caddy/Caddyfile:ro
+      - ${WEB_DIST:?}:/srv/www:ro
+    ports: ["${E2E_PORT:?}:80"]
+    depends_on: [api]

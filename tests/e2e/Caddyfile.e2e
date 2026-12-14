@@ -1,0 +1,17 @@
+{
+	auto_https off
+	admin off
+}
+:80 {
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle /mock/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		file_server
+	}
+}
