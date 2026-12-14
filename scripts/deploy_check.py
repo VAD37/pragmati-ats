@@ -48,12 +48,20 @@ def main(argv: list[str]) -> int:
     if pending:
         print(f"FAIL timeout: {sorted(pending)} never showed {commit[:8]}", file=sys.stderr)
         return 1
-    bad = 0
-    for h in HOSTS:
-        code, _ = get(f"{h}/api/health")
-        print(f"health {h} {code}")
-        bad += code != 200
-    return 1 if bad else 0
+    # The proxy serves the new commit before the API finishes booting (migrations),
+    # so poll health until the same deadline instead of checking once.
+    sick = set(HOSTS)
+    while sick and time.time() < deadline:
+        for h in sorted(sick):
+            code, _ = get(f"{h}/api/health")
+            print(f"health {h} {code}", flush=True)
+            if code == 200:
+                sick.discard(h)
+        if sick:
+            time.sleep(10)
+    if sick:
+        print(f"FAIL health: {sorted(sick)} not 200 before timeout", file=sys.stderr)
+    return 1 if sick else 0
 
 
 if __name__ == "__main__":
