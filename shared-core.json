@@ -1110,6 +1110,54 @@
    "axis": "functional_modules",
    "class": "core",
    "note": "schema, RLS, telemetry reader"
+  },
+  {
+   "path": "adapters/__init__.py",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "package marker"
+  },
+  {
+   "path": "core/ats_core/criteria_lint.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "protected-attribute criteria lint"
+  },
+  {
+   "path": "core/ats_core/erasure.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "candidate erasure with receipt"
+  },
+  {
+   "path": "core/ats_core/prices.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "one model price table"
+  },
+  {
+   "path": "core/ats_core/security.py",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": "roles, signed cookie, rate limits"
+  },
+  {
+   "path": "core/ats_core/submittals.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "submittal state machine"
+  },
+  {
+   "path": "web/src/core/components/DegradedBanner.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "degraded-mode banner"
+  },
+  {
+   "path": "web/src/core/screens/KeywordConfirm.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "keyword-only send confirm"
   }
  ]
 }
