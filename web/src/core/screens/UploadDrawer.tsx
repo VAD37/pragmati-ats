@@ -3,13 +3,13 @@ import { api } from '../api';
 import type { Run } from '../types';
 import { useApp } from '../state';
 import { usd } from '../util';
-import { S } from '../strings';
+import { DEG, S } from '../strings';
 
 const STAGE: Record<string, string> = { queued: 'Queued', parsed: 'Parsed', redacted: 'Redacted', scored: 'Scored', failed: 'Parse Error — Manual Review' };
 
 /** ATS-AsyncBatchDrawer: polls /api/runs/{id}. */
 export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClose: () => void; onDone: () => void }) {
-  const { cfg } = useApp();
+  const { cfg, degraded } = useApp();
   const t0 = useRef(Date.now());
   const [run, setRun] = useState<Run | null>(null);
   const [err, setErr] = useState(false);
@@ -45,12 +45,13 @@ export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClos
         {err && <div className="field-err">Lost contact with the batch. Retrying. Nothing was lost.</div>}
         <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
         <div className="num">{run ? `${run.done} / ${run.total} CVs scored${eta ? ` · ETA ~${eta} s` : ''}` : 'Waiting for the first file'}</div>
-        {cfg.ui.showRecruiterFinOpsPopups && run && <div className="mono num">New · scored ({usd(run.cost_usd)})</div>}
+        {degraded && degraded.cause !== 'slow_ai' && <div className="sec" role="note">{DEG.pausedBatch.replace(' Continue?', '')}</div>}
+        {cfg.ui.showRecruiterFinOpsPopups && run && <div className="mono num">{(run.fallbacks ?? 0) > 0 && run.fallbacks === run.total ? `${DEG.keywordScreened} (${usd(0)})` : `New · scored (${usd(run.cost_usd)})`}</div>}
         {run && needPerson > 0 && <div className="muted">{run.items.filter((i) => i.ingest === 'needs_ocr' || i.stage === 'failed').map((i) => `${i.filename} needs a person: no readable text, needs OCR or a human read`).join(' · ')}</div>}
         <div className="stack" style={{ gap: 0 }}>
           {run?.items.slice(0, 50).map((it) => (
             <div key={it.filename} className="ev-row">
-              <div className="row"><span className="mono grow">{it.filename}</span><span className={`badge ${it.stage === 'failed' ? 'badge-d' : it.stage === 'scored' ? 'badge-ok' : 'badge-info'}`}>{STAGE[it.stage] ?? it.stage}</span></div>
+              <div className="row"><span className="mono grow">{it.filename}</span><span className={`badge ${it.stage === 'failed' ? 'badge-d' : it.stage === 'scored' ? 'badge-ok' : 'badge-info'}`}>{it.stage === 'scored' && it.keyword_only ? DEG.keywordScreened : STAGE[it.stage] ?? it.stage}</span></div>
               {it.ingest === 'needs_ocr' && <span className="muted">Needs OCR or human read</span>}
             </div>
           ))}

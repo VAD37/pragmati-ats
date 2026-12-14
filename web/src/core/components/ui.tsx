@@ -1,14 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Band, Row, Verdict } from '../types';
-import { BAND_LABEL, mustCounts } from '../util';
+import { BAND_LABEL, isKw, mustCounts } from '../util';
 import { useApp } from '../state';
-import { FALLBACK_WORD, S } from '../strings';
+import { DEG, FALLBACK_WORD, S } from '../strings';
 
-export function BandBadge({ band, score, manual }: { band: Band; score?: number; manual?: boolean }) {
+export function BandBadge({ band, score, manual, keyword }: { band: Band; score?: number; manual?: boolean; keyword?: boolean }) {
   return (
     <span className="band-score">
-      <span className={`badge badge-${band.toLowerCase()}`}>{manual ? `D · ${BAND_LABEL.D}` : `${band} · ${BAND_LABEL[band]}`}</span>
-      {score !== undefined && !manual && <span className="s num">{score}</span>}
+      <span className={`badge ${keyword && !manual ? `badge-kw badge-kw-${band.toLowerCase()}` : `badge-${band.toLowerCase()}`}`}>{manual ? `D · ${BAND_LABEL.D}` : `${band} · ${BAND_LABEL[band]}`}</span>
+      {score !== undefined && !manual && !keyword && <span className="s num">{score}</span>}
     </span>
   );
 }
@@ -36,13 +36,13 @@ export function IngestBadge({ ingest, pages }: { ingest: string; pages?: number 
 export function RowFlags({ row }: { row: Row }) {
   const { term, aiOff } = useApp();
   const f = row.flags;
-  const kw = row.screened_by === 'rules_only' || (aiOff && row.screened_by === 'ai');
+  const kw = isKw(row) || (aiOff && row.screened_by === 'ai');
   const fb = row.fallback_reason ? FALLBACK_WORD[row.fallback_reason] : null;
   const lock = row.lock?.status === 'hard' ? 'Hard-Locked' : 'Soft-Locked';
   const lockMsg = row.lock?.message ?? term('lock_message', '');
   return (
     <span className="flags">
-      {kw && <span className="pill-keyword" title="Scored by keyword rules. Same scoring rule, quotes from the CV.">Keyword Match{fb ? ` · ${fb}` : aiOff ? ' · AI off' : ''}</span>}
+      {kw && <span className="pill-keyword" title={DEG.tooltip}>{DEG.pill} · {fb ?? 'AI paused'}</span>}
       {f.includes('prompt_injection') && <span className="badge badge-info" title="This CV contains text that tries to instruct the AI. It was ignored and the CV was scored on its normal text only.">Instruction in CV ignored</span>}
       {f.includes('needs_ocr') && <span className="badge badge-d" title="Never a 0, never an empty card.">Needs OCR or human read</span>}
       {f.includes('assessment_failed') && <span className="badge badge-lock" title="Failed coding assessment. Never ranked first.">Codility: FAIL</span>}

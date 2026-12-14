@@ -1,5 +1,5 @@
 import type {
-  AiCall, Estimate, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
+  AiCall, Allowance, AllowanceRequest, Estimate, InspectorHealth, NeedsConfirm, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
   Session, Shortlist, TenantConfig, Row,
 } from './types';
 
@@ -54,7 +54,12 @@ export const api = {
   override: (cv: string, job_id: string, band: string, reason: string) => post<{ ok: boolean }>(`/api/cvs/${cv}/override`, { job_id, band, reason }),
   createShortlist: (job_id: string, cv_ids: string[]) => post<Shortlist>('/api/shortlists', { job_id, cv_ids }),
   shortlist: (id: string) => get<Shortlist>(`/api/shortlists/${id}`),
-  createLink: (sid: string, expiry_hours: number, blind: boolean) => post<Link>(`/api/shortlists/${sid}/links`, { expiry_hours, blind }),
+  createLink: (sid: string, expiry_hours: number, blind: boolean, confirm_keyword_only = false) => post<Link>(`/api/shortlists/${sid}/links`, confirm_keyword_only ? { expiry_hours, blind, confirm_keyword_only: true } : { expiry_hours, blind }),
+  rescoreAi: (job: string) => post<{ run_id: string; n: number; est_cost_usd: number }>(`/api/jobs/${job}/rescore-ai`, { scope: 'fallback' }),
+  allowance: () => get<Allowance>('/api/allowance'),
+  requestAllowance: (amount_usd: number, reason: string) => post<AllowanceRequest>('/api/allowance/requests', { amount_usd, reason }),
+  decideAllowance: (id: string, ok: boolean) => post<AllowanceRequest>(`/api/allowance/requests/${id}/${ok ? 'approve' : 'decline'}`),
+  inspectorHealth: () => get<InspectorHealth>('/api/inspector/health'),
   revokeLink: (id: string) => post<Link>(`/api/links/${id}/revoke`),
   guest: (token: string) => get<Guest>(`/api/guest/${token}`),
   guestAnswer: (token: string, ref: string, action: string, reason: string) => post<{ ok: boolean }>(`/api/guest/${token}/answer`, { ref, action, reason }),
@@ -81,4 +86,16 @@ export type { Row };
 /** Fire-and-forget UI telemetry. Never throws. */
 export function fire(name: string, props: Record<string, unknown> = {}): void {
   void post('/api/events', { name, props }).catch(() => undefined);
+}
+
+/** A 409 from the link endpoint means "confirm keyword-only people first". Returns null for any other error. */
+export function needsConfirm(e: unknown): NeedsConfirm | null {
+  const status = (e as { status?: number }).status;
+  if (status !== 409) return null;
+  try {
+    const j = JSON.parse(String((e as Error).message)) as { needs_confirm?: boolean; keyword_only_count?: number; detail?: { needs_confirm?: boolean; keyword_only_count?: number } };
+    const d = j.detail ?? j;
+    if (d.needs_confirm) return { needs_confirm: true, keyword_only_count: d.keyword_only_count ?? 0 };
+  } catch { /* not JSON */ }
+  return null;
 }

@@ -47,3 +47,8 @@ export function absUrl(u: string): string {
 export function stripReason(r: string): string {
   return r.replace(/^\s*\d{1,3}\s*·\s*(?:[A-D]\b[^·]*)?·\s*/, '');
 }
+
+/** Scored by keyword rules (any cause): the band shows, the number never does. */
+export const isKw = (r: { keyword_only?: boolean; screened_by?: string }): boolean => r.keyword_only ?? r.screened_by === 'rules_only';
+/** Evidence pane only: keyword points rounded to the nearest 5. */
+export const round5 = (n: number): number => Math.round(n / 5) * 5;

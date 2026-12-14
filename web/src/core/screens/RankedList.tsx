@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
 import type { Band, Job, JobSummary, Ranked, Row, Weights, Estimate } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, Modal, MustStrip, RowFlags } from '../components/ui';
 import { useCrumbTitle, useRailCollapse } from '../components/Shell';
-import { stripReason, usd } from '../util';
-import { S } from '../strings';
+import { isKw, stripReason, usd } from '../util';
+import { DEG, S } from '../strings';
+import { KeywordConfirm } from './KeywordConfirm';
 import { UploadDrawer } from './UploadDrawer';
 import { EvidencePane } from './EvidencePane';
 import { ShortlistModal } from './ShortlistModal';
@@ -15,12 +16,14 @@ const BANDS: Band[] = ['A', 'B', 'C', 'D'];
 const WLABEL: Record<keyof Weights, string> = { must_haves: 'Must-haves', years: 'Years', skills: 'Skills', nice: 'Nice-to-haves' };
 /** Band A rows that can go out without a second look (screens.md section 1). */
 const BLOCKING = ['assessment_failed', 'pod_lock', 'needs_ocr', 'duplicate'];
-const preTick = (r: Row) => (r.overridden_band ?? r.band) === 'A' && !r.flags.some((f) => BLOCKING.includes(f));
+const preTick = (r: Row) => !isKw(r) && (r.overridden_band ?? r.band) === 'A' && !r.flags.some((f) => BLOCKING.includes(f));
 const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
 
 export function RankedList() {
   const { id = '' } = useParams();
-  const { cfg, aiOff, term, metrics, toast, canInspect } = useApp();
+  const [sp] = useSearchParams();
+  const changedOnly = sp.get('changed') === '1';
+  const { cfg, aiOff, term, metrics, toast, canInspect, degraded, setKw } = useApp();
   const collapseRail = useRailCollapse();
   const setCrumb = useCrumbTitle();
   const [job, setJob] = useState<Job | null>(null);
@@ -38,6 +41,12 @@ export function RankedList() {
   const [over, setOver] = useState(false);
   const [costGate, setCostGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; total: number } | null>(null);
   const [shortlisting, setShortlisting] = useState(false);
+  const [pauseGate, setPauseGate] = useState<{ files: File[] | null } | null>(null);
+  const [kwOnly, setKwOnly] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [confirmAsk, setConfirmAsk] = useState(false);
+  const [wasBands, setWasBands] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('ats_was_bands') ?? '{}'); } catch { return {}; } });
+  const before = useRef<Record<string, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
   const touchedRef = useRef(false); // local slider state is authoritative once the user has moved one
@@ -64,15 +73,19 @@ export function RankedList() {
   useEffect(() => { const t = setTimeout(load, touched || q ? 200 : 0); return () => clearTimeout(t); }, [load, touched, q]);
   useEffect(() => { collapseRail(!!open); return () => collapseRail(false); }, [open, collapseRail]);
 
+  const kwCount = (data?.rows ?? []).filter(isKw).length;
   const rows = useMemo(() => {
-    const r = data?.rows ?? [];
+    let r = data?.rows ?? [];
+    if (kwOnly) r = r.filter(isKw);
+    if (changedOnly && Object.keys(wasBands).length) r = r.filter((x) => wasBands[x.cv_id]);
     return bands.length > 1 ? r.filter((x) => bands.includes(x.band)) : r;
-  }, [data, bands]);
+  }, [data, bands, kwOnly, changedOnly, wasBands]);
 
   useEffect(() => { const t = job?.title ?? summary?.title ?? null; setCrumb(t); return () => setCrumb(null); }, [job, summary, setCrumb]);
   const sel = useMemo(() => picked ?? new Set((data?.rows ?? []).filter(preTick).map((r) => r.cv_id)), [picked, data]);
   const setSel = (f: (s: Set<string>) => Set<string>) => setPicked(f(sel));
   const bandA = (data?.rows ?? []).filter(preTick).length;
+  const keywordPicked = (data?.rows ?? []).filter((r) => sel.has(r.cv_id) && isKw(r));
   const benchN = (data?.rows ?? []).filter((r) => r.flags.includes('bench')).length;
 
   const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
@@ -86,7 +99,8 @@ export function RankedList() {
   };
   const begin = async (files: File[] | null) => {
     // Only a tenant whose config asks for the cold-batch modal is estimated. The demo batch is sized by the API (demo_batch: true), never by a number typed here.
-    if (cfg.cost.cold_batch_modal_usd != null) {
+    if (cfg.cost.cold_batch_modal_usd != null && degraded && degraded.cause !== 'slow_ai') { setPauseGate({ files }); return; }
+    if (cfg.cost.cold_batch_modal_usd != null && !degraded) {
       try {
         const est = await api.estimate(id, files?.length ?? 0, !files);
         const total = est.n_files ?? files?.length ?? 0;
@@ -96,6 +110,38 @@ export function RankedList() {
     await startRun(files);
   };
   const onFiles = (fl: FileList | null) => { if (fl && fl.length) void begin(Array.from(fl)); };
+
+  const rescore = useCallback(async () => {
+    try {
+      before.current = Object.fromEntries((data?.rows ?? []).filter(isKw).map((r) => [r.cv_id, r.overridden_band ?? r.band]));
+      const r = await api.rescoreAi(id);
+      setRunId(r.run_id);
+    } catch { toast('Re-score did not start. Nothing was lost. Retry', 'err'); }
+  }, [id, data, toast]);
+  const rescoreRef = useRef(rescore);
+  rescoreRef.current = rescore;
+  useEffect(() => { setKw(data ? { jobId: id, count: kwCount, rescore: () => rescoreRef.current() } : null); }, [data, kwCount, id, setKw]);
+  useEffect(() => () => setKw(null), [setKw]);
+  const afterRun = () => {
+    const prev = before.current;
+    if (!Object.keys(prev).length) { load(); return; }
+    before.current = {};
+    api.ranked(id, {}).then((r) => {
+      const changed = r.rows.filter((x) => prev[x.cv_id] && !isKw(x) && prev[x.cv_id] !== (x.overridden_band ?? x.band));
+      const wb = { ...wasBands, ...Object.fromEntries(changed.map((x) => [x.cv_id, prev[x.cv_id]])) };
+      setWasBands(wb); localStorage.setItem('ats_was_bands', JSON.stringify(wb));
+      toast(`Re-score done: ${Object.keys(prev).length} CVs, ${changed.length} bands changed`);
+      let note: { job: string; ids: string[]; at: number } | null = null;
+      try { note = JSON.parse(localStorage.getItem('ats_kw_sent') ?? 'null'); } catch { /* none */ }
+      if (note && note.job === id) {
+        const sentChanged = r.rows.filter((x) => note!.ids.includes(x.cv_id) && prev[x.cv_id] && prev[x.cv_id] !== (x.overridden_band ?? x.band)).length;
+        const msg = `${note.ids.length} people on the ${job?.title ?? 'job'} link were keyword-scored. AI changed ${sentChanged} bands. Review`;
+        localStorage.setItem('ats_kw_notice', msg);
+        toast(msg);
+      }
+      setData(r);
+    }).catch(load);
+  };
 
   const quota = metrics ? Math.max(0, metrics.budget.cap_usd - metrics.budget.spent_usd) : null;
   const cached = cfg.ui.showRecruiterFinOpsPopups ? <span className="badge badge-ok num" title="Re-sorting uses cached facts">Cached ({usd(data?.cost_usd ?? 0)})</span> : <span className="muted row"><i className="dot" /> Instant Cached</span>;
@@ -110,14 +156,17 @@ export function RankedList() {
             <div className="muted">{term('unit', 'Unit')}: {job?.unit ?? summary?.unit ?? '--'} · <span className="num">{summary?.cv_count ?? rows.length}</span> CVs{job?.confirmed !== false && ' · Criteria confirmed'}
               {summary && <span className="num"> · {BANDS.map((b) => `${b} ${summary.band_counts[b]}`).join(' · ')}</span>}</div>
             {metrics?.time_to_shortlist_s != null && <div className="muted num">Upload → shared shortlist: {Math.round(metrics.time_to_shortlist_s)} s (target ≤ 15 min per batch)</div>}
-            {picked === null && bandA > 0 && <div className="sec" role="status">{S.bandA(bandA)}</div>}
+            {kwCount > 0 && <div className="muted num" role="status">{DEG.listCount(kwCount, data?.rows.length ?? 0)}</div>}
+            {picked === null && kwCount > 0 && bandA === 0 && <div className="sec" role="status">{DEG.allKeyword}</div>}
+            {picked === null && bandA > 0 && <div className="sec" role="status">{kwCount > 0 ? DEG.tickedLine(bandA, kwCount) : S.bandA(bandA)}</div>}
           </div>
           <div className="stack" style={{ alignItems: 'flex-end', gap: 2 }}>
-            <button className="btn btn-primary" disabled={!sel.size} onClick={() => setShortlisting(true)}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</button>
+            <button className="btn btn-primary" disabled={!sel.size} onClick={() => (keywordPicked.length && !confirmed ? setConfirmAsk(true) : setShortlisting(true))}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</button>
             {!sel.size && <span className="muted">{S.tickToSend}</span>}
           </div>
         </div>
 
+        {degraded && degraded.cause !== 'slow_ai' && <div className="sec" role="note">{DEG.dropLine}</div>}
         <div className={`dropzone ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
           <span className="grow">{S.dropHint}</span>
           <input ref={fileRef} type="file" multiple hidden accept=".pdf,.docx,.txt,.md" onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label="Choose CV files" />
@@ -127,6 +176,7 @@ export function RankedList() {
 
         <div className="toolbar" role="group" aria-label="Filters">
           {BANDS.map((b) => <button key={b} className="chip" aria-pressed={bands.includes(b)} onClick={() => toggleBand(b)}>Band {b}{summary ? <span className="num muted">{summary.band_counts[b]}</span> : null}</button>)}
+          {kwCount > 0 && <button className="chip" aria-pressed={kwOnly} onClick={() => setKwOnly(!kwOnly)}>{DEG.chip}<span className="num muted">{kwCount}</span></button>}
           {benchLabel && <button className="chip" aria-pressed={bench} onClick={() => setBench(!bench)}>{benchLabel}{bench ? ` (${benchN})` : ''}</button>}
           <input className="input" placeholder={S.searchPh} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
           <span className="grow" />
@@ -152,7 +202,7 @@ export function RankedList() {
               </thead>
               <tbody>
                 {!data && [0, 1, 2, 3, 4, 5].map((i) => <tr key={i}><td colSpan={6}><div className="skel" /></td></tr>)}
-                {data && rows.slice(0, 50).map((r) => <RowView key={r.cv_id} r={r} aiOff={aiOff} selected={sel.has(r.cv_id)} open={open === r.cv_id}
+                {data && rows.slice(0, 50).map((r) => <RowView key={r.cv_id} r={r} was={wasBands[r.cv_id]} selected={sel.has(r.cv_id)} open={open === r.cv_id}
                   onOpen={() => setOpen(r.cv_id)} onCheck={(on) => setSel((s) => { const n = new Set(s); if (on) n.add(r.cv_id); else n.delete(r.cv_id); return n; })} />)}
               </tbody>
             </table>
@@ -171,7 +221,7 @@ export function RankedList() {
       </div>
 
       {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => setSel((cur) => { const n = new Set(cur); if (on) n.add(open); else n.delete(open); return n; })} onClose={() => setOpen(null)} onChanged={load} />}
-      {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={load} />}
+      {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={afterRun} />}
 
       {costGate && (
         <Modal title={S.costTitle(costGate.fresh)} blocking
@@ -181,20 +231,27 @@ export function RankedList() {
           {canInspect && <p className="muted num">{S.costQuota}: {usd(quota)}</p>}
         </Modal>
       )}
-      {shortlisting && <ShortlistModal jobId={id} rows={(data?.rows ?? []).filter((r) => sel.has(r.cv_id))} onClose={() => { setShortlisting(false); setPicked(new Set()); }} />}
+      {pauseGate && (
+        <Modal title="AI scoring is paused" blocking
+          footer={<><button className="btn btn-secondary" onClick={() => setPauseGate(null)}>{S.cancel}</button><button className="btn btn-primary" onClick={() => { const f = pauseGate.files; setPauseGate(null); void startRun(f); }}>Continue</button></>}>
+          <p>{DEG.pausedBatch}</p>
+        </Modal>
+      )}
+      {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => { setConfirmAsk(false); toast(DEG.waited); }} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
+      {shortlisting && <ShortlistModal jobId={id} confirmed={confirmed} jobTitle={job?.title ?? ''} rows={(data?.rows ?? []).filter((r) => sel.has(r.cv_id))} onClose={(sent) => { setShortlisting(false); setConfirmed(false); if (sent) setPicked(new Set()); }} />}
     </div>
   );
 }
 
-function RowView({ r, aiOff, selected, open, onOpen, onCheck }: { r: Row; aiOff: boolean; selected: boolean; open: boolean; onOpen: () => void; onCheck: (on: boolean) => void }) {
+function RowView({ r, was, selected, open, onOpen, onCheck }: { r: Row; was?: string; selected: boolean; open: boolean; onOpen: () => void; onCheck: (on: boolean) => void }) {
   const manual = r.screened_by === 'needs_person' || r.flags.includes('needs_ocr');
   const band = r.overridden_band ?? r.band;
   return (
     <tr className={open ? 'sel' : ''} onClick={onOpen}>
       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected} onChange={(e) => onCheck(e.target.checked)} aria-label={`Select ${r.display_name}`} /></td>
       <td><div className="name-cell"><strong>{r.display_name}</strong><RowFlags row={r} /></div></td>
-      <td className={aiOff && !manual ? 'muted-col' : ''}>
-        <BandBadge band={band} score={r.score} manual={manual} />{r.overridden_band && <span className="badge" title={`Original ${r.band}`} style={{ marginLeft: 4 }}>was {r.band}</span>}
+      <td className={isKw(r) && !manual ? 'muted-col-kw' : ''}>
+        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.band}`} style={{ marginLeft: 4 }}>was {r.band}</span>}
       </td>
       <td className="reason" title={r.reason}>{manual ? 'No readable text. Needs OCR or a person to read the file.' : stripReason(r.reason)}</td>
       <td><MustStrip verdicts={r.must_haves} /></td>

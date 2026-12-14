@@ -30,6 +30,9 @@ ui:
     guest_prepared: Prepared for Risk Committee · {unit} · {n} candidates
     people_plural: candidates
     job_plural: Job Requisitions
+    support_name: Pragmati support
+    support_inline: Pragmati support
+    keyword_screened: "{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV."
   brand:
     productName: Pragmati TalentFlow
     wordmark: PRAGMATI

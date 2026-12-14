@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { absUrl, countdown } from '../util';
+import { absUrl, countdown, isKw } from '../util';
 import type { Shortlist } from '../types';
 import { BandBadge, ErrorState } from '../components/ui';
 import { useApp } from '../state';
@@ -27,9 +27,10 @@ export function ShortlistPage() {
   return (
     <div className="page stack">
       <h1>{term('nav_3', 'Shortlists')}</h1>
+      {localStorage.getItem('ats_kw_notice') && <div className="banner banner-info" role="status">{localStorage.getItem('ats_kw_notice')}<button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => { localStorage.removeItem('ats_kw_notice'); setSl({ ...sl }); }}>Dismiss</button></div>}
       <div className="card stack">
         <h2>Candidates</h2>
-        {sl.items.map((r) => <div key={r.cv_id} className="row"><span className="grow">{r.display_name}</span><BandBadge band={r.band} score={r.score} />{r.held && <span className="badge badge-lock" title={r.held_reason ?? ''}>Held back: privacy check failed, not shown to the client</span>}<span className={`badge ${r.answer ? 'badge-info' : ''}`} title={r.answer?.reason ?? ''}>{r.answer?.action ?? 'Waiting'}</span></div>)}
+        {sl.items.map((r) => <div key={r.cv_id} className="row"><span className="grow">{r.display_name}</span><BandBadge band={r.band} score={r.score} keyword={isKw(r)} />{r.held && <span className="badge badge-lock" title={r.held_reason ?? ''}>Held back: privacy check failed, not shown to the client</span>}<span className={`badge ${r.answer ? 'badge-info' : ''}`} title={r.answer?.reason ?? ''}>{r.answer?.action ?? 'Waiting'}</span></div>)}
       </div>
       <div className="card stack">
         <h2>Links</h2>

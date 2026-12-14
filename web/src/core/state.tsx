@@ -1,9 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, fire } from './api';
-import type { Health, Metrics, Session, TenantConfig } from './types';
+import type { Allowance, Degraded, Health, Metrics, Session, TenantConfig } from './types';
 
 export interface Toast { id: number; msg: string; kind: 'ok' | 'err' }
+/** What the ranked list tells the shell: keyword rows left on this job, and how to re-score them. */
+export interface KwInfo { jobId: string; count: number; rescore: () => Promise<void> }
+export type Persona = 'recruiter' | 'admin' | 'fde';
 export interface Ctx {
+  degraded: Degraded | null;
+  allowance: Allowance | null;
+  persona: Persona;
+  kw: KwInfo | null;
+  setKw: (k: KwInfo | null) => void;
+  refreshAllowance: () => void;
+  requestOpen: boolean;
+  setRequestOpen: (v: boolean) => void;
+
   cfg: TenantConfig;
   session: Session;
   health: Health | null;
@@ -35,6 +47,9 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [aiOverride, setAiOverride] = useState<boolean | null>(null);
   const [inspectorOpen, setIO] = useState(false);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
+  const [kw, setKw] = useState<KwInfo | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
 
@@ -50,6 +65,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     let live = true;
     const tick = () => {
       api.health().then((h) => { if (live) { setHealth(h); setAiOverride(null); } }).catch(() => undefined);
+      if (!location.pathname.startsWith('/g/') && (session.role === 'admin' || session.role === 'fde')) api.allowance().then((a) => live && setAllowance(a)).catch(() => undefined);
       if (!location.pathname.startsWith('/g/')) api.metrics().then((m) => live && setMetrics(m)).catch(() => undefined); // guests never call staff endpoints
     };
     refresh.current = tick;
@@ -58,6 +74,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     return () => { live = false; clearInterval(t); };
   }, [session.role]);
 
+  const refreshAllowance = useCallback(() => { api.allowance().then(setAllowance).catch(() => undefined); }, []);
   const setRole = useCallback(async (role: string) => {
     const r = await api.setRole(role);
     setSession(r);
@@ -65,10 +82,12 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   const setInspectorOpen = useCallback((v: boolean) => { setIO(v); fire('inspector.toggled', { open: v }); }, []);
 
   const value = useMemo<Ctx>(() => {
-    const healthOff = health ? health.ai_mode === 'off' || health.ai_on === false : false;
+    const healthOff = health ? health.ai_mode === 'off' || health.ai_on === false || health.degraded?.cause === 'kill_switch' : false;
     const aiOff = aiOverride !== null ? !aiOverride : healthOff;
     const role = session.role;
+    const persona: Persona = role === 'fde' ? 'fde' : role === 'admin' ? 'admin' : 'recruiter';
     return {
+      degraded: health?.degraded ?? (aiOff ? { cause: 'kill_switch' as const, since: '', ticket: null } : null), allowance: role === 'admin' || role === 'fde' ? allowance : null, persona, kw, setKw, refreshAllowance, requestOpen, setRequestOpen,
       cfg, session, health, aiOff, metrics,
       budgetHeld: !!metrics && metrics.budget.cap_usd > 0 && metrics.budget.spent_usd >= metrics.budget.cap_usd,
       inspectorOpen, setInspectorOpen, setRole, setAiOn: (v) => { setAiOverride(v); setTimeout(() => refresh.current(), 300); }, toast, toasts, dismissToast,
@@ -77,7 +96,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
       canInspect: role === 'fde' || role === 'admin',
       showCost: cfg.ui.showRecruiterFinOpsPopups || (cfg.permissions.show_cost ?? []).includes(role),
     };
-  }, [cfg, session, health, aiOverride, metrics, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);
+  }, [cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);
 
   return <C.Provider value={value}>{children}</C.Provider>;
 }

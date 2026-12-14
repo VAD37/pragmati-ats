@@ -26,7 +26,19 @@ export interface TenantConfig {
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
 }
-export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null }
+export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' | 'slow_ai';
+export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }
+export interface Degraded { cause: DegradedCause; since: string; ticket: Ticket | null; message_key?: string }
+export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null; degraded?: Degraded | null }
+export interface AllowanceRequest { id: string; amount_usd: number; reason: string; status: 'pending' | 'approved' | 'declined' | string; ticket_id: string | null }
+export interface Allowance { month: string; spent_usd: number; cap_usd: number; requests: AllowanceRequest[] }
+export interface HealthWindow { id?: string | number; cause: string; started_at: string; ended_at?: string | null; ticket_id?: string | null; cvs_affected?: number; duration_min?: number }
+export interface HealthIncident { id?: string | number; ts?: string; kind?: string; note?: string; ticket_id?: string | null }
+export interface InspectorHealth {
+  current: (Partial<Degraded> & { cvs_affected?: number; duration_min?: number; detail?: string }) | null;
+  windows: HealthWindow[]; incidents: HealthIncident[];
+  degraded_minutes: number | null; fallback_share: number | null; keyword_sent_share: number | null;
+}
 export interface Session { role: string; roles: string[] }
 export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
@@ -34,7 +46,7 @@ export interface Job { id: string; title: string; unit: string; criteria: { must
 export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
-  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'low_confidence' | 'no_text' | null; flags: string[];
+  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
   ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   lock?: { status: string; message: string }; overridden_band?: Band;
@@ -42,7 +54,7 @@ export interface Row {
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
 export interface Ranked { rows: Row[]; weights: Weights; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }
 export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number; ceiling_usd?: number | null }
-export interface RunItem { cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string }
+export interface RunItem { cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string; keyword_only?: boolean }
 export interface Run {
   id: string; status: 'queued' | 'running' | 'done' | 'partial'; total: number; done: number; cost_usd: number; items: RunItem[];
   cached?: number; fresh?: number; fallbacks?: number; pii_masked?: number; injection_flagged?: number;
@@ -63,15 +75,17 @@ export interface Evidence {
 export interface GuestAnswer { action: string; reason: string | null; at: string }
 export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[]; answers?: (GuestAnswer & { ref: string })[] }
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }
+export interface NeedsConfirm { needs_confirm: true; keyword_only_count: number }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
 export interface GuestProfile {
-  held?: boolean; held_text?: string; held_reason?: string;
+  held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean;
   ref: string; score: number; band: Band; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
 }
 export interface Guest {
   job_title: string; unit?: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
   compliance: { masked_fields: string[]; pii_tokens_masked_count: number };
+  disclosure?: { keyword_only_count: number; text_key: string } | null;
 }
 export interface InspectorEvent {
   id: number; ts: string; name: string; props: Record<string, unknown>; metric?: string | null;

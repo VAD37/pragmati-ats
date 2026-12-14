@@ -6,7 +6,7 @@ import { useApp } from '../state';
 import { BandBadge, HiddenChips } from '../components/ui';
 import { countdown, partLabel, spanLabel } from '../util';
 import { Wordmark } from '../tenantSlot';
-import { S } from '../strings';
+import { DEG, S } from '../strings';
 
 const partsOf = (p: GuestProfile): ScorePart[] => (Array.isArray(p.evidence) ? p.evidence : p.evidence?.parts ?? []);
 
@@ -82,11 +82,12 @@ export function GuestPage() {
     <div className="guest">
       <div className="guest-strip" role="status"><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', expiry)}</span></div>
       {Head}
+      {g.disclosure && g.disclosure.keyword_only_count > 0 && <div className="banner banner-info" role="note" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-gutter)' }}>{term(g.disclosure.text_key, '{k} of {n} were ranked by keyword match. Quotes are from the CV.').replace('{k}', String(g.disclosure.keyword_only_count)).replace('{n}', String(g.profiles.length))}</div>}
       <div className="guest-body" style={{ alignItems: 'start' }}>
         <div style={{ gridColumn: '1 / -1' }} className="guest-list" role="group" aria-label="Candidates">
           {g.profiles.map((x, i) => (
             <button key={x.ref} className="guest-pick" aria-pressed={i === cur} onClick={() => { setCur(i); setAsk(null); }}>
-              <strong>{x.ref}</strong>{x.held ? <span className="badge badge-lock">Held</span> : <BandBadge band={x.band} score={x.score} />}{answered[x.ref] && <span className="badge badge-ok">{answered[x.ref]}</span>}
+              <strong>{x.ref}</strong>{x.held ? <span className="badge badge-lock">Held</span> : <BandBadge band={x.band} score={x.score} keyword={!!x.keyword_only} />}{answered[x.ref] && <span className="badge badge-ok">{answered[x.ref]}</span>}
             </button>
           ))}
         </div>
@@ -97,11 +98,11 @@ export function GuestPage() {
           </section>
         ) : (<>
         <section className="card stack" aria-label="Candidate packet">
-          <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} /></div>
-          <p className="sec">{p.reason}</p>
+          <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} keyword={!!p.keyword_only} />{p.keyword_only && <span className="pill-keyword" title={DEG.tooltip}>{DEG.chip}</span>}</div>
+          <p className="sec">{p.keyword_only ? p.reason.replace(/^\s*\d{1,3}\s*·\s*/, '') : p.reason}</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>{p.residual_pii_scan === 'PASS' ? S.privacyPass : S.privacyFail}</span>
-            <span className="badge badge-ai">{S.hiddenBeforeAi}</span>
+            <span className="badge badge-ai">{p.keyword_only ? S.hiddenBeforeSharing : S.hiddenBeforeAi}</span>
           </div>
           <div>
             <span className="field-label">Hidden before sharing</span>
@@ -111,7 +112,7 @@ export function GuestPage() {
         <section className="stack" aria-label="Evidence">
           {parts.map((s) => (
             <div key={s.part} className="card-ai">
-              <header><strong className="grow">{partLabel(s.part)}</strong><span className="mono num">{s.points}/{s.max}</span></header>
+              <header><strong className="grow">{partLabel(s.part)}</strong><span className="mono num">{s.points}/{s.max}</span>{p.keyword_only && <span className="pill-keyword">{DEG.chip}</span>}</header>
               <div className="body">
                 <div>{s.detail}</div>
                 {s.evidence.map((e, i) => <div key={i} className="stack" style={{ gap: 2 }}><span className="mono muted">{spanLabel(e.line_id)}</span><span className="quote">“<HiddenChips text={e.quote} />”</span></div>)}

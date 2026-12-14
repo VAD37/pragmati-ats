@@ -58,6 +58,7 @@ export const S = {
   aiOn: 'Turn AI on',
   injectTimeout: 'Inject AI timeout',
   injectLow: 'Inject low confidence',
+  injectLimit: 'Inject provider limit',
   clearFault: 'Clear fault',
   fdeOnly: 'Only the FDE role injects faults.',
   turnOffTitle: 'Turn AI scoring off?',
@@ -91,6 +92,7 @@ export const S = {
   residual: 'Residual PII Scan',
   privacyPass: 'Privacy check passed: no names, phone numbers or emails in this page',
   privacyFail: 'Privacy check failed: do not share this page',
+  hiddenBeforeSharing: 'Personal details hidden before sharing',
   hiddenBeforeAi: 'Personal details hidden before the AI read it',
   guestAllDoneTo: (n: number, to: string) => `All ${n} answered. Your answers were sent to ${to || 'the recruiter'}.`,
   removedServer: 'Removed on the server',
@@ -104,10 +106,10 @@ export const BAND_TEXT: Record<'A' | 'B' | 'C' | 'D', string> = {
 };
 
 export const FALLBACK_WORD: Record<string, string> = {
-  ai_off: 'AI off', ai_timeout: 'AI timeout', ai_error: 'AI error', ai_quota: 'AI limit', low_confidence: 'AI unsure', no_text: 'No text',
+  ai_off: 'AI paused', ai_quota: 'AI paused', budget: 'AI paused', ai_timeout: 'AI timeout', ai_error: 'AI timeout', low_confidence: 'AI unsure', no_text: 'No text',
 };
 export const FALLBACK_LINE: Record<string, string> = {
-  ai_off: 'AI is off', ai_timeout: 'the AI timed out', ai_error: 'the AI returned an error', ai_quota: 'AI provider limit reached — scored by keyword rules', low_confidence: 'the AI was unsure', no_text: 'there was no readable text',
+  ai_off: 'AI is paused', budget: 'AI is paused', ai_timeout: 'the AI timed out', ai_error: 'the AI returned an error', ai_quota: 'AI is paused', low_confidence: 'the AI was unsure', no_text: 'there was no readable text',
 };
 
 export const ROLE_LABEL: Record<string, string> = {
@@ -115,7 +117,36 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-export const FAULT_WORD: Record<string, string> = { ai_timeout: 'AI timeout', low_confidence: 'low confidence' };
+export const FAULT_WORD: Record<string, string> = { ai_timeout: 'AI timeout', low_confidence: 'low confidence', provider_limit: 'provider limit' };
+
+/** Degraded mode (docs/ux/degraded.md). Tenant words (support name, guest disclosure) come from terminology, never from here. */
+export const DEG = {
+  pausedBatch: 'AI scoring is paused: these CVs will be keyword-screened (lower confidence). Continue?',
+  keywordScreened: 'Keyword-screened',
+  pill: 'Keyword Match · lower confidence',
+  tooltip: 'Keyword match only: misses wrong-role CVs about half the time; order is rough. Bands match our reference 63% of the time (AI: 83%).',
+  chip: 'Keyword Match',
+  dropLine: 'AI scoring is paused. New CVs get keyword scores now; re-score them later.',
+  confirmTitle: 'Scores are keyword-only',
+  confirmBody: (k: number, n: number) => `${k} of ${n} were scored by keyword rules, which are rougher and may rank people from another role too high. Send anyway, or wait for AI?`,
+  wait: 'Wait for AI',
+  sendAnyway: 'Send anyway',
+  waited: 'Waiting for AI. Your ticks are kept.',
+  tickedLine: (n: number, k: number) => `Band A ticked by default (${n}). ${k} keyword-only rows left for you to check.`,
+  allKeyword: 'Keyword scores only: nothing ticked. Check the quotes, then tick.',
+  evidenceTop: (pts: number) => `Scored by keyword rules: AI is paused. About ${pts} of 100 keyword points, rounded: treat the band as rough.`,
+  back: 'AI scoring is back',
+  rescore: 'Re-score with AI',
+  rescoring: (n: number) => `${n} CVs are being re-scored`,
+  rescored: (n: number) => `${n} CVs re-scored`,
+  seeChanged: 'See what changed',
+  listCount: (k: number, n: number) => `${k} of ${n} CVs keyword-screened`,
+  askAdmin: 'Ask admin to re-score',
+  requestMore: 'Request more allowance',
+  turnedOffBy: (role: string, at: string, why: string) => `Turned off by ${role} at ${at}: "${why}"`,
+  noText: 'opening a support ticket…',
+  perCv: 0.00052,
+} as const;
 
 export const INSPECTOR = {
   quota: 'AI provider limit reached — keyword rules active',

@@ -16,7 +16,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     guest: { always_blind: false, wordmark_header: false, reason_min: { Decline: 20, 'Request Changes / Hold': 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
-      terminology: { job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Vietnam Sovereign VPC · RLS Active', footer: 'Pragmati TalentFlow HCM' },
+      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Vietnam Sovereign VPC · RLS Active', footer: 'Pragmati TalentFlow HCM' },
       brand: { productName: 'Pragmati TalentFlow', wordmark: 'pragmati' },
       guestActions: ['Approve Candidate', 'Request Changes / Hold', 'Decline'],
     },
@@ -28,6 +28,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     ui: {
       shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false,
       terminology: {
+        support_name: 'Support', support_inline: 'support', keyword_screened: '{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile.',
         job: 'Pod Demand', unit: 'Client Pod', hiring_manager: 'Client Engineering Lead', internal_source: 'Internal Bench (Rolling Off)',
         nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform', job_plural: 'Active Demands', bench_chip: 'Include Bench Roll-Offs', sync_pill: 'Bench ERP Synced', isolation: 'Pod Isolation Active', send_shortlist: 'Send blind shortlist', create_link: 'Create client link', shortlist_title: 'Send {n} engineers to the client, blind', guest_strip: 'Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side', guest_prepared: 'Prepared for {unit} · {n} engineers',
       },
@@ -75,7 +76,38 @@ const state = {
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
   links: {} as Record<string, Link & { shortlist: string; revoked: boolean }>, shortlists: {} as Record<string, { job_id: string; cv_ids: string[] }>,
   events: [] as InspectorEvent[], evSeq: 0, answered: 0,
+  kw: new Set<string>(), capUsd: 25, spentUsd: 4.2, requests: [] as { id: string; amount_usd: number; reason: string; status: string; ticket_id: string | null }[], reqSeq: 412,
+  window: null as null | { cause: string; since: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null },
+  windows: [] as { id: number; cause: string; started_at: string; ended_at: string | null; ticket_id: string | null; cvs_affected: number }[],
+  shortlistKw: {} as Record<string, string[]>,
 };
+/** Test hook: set the monthly cap (D-11 "set cap below spend"). */
+export function mockSetCap(cap: number) { state.capUsd = cap; }
+function causeNow(): string | null {
+  if (!state.aiOn) return 'kill_switch';
+  if (state.fault === 'provider_limit') return 'provider_limit';
+  if (state.spentUsd >= state.capUsd) return 'tenant_budget';
+  return null;
+}
+function nextTicket(prefix: string, target: number) { return { id: `SUP-${String(++state.reqSeq).padStart(4, '0')}`, status: 'open', opened_at: new Date().toISOString(), target_minutes: target, prefix }; }
+function syncWindow() {
+  const c = causeNow();
+  if (state.window && state.window.cause !== c) {
+    const w = state.windows[state.windows.length - 1]; if (w) w.ended_at = new Date().toISOString();
+    if (state.window.ticket) state.window.ticket.status = 'closed';
+    state.window = null;
+  }
+  if (c && !state.window) {
+    const t = c === 'provider_limit' ? nextTicket('SUP', 15) : null;
+    state.window = { cause: c, since: new Date().toISOString(), ticket: t ? { id: t.id, status: t.status, opened_at: t.opened_at, target_minutes: t.target_minutes } : null };
+    state.windows.push({ id: state.windows.length + 1, cause: c, started_at: state.window.since, ended_at: null, ticket_id: t?.id ?? null, cvs_affected: 0 });
+  }
+  if (state.window?.cause === 'tenant_budget') {
+    const r = state.requests.find((x) => x.status === 'pending');
+    state.window.ticket = r ? { id: r.ticket_id ?? '', status: 'open', opened_at: state.window.since, target_minutes: 240 } : null;
+  }
+  return state.window;
+}
 const SUMMARY: Record<string, (p: Record<string, unknown>) => string> = {
   'cvs.uploaded': (p) => `${p.n ?? 'Some'} CVs were uploaded.`, 'run.started': () => 'Screening started.',
   'run.finished': (p) => `Screening finished for ${p.run_id}.`, 'list.filtered': () => 'The list was re-sorted from cached facts. No AI call was made.',
@@ -105,13 +137,15 @@ function rowOf(s: Seed, w: Weights): Row {
   let score = noText ? 0 : scoreOf(s, w);
   if (s.flags?.includes('assessment_failed')) score = Math.min(score, 54);
   const m = s.must;
-  const ruleOnly = s.by === 'rules_only' || !state.aiOn || state.fault === 'ai_timeout';
+  if (causeNow()) state.kw.add(s.id);
+  const ruleOnly = s.by === 'rules_only' || !!causeNow() || state.kw.has(s.id) || state.fault === 'ai_timeout';
   const by = noText ? 'needs_person' : ruleOnly ? 'rules_only' : 'ai';
   const ov = state.overrides[s.id];
   const row: Row = {
     cv_id: s.id, candidate_id: `cand-${s.id}`, display_name: s.name, score, band: noText ? 'D' : bandOf(score),
     bucket: noText ? 'manual_review' : 'ranked',
     reason: noText ? 'Needs OCR or human read' : `${score} · ${bandOf(score)} · ${m.filter((x) => x === 'met').length}/${m.length} must-haves · ${Math.round(s.fr[1] * 9)} years (7 asked) · ${Math.round(s.fr[2] * 9)}/9 skills · ${Math.round(s.fr[3] * 3)}/3 nice-to-haves`,
+    keyword_only: by === 'rules_only', fallback_reason: by === 'rules_only' ? (!state.aiOn ? 'ai_off' : state.fault === 'provider_limit' ? 'ai_quota' : state.spentUsd >= state.capUsd ? 'budget' : state.fault === 'ai_timeout' ? 'ai_timeout' : null) : null,
     must_haves: m, screened_by: by, flags: s.flags ?? [], source_type: s.src ?? 'upload', ingest: s.ingest ?? 'complete',
   };
   if (s.lock) row.lock = { status: 'soft', message: s.lock };
@@ -211,7 +245,7 @@ export async function handle(method: string, path: string, body?: unknown, files
   const b = (body ?? {}) as Record<string, unknown>;
   let m: RegExpExecArray | null;
   if (pathname === '/api/tenant') return CONFIG[t];
-  if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn };
+  if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn, fault: state.fault, degraded: syncWindow() };
   if (pathname === '/api/session') {
     if (method === 'POST') state.role = String(b.role ?? state.role);
     return { role: state.role, roles: CONFIG[t].roles };
@@ -235,8 +269,11 @@ export async function handle(method: string, path: string, body?: unknown, files
   if ((m = /^\/api\/runs\/([^/]+)$/.exec(pathname))) { const r = runOf(m[1]); if (r.status === 'done' && !state.events.some((e) => e.props.run_id === m![1] && e.name === 'run.finished')) ev('run.finished', { run_id: m[1], cost_usd: r.cost_usd }, 'cost_per_run'); return r; }
   if ((m = /^\/api\/cvs\/([^/]+)\/override$/.exec(pathname))) { state.overrides[m[1]] = b.band as Band; ev('band.overridden', { cv_id: m[1], band: b.band }, 'override_rate'); return { ok: true }; }
   if ((m = /^\/api\/cvs\/([^/]+)$/.exec(pathname))) return evidenceOf(m[1]);
-  if (pathname === '/api/shortlists') { const id = `sl-${Object.keys(state.shortlists).length + 1}`; state.shortlists[id] = { job_id: String(b.job_id), cv_ids: b.cv_ids as string[] }; ev('shortlist.added', { n: (b.cv_ids as string[]).length }); return { id, job_id: b.job_id, items: [] }; }
+  if (pathname === '/api/shortlists') { const id = `sl-${Object.keys(state.shortlists).length + 1}`; state.shortlists[id] = { job_id: String(b.job_id), cv_ids: b.cv_ids as string[] }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => (b.cv_ids as string[]).includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id); ev('shortlist.added', { n: (b.cv_ids as string[]).length }); return { id, job_id: b.job_id, items: [] }; }
   if ((m = /^\/api\/shortlists\/([^/]+)\/links$/.exec(pathname))) {
+    const kn = (state.shortlistKw[m[1]] ?? []).length;
+    if (kn > 0 && !b.confirm_keyword_only) throw Object.assign(new Error(JSON.stringify({ needs_confirm: true, keyword_only_count: kn })), { status: 409 });
+    if (kn > 0) ev('shortlist.keyword_confirm', { choice: 'Send anyway', k: kn });
     const id = `ln-${Object.keys(state.links).length + 1}`; const token = `tok${Math.random().toString(36).slice(2, 10)}`;
     const blind = t === 'silico' ? true : !!b.blind;
     const link = { id, url: `/g/${token}`, token, expires_at: new Date(Date.now() + Number(b.expiry_hours) * 3_600_000).toISOString(), blind, status: 'active', shortlist: m[1], revoked: false };
@@ -253,8 +290,9 @@ export async function handle(method: string, path: string, body?: unknown, files
     const rows = ranked(new URLSearchParams()).rows.filter((r) => sl?.cv_ids.includes(r.cv_id));
     const g: Guest = {
       job_title: t === 'silico' ? 'Prepared for US FinTech Pod · Senior Go/K8s Engineers' : 'Credit Director · Hanoi Central Branch', expires_at: l.expires_at, blind: l.blind, actions: CONFIG[t].ui.guestActions,
-      profiles: rows.map((r, i) => ({ ref: l.blind ? `Engineer #${String(i + 1).padStart(2, '0')}` : r.display_name, score: r.score, band: r.band, reason: r.reason, evidence: evidenceOf(r.cv_id).score.parts, removed: { name: 1, phone: 1, email: 1, urls: 2, employers: 3 }, residual_pii_scan: 'PASS' })),
+      profiles: rows.map((r, i) => ({ ref: l.blind ? `Engineer #${String(i + 1).padStart(2, '0')}` : r.display_name, score: r.score, band: r.band, reason: r.reason, keyword_only: !!state.shortlistKw[l.shortlist]?.includes(r.cv_id), evidence: evidenceOf(r.cv_id).score.parts, removed: { name: 1, phone: 1, email: 1, urls: 2, employers: 3 }, residual_pii_scan: 'PASS' })),
       compliance: { masked_fields: ['Legal Name', 'National ID', 'Phone / Email', 'Compensation'], pii_tokens_masked_count: 14 },
+      disclosure: (state.shortlistKw[l.shortlist] ?? []).length ? { keyword_only_count: state.shortlistKw[l.shortlist].length, text_key: 'keyword_screened' } : null,
     };
     return g;
   }
@@ -267,11 +305,33 @@ export async function handle(method: string, path: string, body?: unknown, files
     return Array.from({ length: n }, (_, i) => ({ model: 'mock-extractor-1', tokens_in: 1800 + i * 210, tokens_out: 240 + i * 17, cost_usd: i % 3 === 2 ? 0 : 0.0041, latency_ms: 620 + i * 85, cache_hit: i % 3 === 2, cv_id: `cv-${i + 1}` }));
   }
   if (pathname === '/api/inspector/metrics') {
-    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.31, cost_per_eval_cached_usd: 0.0031, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: 4.2, cap_usd: 25 }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
+    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.31, cost_per_eval_cached_usd: 0.0031, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
     return mt;
   }
-  if (pathname === '/api/inspector/kill') { state.aiOn = !!b.ai_on; ev(state.aiOn ? 'ai.on' : 'ai.off', { reason: b.reason }); return { ai_on: state.aiOn }; }
+  if (pathname === '/api/inspector/kill') {
+     state.aiOn = !!b.ai_on; ev(state.aiOn ? 'ai.on' : 'ai.off', { reason: b.reason }); return { ai_on: state.aiOn }; }
   if (pathname === '/api/inspector/fault') { state.fault = (b.fault as string | null) ?? null; ev('fault.set', { fault: state.fault }); return { fault: state.fault }; }
+  if ((m = /^\/api\/jobs\/([^/]+)\/rescore-ai$/.exec(pathname))) {
+    const n = state.kw.size; const id = `run-${++state.runSeq}`; state.runs[id] = { start: Date.now(), total: Math.max(n, 3) }; state.kw.clear();
+    ev('rescore.finished', { run_id: id, n }); state.uploaded = true; return { run_id: id, n, est_cost_usd: Math.round(n * 0.00052 * 10000) / 10000, __status: 202 };
+  }
+  if (pathname === '/api/allowance' && method === 'GET') return { month: new Date().toISOString().slice(0, 7), spent_usd: state.spentUsd, cap_usd: state.capUsd, requests: state.requests };
+  if (pathname === '/api/allowance/requests') {
+    const r = { id: `req-${state.requests.length + 1}`, amount_usd: Number(b.amount_usd), reason: String(b.reason), status: 'pending', ticket_id: `SUP-${String(++state.reqSeq).padStart(4, '0')}` };
+    state.requests.push(r); ev('allowance.requested', { amount_usd: r.amount_usd }); return r;
+  }
+  if ((m = /^\/api\/allowance\/requests\/([^/]+)\/(approve|decline)$/.exec(pathname))) {
+    const r = state.requests.find((x) => x.id === m![1]); if (!r) throw Object.assign(new Error('no request'), { status: 404 });
+    r.status = m[2] === 'approve' ? 'approved' : 'declined';
+    if (m[2] === 'approve') state.capUsd += r.amount_usd;
+    ev(m[2] === 'approve' ? 'allowance.approved' : 'allowance.declined', { amount_usd: r.amount_usd }); return r;
+  }
+  if (pathname === '/api/inspector/health') {
+    const cur = syncWindow(); const w = state.windows;
+    const mins = w.reduce((a, x) => a + ((x.ended_at ? Date.parse(x.ended_at) : Date.now()) - Date.parse(x.started_at)) / 60000, 0);
+    return { current: cur ? { ...cur, cvs_affected: state.kw.size } : null, windows: w.map((x) => ({ ...x, cvs_affected: state.kw.size })), incidents: state.events.filter((e) => e.name.startsWith('incident.') || e.name.startsWith('allowance.')).map((e) => ({ id: e.id, ts: e.ts, kind: e.name, note: '' })),
+      degraded_minutes: Math.round(mins * 100) / 100, fallback_share: state.kw.size / Math.max(1, SEEDS[t].length), keyword_sent_share: 0 };
+  }
   if (pathname === '/api/core/manifest') {
     return {
       ...MANIFEST, method: 'capability', total_adapter_pct: 15, total_config_pct: 16.8,
@@ -282,6 +342,6 @@ export async function handle(method: string, path: string, body?: unknown, files
     };
   }
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
-  if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; return { ok: true }; }
+  if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
 }

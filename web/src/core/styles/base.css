@@ -215,3 +215,11 @@ table.grid { width: 100%; border-collapse: collapse; font-size: var(--prg-text-t
 .splitbar .c { background: var(--prg-brand-primary); }
 .splitbar .a { background: var(--prg-info-solid); }
 .splitbar .g { background: var(--prg-band-c-solid); }
+
+/* Keyword-only band: outline in the band colour, muted text, no fill (degraded.md 2.2) */
+.badge-kw { background: transparent; color: var(--prg-text-muted); border: 1px solid var(--prg-border-strong); }
+.badge-kw-a { border-color: var(--prg-band-a-border); }
+.badge-kw-b { border-color: var(--prg-band-b-border); }
+.badge-kw-c { border-color: var(--prg-band-c-border, var(--prg-border-strong)); }
+.badge-kw-d { border-color: var(--prg-band-d-border, var(--prg-border-strong)); }
+.grid .muted-col-kw { opacity: 1; }

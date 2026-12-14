@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { api } from '../api';
+import { api, needsConfirm } from '../api';
 import type { Link, Row, SendNotice } from '../types';
 import { useApp } from '../state';
 import { Modal } from '../components/ui';
-import { absUrl, countdown } from '../util';
+import { absUrl, countdown, isKw } from '../util';
 import { S } from '../strings';
+import { KeywordConfirm } from './KeywordConfirm';
 import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
 
 /** Guest-ReviewTokenModal (560). */
-export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: Row[]; onClose: () => void }) {
+export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '' }: { jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string }) {
   const { cfg, toast, term } = useApp();
   const alwaysBlind = cfg.guest.always_blind;
   const [hours, setHours] = useState<24 | 48 | 72>(72);
@@ -17,21 +18,29 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
   const [link, setLink] = useState<Link | null>(null);
   const [notices, setNotices] = useState<SendNotice[]>([]);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<number | null>(null);
+  const [ok, setOk] = useState(confirmed);
   const held = rows.filter((r) => r.flags.includes('pod_lock'));
   const failed = rows.filter((r) => r.flags.includes('assessment_failed'));
   const ids = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
   const blindOn = alwaysBlind || blind;
 
-  const create = async () => {
+  const create = async (conf = ok) => {
     setBusy(true);
     try {
       const sl = await api.createShortlist(jobId, ids);
       localStorage.setItem(LAST_SHORTLIST, sl.id);
-      const l = await api.createLink(sl.id, hours, blindOn);
+      const l = await api.createLink(sl.id, hours, blindOn, conf);
+      const kwIds = rows.filter((r) => include[r.cv_id] && isKw(r)).map((r) => r.cv_id);
+      if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
       rememberLink(l.id, l.url || `/g/${l.token}`);
       setLink(l);
       setNotices(l.notices ?? []);
-    } catch { toast('Could not create the link. Nothing was sent.', 'err'); }
+    } catch (e) {
+      const nc = needsConfirm(e);
+      if (nc) setAsk(nc.keyword_only_count);
+      else toast('Could not create the link. Nothing was sent.', 'err');
+    }
     setBusy(false);
   };
   const url = link ? absUrl(link.url || `/g/${link.token}`) : '';
@@ -41,10 +50,10 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
   const revoke = async () => { if (link) { setConfirmRevoke(false); setLink(await api.revokeLink(link.id)); toast('Link revoked'); } };
 
   return (
-    <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={onClose}
+    <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={() => onClose(!!link)}
       footer={link
-        ? <button className="btn btn-primary" onClick={onClose}>{S.done}</button>
-        : <><button className="btn btn-secondary" onClick={onClose}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length} onClick={create}>{term('create_link', S.createLink)}</button></>}>
+        ? <button className="btn btn-primary" onClick={() => onClose(true)}>{S.done}</button>
+        : <><button className="btn btn-secondary" onClick={() => onClose(false)}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length} onClick={() => void create()}>{term('create_link', S.createLink)}</button></>}>
       {!link ? (
         <>
           {held.length > 0 && (
@@ -105,6 +114,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
           <span className="muted">No login needed. Every open is logged.</span>
         </>
       )}
+      {ask !== null && <KeywordConfirm k={ask} n={ids.length} onWait={() => { setAsk(null); onClose(false); }} onSend={() => { setAsk(null); setOk(true); void create(true); }} />}
     </Modal>
   );
 }

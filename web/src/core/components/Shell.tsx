@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Wordmark } from '../tenantSlot';
 import { useApp } from '../state';
-import { api } from '../api';
-import { ictTime, usd } from '../util';
+import { usd } from '../util';
 import { Banner, Toasts } from './ui';
+import { AllowanceModal, DegradedBanner } from './DegradedBanner';
 import { S, roleLabel } from '../strings';
 import { Inspector } from '../screens/Inspector';
 
@@ -53,10 +53,14 @@ function TopBar({ crumbTitle }: { crumbTitle: string | null }) {
     </Link>
   );
   // Quota pill: only where the tenant shows FinOps popups, and only to fde and admin.
+  const { degraded, persona, setRequestOpen } = useApp();
+  const pctUsed = metrics && metrics.budget.cap_usd > 0 ? Math.round((metrics.budget.spent_usd / metrics.budget.cap_usd) * 100) : 0;
   const pill = cfg.ui.showRecruiterFinOpsPopups && canInspect && metrics && (
-    <span className="badge num" title="AI spend against the monthly cap">
-      AI Quota: {usd(metrics.budget.spent_usd, 0)} / {usd(metrics.budget.cap_usd, 0)} ({Math.round((metrics.budget.spent_usd / (metrics.budget.cap_usd || 1)) * 100)}%)
-    </span>
+    degraded && degraded.cause !== 'slow_ai'
+      ? <span className="badge badge-warn" title="AI scoring state">AI paused · keyword triage</span>
+      : persona === 'admin' && pctUsed >= 80
+        ? <button className="badge badge-warn num" onClick={() => setRequestOpen(true)}>AI Quota: {pctUsed}% Used — Request more</button>
+        : <span className="badge num" title="AI spend against the monthly cap">AI Quota: {usd(metrics.budget.spent_usd, 0)} / {usd(metrics.budget.cap_usd, 0)} ({pctUsed}%)</span>
   );
   const onJobs = loc.pathname === '/' || loc.pathname.startsWith('/jobs');
   const links = [
@@ -116,17 +120,9 @@ function Rail({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { cfg, aiOff, budgetHeld, inspectorOpen, canInspect, setInspectorOpen, health } = useApp();
+  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health } = useApp();
   const [inspecting, setInspecting] = useState(false);
   const [crumbTitle, setCrumbTitle] = useState<string | null>(null);
-  const [since, setSince] = useState<string | null>(null);
-  useEffect(() => {
-    if (!aiOff) { setSince(null); return; }
-    api.events(0).then((ev) => {
-      const off = ev.filter((e) => e.name === 'ai.off').pop();
-      if (off) setSince(ictTime(off.ts).slice(0, 5));
-    }).catch(() => undefined);
-  }, [aiOff]);
   const [wide, setWide] = useState(window.innerWidth >= 1440);
   useEffect(() => {
     const h = () => setWide(window.innerWidth >= 1440);
@@ -139,19 +135,14 @@ export function Shell({ children }: { children: ReactNode }) {
       <CrumbCtx.Provider value={setCrumbTitle}>
       <div className="app">
         <TopBar crumbTitle={crumbTitle} />
-        {aiOff && (
-          <Banner kind="warn">
-            <strong>{S.kill}</strong> — {S.killRest}{since ? ` · since ${since} ICT` : ''}
-            {canInspect && <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }}>{S.turnAiOn}</button>}
-          </Banner>
-        )}
-        {!aiOff && health?.fault && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest} · fault injected, new CVs fall back to keyword rules</Banner>}
-        {budgetHeld && <Banner kind="lock"><strong>{S.budget}</strong> · {S.budgetRest}</Banner>}
+        <DegradedBanner openControls={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }} openHealth={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'health'); setInspectorOpen(true); }} />
+        {!degraded && isFde && health?.fault && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest} · fault injected, new CVs fall back to keyword rules</Banner>}
         <div className="app-body">
           {rail && <Rail collapsed={inspecting && !wide} />}
           <main className="main">{children}</main>
         </div>
         {inspectorOpen && <Inspector />}
+        {requestOpen && <AllowanceModal onClose={() => setRequestOpen(false)} />}
         <Toasts />
       </div>
       </CrumbCtx.Provider>

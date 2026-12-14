@@ -3,8 +3,8 @@ import { api, fire } from '../api';
 import type { Band, Evidence, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge, ErrorState, IngestBadge, Tabs } from '../components/ui';
-import { partLabel, spanLabel } from '../util';
-import { FALLBACK_LINE, S } from '../strings';
+import { isKw, partLabel, round5, spanLabel } from '../util';
+import { DEG, FALLBACK_LINE, S } from '../strings';
 
 function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id: string) => void }) {
   const ai = ev.score.screened_by === 'ai';
@@ -14,7 +14,7 @@ function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id
       <header>
         <strong className="grow">{partLabel(part.part)}</strong>
         <span className="num mono">{part.points}/{part.max}</span>
-        {!ai && <span className="pill-keyword">Keyword Match</span>}
+        {!ai && <span className="pill-keyword" title={DEG.tooltip}>{DEG.chip}</span>}
       </header>
       <div className="body">
         <div><span className="field-label">Claim</span>{part.detail}</div>
@@ -81,6 +81,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   if (!ev) return <aside className="pane-inspector" aria-busy><div className="stack" style={{ padding: 'var(--prg-gutter)' }}>{[0, 1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 56, margin: 0 }} />)}</div></aside>;
 
   const manual = ev.score.screened_by === 'needs_person';
+  const kw = isKw({ screened_by: ev.score.screened_by });
   const fb = ev.extraction.fallback_reason;
   const injLine = ev.masked_lines.find((l) => /ignore (all|previous)|instruction|system prompt|rank this/i.test(l.text));
   const injSpan = injLine ? spanLabel(injLine.id) : 'the CV';
@@ -93,13 +94,13 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close evidence pane">{S.closeEvidence}</button>
         </div>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <BandBadge band={current} score={ev.score.score} manual={manual} />
+          <BandBadge band={current} score={ev.score.score} manual={manual} keyword={kw} />
           {ev.overridden_band && <span className="badge">Was {ev.original_band}, changed by a person · reason logged</span>}
           <span className="badge badge-ai" title="Masked before any AI call">{S.piiRedacted}</span>
           {ev.score.screened_by === 'ai' && <span className="badge badge-ai" title="Model that read the masked CV">{ev.extraction.model ?? 'Mock replies'}</span>}
           <IngestBadge ingest={manual ? 'needs_ocr' : 'complete'} />
         </div>
-        <p className="sec" style={{ margin: 0 }}>{manual ? S.manualBody : ev.score.reason}</p>
+        <p className="sec" style={{ margin: 0 }}>{manual ? S.manualBody : kw ? ev.score.reason.replace(/^\s*\d{1,3}\s*·\s*/, '') : ev.score.reason}</p>
         <div className="row">
           {shortlisted
             ? <><span className="badge badge-ok">{S.onShortlist}</span><button className="btn btn-ghost btn-sm" onClick={() => onShortlist(false)}>{S.remove}</button></>
@@ -115,7 +116,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 'var(--prg-space-3) var(--prg-space-4)' }} className="stack">
         {tab === 'evidence' ? (
           <>
-            {!manual && ev.score.screened_by === 'rules_only' && <div className="muted">Scored by keyword rules{fb ? `: ${FALLBACK_LINE[fb] ?? fb}` : ''}.</div>}
+            {!manual && kw && <div className="missing" role="note">{fb && !['ai_off', 'ai_quota', 'budget'].includes(fb) ? `Scored by keyword rules: ${FALLBACK_LINE[fb] ?? fb}. About ${round5(ev.score.score)} of 100 keyword points, rounded: treat the band as rough.` : DEG.evidenceTop(round5(ev.score.score))}</div>}
             {manual ? (
               <div className="missing"><strong>D · Manual Review Required.</strong> {S.manualBody}</div>
             ) : (
