@@ -171,6 +171,114 @@ Metric map: `time_to_shortlist` = first `cvs.uploaded` → `guest.link_sent` per
 - `line_refs` use the form "p1 L12", which maps to line id "p1.L12" in `Evidence.lines`.
 - The benign lookalike's result is shown as it comes out, never special-cased.
 
+
+## Second check (Sonnet) and the shortlist integrity gate (added 14 Dec, builders C = backend, D = web)
+
+**Owner decision (14 Dec).**
+- **First pass:** Haiku scores every CV, as shipped (checklist, `assess_v1`).
+- **Second check:** a stronger model (Sonnet 5.5, effort `low`, prompt `assess_v2`) re-reads chosen CVs.
+  - It runs by default on every shortlisted CV.
+  - A recruiter or operator can also run it on one CV or a selected batch. The owner calls this "super screening".
+- **Shortlist gate:** a shortlist that contains a CV with possible manipulation fails its check, says why, and cannot be sent until a person has reviewed that CV.
+- **Cost:** the owner sets aside the per-run cost gate for the second check and will defend that themselves. Show its cost plainly; never hide it.
+- **Wording:** never "malicious" or "fraud". AI gives evidence; people decide.
+
+**Scores are never mixed.**
+- The ranked list stays sorted by the first pass.
+- The second-check score is shown next to it with its model name, as its own score on its own scale (fit 0–100 after caps, the same bands).
+- The two scores are never averaged and never replace each other.
+
+**Tenant yaml (both tenants):**
+```yaml
+second_pass:
+  enabled: true
+  model: claude-sonnet-5-5
+  effort: low            # output_config.effort
+  prompt: assess_v2
+  on_shortlist: true     # run on every shortlisted CV when the shortlist is made
+  max_cvs: 20            # per request
+  label: "Second check"
+```
+The AI adapter passes `output_config={"effort": effort}`. Sonnet 5.5 rejects disabled thinking; omit `thinking`. Refusals go through the existing capped path (`ai_unassessed`), with no server-side fallback to another model. `prices.py` already prices Sonnet; the cache key already includes model and prompt version.
+
+**Data.**
+- Migration `114_second_pass.sql`. Table `second_pass(job_id, cv_id, model, prompt_version, effort, score, band, reasons jsonb, findings jsonb, fallback_reason, cost_usd, cached bool, run_id, created_at)`. Latest row per (job, cv) wins.
+- RLS: ENABLE + FORCE, following the job, the same as the other job-linked tables.
+- `demo.reset` truncates it.
+
+**Shape `SecondPass`** (on `Row`, `Evidence` and shortlist items):
+```
+{status: "none"|"pending"|"done"|"unavailable", model, label, score, band, delta, disagrees, reasons, integrity, cost_usd, cached, at, unavailable_reason?}
+```
+- `delta` = second-pass score minus first-pass shown score.
+- `disagrees` = the band differs, or |delta| ≥ 15.
+- `integrity` = the second pass's own findings, the same Finding shape as the first pass. Detectors run again on the stronger model's flags.
+- `unavailable` reasons:
+  - `ai_off`: live demo with no cached result. Label "The second check needs an AI call, and this demo server makes none."
+  - `budget`: the tenant cap was reached.
+  - `ai_quota` / `ai_error`.
+
+**HTTP API.**
+- `POST /api/jobs/{job_id}/second-pass`, body `{cv_ids: [..], dry_run?: bool}`. Roles recruiter, fde, admin; viewer 403; disabled tenant 404; more than `max_cvs` gives 400.
+  - Answer 202 `{run_id, n, cached, estimate_usd}`. `dry_run` returns the estimate only, with no run.
+  - CVs that already have a current result (same model and prompt) are skipped and counted in `already_done`.
+- `POST /api/shortlists`: when `second_pass.on_shortlist`, it starts a second-pass run on the shortlist's CVs that have no current result. The answer gains `second_pass: {run_id, pending}`.
+- `GET /api/shortlists/{sid}`: items gain `second_pass: SecondPass`. The view gains `check`:
+  - `{status: "passed"|"pending"|"failed"|"unavailable", reasons: [{cv_id, display_name, kind, label, source: "first_pass"|"second_pass"}]}`.
+  - `failed`: any item has an integrity finding (either pass) that is not reviewed as `cleared`.
+  - `pending`: second checks are still running.
+  - `unavailable`: some items could not get a second check.
+  - `passed`: none of these apply.
+- `POST /api/shortlists/{sid}/links`, with the existing keyword-only confirmation kept:
+  - `check.failed` answers 409 `{needs_review: true, check}`. There is no override flag. The way through is `POST /api/cvs/{id}/integrity/review`:
+    - `cleared` lets the CV pass the gate;
+    - `confirmed` keeps it failing until the CV is removed from the shortlist (`DELETE /api/shortlists/{sid}/items/{cv_id}`, new, writer roles).
+  - `check.pending` answers 409 `{pending: true}`.
+  - `check.unavailable` answers 409 `{needs_confirm_unchecked: true, n}`. The body `confirm_unchecked: true` sends anyway; the event records it.
+- `GET /api/jobs/{job_id}` ranked rows gain `second_pass` (status `none` when never run).
+
+**Live, at $0.** On live (`ATS_AUTOMATED_AI=off`) the second check replays `fixtures/ai_cache` only.
+- `scripts/build_fixture_cache.py --second-pass` records Sonnet `assess_v2` for every demo pair (preloads and the intake feed). That is about 55 pairs, about $0.70, recorded once by the orchestrator. Builders do not run it.
+- The resulting run costs $0 and 0 AI calls on live.
+- A CV with no cached result shows `unavailable` / `ai_off`.
+
+**Events** (registry, TEMPLATES, export descriptions):
+- `second_pass.started` (`n`, `model`, `estimate_usd`, `trigger: shortlist|manual`).
+- `second_pass.finished` (`n`, `cached`, `cost_usd`, `disagreements`, `flagged`). Summary, for example "Second check on 5 CVs (Sonnet): 1 disagrees with the first pass, 1 possible manipulation, $0.06".
+- `shortlist.check_failed` (`n`, `kinds`), level `guard`, metric `guardrail_catch_rate`. Summary "Shortlist 3 check failed: cv-24 shows possible manipulation (hidden instruction)".
+- `shortlist.check_passed` (`n`).
+- `shortlist.sent_unchecked` (`n`).
+- Inspector cost tiles show second-check spend separately from first-pass spend.
+
+**Web.**
+- **Ranked list:**
+  - Select rows, then the action "Second check (N CVs, about $X)" with a confirm that shows the estimate from `dry_run`.
+  - Each row shows a compact chip "Sonnet 78 · B" once done, with a "disagrees" marker when `disagrees`.
+- **Evidence pane:**
+  - A "Run second check" button for this CV.
+  - When done, a second-check section: score, band, delta, the model's reasons with line chips, and its integrity findings.
+- **Shortlist page/modal:**
+  - A check banner that is pending (spinner), passed, failed or unavailable.
+  - When failed, it lists each flagged CV with label and source, plus the Review buttons from the integrity report and "Remove from shortlist".
+  - The Send button is disabled while the check is failed or pending.
+  - For unavailable, a confirm that says how many CVs were not checked.
+- All new strings go in i18n, following the voice rules.
+
+**Tests.**
+- Backend:
+  - shapes;
+  - roles;
+  - skip when already done;
+  - cache-only on live;
+  - the gate: flagged → 409, cleared → send, confirmed + remove → send;
+  - `unavailable` confirm;
+  - events;
+  - no mixing (ranked order unchanged by second-pass results);
+  - RLS.
+- Web: vitest for the chip, the evidence section, the banner states and the disabled Send.
+- Shared core: every new file is listed in `shared-core.json` units.
+- `scripts/ci-local.sh` passes.
+
 ## Deploy
 
 rpi5 (arm64, 4 GB, shared with other stacks) via `ssh vadpc` then `ssh home-pi5`. Compose project `ats`. Services: `db-carbon`, `db-silico` (one Postgres per deployment), `api-carbon` (`ATS_TENANT=carbon`), `api-silico` (`ATS_TENANT=silico`), `proxy` (Caddy serving the one web build + routing by host), `cloudflared` (existing tunnel token; ingress sends all to `http://proxy:80`). Hosts: `ats-carbon.vad37.com`, `ats-silico.vad37.com`. CI on green `main` fast-forwards `live`; the node deployer pulls `live`.
