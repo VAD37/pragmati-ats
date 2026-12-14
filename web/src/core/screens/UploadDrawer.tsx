@@ -45,8 +45,8 @@ export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClos
         {err && <div className="field-err">Lost contact with the batch. Retrying. Nothing was lost.</div>}
         <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
         <div className="num">{run ? `${run.done} / ${run.total} CVs scored${eta ? ` · ETA ~${eta} s` : ''}` : 'Waiting for the first file'}</div>
-        {cfg.ui.showRecruiterFinOpsPopups && run && <div className="mono num">Fresh ({usd(run.cost_usd)})</div>}
-        {run && needPerson > 0 && <div className="muted num">{needPerson} need a person</div>}
+        {cfg.ui.showRecruiterFinOpsPopups && run && <div className="mono num">New · scored ({usd(run.cost_usd)})</div>}
+        {run && needPerson > 0 && <div className="muted">{run.items.filter((i) => i.ingest === 'needs_ocr' || i.stage === 'failed').map((i) => `${i.filename} needs a person: no readable text, needs OCR or a human read`).join(' · ')}</div>}
         <div className="stack" style={{ gap: 0 }}>
           {run?.items.slice(0, 50).map((it) => (
             <div key={it.filename} className="ev-row">

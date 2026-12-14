@@ -381,7 +381,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         if not l:
             raise HTTPException(404, "link not found")
         if guestmod.link_status(l) != "active":
-            raise HTTPException(410, "link expired or revoked")
+            raise HTTPException(410, guestmod.gone_info(cur, l))
         return l
 
     @app.get("/api/guest/{token}")

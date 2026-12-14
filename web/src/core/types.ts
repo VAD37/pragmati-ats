@@ -80,7 +80,7 @@ export interface InspectorRun { run_id: string; cvs: number; cache_hits: number;
 export interface AiCall { model: string; tokens_in: number; tokens_out: number; cost_usd: number; latency_ms: number; cache_hit: boolean; cv_id?: string | null }
 export interface Metrics {
   time_to_shortlist_s: number | null; cache_hit_rate: number | null; cost_per_run_usd: number | null;
-  cost_per_eval_cached_usd?: number | null; cost_per_cv_cold_usd?: number | null; cost_per_eval_blended_usd?: number | null; guardrail_catch_rate: number | null; override_rate: number | null;
+  cost_per_eval_cached_usd?: number | null; cost_per_cv_cold_usd?: number | null; cost_per_eval_blended_usd?: number | null; guardrail_catch_rate: number | null; guardrail_caught?: number; guardrail_seeded?: number; override_rate: number | null;
   budget: { spent_usd: number; cap_usd: number }; roi: { minutes_saved: number; usd_saved: number; assumption?: boolean; minutes_assumption?: boolean; rate_assumption?: boolean; rate_usd_per_hour?: number; build_vs_buy?: Record<string, number | string> };
   ai_on?: boolean; fault?: string | null;
 }

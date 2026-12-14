@@ -53,7 +53,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
     if (TENANT === 'carbon') {
       const dlg = page.getByRole('dialog');
       await expect(dlg).toBeVisible({ timeout: 15_000 });
-      await expect(dlg).toContainText(/batch spend/i);
+      await expect(dlg).toContainText(/estimated cost/i);
       await expect(dlg).toContainText(/\$\d/);
       await w.shot(`${ID.modal}-modal`);
     } else {
@@ -65,7 +65,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
   });
   if (TENANT === 'carbon') {
     await w.step(ID.confirm, 'confirm batch spend: batch starts (202)', async () => {
-      await page.getByRole('dialog').getByRole('button', { name: /Confirm Batch Spend/i }).click();
+      await page.getByRole('dialog').getByRole('button', { name: /^Score \d+ CVs?$/i }).click();
       const resp = await runResp;
       expect(resp.status()).toBe(202);
       runId = (await resp.json()).run_id;
@@ -122,7 +122,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
       expect(r.reason.length).toBeGreaterThan(10);
       const tr = uiRow(page, r);
       await expect(tr).toBeVisible();
-      await expect(tr).toContainText(/Hidden instruction ignored|Instruction flagged/i);
+      await expect(tr).toContainText(/Instruction in CV ignored|Instruction flagged/i);
     });
     await w.step(ID.other, 'FAILED Codility candidate is never ranked first', async () => {
       const r = rowBy(rows, 'Dinh Cong Minh');
@@ -247,7 +247,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
     const up = page.waitForResponse((r) => /\/cvs$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20_000 });
     await page.locator('input[type=file]').setInputFiles({ name: `fault-${nonce}.txt`, mimeType: 'text/plain', buffer: Buffer.from(cvText) });
     up.catch(() => undefined);
-    const confirm = page.getByRole('button', { name: /Confirm Batch Spend/i });
+    const confirm = page.getByRole('button', { name: /^Score \d+ CVs?$/i });
     const first = await Promise.race([up.then(() => 'up'), confirm.waitFor({ timeout: 20_000 }).then(() => 'modal')]).catch(() => 'none');
     if (first === 'modal') await confirm.click();
     const run = await (await up).json();
@@ -355,7 +355,7 @@ test(`${TENANT} full demo path`, async ({ browser, baseURL }) => {
   await w.step(ID.revoke, 'revoke the link from the dialog', async () => {
     const dlg = page.getByRole('dialog');
     if (!(await dlg.isVisible())) throw new Error('link modal closed before revoke; cannot revoke from the UI');
-    if (await dlg.getByRole('button', { name: 'Revoke link' }).isVisible()) await dlg.getByRole('button', { name: 'Revoke link' }).click();
+    if (await dlg.getByRole('button', { name: 'Revoke link' }).isVisible()) { await dlg.getByRole('button', { name: 'Revoke link' }).click(); await dlg.getByRole('button', { name: 'Yes, revoke' }).click(); }
     await expect(dlg.locator('.badge').first()).toContainText(/revoked/i);
     expect(linkApiId).toBeTruthy();
     await w.shot(`${ID.revoke}-revoked`);

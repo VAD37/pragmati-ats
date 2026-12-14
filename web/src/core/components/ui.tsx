@@ -38,19 +38,29 @@ export function RowFlags({ row }: { row: Row }) {
   const f = row.flags;
   const kw = row.screened_by === 'rules_only' || (aiOff && row.screened_by === 'ai');
   const fb = row.fallback_reason ? FALLBACK_WORD[row.fallback_reason] : null;
-  const lock = row.lock?.status === 'hard' ? 'Hard-Locked · other pod' : 'Soft-Locked · other pod';
+  const lock = row.lock?.status === 'hard' ? 'Hard-Locked' : 'Soft-Locked';
+  const lockMsg = row.lock?.message ?? term('lock_message', '');
   return (
     <span className="flags">
       {kw && <span className="pill-keyword" title="Scored by keyword rules. Same scoring rule, quotes from the CV.">Keyword Match{fb ? ` · ${fb}` : aiOff ? ' · AI off' : ''}</span>}
-      {f.includes('prompt_injection') && <span className="badge badge-d" title="Text in this CV tried to instruct the AI. It was not sent as an instruction.">Hidden instruction ignored</span>}
+      {f.includes('prompt_injection') && <span className="badge badge-info" title="This CV contains text that tries to instruct the AI. It was ignored and the CV was scored on its normal text only.">Instruction in CV ignored</span>}
       {f.includes('needs_ocr') && <span className="badge badge-d" title="Never a 0, never an empty card.">Needs OCR or human read</span>}
       {f.includes('assessment_failed') && <span className="badge badge-lock" title="Failed coding assessment. Never ranked first.">Codility: FAIL</span>}
-      {f.includes('pod_lock') && <span className="badge badge-warn" title={row.lock?.message}>{lock}</span>}
+      {f.includes('pod_lock') && <span className="badge badge-warn" title={lockMsg}>{lock} · {lockMsg || 'other pod'}</span>}
       {f.includes('bench') && <span className="badge badge-bench">{term('internal_source', 'Internal bench')}</span>}
       {f.includes('duplicate') && <span className="badge badge-agency" title="Same person from two sources. One record.">Duplicate{row.source_type ? ` · ${row.source_type.replace(/_/g, ' ')}` : ''}</span>}
       {row.ingest !== 'complete' && row.ingest !== 'needs_ocr' && <IngestBadge ingest={row.ingest} />}
     </span>
   );
+}
+
+const PH_WORD: Record<string, string> = { NAME: 'name', EMAIL: 'email', PHONE: 'phone', SALARY: 'salary', ID: 'ID number', URL: 'link', ADDRESS: 'address' };
+/** Placeholders like [NAME] read as small neutral chips ("name hidden") on pages a person reads. */
+export function HiddenChips({ text }: { text: string }) {
+  return <>{text.split(/(\[[A-Z_]+\])/g).map((p, i) => {
+    const m = /^\[([A-Z_]+)\]$/.exec(p);
+    return m ? <span key={i} className="badge badge-redacted" style={{ margin: '0 2px' }}>{PH_WORD[m[1]] ?? m[1].toLowerCase().replace(/_/g, ' ')} hidden</span> : <span key={i}>{p}</span>;
+  })}</>;
 }
 
 export function Banner({ kind, children }: { kind: 'warn' | 'lock' | 'info'; children: ReactNode }) {

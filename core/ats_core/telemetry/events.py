@@ -144,7 +144,8 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "identity.hidden":
             return f"Identity hidden on the {job()} shortlist: {x.get('removed', 0)} details removed"
         if name == "band.viewed":
-            return f"{a} filtered to Band {x.get('band')}: {x.get('n', 0)} CVs"
+            b = x.get("band")
+            return f"{a} filtered to {'Band ' + str(b) if b else 'all bands'}: {x.get('n', 0)} CVs"
         if name == "cv.opened":
             return f"{a} opened {cv} ({x.get('score')} · {x.get('band')})"
         if name == "reason.opened":

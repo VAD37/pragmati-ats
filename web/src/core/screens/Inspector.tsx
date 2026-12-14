@@ -38,7 +38,7 @@ function Line({ e, count, sub }: { e: InspectorEvent; count?: number; sub?: bool
         <span className="mono num" style={{ flex: 'none', fontWeight: lvl === 'cost' ? 700 : 400 }}>{costCell(e)}</span>
       </div>
       <div className="row" style={{ paddingLeft: 'var(--prg-space-1)' }}>
-        {e.metric && <span className="badge badge-info">{e.metric}</span>}
+        {raw && e.metric && <span className="badge badge-info" title={e.metric}>{e.metric.replace(/_usd$/, '').replace(/_/g, ' ')}</span>}
         <span className="grow" />
         <button className="btn btn-ghost btn-sm" aria-expanded={raw} onClick={() => setRaw(!raw)}>{raw ? S.hideRaw : S.showRaw}</button>
       </div>
@@ -104,13 +104,14 @@ function buyLabel(k: string, v: number | string): string {
 /** FDE Inspector drawer (480): Events and Controls. */
 export function Inspector() {
   const { setInspectorOpen, isFde, aiOff, setAiOn, toast, cfg, health, metrics: shared } = useApp();
-  const [tab, setTab] = useState<'events' | 'controls'>(() => (sessionStorage.getItem(INSPECTOR_TAB_KEY) === 'controls' ? 'controls' : 'events'));
+  const [tab, setTab] = useState<'events' | 'metrics' | 'controls'>(() => (sessionStorage.getItem(INSPECTOR_TAB_KEY) === 'controls' ? 'controls' : 'events'));
   const [events, setEvents] = useState<InspectorEvent[]>([]);
   const [runs, setRuns] = useState<InspectorRun[]>([]);
   const [m, setM] = useState<Metrics | null>(shared);
   const [evErr, setEvErr] = useState(false);
   const [filter, setFilter] = useState<(typeof I.filters)[number]>('All');
   const [confirm, setConfirm] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [reason, setReason] = useState('');
   const [fault, setFault] = useState<string | null>(health?.fault ?? null);
   const last = useRef(0);
@@ -168,7 +169,6 @@ export function Inspector() {
   const status = aiOff ? I.statusOff(aiOffEv ? ictTime(aiOffEv.ts).slice(0, 5) : '') : health?.ai_mode === 'mock' ? I.statusMock : I.statusReal;
   const bvb = m?.roi.build_vs_buy ?? cfg.cost.build_vs_buy ?? {};
   const faultWord = fault ? FAULT_WORD[fault] ?? fault : null;
-  const assumed = m?.roi.assumption;
 
   return (
     <>
@@ -176,19 +176,19 @@ export function Inspector() {
         <header><h2 className="grow">{S.inspector}</h2><button className="btn btn-ghost btn-sm" onClick={() => setInspectorOpen(false)}>{S.close}</button></header>
         <div className="row" style={{ padding: 'var(--prg-space-2) var(--prg-space-4)' }} title={health?.ai_mode ? `Mode: ${health.ai_mode}` : undefined}>
           <span className={`badge ${aiOff ? 'badge-warn' : 'badge-ok'}`}>{status}</span>
+          <button className="btn btn-ghost btn-sm" onClick={() => setTab('controls')}>Kill switch</button>
           <span className="grow" />
           <span className="muted">{I.only(cfg.ui.brand.productName)}</span>
         </div>
-        <Tabs value={tab} onChange={setTab} tabs={[{ id: 'events', label: S.tabEvents }, { id: 'controls', label: S.tabControls }]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ id: 'events', label: S.tabEvents }, { id: 'metrics', label: 'Metrics' }, { id: 'controls', label: S.tabControls }]} />
         <div className="body">
-          <div className="tiles">
-            <div className="tile"><div className="k">{I.tts}</div><div className="v">{dur(m?.time_to_shortlist_s)}</div></div>
-            <div className="tile"><div className="k">{I.saved}{assumed ? ` · ${I.assumption}` : ''}</div>
-              <div className="v">{m ? `${Math.round(m.roi.minutes_saved)} min · ${usd(m.roi.usd_saved, 0)}` : I.noData}</div></div>
+          <div className="tiles" aria-label="Headline numbers">
+            <div className="tile"><div className="k">Cost per run</div><div className="v" style={{ fontSize: 22 }}>{m?.cost_per_run_usd == null ? I.noData : cost4(m.cost_per_run_usd)}</div><div className="muted">gate $0.12</div></div>
+            <div className="tile"><div className="k">{I.tts}</div><div className="v" style={{ fontSize: 22 }}>{dur(m?.time_to_shortlist_s)}</div><div className="muted">Upload → shared shortlist · target ≤ 15 min</div></div>
+            <div className="tile"><div className="k">AI</div><div className="v" style={{ fontSize: 16 }}>{status}</div></div>
           </div>
           {tab === 'events' ? (
             <>
-              <CostHeader m={m} run={latest} />
               <div className="row" role="group" aria-label="Filter events">
                 {I.filters.map((f) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>)}
               </div>
@@ -197,6 +197,21 @@ export function Inspector() {
               {items.map((it) => it.kind === 'run'
                 ? <RunLine key={`run-${it.runId}`} runId={it.runId} evs={it.evs} run={runs.find((r) => String(r.run_id) === it.runId)} />
                 : <Line key={it.e.id} e={it.e} count={it.count} />)}
+            </>
+          ) : tab === 'metrics' ? (
+            <>
+              <CostHeader m={m} run={latest} />
+              <div className="tiles">
+                <div className="tile"><div className="k">Cache hit rate</div><div className="v">{pct(m?.cache_hit_rate)}</div></div>
+                <div className="tile"><div className="k">Guardrails</div><div className="v">{m?.guardrail_seeded ? `Caught ${m.guardrail_caught} of ${m.guardrail_seeded}` : pct(m?.guardrail_catch_rate)}</div><div className="muted">seeded cases: PII, hidden instruction, unreadable scan</div></div>
+                <div className="tile"><div className="k">Override rate</div><div className="v">{pct(m?.override_rate)}</div></div>
+              </div>
+              <div className="card stack" style={{ padding: 'var(--prg-space-3)', gap: 2 }}>
+                <strong>ROI (estimate)</strong>
+                <span className="num">Saved this batch {m ? `${Math.round(m.roi.minutes_saved)} min · ${usd(m.roi.usd_saved, 0)}` : I.noData}{aiOff ? ' (rules only)' : ''}</span>
+                {m && <span className="muted">Estimate at ${m.roi.rate_usd_per_hour ?? ''}/h{m.roi.rate_assumption ? ', assumed' : ''}; minutes per CV by hand {m.roi.minutes_assumption ? 'assumed' : 'from the data room'}.</span>}
+                {Object.entries(bvb).map(([k, v]) => <span key={k} className="num">{buyLabel(k, v)} · data room §5.5</span>)}
+              </div>
             </>
           ) : (
             <>
@@ -218,23 +233,17 @@ export function Inspector() {
                 {!isFde && <span className="muted">{S.fdeOnly}</span>}
                 {faultWord && <span className="badge badge-warn">{I.faultOn(faultWord)}</span>}
               </div>
-              <div className="tiles">
-                <div className="tile"><div className="k">Cache hit rate</div><div className="v">{pct(m?.cache_hit_rate)}</div></div>
-                <div className="tile"><div className="k">Guardrail catch rate</div><div className="v">{pct(m?.guardrail_catch_rate)}</div></div>
-                <div className="tile"><div className="k">Override rate</div><div className="v">{pct(m?.override_rate)}</div></div>
-              </div>
-              <div className="card stack" style={{ padding: 'var(--prg-space-3)', gap: 2 }}>
-                <strong>ROI</strong>
-                <span className="num">Saved this batch {m ? `${Math.round(m.roi.minutes_saved)} min · ${usd(m.roi.usd_saved, 0)}` : I.noData}</span>
-                {m?.roi.minutes_assumption && <span className="muted">{I.assumption}: minutes per CV done by hand is not measured.</span>}
-                {m?.roi.rate_assumption && <span className="muted">{I.assumption}: recruiter rate ${m.roi.rate_usd_per_hour}/h is implied, not quoted.</span>}
-                {Object.entries(bvb).map(([k, v]) => <span key={k} className="num">{buyLabel(k, v)}</span>)}
-              </div>
-              {isFde && <div><button className="btn btn-secondary" onClick={() => { void api.reset().then(() => { toast('Demo data reset'); setEvents([]); last.current = 0; fire('inspector.toggled', { reset: true }); }); }}>{I.reset}</button></div>}
+              {isFde && <div className="card stack" style={{ padding: 'var(--prg-space-3)' }}><span className="muted">Clears every upload, link and override and reloads the seed data.</span><div><button className="btn btn-secondary" onClick={() => setConfirmReset(true)}>{I.reset}</button></div></div>}
             </>
           )}
         </div>
       </aside>
+      {confirmReset && (
+        <Modal title="Reset demo data?" onClose={() => setConfirmReset(false)}
+          footer={<><button className="btn btn-secondary" onClick={() => setConfirmReset(false)}>{S.cancel}</button><button className="btn btn-danger" onClick={() => { setConfirmReset(false); void api.reset().then(() => { toast('Demo data reset'); setEvents([]); last.current = 0; fire('inspector.toggled', { reset: true }); }); }}>{I.reset}</button></>}>
+          <p>Every upload, link and override is removed and the seed data is loaded again. It takes a few seconds.</p>
+        </Modal>
+      )}
       {confirm && (
         <Modal title={S.turnOffTitle} onClose={() => setConfirm(false)}
           footer={<><button className="btn btn-secondary" onClick={() => setConfirm(false)}>{S.cancel}</button><button className="btn btn-danger" disabled={reason.trim().length < 5} onClick={() => void toggleAi(false, reason.trim())}>{S.killSwitch}</button></>}>

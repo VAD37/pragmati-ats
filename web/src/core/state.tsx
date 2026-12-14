@@ -41,7 +41,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const toast = useCallback((msg: string, kind: 'ok' | 'err' = 'ok') => {
     const id = ++seq.current;
-    setToasts((t) => [...t.slice(-2), { id, msg, kind }]);
+    setToasts((t) => [...t.filter((x) => x.kind !== 'ok' || kind !== 'ok').slice(-2), { id, msg, kind }]); // one status line: a new ok toast replaces the old one
     if (kind === 'ok') setTimeout(() => dismissToast(id), 5000);
   }, [dismissToast]);
 

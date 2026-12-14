@@ -62,6 +62,8 @@ def compute(cur, tenant) -> dict:
         "cost_per_cv_cold_usd": _f(cold_cv),
         "cost_per_eval_blended_usd": _f(blended),
         "guardrail_catch_rate": _f(gcr),
+        "guardrail_caught": min(caught, seeded) if seeded else caught,
+        "guardrail_seeded": seeded,
         "override_rate": _f(ovr),
         "budget": {"spent_usd": round(spent, 6), "cap_usd": tenant.budget_usd},
         "roi": {"minutes_saved": round(minutes, 1), "usd_saved": round(minutes / 60 * rate, 2),

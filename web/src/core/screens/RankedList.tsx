@@ -109,6 +109,7 @@ export function RankedList() {
             <h1>{job?.title ?? summary?.title ?? S.loading}</h1>
             <div className="muted">{term('unit', 'Unit')}: {job?.unit ?? summary?.unit ?? '--'} · <span className="num">{summary?.cv_count ?? rows.length}</span> CVs{job?.confirmed !== false && ' · Criteria confirmed'}
               {summary && <span className="num"> · {BANDS.map((b) => `${b} ${summary.band_counts[b]}`).join(' · ')}</span>}</div>
+            {metrics?.time_to_shortlist_s != null && <div className="muted num">Upload → shared shortlist: {Math.round(metrics.time_to_shortlist_s)} s (target ≤ 15 min per batch)</div>}
             {picked === null && bandA > 0 && <div className="sec" role="status">{S.bandA(bandA)}</div>}
           </div>
           <div className="stack" style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -173,17 +174,11 @@ export function RankedList() {
       {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={load} />}
 
       {costGate && (
-        <Modal title={S.costTitle} blocking
-          footer={<><button className="btn btn-secondary" onClick={() => setCostGate(null)}>{S.cancel}</button><button className="btn btn-primary" onClick={() => void startRun(costGate.files)}>{S.confirmSpend}</button></>}>
-          <p>{S.costBody(costGate.fresh)}</p>
-          <table className="grid" style={{ width: '100%' }}>
-            <tbody>
-              <tr style={{ cursor: 'default' }}><td>{S.costFresh}</td><td className="r num">{costGate.fresh}</td></tr>
-              <tr style={{ cursor: 'default' }}><td>{S.costCached}</td><td className="r num">{Math.max(0, costGate.total - costGate.fresh)}</td></tr>
-              <tr style={{ cursor: 'default' }}><td>{S.costProjected}</td><td className="r num"><strong>{usd(costGate.est.est_cost_usd)}</strong>{costGate.est.ceiling_usd != null && <span className="muted"> · ceiling {usd(costGate.est.ceiling_usd)}</span>}</td></tr>
-              <tr style={{ cursor: 'default' }}><td>{S.costQuota}</td><td className="r num">{usd(quota)}</td></tr>
-            </tbody>
-          </table>
+        <Modal title={S.costTitle(costGate.fresh)} blocking
+          footer={<><button className="btn btn-secondary" onClick={() => setCostGate(null)}>{S.cancel}</button><button className="btn btn-primary" onClick={() => void startRun(costGate.files)}>{S.confirmSpend(costGate.fresh)}</button></>}>
+          <p className="num"><strong>Estimated cost {usd(costGate.est.est_cost_usd)}</strong>{costGate.est.ceiling_usd != null && <> · batch limit {usd(costGate.est.ceiling_usd)}</>}</p>
+          <p className="muted">{costGate.total - costGate.fresh > 0 ? `${costGate.total - costGate.fresh} already read, no charge. ` : ''}Re-sorting afterwards costs $0.00.</p>
+          {canInspect && <p className="muted num">{S.costQuota}: {usd(quota)}</p>}
         </Modal>
       )}
       {shortlisting && <ShortlistModal jobId={id} rows={(data?.rows ?? []).filter((r) => sel.has(r.cv_id))} onClose={() => { setShortlisting(false); setPicked(new Set()); }} />}

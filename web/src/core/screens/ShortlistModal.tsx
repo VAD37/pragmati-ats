@@ -35,8 +35,10 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
     setBusy(false);
   };
   const url = link ? absUrl(link.url || `/g/${link.token}`) : '';
-  const copy = () => { void navigator.clipboard?.writeText(url); toast('Link copied'); };
-  const revoke = async () => { if (link) { setLink(await api.revokeLink(link.id)); toast('Link revoked'); } };
+  const [copied, setCopied] = useState(false);
+  const copy = () => { void navigator.clipboard?.writeText(url); setCopied(true); toast('Link copied'); };
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const revoke = async () => { if (link) { setConfirmRevoke(false); setLink(await api.revokeLink(link.id)); toast('Link revoked'); } };
 
   return (
     <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={onClose}
@@ -67,7 +69,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
             ? <span className="badge badge-redacted">Blind profile · always on</span>
             : <label className="row"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /><span>Also hide employers and profile links</span></label>}
           <div className="card" style={{ padding: 'var(--prg-space-3)' }}>
-            <span className="field-label">Removed on the server before the link exists</span>
+            <span className="field-label">Hidden before the link exists</span>
             <ul className="check-list">
               <li>Legal name</li><li>National ID</li><li>Phone and email</li><li>Compensation</li>
               {blindOn && <><li>GitHub and LinkedIn links</li><li>Past employers, shown as aliases</li><li>Header and footer text</li><li>PDF metadata</li></>}
@@ -76,16 +78,20 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
         </>
       ) : (
         <>
-          <div className="link-bar">
-            <input className="input" readOnly value={url} aria-label="Guest link" onFocus={(e) => e.currentTarget.select()} />
-            <button className="btn btn-secondary" onClick={copy}>{S.copyLink}</button>
-          </div>
+          {link.status === 'active' && (
+            <div className="link-bar">
+              <textarea className="input" readOnly rows={2} value={url} aria-label="Guest link" style={{ resize: 'none', wordBreak: 'break-all' }} onFocus={(e) => e.currentTarget.select()} />
+              <button className="btn btn-secondary" onClick={copy}>{copied ? 'Copied ✓' : S.copyLink}</button>
+            </div>
+          )}
           <div className="row">
             <span className={`badge ${link.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{link.status === 'active' ? 'Active' : link.status === 'revoked' ? 'Revoked' : 'Expired'}</span>
-            <span className="num muted">Expires in {countdown(link.expires_at)}</span>
+            {link.status === 'active' && <span className="num muted">Expires in {countdown(link.expires_at)}</span>}
             {link.blind && <span className="badge badge-redacted">Identity hidden</span>}
             <span className="grow" />
-            {link.status === 'active' && <button className="btn btn-danger btn-sm" onClick={revoke}>{S.revokeLink}</button>}
+            {link.status === 'active' && (confirmRevoke
+              ? <><span className="muted">Revoke for everyone?</span><button className="btn btn-danger btn-sm" onClick={revoke}>Yes, revoke</button><button className="btn btn-ghost btn-sm" onClick={() => setConfirmRevoke(false)}>{S.cancel}</button></>
+              : <button className="btn btn-ghost btn-sm" onClick={() => setConfirmRevoke(true)}>{S.revokeLink}</button>)}
           </div>
           {notices.map((n) => (
             <div key={n.kind} className="banner banner-warn" role="status">
@@ -96,7 +102,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
                   : String(n.kind)}
             </div>
           ))}
-          <span className="muted">No login needed. Logged.</span>
+          <span className="muted">No login needed. Every open is logged.</span>
         </>
       )}
     </Modal>

@@ -40,6 +40,22 @@ def public_link(row: dict) -> dict:
     return {"id": row["id"], "url": None, "token": None, "expires_at": row["expires_at"].isoformat(), "blind": row["blind"], "status": link_status(row)}
 
 
+def gone_info(cur, row: dict) -> dict:
+    """Why a dead link is dead, and who to ask for a new one. No candidate data."""
+    status = link_status(row)
+    at = row["expires_at"]
+    if status == "revoked":
+        cur.execute("SELECT ts FROM events WHERE name='link.revoked' AND props->>'link_id'=%s ORDER BY id DESC LIMIT 1", (str(row["id"]),))
+        ev = cur.fetchone()
+        at = ev["ts"] if ev else at
+    cur.execute("SELECT actor FROM events WHERE name='guest.link_sent' AND props->>'link_id'=%s ORDER BY id LIMIT 1", (str(row["id"]),))
+    who = cur.fetchone()
+    cur.execute("SELECT j.unit, j.title FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (row["shortlist_id"],))
+    j = cur.fetchone() or {}
+    return {"message": "link expired or revoked", "status": status, "at": at.isoformat(), "sender_unit": j.get("unit"),
+            "sender_role": who["actor"] if who else None, "job_title": j.get("title")}
+
+
 def find(cur, token: str) -> dict | None:
     cur.execute("SELECT * FROM guest_links WHERE token_hash=%s", (thash(token),))
     return cur.fetchone()

@@ -30,9 +30,9 @@ export const S = {
   resetWeights: 'Reset weights',
   searchPh: 'Search by name',
   // cost modal (DS 5.2)
-  costTitle: 'Confirm batch spend',
-  confirmSpend: 'Confirm Batch Spend',
-  costBody: (fresh: number) => `${fresh} CVs are new, so the AI reads each once. Re-sorting afterwards costs $0.00.`,
+  costTitle: (n: number) => `Score ${n} new CV${n === 1 ? '' : 's'} with AI?`,
+  confirmSpend: (n: number) => `Score ${n} CV${n === 1 ? '' : 's'}`,
+  costBody: (fresh: number) => `${fresh} new CV${fresh === 1 ? '' : 's'}. Re-sorting afterwards costs $0.00.`,
   costFresh: 'Fresh CVs',
   costCached: 'Cached CVs',
   costProjected: 'Projected batch cost',
@@ -74,11 +74,11 @@ export const S = {
   nothingLost: 'Nothing was lost.',
   uploadErr: 'Upload did not finish. Nothing was lost. Retry',
   // evidence
-  maskedBefore: 'Masked before AI',
-  piiRedacted: 'PII Redacted Pre-Inference',
+  maskedBefore: 'Personal details hidden before the AI read it',
+  piiRedacted: 'Personal details hidden before the AI read it',
   noQuote: 'No quote in the CV for this part, so it scored 0.',
   manualBody: 'No readable text. Needs OCR or a person to read the file. This is not a score of 0.',
-  injectedBanner: (span: string) => `Hidden instruction on ${span} was ignored. Scored on the CV text.`,
+  injectedBanner: (span: string) => `Instruction hidden in the CV (${span}) was ignored. Scored on the CV text only.`,
   nothingMasked: 'Nothing personal found to mask.',
   // guest
   guestLoading: 'Loading the shortlist',
@@ -89,6 +89,10 @@ export const S = {
   guestAllDone: 'All answered. The recruiter sees your answers.',
   guestEmpty: 'Nobody is on this shortlist now.',
   residual: 'Residual PII Scan',
+  privacyPass: 'Privacy check passed: no names, phone numbers or emails in this page',
+  privacyFail: 'Privacy check failed: do not share this page',
+  hiddenBeforeAi: 'Personal details hidden before the AI read it',
+  guestAllDoneTo: (n: number, to: string) => `All ${n} answered. Your answers were sent to ${to || 'the recruiter'}.`,
   removedServer: 'Removed on the server',
 } as const;
 

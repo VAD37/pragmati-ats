@@ -152,7 +152,7 @@ table.grid { width: 100%; border-collapse: collapse; font-size: var(--prg-text-t
 .grid tbody tr:hover { background: var(--prg-bg-canvas); }
 .grid tbody tr.sel { background: var(--prg-brand-subtle); box-shadow: inset 3px 0 0 var(--prg-brand-primary); }
 .grid .r { text-align: right; }
-.grid .reason { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--prg-text-secondary); }
+.grid .reason { max-width: 340px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: normal; color: var(--prg-text-secondary); }
 .grid .muted-col { opacity: 0.45; }
 .name-cell { display: flex; flex-direction: column; gap: 2px; padding: 3px 0; }
 .flags { display: flex; flex-wrap: wrap; gap: var(--prg-space-1); }

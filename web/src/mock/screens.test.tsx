@@ -20,7 +20,7 @@ describe('screens (mock api)', () => {
     await waitFor(() => expect(screen.getByLabelText('CV evidence')).toBeTruthy());
     await waitFor(() => expect(screen.getAllByText('Source Span').length).toBeGreaterThan(0));
     fireEvent.click(screen.getByText('What the AI saw'));
-    expect(screen.getAllByText('PII Redacted Pre-Inference').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Personal details hidden before the AI read it').length).toBeGreaterThan(0);
   });
 
   it('shows manual review for scanned CVs', async () => {

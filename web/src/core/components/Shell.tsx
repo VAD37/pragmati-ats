@@ -116,7 +116,7 @@ function Rail({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { cfg, aiOff, budgetHeld, inspectorOpen, canInspect, setInspectorOpen } = useApp();
+  const { cfg, aiOff, budgetHeld, inspectorOpen, canInspect, setInspectorOpen, health } = useApp();
   const [inspecting, setInspecting] = useState(false);
   const [crumbTitle, setCrumbTitle] = useState<string | null>(null);
   const [since, setSince] = useState<string | null>(null);
@@ -145,6 +145,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {canInspect && <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }}>{S.turnAiOn}</button>}
           </Banner>
         )}
+        {!aiOff && health?.fault && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest} · fault injected, new CVs fall back to keyword rules</Banner>}
         {budgetHeld && <Banner kind="lock"><strong>{S.budget}</strong> · {S.budgetRest}</Banner>}
         <div className="app-body">
           {rail && <Rail collapsed={inspecting && !wide} />}

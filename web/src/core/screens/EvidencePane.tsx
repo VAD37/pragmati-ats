@@ -14,7 +14,7 @@ function Card({ part, ev, onSpan }: { part: ScorePart; ev: Evidence; onSpan: (id
       <header>
         <strong className="grow">{partLabel(part.part)}</strong>
         <span className="num mono">{part.points}/{part.max}</span>
-        {ai ? <span className="badge badge-ai">{ev.extraction.model ?? 'Mock replies'}</span> : <span className="pill-keyword">Keyword Match</span>}
+        {!ai && <span className="pill-keyword">Keyword Match</span>}
       </header>
       <div className="body">
         <div><span className="field-label">Claim</span>{part.detail}</div>
@@ -96,6 +96,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           <BandBadge band={current} score={ev.score.score} manual={manual} />
           {ev.overridden_band && <span className="badge">Was {ev.original_band}, changed by a person · reason logged</span>}
           <span className="badge badge-ai" title="Masked before any AI call">{S.piiRedacted}</span>
+          {ev.score.screened_by === 'ai' && <span className="badge badge-ai" title="Model that read the masked CV">{ev.extraction.model ?? 'Mock replies'}</span>}
           <IngestBadge ingest={manual ? 'needs_ocr' : 'complete'} />
         </div>
         <p className="sec" style={{ margin: 0 }}>{manual ? S.manualBody : ev.score.reason}</p>

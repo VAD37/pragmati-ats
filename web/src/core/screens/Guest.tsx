@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import type { Guest, GuestProfile, ScorePart } from '../types';
 import { useApp } from '../state';
-import { BandBadge } from '../components/ui';
+import { BandBadge, HiddenChips } from '../components/ui';
 import { countdown, partLabel, spanLabel } from '../util';
 import { Wordmark } from '../tenantSlot';
 import { S } from '../strings';
@@ -14,7 +14,7 @@ export function GuestPage() {
   const { token = '' } = useParams();
   const { cfg, term } = useApp();
   const [g, setG] = useState<Guest | null>(null);
-  const [gone, setGone] = useState<string | null>(null);
+  const [gone, setGone] = useState<{ status?: string; at?: string; unit?: string | null; role?: string | null } | 'other' | null>(null);
   const [cur, setCur] = useState(0);
   const [answered, setAnswered] = useState<Record<string, string>>({});
   const [ask, setAsk] = useState<string | null>(null);
@@ -25,7 +25,9 @@ export function GuestPage() {
   useEffect(() => {
     api.guest(token).then(setG).catch((e: unknown) => {
       const s = (e as { status?: number }).status ?? (e instanceof ApiError ? e.status : 0);
-      setGone(s === 410 || s === 404 ? S.guestGone : 'This link did not open. Nothing was lost. Ask the person who sent it for a new one.');
+      let d: Record<string, string | null> = {};
+      try { d = (JSON.parse(String((e as Error).message)) as { detail?: Record<string, string | null> }).detail ?? {}; } catch { /* plain text body */ }
+      setGone(s === 410 || s === 404 ? { status: d.status ?? undefined, at: d.at ?? undefined, unit: d.sender_unit, role: d.sender_role } : 'other');
     });
   }, [token]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -59,7 +61,20 @@ export function GuestPage() {
   );
   const footer = term('footer', '');
 
-  if (gone) return <div className="guest"><div className="guest-strip">{S.guestUnavailable}</div>{Head}<div className="empty" role="alert"><strong>{gone}</strong></div></div>;
+  if (gone) {
+    const info = gone === 'other' ? null : gone;
+    const when = info?.at ? new Date(info.at).toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const sender = [info?.unit, info?.role].filter(Boolean).join(' · ');
+    return (
+      <div className="guest"><div className="guest-strip">{S.guestUnavailable}</div>{Head}
+        <div className="empty" role="alert">
+          <strong>{info?.status === 'revoked' ? `This link was revoked${when ? ` on ${when}` : ''}.` : info?.status === 'expired' ? `This link expired${when ? ` on ${when}` : ''}.` : S.guestGone}</strong>
+          {sender && <div className="muted">Sent by {sender}</div>}
+          <div>Ask them for a new link.</div>
+        </div>
+      </div>
+    );
+  }
   if (!g || !p) return <div className="guest"><div className="guest-strip">{S.guestLoading}</div><div className="empty muted">{S.guestLoading}</div></div>;
 
   const expiry = countdown(g.expires_at, now);
@@ -79,12 +94,12 @@ export function GuestPage() {
           <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} /></div>
           <p className="sec">{p.reason}</p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>{S.residual}: {p.residual_pii_scan}</span>
-            <span className="badge badge-ai">{S.maskedBefore}</span>
+            <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>{p.residual_pii_scan === 'PASS' ? S.privacyPass : S.privacyFail}</span>
+            <span className="badge badge-ai">{S.hiddenBeforeAi}</span>
           </div>
           <div>
-            <span className="field-label">{S.removedServer}</span>
-            <div className="num">{Object.entries(p.removed).map(([k, v]) => `${k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())} ${v}`).join(' · ')}</div>
+            <span className="field-label">Hidden before sharing</span>
+            <div>{Object.keys(p.removed).map((k) => k.replace(/_/g, ' ')).join(', ') || 'name, phone, email, salary'}</div>
           </div>
         </section>
         <section className="stack" aria-label="Evidence">
@@ -93,7 +108,7 @@ export function GuestPage() {
               <header><strong className="grow">{partLabel(s.part)}</strong><span className="mono num">{s.points}/{s.max}</span></header>
               <div className="body">
                 <div>{s.detail}</div>
-                {s.evidence.map((e, i) => <div key={i} className="stack" style={{ gap: 2 }}><span className="mono muted">{spanLabel(e.line_id)}</span><span className="quote">“{e.quote}”</span></div>)}
+                {s.evidence.map((e, i) => <div key={i} className="stack" style={{ gap: 2 }}><span className="mono muted">{spanLabel(e.line_id)}</span><span className="quote">“<HiddenChips text={e.quote} />”</span></div>)}
                 {!s.evidence.length && <div className="missing">Missing: no quote in the CV supports this part.</div>}
               </div>
             </div>
@@ -112,7 +127,7 @@ export function GuestPage() {
       )}
       {footer && <div className="muted" style={{ textAlign: 'center', padding: 'var(--prg-space-3)' }}>{footer}</div>}
       <div className="guest-bar">
-        <span className="muted">{err ? <span className="field-err">{err}</span> : doneCount >= g.profiles.length ? S.guestAllDone : doneCount > 0 ? <span className="num">{doneCount}/{g.profiles.length} answered</span> : S.guestScope}</span>
+        <span className="muted">{err ? <span className="field-err">{err}</span> : doneCount >= g.profiles.length ? S.guestAllDoneTo(g.profiles.length, unit) : doneCount > 0 ? <span className="num">{doneCount}/{g.profiles.length} answered · Next: {g.profiles.find((x) => !answered[x.ref])?.ref}</span> : S.guestScope}</span>
         <div className="row">
           {actions.slice(0, 3).map((a, i) => {
             const cls = i === 0 ? 'btn-primary' : i === 2 ? 'btn-ghost' : 'btn-secondary';
