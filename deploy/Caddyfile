@@ -49,13 +49,13 @@ http://ats.vad37.com {
 	handle /telemetry/* {
 		reverse_proxy grafana:3000
 	}
-	# TODO(mcp builder): confirm the MCP upstream and path.
+	# Judge MCP server (read-only, streamable HTTP).
 	handle /mcp* {
-		reverse_proxy api-carbon:8000
+		reverse_proxy mcp:8080
 	}
+	# Judge landing page.
 	handle {
-		root * /srv/www
-		try_files {path} /index.html
+		root * /srv/judge
 		file_server
 	}
 }

@@ -6,6 +6,10 @@
 !fixtures
 !web
 !deploy/Caddyfile
+!deploy/judge
+!mcp/pyproject.toml
+!mcp/uv.lock
+!mcp/server.py
 !shared-core.json
 !shared-core.report.json
 !pyproject.toml

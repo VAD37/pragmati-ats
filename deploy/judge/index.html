@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pragmati ATS: judge page</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1a1a1a}code{background:#f2f2f2;padding:.1em .35em;border-radius:3px}h2{margin-top:2rem}</style>
+<h1>Pragmati ATS: judge page</h1>
+<p>Two live deployments on one shared core. Telemetry is public and read-only. It carries no candidate names or contact details.</p>
+<h2>The two deployments</h2>
+<ul>
+  <li><a href="https://ats-carbon.vad37.com">ats-carbon.vad37.com</a> (Carbon Bank)</li>
+  <li><a href="https://ats-silico.vad37.com">ats-silico.vad37.com</a> (Silico)</li>
+</ul>
+<h2>Ask Claude about the telemetry (MCP)</h2>
+<p>URL: <code>https://ats.vad37.com/mcp</code></p>
+<ul>
+  <li>Claude Desktop or claude.ai: Settings, Connectors, Add custom connector, paste the URL.</li>
+  <li>Claude Code: <code>claude mcp add --transport http ats https://ats.vad37.com/mcp</code></li>
+</ul>
+<p>Try: "Compare the two deployments", "Show the last guardrail events on Carbon", "What did run 3 cost?".</p>
+<h2>Dashboard</h2>
+<p><a href="/telemetry/">Grafana: ATS telemetry</a> (pick the tenant top left).</p>
+<h2>Export (JSON lines, CSV or JSON)</h2>
+<p>Per deployment, replace the host with <code>ats-silico.vad37.com</code> for the other. Add <code>&amp;since=2026-12-14T00:00:00Z</code> to filter.</p>
+<ul>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/export?what=events&amp;format=jsonl">events (jsonl)</a></li>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/export?what=events&amp;format=csv">events (csv)</a></li>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/export?what=runs&amp;format=json">runs</a></li>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/export?what=ai_calls&amp;format=json">AI calls</a></li>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/export?what=metrics&amp;format=json">metrics</a></li>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/export?what=all&amp;format=jsonl">everything (jsonl)</a></li>
+  <li><a href="https://ats-carbon.vad37.com/api/telemetry/registry">event registry (event, metric, level, sentence)</a></li>
+</ul>

@@ -10,5 +10,6 @@ FROM caddy:2
 ARG GIT_COMMIT=dev
 COPY --from=build /src/web/dist /srv/www
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/judge /srv/judge
 RUN printf '%s\n' "$GIT_COMMIT" > /srv/deploy-version
 EXPOSE 80

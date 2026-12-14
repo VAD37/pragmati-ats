@@ -63,6 +63,20 @@ services:
     depends_on:
       db-silico: { condition: service_healthy }
 
+  # Read-only judge MCP: reads both APIs over the internal network. Public at https://ats.vad37.com/mcp.
+  mcp:
+    build:
+      context: ..
+      dockerfile: Dockerfile.mcp
+    restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    environment:
+      ATS_DEPLOYMENTS: carbon=http://api-carbon:8000,silico=http://api-silico:8000
+      RATE_PER_MIN: "60"
+    depends_on: [api-carbon, api-silico]
+    networks: [internal]
+
   # Must be named `proxy`: the tunnel ingress points at http://proxy:80.
   proxy:
     build:

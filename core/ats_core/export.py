@@ -12,11 +12,11 @@ from fastapi.responses import JSONResponse, Response
 
 from ats_core import metrics
 from ats_core.db import setting
-from ats_core.telemetry import REGISTRY, events as tevents
+from ats_core.telemetry import REGISTRY
 from ats_core.telemetry.events import GUARD, WARN, describe
 
 # Props that can hold a person's name, a file name, free text or a guest ref. Never exported.
-DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line", "reason"}
+DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line"}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d ().-]{7,}\d)(?!\d)")
 WHATS = ("events", "runs", "ai_calls", "metrics", "all")
@@ -47,14 +47,17 @@ def _iso(r: dict) -> dict:
 
 
 def get_events(cur, since=None) -> list[dict]:
-    cur.execute("SELECT id, ts, name, props, metric, cost_usd, level, run_id, cv_id FROM events"
+    cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, level, run_id, cv_id FROM events"
                 " WHERE (%s::timestamptz IS NULL OR ts >= %s) ORDER BY id DESC LIMIT %s", (since, since, LIMIT))
     out = []
     for r in reversed(cur.fetchall()):
-        props = scrub(r["props"] or {})
+        raw = r["props"] or {}
+        props = scrub(raw)
         r["props"] = props
-        # Re-describe from the cleaned props so file names become short refs like cv-12.
-        r["summary"] = scrub(describe(r["name"], props))
+        # The stored sentence is best. If the event still carried a file name (candidate name), rebuild
+        # the sentence from cleaned props so it says cv-12 instead.
+        leaked = any(k in raw for k in ("file", "filename", "names"))
+        r["summary"] = scrub(describe(r["name"], props) if leaked or not r["summary"] else r["summary"])
         out.append(_iso(r))
     return out
 
@@ -99,18 +102,19 @@ def registry_rows() -> list[dict]:
     return out
 
 
+SAMPLE_KEYS = ("n", "job_id", "run_id", "cv_id", "cvs", "cache_hits", "duration_s", "model", "tokens_in", "tokens_out", "latency_ms",
+               "cost_usd", "kind", "reason", "fault", "spent_usd", "cap_usd", "score", "screen", "from", "to", "shortlist_id", "expiry_hours",
+               "action", "link_id", "outbox_id", "attempts", "candidate_id", "lock_status", "ingest", "pages", "failed", "calls")
+
+
 def _template(name: str) -> str:
-    """Summary text with placeholders, taken from describe() by feeding it tagged props."""
-    class P(dict):
-        def get(self, k, d=None):
-            return f"<{k}>"
-        def __getitem__(self, k):
-            return f"<{k}>"
+    """Summary sentence with <placeholders>, built by running describe() on tagged props (falls back to the bare name)."""
+    tagged = {k: f"<{k}>" for k in SAMPLE_KEYS}
     try:
-        s = describe(name, P())
+        s = describe(name, tagged)
     except Exception:  # noqa: BLE001
-        s = name
-    return s if "<" in s or s != name else name
+        return name
+    return s
 
 
 DESCRIPTIONS = {
