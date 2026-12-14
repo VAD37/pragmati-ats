@@ -1,0 +1,87 @@
+"""Bench-Allocation ERP mock (standalone tenant). Roll-off intake + placement webhook receiver.
+Quirks: 409 on a repeated event id, 423 during the 01:00-01:30 ICT maintenance lock, HMAC-SHA256 signature."""
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timedelta, timezone
+
+import httpx
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
+
+from ats_core.outbox import verify
+
+ICT = timezone(timedelta(hours=7))
+ROLLOFFS = [
+    {"external_id": "BE-1001", "name": "Bench Engineer One", "rolloff_date": "2027-01-05", "skills": ["Java", "Spring", "Kafka"]},
+    {"external_id": "BE-1002", "name": "Bench Engineer Two", "rolloff_date": "2027-01-12", "skills": ["Go", "Kubernetes"]},
+]
+
+
+class State:
+    seen: set[str] = set()
+    now_override: datetime | None = None
+    placements: list[dict] = []
+
+
+def now_ict() -> datetime:
+    return State.now_override or datetime.now(ICT)
+
+
+def in_lock_window(t: datetime) -> bool:
+    t = t.astimezone(ICT)
+    return (t.hour, t.minute) >= (1, 0) and (t.hour, t.minute) < (1, 30)
+
+
+def build(ctx: dict) -> dict:
+    router = APIRouter(prefix="/mock/bench-erp")
+
+    @router.get("/rolloffs")
+    def rolloffs():
+        return ROLLOFFS
+
+    @router.post("/_control")
+    async def control(request: Request):
+        body = await request.json()
+        n = body.get("now")
+        State.now_override = datetime.fromisoformat(n) if n else None
+        if body.get("reset_seen"):
+            State.seen.clear()
+        return {"ok": True}
+
+    @router.post("/placements")
+    async def placements(request: Request):
+        if in_lock_window(now_ict()):
+            return JSONResponse({"error": "maintenance window 01:00-01:30 ICT"}, status_code=423)
+        raw = await request.body()
+        if not verify(raw, request.headers.get("x-signature")):
+            return JSONResponse({"error": "bad signature"}, status_code=401)
+        ev = json.loads(raw)
+        eid = ev.get("event_id") or request.headers.get("idempotency-key")
+        if eid in State.seen:
+            return JSONResponse({"error": "duplicate event id", "event_id": eid}, status_code=409)
+        State.seen.add(eid)
+        State.placements.append(ev)
+        return {"ok": True, "event_id": eid}
+
+    class Hire:
+        async def deliver(self, payload: bytes, headers: dict) -> tuple[int, dict]:
+            url = os.environ.get("BENCH_ERP_URL")
+            if url:
+                async with httpx.AsyncClient(timeout=5) as c:
+                    r = await c.post(url.rstrip("/") + "/placements", content=payload, headers=headers)
+            else:
+                app = ctx["get_app"]()
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as c:
+                    r = await c.post("/mock/bench-erp/placements", content=payload, headers=headers)
+            try:
+                return r.status_code, r.json()
+            except Exception:  # noqa: BLE001
+                return r.status_code, {}
+
+    class Bench:
+        def list_rolloffs(self):
+            return ROLLOFFS
+
+    return {"ports": {"HireEventPort": Hire(), "BenchSupplyPort": Bench()}, "router": router}

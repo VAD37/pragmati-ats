@@ -1,0 +1,113 @@
+"""Tenant config loader. Core reads flags from the yaml, never the tenant id."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(os.environ.get("ATS_ROOT") or Path(__file__).resolve().parents[2])
+
+
+@dataclass
+class Tenant:
+    name: str
+    raw: dict = field(default_factory=dict)
+
+    def __getitem__(self, k):
+        return self.raw[k]
+
+    def get(self, k, default=None):
+        return self.raw.get(k, default)
+
+    @property
+    def theme(self) -> str:
+        return self.raw.get("id", "default")
+
+    @property
+    def roles(self) -> list[str]:
+        return list(self.raw.get("roles", []))
+
+    @property
+    def default_role(self) -> str:
+        return self.raw.get("default_role", "fde")
+
+    @property
+    def adapters(self) -> list[str]:
+        return list(self.raw.get("adapters", []))
+
+    @property
+    def rules(self) -> list[dict]:
+        return list(self.raw.get("rules", []))
+
+    @property
+    def ai(self) -> dict:
+        return self.raw.get("ai", {})
+
+    @property
+    def model(self) -> str:
+        return self.ai.get("model", "claude-haiku-5-5")
+
+    @property
+    def budget_usd(self) -> float:
+        env = self.ai.get("budget_usd_env", "AI_BUDGET_USD")
+        v = os.environ.get(env)
+        return float(v) if v not in (None, "") else float(self.ai.get("default_budget_usd", 5.0))
+
+    @property
+    def cost(self) -> dict:
+        return self.raw.get("cost", {})
+
+    @property
+    def guest(self) -> dict:
+        return self.raw.get("guest", {})
+
+    @property
+    def employer_aliases(self) -> dict:
+        return self.raw.get("employer_aliases", {}) or {}
+
+    @property
+    def rls(self) -> dict:
+        return self.raw.get("rls", {})
+
+    def est_cost_per_cv(self) -> float:
+        a = self.ai
+        return (
+            a.get("est_tokens_in", 1500) * a.get("price_in_per_mtok_usd", 1.0)
+            + a.get("est_tokens_out", 400) * a.get("price_out_per_mtok_usd", 5.0)
+        ) / 1_000_000
+
+    def public(self) -> dict:
+        """Tenant UI config for the browser. No secrets."""
+        return {
+            "theme": self.theme,
+            "tenant_mode": self.raw.get("tenant_mode"),
+            "ui": self.raw.get("ui", {}),
+            "cost": self.cost,
+            "roles": self.roles,
+            "adapters": self.adapters,
+        }
+
+
+def tenant_dir() -> Path:
+    return Path(os.environ.get("ATS_TENANT_DIR") or ROOT / "tenants")
+
+
+def load_tenant(name: str | None = None) -> Tenant:
+    name = name or os.environ.get("ATS_TENANT")
+    if not name:
+        raise RuntimeError("ATS_TENANT is not set")
+    path = tenant_dir() / f"{name}.yaml"
+    if not path.exists():
+        raise RuntimeError(f"tenant config missing: {path}")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return Tenant(name=name, raw=raw)
+
+
+def fixtures_dir() -> Path:
+    return Path(os.environ.get("FIXTURES_DIR") or ROOT / "fixtures")
+
+
+def migrations_dir() -> Path:
+    return Path(os.environ.get("MIGRATIONS_DIR") or ROOT / "db" / "migrations")

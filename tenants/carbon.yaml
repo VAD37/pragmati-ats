@@ -1,0 +1,50 @@
+id: default
+name: carbon
+tenant_mode: with_hcm
+default_role: fde
+ui:
+  shellLayout: rail
+  density: compact
+  showCoreHcmChrome: true
+  showRecruiterFinOpsPopups: true
+  terminology:
+    job: Job Requisition
+    unit: Branch / Org Unit
+    hiring_manager: Branch Hiring Manager
+    review_route: Branch + Risk Committee
+    internal_source: Internal Mobility Transfer
+    downstream_sync: VN-PaySync Pre-Payroll Handoff
+    position_budget: Position Budget
+    footer: Pragmati TalentFlow HCM
+  brand:
+    productName: Pragmati TalentFlow
+    wordmark: PRAGMATI
+  guestActions: [Approve Candidate, Request Changes, Hold, Decline]
+guest:
+  default_hours: 72
+  always_blind: false
+  ref_prefix: Candidate
+  reason_min: {Decline: 20, Request Changes: 1}
+adapters: [peoplecore_budget, vn_paysync, matrix_approval]
+rules: []
+cost:
+  cold_batch_modal_usd: 0.25
+  recruiter_cost_per_hour_usd: 15
+  manual_minutes_per_cv: 5
+  manual_minutes_per_blind_cv: 20
+  build_vs_buy:
+    hirepulse_per_year_usd: 75000
+    internal_build_per_month_usd: 2000
+roles: [fde, recruiter, branch_manager, risk_committee, exec_hr, admin]
+ai:
+  model: claude-haiku-5-5
+  budget_usd_env: AI_BUDGET_USD
+  default_budget_usd: 5.0
+  price_in_per_mtok_usd: 1.0
+  price_out_per_mtok_usd: 5.0
+  est_tokens_in: 1500
+  est_tokens_out: 400
+employer_aliases: {}
+rls:
+  restricted_tiers: [exec_band_L9]
+  restricted_readers: [exec_hr, fde, admin]

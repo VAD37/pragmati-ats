@@ -1,0 +1,95 @@
+"""Deterministic demo reset: truncate demo tables (keep extraction_cache, ai_calls), load seed, score preloaded files."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+
+from ats_core.config import Tenant, fixtures_dir, load_tenant
+from ats_core.db import DB, J, set_setting
+from ats_core.engine import Engine
+from ats_core.locks import recompute
+from ats_core.telemetry import emit
+
+log = logging.getLogger("ats.reset")
+TRUNC = ("pods, jobs, candidates, runs, cv_documents, cv_lines, run_items, scores, submittals, shortlists, shortlist_items, "
+         "guest_links, guest_answers, overrides, events, outbox")
+
+
+def sync_rls_tiers(db: DB, tenant: Tenant):
+    readers = tenant.rls.get("restricted_readers", ["fde", "admin"])
+    with db.tx(None) as cur:
+        for tier in tenant.rls.get("restricted_tiers", []):
+            for r in readers:
+                cur.execute("INSERT INTO rls_tier_roles VALUES (%s,%s) ON CONFLICT DO NOTHING", (tier, r))
+
+
+def read_seed(tenant: Tenant) -> dict:
+    p = fixtures_dir() / "seed" / f"{tenant.name}.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"pods": [], "jobs": []}
+
+
+def cv_bytes(tenant: Tenant, name: str) -> bytes:
+    return (fixtures_dir() / "cvs" / tenant.name / name).read_bytes()
+
+
+def reset(db: DB, engine: Engine, tenant: Tenant) -> dict:
+    seed = read_seed(tenant)
+    meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
+    with db.tx(None) as cur:
+        cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")
+        cur.execute("UPDATE ai_calls SET run_id=NULL, cv_id=NULL")
+        for k, v in (("ai_on", True), ("fault", None), ("kill_reason", None), ("budget_held", False), ("file_meta", meta),
+                     ("seeded_guardrail_cases", sum(1 for c in seed.get("candidates", []) if c.get("guardrail")))):
+            set_setting(cur, k, v)
+        for p in seed.get("pods", []):
+            cur.execute("INSERT INTO pods VALUES (%s,%s,%s)", (p["id"], p["name"], p["client_name"]))
+        for j in seed.get("jobs", []):
+            cur.execute(
+                "INSERT INTO jobs(id,title,unit,pod_id,confidentiality,criteria,preloaded,demo_batch) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                (j["id"], j["title"], j.get("unit"), j.get("pod_id"), j.get("confidentiality", "standard"), J(j["criteria"]),
+                 J(j.get("preloaded", [])), J(j.get("demo_batch", []))))
+    sync_rls_tiers(db, tenant)
+    with db.tx() as cur:
+        cur.execute("SELECT * FROM jobs ORDER BY id")
+        jobs = cur.fetchall()
+    for job in jobs:
+        files = [(f, cv_bytes(tenant, f), meta.get(f)) for f in job["preloaded"]]
+        if files:
+            rid = engine.create_run(job["id"], [f[0] for f in files], emit_upload=False)
+            engine.run_sync(rid, job, files)
+        if job["confidentiality"] == "standard":
+            for b in seed.get("bench_rolloffs", []):
+                m = {"source_type": "internal_bench", **{k: v for k, v in b.items() if k != "file"}}
+                engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)
+    with db.tx(None) as cur:
+        for s in seed.get("submittals", []):
+            cur.execute("SELECT candidate_id FROM cv_documents WHERE filename=%s AND job_id=%s LIMIT 1", (s["file"], s["job_id"]))
+            r = cur.fetchone()
+            if not r:
+                cur.execute("SELECT candidate_id FROM cv_documents WHERE filename=%s LIMIT 1", (s["file"],))
+                r = cur.fetchone()
+            if not r:
+                log.warning("submittal file not ingested: %s", s["file"])
+                continue
+            cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                        (r["candidate_id"], s["job_id"], s["pod_id"], s["status"]))
+            recompute(cur, r["candidate_id"])
+        emit(cur, "demo.reset", {"jobs": len(jobs)})
+    return {"ok": True, "jobs": len(jobs)}
+
+
+def main():
+    from ats_core.app import make_ai  # local import: app imports this module
+
+    tenant = load_tenant()
+    db = DB()
+    db.migrate()
+    from ats_core.telemetry import events
+    events.TENANT["name"] = tenant.name
+    eng = Engine(tenant, db, make_ai(tenant), os.environ.get("ATS_AI", "mock"))
+    print(json.dumps(reset(db, eng, tenant)))
+
+
+if __name__ == "__main__":
+    main()

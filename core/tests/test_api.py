@@ -1,0 +1,183 @@
+import json
+
+from conftest import cv_text, wait_run
+
+
+def upload(c, job_id, tag):
+    r = c.post(f"/api/jobs/{job_id}/cvs", files=[("files[]", (f"{tag}.txt", cv_text(tag), "text/plain"))])
+    assert r.status_code == 202
+    return wait_run(c, r.json()["run_id"])
+
+
+def first_job(c):
+    return next(j for j in c.get("/api/jobs").json() if j["confidentiality"] == "standard")["id"]
+
+
+def test_health_tenant_session(hcm):
+    assert hcm.get("/api/health").json()["ok"]
+    t = hcm.get("/api/tenant").json()
+    assert t["tenant_mode"] == "with_hcm" and "roles" in t
+    assert hcm.get("/api/session").json()["role"] == "fde"
+    assert hcm.post("/api/session", json={"role": "nope"}).status_code == 400
+    assert hcm.get("/api/tenant.js").text
+    assert hcm.get("/api/core/manifest").status_code in (200, 503)
+
+
+def test_ranked_first_screen(sa):
+    j = first_job(sa)
+    r = sa.get(f"/api/jobs/{j}/ranked").json()
+    assert r["rows"] and r["cost_usd"] == 0
+    scores = [x["score"] for x in r["rows"]]
+    assert scores[0] >= scores[-1]
+
+
+def test_unknown_event_rejected(hcm):
+    assert hcm.post("/api/events", json={"name": "made.up", "props": {}}).status_code == 400
+    assert hcm.post("/api/events", json={"name": "band.viewed", "props": {}}).status_code == 200
+
+
+def test_reweight_is_free_and_no_ai_call(sa):
+    j = first_job(sa)
+    ai = sa.app_.state.engine.ai
+    calls, spent = ai.calls, sa.get("/api/inspector/metrics").json()["budget"]["spent_usd"]
+    a = sa.get(f"/api/jobs/{j}/ranked?w_must=10&w_years=10&w_skills=10&w_nice=70").json()
+    assert a["cost_usd"] == 0 and a["cached"] and a["weights"]["nice"] == 70
+    assert ai.calls == calls
+    assert sa.get("/api/inspector/metrics").json()["budget"]["spent_usd"] == spent
+    ev = [e for e in sa.get("/api/inspector/events").json() if e["name"] == "list.filtered"]
+    assert ev and ev[-1]["props"]["cost_usd"] == 0 and ev[-1]["summary"]
+
+
+def test_kill_switch_rules_only(hcm):
+    j = first_job(hcm)
+    assert hcm.post("/api/inspector/kill", json={"ai_on": False, "reason": "test"}).json() == {"ai_on": False}
+    run = upload(hcm, j, "kill1")
+    row = next(r for r in hcm.get(f"/api/jobs/{j}/ranked").json()["rows"] if r["cv_id"] == run["items"][0]["cv_id"])
+    assert row["screened_by"] == "rules_only"
+    hcm.post("/api/inspector/kill", json={"ai_on": True})
+    names = [e["name"] for e in hcm.get("/api/inspector/events").json()]
+    assert "ai.off" in names and "ai.on" in names and "ai.fallback" in names
+
+
+def test_fault_low_confidence_falls_back(sa):
+    j = first_job(sa)
+    assert sa.post("/api/inspector/fault", json={"fault": "low_confidence"}).json() == {"fault": "low_confidence"}
+    run = upload(sa, j, "fault1")
+    sa.post("/api/inspector/fault", json={"fault": None})
+    cv = sa.get(f"/api/cvs/{run['items'][0]['cv_id']}").json()
+    assert cv["extraction"]["screened_by"] == "rules_only" and cv["extraction"]["fallback_reason"] == "low_confidence"
+    assert cv["masked_lines"] and "@" not in json.dumps(cv["masked_lines"])
+
+
+def test_role_checks(hcm):
+    hcm.cookies.set("ats_role", "recruiter")
+    try:
+        assert hcm.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
+        assert hcm.post("/api/inspector/fault", json={"fault": None}).status_code == 403
+        assert hcm.post("/api/admin/reset").status_code == 403
+    finally:
+        hcm.cookies.set("ats_role", "fde")
+    hcm.cookies.set("ats_role", "admin")
+    try:
+        assert hcm.post("/api/inspector/fault", json={"fault": None}).status_code == 403
+        assert hcm.post("/api/inspector/kill", json={"ai_on": True}).status_code == 200
+    finally:
+        hcm.cookies.set("ats_role", "fde")
+
+
+def test_estimate_modal(hcm, sa):
+    j = first_job(hcm)
+    e = hcm.post(f"/api/jobs/{j}/estimate", json={"n_files": 120}).json()
+    assert e["cold"] and e["modal"] and e["est_cost_usd"] > 0.25
+    assert not hcm.post(f"/api/jobs/{j}/estimate", json={"n_files": 5}).json()["modal"]
+    assert not sa.post(f"/api/jobs/{first_job(sa)}/estimate", json={"n_files": 120}).json()["modal"]
+
+
+def test_guest_links(sa):
+    j = first_job(sa)
+    rows = sa.get(f"/api/jobs/{j}/ranked").json()["rows"][:3]
+    sl = sa.post("/api/shortlists", json={"job_id": j, "cv_ids": [r["cv_id"] for r in rows]}).json()
+    link = sa.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 72, "blind": False}).json()
+    assert link["blind"] is True  # always blind by tenant config
+    g = sa.get(f"/api/guest/{link['token']}")
+    assert g.status_code == 200
+    body = g.json()
+    blob = json.dumps(body, ensure_ascii=False).lower()
+    for r in rows:
+        assert r["display_name"].lower() not in blob
+        for part in r["display_name"].split():
+            if len(part) > 3 and part.lower() != "minh":  # also a city name token
+                assert part.lower() not in blob, part
+    assert "@" not in blob and "+84" not in blob and "linkedin.com" not in blob and "github.com" not in blob
+    assert all(p["residual_pii_scan"] == "PASS" for p in body["profiles"])
+    assert sa.post(f"/api/guest/{link['token']}/answer", json={"ref": body["profiles"][0]["ref"], "action": "Request Interview"}).status_code == 200
+    assert sa.post(f"/api/guest/{link['token']}/answer", json={"ref": "x", "action": "Approve Candidate"}).status_code == 400
+    # revoked
+    sa.post(f"/api/links/{link['id']}/revoke")
+    assert sa.get(f"/api/guest/{link['token']}").status_code == 410
+    # expired
+    l2 = sa.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 24}).json()
+    with sa.app_.state.db.tx(None) as cur:
+        cur.execute("UPDATE guest_links SET expires_at = now() - interval '1 minute' WHERE id=%s", (l2["id"],))
+    assert sa.get(f"/api/guest/{l2['token']}").status_code == 410
+    assert sa.get("/api/guest/not-a-token").status_code == 404
+
+
+def test_pod_lock_never_names_client(sa):
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("SELECT client_name FROM pods")
+        clients = [r["client_name"].lower() for r in cur.fetchall()]
+    locked = []
+    for j in sa.get("/api/jobs").json():
+        for r in sa.get(f"/api/jobs/{j['id']}/ranked").json()["rows"]:
+            if r.get("lock"):
+                locked.append((j["id"], r))
+    assert locked, "seed should hold a pod lock"
+    for jid, r in locked:
+        assert r["lock"]["message"].startswith("Unavailable")
+        blob = json.dumps(r).lower()
+        assert not any(c in blob for c in clients) and "pod_lock" in r["flags"]
+        lk = sa.get(f"/api/candidates/{r['candidate_id']}/locks?job_id={jid}").json()
+        assert not any(c in json.dumps(lk).lower() for c in clients)
+    assert "pod.lock_warned" in [e["name"] for e in sa.get("/api/inspector/events").json()]
+
+
+def test_failed_assessment_rule(sa):
+    for j in sa.get("/api/jobs").json():
+        rows = sa.get(f"/api/jobs/{j['id']}/ranked").json()["rows"]
+        flagged = [r for r in rows if "assessment_failed" in r["flags"]]
+        for r in flagged:
+            assert r["bucket"] != "best_fit"
+        if flagged and len(rows) > len(flagged):
+            assert "assessment_failed" not in rows[0]["flags"]
+
+
+def test_bench_toggle(sa):
+    j = "si-java"
+    base = {r["cv_id"] for r in sa.get(f"/api/jobs/{j}/ranked").json()["rows"]}
+    withb = sa.get(f"/api/jobs/{j}/ranked?include_bench=1").json()["rows"]
+    assert len(withb) > len(base) and any("bench" in r["flags"] for r in withb)
+
+
+def test_override_and_metrics(hcm):
+    j = first_job(hcm)
+    r = hcm.get(f"/api/jobs/{j}/ranked").json()["rows"][0]
+    hcm.get(f"/api/cvs/{r['cv_id']}?job_id={j}")
+    assert hcm.post(f"/api/cvs/{r['cv_id']}/override", json={"job_id": j, "band": "A", "reason": "x"}).json() == {"ok": True}
+    m = hcm.get("/api/inspector/metrics").json()
+    assert m["override_rate"] and "roi" in m and m["cost_per_eval_cached_usd"] == 0
+    runs = hcm.get("/api/inspector/runs").json()
+    assert runs and {"id", "cache_hits", "ai_calls", "duration_s"} <= set(runs[0])
+    assert isinstance(hcm.get("/api/inspector/ai-calls").json(), list)
+    ev = hcm.get("/api/inspector/events").json()
+    assert all(e["summary"] and e["level"] in ("info", "warn", "guard") for e in ev)
+
+
+def test_reset_deterministic(sa):
+    def snap():
+        return {j["id"]: [(r["display_name"], r["score"], r["band"]) for r in sa.get(f"/api/jobs/{j['id']}/ranked").json()["rows"]]
+                for j in sa.get("/api/jobs").json()}
+    sa.post("/api/admin/reset")
+    a = snap()
+    assert sa.post("/api/admin/reset").status_code == 200
+    assert snap() == a and any(a.values())

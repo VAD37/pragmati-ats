@@ -14,3 +14,9 @@ One line each: date, decision, why, how to undo. Newest last.
 - 14 Dec: `live` first created by hand at main (3d8ea0e) because CI was red only on missing code. Why: node needed something to pull. Undo: n/a, CI owns it afterwards.
 - 14 Dec: DNS CNAMEs ats-carbon, ats-silico created (proxied, tunnel target). Undo: delete the two records in zone vad37.com.
 - 14 Dec: Infra assumes env `DATABASE_URL`, `ATS_TENANT`, `ATS_AI`, `APP_SECRET_KEY`, `GIT_COMMIT`, api on port 8000, `python -m ats_core.reset`. Why: contract does not name them. Undo: change compose + Dockerfile.api together with core.
+- 14 Dec: App connects as the DB owner but runs every transaction as `SET LOCAL ROLE ats_app` (non-owner) plus `set_config('app.role', ..., true)`; FORCE RLS on jobs and job-linked tables. Why: one DATABASE_URL, RLS still binds, pooled connections cannot leak a role. Undo: separate login role in the URL.
+- 14 Dec: RLS tier-to-role map lives in table `rls_tier_roles`, filled from tenant `rls.restricted_*` at boot. Why: policy stays generic, tiers come from config. Undo: hard-code in policy.
+- 14 Dec: Scores are computed from masked lines; ranked endpoint re-scores live from stored extractions (no AI, event `list.filtered` cost 0). Why: weights re-sort at $0 with real quotes. Undo: store per-weight scores.
+- 14 Dec: Guest link token is shown once at creation (only its SHA-256 is stored); later link lists return url/token null. Guest URL form `/g/<token>`. Why: spec says store hash. Undo: store token encrypted.
+- 14 Dec: Recruiter cost rate $15/h and manual 5 min per CV (20 min per blind CV) are placeholders in tenant yaml for the ROI line. Why: no sourced figure in the data room. Undo: edit tenants/*.yaml.
+- 14 Dec: Extra routes beyond the contract: POST /api/submittals/{id}/status (drives soft/hard lock, PLACED enqueues the outbox), GET /api/inspector/runs, GET /api/inspector/ai-calls. Why: demo and Inspector needs. Undo: delete routes.

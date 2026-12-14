@@ -1,0 +1,57 @@
+id: silico
+name: silico
+tenant_mode: standalone
+default_role: fde
+ui:
+  shellLayout: topnav
+  density: comfortable
+  showCoreHcmChrome: false
+  showRecruiterFinOpsPopups: false
+  terminology:
+    job: Pod Demand / Role
+    unit: Client Pod
+    hiring_manager: Client Engineering Lead
+    review_route: Delivery Pod Lead + Client Review
+    internal_source: Internal Bench (Rolling Off)
+    downstream_sync: Bench-Allocation ERP Sync
+    position_budget: null
+    footer: Silico Talent Platform
+  brand:
+    productName: Silico Talent
+    wordmark: SILICO TALENT
+  guestActions: [Request Interview, Hold, Keep in Pool, Pass]
+guest:
+  default_hours: 72
+  always_blind: true
+  ref_prefix: Engineer
+  reason_min: {Pass: 1}
+adapters: [bench_erp]
+rules:
+  - when_fact: {kind: assessment, value.status: FAILED}
+    cap_bucket: good
+    never_rank_first: true
+    flag: assessment_failed
+cost:
+  cold_batch_modal_usd: null
+  recruiter_cost_per_hour_usd: 15
+  manual_minutes_per_cv: 5
+  manual_minutes_per_blind_cv: 20
+  build_vs_buy:
+    hirepulse_per_year_usd: 75000
+    internal_build_per_month_usd: 2000
+roles: [fde, recruiter, pod_lead, admin]
+ai:
+  model: claude-haiku-5-5
+  budget_usd_env: AI_BUDGET_USD
+  default_budget_usd: 5.0
+  price_in_per_mtok_usd: 1.0
+  price_out_per_mtok_usd: 5.0
+  est_tokens_in: 1500
+  est_tokens_out: 400
+employer_aliases:
+  "Orbital Payments": "US Tier-1 Payment Bank"
+  "Northwind Capital": "US Tier-1 Investment Bank"
+  "Helix Retail": "EU Retail Group"
+rls:
+  restricted_tiers: []
+  restricted_readers: [fde, admin]

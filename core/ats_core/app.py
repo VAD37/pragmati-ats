@@ -1,0 +1,459 @@
+"""FastAPI app. `uvicorn ats_core.app:app` (ATS_TENANT, DATABASE_URL, ATS_AI=mock|anthropic)."""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import os
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, PlainTextResponse
+
+from ats_core import guest as guestmod
+from ats_core import locks, metrics, outbox, reset as resetmod, views
+from ats_core.config import ROOT, Tenant, fixtures_dir, load_tenant
+from ats_core.db import DB, J, set_setting, setting
+from ats_core.engine import Engine, criteria_of, load_extraction
+from ats_core.pipeline import AnthropicAI, MockAI
+from ats_core.ports import load_adapters
+from ats_core.serial import to_dict
+from ats_core.telemetry import REGISTRY, UnknownEvent, emit, events as tevents
+
+STAGE = {"queued": "parsed", "scored": "scored", "failed": "failed"}
+
+
+def make_ai(tenant: Tenant):
+    mode = os.environ.get("ATS_AI", "mock")
+    if mode == "anthropic":
+        return AnthropicAI(model=tenant.model)
+    if mode == "none":
+        return None
+    return MockAI(model=tenant.model)
+
+
+def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None) -> FastAPI:
+    tenant = tenant or load_tenant()
+    tevents.TENANT["name"] = tenant.name
+    ai_mode = os.environ.get("ATS_AI", "mock")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        db = DB(database_url)
+        db.migrate()
+        resetmod.sync_rls_tiers(db, tenant)
+        eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
+        app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
+        app.state.ports = load_adapters(tenant.adapters, {"tenant": tenant, "get_app": lambda: app})
+        for r in app.state.ports.routers:
+            app.include_router(r)
+        app.state.outbox = outbox.Outbox(db, app.state.ports)
+        app.state.tasks = set()
+        loop_task = asyncio.create_task(app.state.outbox.loop()) if os.environ.get("ATS_OUTBOX_LOOP", "1") == "1" else None
+        yield
+        if loop_task:
+            loop_task.cancel()
+        for t in list(app.state.tasks):
+            t.cancel()
+        db.close()
+
+    app = FastAPI(title="ATS core", lifespan=lifespan)
+    # adapters mount mock routes at lifespan; FastAPI allows include_router after startup begins
+
+    def st(request: Request):
+        return request.app.state
+
+    def role_of(request: Request) -> str:
+        r = request.cookies.get("ats_role")
+        return r if r in tenant.roles else tenant.default_role
+
+    def need(*roles):
+        def dep(request: Request) -> str:
+            r = role_of(request)
+            if roles and r not in roles:
+                raise HTTPException(403, f"role {r} not allowed")
+            return r
+        return dep
+
+    def job_or_404(cur, job_id):
+        j = views.get_job(cur, job_id)
+        if not j:
+            raise HTTPException(404, "job not found")
+        return j
+
+    # ---- basics ----------------------------------------------------------------------------
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "tenant_theme": tenant.theme, "commit": os.environ.get("GIT_COMMIT", "dev"), "ai_mode": ai_mode}
+
+    @app.get("/api/tenant")
+    def get_tenant():
+        return tenant.public()
+
+    @app.get("/api/tenant.js")
+    def tenant_js():
+        js = f'document.documentElement.dataset.tenant="{tenant.theme}";' if tenant.theme != "default" else "/* default theme */"
+        return Response(js, media_type="application/javascript")
+
+    @app.get("/api/session")
+    def get_session(request: Request):
+        return {"role": role_of(request), "roles": tenant.roles}
+
+    @app.post("/api/session")
+    async def post_session(request: Request, response: Response):
+        body = await request.json()
+        r = body.get("role")
+        if r not in tenant.roles:
+            raise HTTPException(400, "unknown role")
+        response.set_cookie("ats_role", r, httponly=True, samesite="lax", path="/")
+        return {"role": r, "roles": tenant.roles}
+
+    @app.get("/api/core/manifest")
+    def manifest():
+        p = ROOT / "shared-core.json"
+        if not p.exists():
+            return JSONResponse({"error": "manifest missing"}, status_code=503)
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    # ---- jobs ------------------------------------------------------------------------------
+    @app.get("/api/jobs")
+    def jobs(request: Request, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            return views.jobs_list(cur)
+
+    @app.get("/api/jobs/{job_id}")
+    def job(job_id: str, request: Request, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            return {"id": j["id"], "title": j["title"], "unit": j["unit"], "criteria": j["criteria"], "confirmed": j["confirmed"],
+                    "confidentiality": j["confidentiality"]}
+
+    @app.get("/api/jobs/{job_id}/ranked")
+    def ranked(job_id: str, request: Request, role: str = Depends(need())):
+        q = dict(request.query_params)
+        with st(request).db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            ms = q.get("min_score")
+            return views.ranked(cur, tenant, j, views.weights_from(q), q.get("band"), float(ms) if ms else None, q.get("q"),
+                                q.get("include_bench") in ("1", "true", "True"))
+
+    @app.post("/api/jobs/{job_id}/estimate")
+    async def estimate(job_id: str, request: Request, role: str = Depends(need())):
+        body = await request.json()
+        s = st(request)
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            n = int(body.get("n_files", 0))
+            if body.get("demo_batch"):
+                cold = 0
+                for f in j["demo_batch"]:
+                    try:
+                        sha = hashlib.sha256(resetmod.cv_bytes(tenant, f)).hexdigest()
+                    except FileNotFoundError:
+                        cold += 1
+                        continue
+                    cur.execute("SELECT 1 FROM cv_documents WHERE raw_sha256=%s AND extraction->>'screened_by'='ai' LIMIT 1", (sha,))
+                    if not cur.fetchone():
+                        cold += 1
+                n = len(j["demo_batch"])
+            else:
+                cold = n
+        est = round(cold * tenant.est_cost_per_cv(), 4)
+        thr = tenant.cost.get("cold_batch_modal_usd")
+        return {"est_cost_usd": est, "cold": cold > 0, "cold_files": cold, "n_files": n, "modal": thr is not None and est > thr}
+
+    def launch(s, job, files, role):
+        rid = s.engine.create_run(job["id"], [f[0] for f in files], role)
+        t = asyncio.create_task(s.engine.run_async(rid, job, files))
+        s.tasks.add(t)
+        t.add_done_callback(s.tasks.discard)
+        return rid
+
+    @app.post("/api/jobs/{job_id}/cvs", status_code=202)
+    async def upload(job_id: str, request: Request, role: str = Depends(need())):
+        s = st(request)
+        form = await request.form()
+        ups = form.getlist("files[]") + form.getlist("files")
+        if not ups:
+            raise HTTPException(400, "no files")
+        files = [(u.filename, await u.read(), (await _meta(s)).get(u.filename)) for u in ups]
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+        return {"run_id": launch(s, j, files, role)}
+
+    async def _meta(s):
+        with s.db.tx() as cur:
+            return setting(cur, "file_meta", {}) or {}
+
+    @app.post("/api/jobs/{job_id}/demo-batch", status_code=202)
+    async def demo_batch(job_id: str, request: Request, role: str = Depends(need())):
+        s = st(request)
+        meta = await _meta(s)
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+        files = [(f, resetmod.cv_bytes(tenant, f), meta.get(f)) for f in j["demo_batch"]]
+        if not files:
+            raise HTTPException(404, "no demo batch for this job")
+        return {"run_id": launch(s, j, files, role)}
+
+    @app.get("/api/runs/{run_id}")
+    def run(run_id: int, request: Request, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT * FROM runs WHERE id=%s", (run_id,))
+            r = cur.fetchone()
+            if not r:
+                raise HTTPException(404, "run not found")
+            cur.execute("SELECT cv_id, filename, stage, ingest FROM run_items WHERE run_id=%s ORDER BY id", (run_id,))
+            items = [{"cv_id": i["cv_id"], "filename": i["filename"], "stage": STAGE.get(i["stage"], i["stage"]),
+                      "ingest": i["ingest"] if i["stage"] != "queued" else "partial"} for i in cur.fetchall()]
+            status = r["status"]
+            return {"id": r["id"], "status": status, "total": r["total"], "done": r["done"], "cost_usd": float(r["cost_usd"]), "items": items}
+
+    # ---- evidence, override ---------------------------------------------------------------
+    @app.get("/api/cvs/{cv_id}")
+    def cv(cv_id: int, request: Request, job_id: str | None = None, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT * FROM cv_documents WHERE id=%s", (cv_id,))
+            d = cur.fetchone()
+            if not d:
+                raise HTTPException(404, "cv not found")
+            jid = job_id or d["job_id"]
+            cur.execute("SELECT * FROM scores WHERE cv_id=%s AND job_id=%s", (cv_id, jid))
+            sc = cur.fetchone()
+            if not sc:
+                raise HTTPException(404, "no score for this job")
+            cur.execute("SELECT line_id AS id, raw_text AS text, masked_text FROM cv_lines WHERE cv_id=%s ORDER BY page, n", (cv_id,))
+            ls = cur.fetchall()
+            cur.execute("SELECT band FROM overrides WHERE cv_id=%s AND job_id=%s ORDER BY id DESC LIMIT 1", (cv_id, jid))
+            o = cur.fetchone()
+            ex = d["extraction"] or {}
+            flags = list(d["flags"])
+            emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
+            return {"cv_id": cv_id, "job_id": jid, "display_name": d["display_name"], "score": sc["detail"],
+                    "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
+                                   "cost_usd": ex.get("cost_usd"), "fallback_reason": ex.get("fallback_reason")},
+                    "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
+                    "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
+                    "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
+                    "overridden_band": o["band"] if o else None}
+
+    @app.post("/api/cvs/{cv_id}/override")
+    async def override(cv_id: int, request: Request, role: str = Depends(need())):
+        body = await request.json()
+        if body.get("band") not in ("A", "B", "C", "D"):
+            raise HTTPException(400, "band must be A-D")
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT s.band FROM scores s WHERE s.cv_id=%s AND s.job_id=%s", (cv_id, body.get("job_id")))
+            sc = cur.fetchone()
+            if not sc:
+                raise HTTPException(404, "cv not found for job")
+            cur.execute("INSERT INTO overrides(cv_id, job_id, band, original_band, reason, role) VALUES (%s,%s,%s,%s,%s,%s)",
+                        (cv_id, body["job_id"], body["band"], sc["band"], body.get("reason"), role))
+            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"]})
+        return {"ok": True}
+
+    # ---- shortlists, links, guest ----------------------------------------------------------
+    def shortlist_view(cur, sid):
+        cur.execute("SELECT * FROM shortlists WHERE id=%s", (sid,))
+        sl = cur.fetchone()
+        if not sl:
+            raise HTTPException(404, "shortlist not found")
+        j = views.get_job(cur, sl["job_id"])
+        rk = views.ranked(cur, tenant, j, emit_event=False, include_bench=True)["rows"]
+        cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
+        ids = [r["cv_id"] for r in cur.fetchall()]
+        by = {r["cv_id"]: r for r in rk}
+        cur.execute("SELECT * FROM guest_links WHERE shortlist_id=%s ORDER BY id", (sid,))
+        return {"id": sid, "job_id": sl["job_id"], "items": [by[i] for i in ids if i in by],
+                "links": [guestmod.public_link(l) for l in cur.fetchall()]}
+
+    @app.post("/api/shortlists")
+    async def make_shortlist(request: Request, role: str = Depends(need())):
+        body = await request.json()
+        ids = list(dict.fromkeys(body.get("cv_ids", [])))
+        with st(request).db.tx(role) as cur:
+            job_or_404(cur, body["job_id"])
+            cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (body["job_id"],))
+            sid = cur.fetchone()["id"]
+            for pos, cid in enumerate(ids, 1):
+                cur.execute("INSERT INTO shortlist_items VALUES (%s,%s,%s)", (sid, cid, pos))
+            emit(cur, "shortlist.added", {"job_id": body["job_id"], "shortlist_id": sid, "n": len(ids)})
+            return shortlist_view(cur, sid)
+
+    @app.get("/api/shortlists/{sid}")
+    def get_shortlist(sid: int, request: Request, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            return shortlist_view(cur, sid)
+
+    @app.post("/api/shortlists/{sid}/links")
+    async def make_link(sid: int, request: Request, role: str = Depends(need())):
+        body = await request.json()
+        hours = int(body.get("expiry_hours") or tenant.guest.get("default_hours", 72))
+        if hours not in (24, 48, 72):
+            raise HTTPException(400, "expiry_hours must be 24, 48 or 72")
+        blind = bool(body.get("blind")) or bool(tenant.guest.get("always_blind"))
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
+            sl = cur.fetchone()
+            if not sl:
+                raise HTTPException(404, "shortlist not found")
+            link = guestmod.new_link(cur, sid, hours, blind)
+            if blind:
+                emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid})
+            emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours})
+            return link
+
+    @app.post("/api/links/{lid}/revoke")
+    def revoke(lid: int, request: Request, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            cur.execute("UPDATE guest_links SET revoked=true WHERE id=%s RETURNING *", (lid,))
+            l = cur.fetchone()
+            if not l:
+                raise HTTPException(404, "link not found")
+            emit(cur, "link.revoked", {"link_id": lid, "shortlist_id": l["shortlist_id"]})
+            return guestmod.public_link(l)
+
+    def live_link(cur, token):
+        l = guestmod.find(cur, token)
+        if not l:
+            raise HTTPException(404, "link not found")
+        if guestmod.link_status(l) != "active":
+            raise HTTPException(410, "link expired or revoked")
+        return l
+
+    @app.get("/api/guest/{token}")
+    def guest_get(token: str, request: Request):
+        with st(request).db.tx("admin") as cur:  # token-authenticated; no recruiter role involved
+            l = live_link(cur, token)
+            cur.execute("SELECT s.job_id, j.title FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
+            sl = cur.fetchone()
+            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"])
+            emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]})
+            return {"job_title": sl["title"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
+                    "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp}
+
+    @app.post("/api/guest/{token}/answer")
+    async def guest_answer(token: str, request: Request):
+        body = await request.json()
+        action, reason = body.get("action"), (body.get("reason") or "").strip()
+        if action not in tenant["ui"]["guestActions"]:
+            raise HTTPException(400, "unknown action")
+        if len(reason) < int(tenant.guest.get("reason_min", {}).get(action, 0)):
+            raise HTTPException(422, "reason too short")
+        with st(request).db.tx("admin") as cur:
+            l = live_link(cur, token)
+            cur.execute("INSERT INTO guest_answers(link_id, ref, action, reason) VALUES (%s,%s,%s,%s)", (l["id"], body.get("ref", ""), action, reason))
+            emit(cur, "guest.answered", {"link_id": l["id"], "ref": body.get("ref"), "action": action})
+        return {"ok": True}
+
+    # ---- pod locks, submittals -------------------------------------------------------------
+    @app.get("/api/candidates/{cid}/locks")
+    def cand_locks(cid: int, request: Request, job_id: str | None = None, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            pod = None
+            if job_id:
+                pod = job_or_404(cur, job_id).get("pod_id")
+            lk = views.lock_for(cur, cid, pod)
+            return lk or {"status": "AVAILABLE", "message": ""}
+
+    @app.post("/api/submittals/{sid}/status")
+    async def submittal_status(sid: int, request: Request, role: str = Depends(need("fde", "recruiter", "pod_lead", "admin"))):
+        body = await request.json()
+        status = body.get("status")
+        if status not in ("SUBMITTED", "INTERVIEW_FINAL", "OFFER_ACCEPTED", "PLACED", "CANCELLED"):
+            raise HTTPException(400, "bad status")
+        with st(request).db.tx(role) as cur:
+            cur.execute("UPDATE submittals SET status=%s WHERE id=%s RETURNING *", (status, sid))
+            s = cur.fetchone()
+            if not s:
+                raise HTTPException(404, "submittal not found")
+            if status == "PLACED":
+                cur.execute("UPDATE submittals SET status='CANCELLED' WHERE candidate_id=%s AND id<>%s AND status NOT IN ('PLACED')", (s["candidate_id"], sid))
+                outbox.enqueue(cur, "placement", "HireEventPort",
+                               {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
+                               f"placement-{s['candidate_id']}-{sid}")
+            return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"])}
+
+    # ---- inspector -------------------------------------------------------------------------
+    @app.get("/api/inspector/events")
+    def insp_events(request: Request, after: int = 0, role: str = Depends(need("fde", "admin"))):
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, level, actor, run_id, cv_id FROM events WHERE id>%s ORDER BY id LIMIT 500", (after,))
+            return [{**r, "ts": r["ts"].isoformat(), "cost_usd": float(r["cost_usd"])} for r in cur.fetchall()]
+
+    @app.get("/api/inspector/runs")
+    def insp_runs(request: Request, role: str = Depends(need("fde", "admin"))):
+        with st(request).db.tx(role) as cur:
+            cur.execute("""SELECT r.id, r.job_id, r.created_at AS started, r.finished_at AS finished, r.status, r.total AS cvs, r.cost_usd,
+                 extract(epoch FROM (COALESCE(r.finished_at, now()) - r.created_at)) AS duration_s,
+                 (SELECT count(*) FROM ai_calls a WHERE a.run_id=r.id AND a.cache_hit) AS cache_hits,
+                 (SELECT count(*) FROM ai_calls a WHERE a.run_id=r.id AND NOT a.cache_hit AND a.screened_by='ai') AS ai_calls
+                 FROM runs r ORDER BY r.id DESC LIMIT 100""")
+            return [{**r, "started": r["started"].isoformat(), "finished": r["finished"].isoformat() if r["finished"] else None,
+                     "cost_usd": float(r["cost_usd"]), "duration_s": round(float(r["duration_s"]), 1)} for r in cur.fetchall()]
+
+    @app.get("/api/inspector/ai-calls")
+    def insp_ai_calls(request: Request, run_id: int | None = None, role: str = Depends(need("fde", "admin"))):
+        with st(request).db.tx(role) as cur:
+            cur.execute("""SELECT id, ts, run_id, cv_id, job_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason
+                 FROM ai_calls WHERE screened_by='ai' AND (%s::bigint IS NULL OR run_id=%s) ORDER BY id DESC LIMIT 500""", (run_id, run_id))
+            return [{**r, "ts": r["ts"].isoformat(), "cost_usd": float(r["cost_usd"])} for r in cur.fetchall()]
+
+    @app.get("/api/inspector/metrics")
+    def insp_metrics(request: Request, role: str = Depends(need("fde", "admin"))):
+        with st(request).db.tx(role) as cur:
+            m = metrics.compute(cur, tenant)
+            m["ai_on"] = bool(setting(cur, "ai_on", True))
+            m["fault"] = setting(cur, "fault")
+            return m
+
+    @app.post("/api/inspector/kill")
+    async def kill(request: Request, role: str = Depends(need("fde", "admin"))):
+        body = await request.json()
+        on = bool(body.get("ai_on"))
+        with st(request).db.tx(role) as cur:
+            set_setting(cur, "ai_on", on)
+            set_setting(cur, "kill_reason", None if on else body.get("reason"))
+            emit(cur, "ai.on" if on else "ai.off", {"reason": body.get("reason"), "role": role})
+        return {"ai_on": on}
+
+    @app.post("/api/inspector/fault")
+    async def fault(request: Request, role: str = Depends(need("fde"))):
+        body = await request.json()
+        f = body.get("fault")
+        if f not in (None, "ai_timeout", "low_confidence"):
+            raise HTTPException(400, "unknown fault")
+        with st(request).db.tx(role) as cur:
+            set_setting(cur, "fault", f)
+            emit(cur, "fault.set", {"fault": f})
+        return {"fault": f}
+
+    @app.post("/api/events")
+    async def post_event(request: Request, role: str = Depends(need())):
+        body = await request.json()
+        try:
+            with st(request).db.tx(role) as cur:
+                emit(cur, body.get("name", ""), body.get("props") or {})
+        except UnknownEvent:
+            raise HTTPException(400, f"unknown event name: {body.get('name')}")
+        return {"ok": True}
+
+    @app.post("/api/admin/reset")
+    def admin_reset(request: Request, role: str = Depends(need("fde"))):
+        s = st(request)
+        return resetmod.reset(s.db, s.engine, tenant)
+
+    return app
+
+
+def _lazy():
+    return create_app()
+
+
+def __getattr__(name):  # `uvicorn ats_core.app:app` builds the app on first access
+    if name == "app":
+        a = create_app()
+        globals()["app"] = a
+        return a
+    raise AttributeError(name)

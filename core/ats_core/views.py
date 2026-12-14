@@ -1,0 +1,131 @@
+"""Read side: ranked rows (live re-score from cached extractions, $0), evidence, locks, metrics inputs."""
+from __future__ import annotations
+
+from collections import defaultdict
+
+from ats_core import ranking
+from ats_core.engine import criteria_of, load_extraction
+from ats_core.pipeline import Line, score
+from ats_core.serial import build, to_dict
+from ats_core.telemetry import emit
+
+DEFAULT_W = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
+LOCK_MESSAGE = "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
+LOCKERS = {"INTERVIEW_FINAL": "SOFT_LOCKED", "OFFER_ACCEPTED": "HARD_LOCKED", "PLACED": "PLACED"}
+RANK_STATUS = {"SOFT_LOCKED": 1, "HARD_LOCKED": 2, "PLACED": 3}
+
+
+def lines_for(cur, cv_ids: list[int]) -> dict[int, list[Line]]:
+    out: dict[int, list[Line]] = defaultdict(list)
+    if not cv_ids:
+        return out
+    cur.execute("SELECT cv_id, line_id, page, n, zone, masked_text FROM cv_lines WHERE cv_id = ANY(%s) ORDER BY cv_id, page, n", (cv_ids,))
+    for r in cur.fetchall():
+        out[r["cv_id"]].append(build(Line, {"id": r["line_id"], "page": r["page"], "n": r["n"], "text": r["masked_text"], "zone": r["zone"]}))
+    return out
+
+
+def lock_for(cur, candidate_id: int, own_pod: str | None) -> dict | None:
+    """Lock shown to a viewer in `own_pod`: only submittals held by OTHER pods count. Never names a client."""
+    cur.execute("SELECT status, pod_id FROM submittals WHERE candidate_id=%s", (candidate_id,))
+    best = None
+    for r in cur.fetchall():
+        st = LOCKERS.get(r["status"])
+        if st and r["pod_id"] != own_pod and (best is None or RANK_STATUS[st] > RANK_STATUS[best]):
+            best = st
+    return {"status": best, "message": LOCK_MESSAGE} if best else None
+
+
+def weights_from(q: dict) -> dict | None:
+    m = {"w_must": "must_haves", "w_years": "years", "w_skills": "skills", "w_nice": "nice"}
+    w = {v: float(q[k]) for k, v in m.items() if q.get(k) not in (None, "")}
+    return {**DEFAULT_W, **w} if w else None
+
+
+def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None = None, min_score: float | None = None,
+           q: str | None = None, include_bench: bool = False, emit_event: bool = True) -> dict:
+    cur.execute(
+        "SELECT d.id, d.candidate_id, d.display_name, d.filename, d.source_type, d.agency, d.ingest, d.flags, d.extraction,"
+        " c.source_type AS c_source FROM cv_documents d LEFT JOIN candidates c ON c.id=d.candidate_id WHERE d.job_id=%s ORDER BY d.id",
+        (job["id"],),
+    )
+    docs = cur.fetchall()
+    ids = [d["id"] for d in docs]
+    lines = lines_for(cur, ids)
+    cur.execute("SELECT DISTINCT ON (cv_id) cv_id, band FROM overrides WHERE job_id=%s ORDER BY cv_id, id DESC", (job["id"],))
+    ovr = {r["cv_id"]: r["band"] for r in cur.fetchall()}
+    cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents GROUP BY candidate_id")
+    dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
+    crit = criteria_of(job["criteria"])
+    rows, facts, last_rule = [], {}, "v1"
+    for d in docs:
+        if d["extraction"] is None:
+            continue
+        ex = load_extraction(d["extraction"])
+        sc = score(ex, crit, lines[d["id"]], weights)
+        last_rule = sc.rule_version
+        flags = list(d["flags"])
+        if d["source_type"] == "internal_bench" and "bench" not in flags:
+            flags.append("bench")
+        if d["candidate_id"] in dups and "duplicate" not in flags:
+            flags.append("duplicate")
+        lock = lock_for(cur, d["candidate_id"], job.get("pod_id")) if d["candidate_id"] else None
+        if lock:
+            flags.append("pod_lock")
+        row = {"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc.score,
+               "band": sc.band, "bucket": sc.bucket, "reason": sc.reason,
+               "must_haves": [m["verdict"] if isinstance(m, dict) else m for m in sc.must_haves],
+               "screened_by": sc.screened_by, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
+               "filename": d["filename"]}
+        if lock:
+            row["lock"] = lock
+        if d["id"] in ovr:
+            row["overridden_band"] = ovr[d["id"]]
+        rows.append(row)
+        facts[d["id"]] = [to_dict(f) for f in ex.facts]
+    if not include_bench:
+        rows = [r for r in rows if r["source_type"] != "internal_bench"]
+    if band:
+        bands = {b.strip().upper() for b in band.split(",") if b.strip()}
+        rows = [r for r in rows if r["band"] in bands]
+    if min_score is not None:
+        rows = [r for r in rows if r["score"] >= min_score]
+    if q:
+        ql = q.lower()
+        rows = [r for r in rows if ql in r["display_name"].lower() or ql in r["filename"].lower() or ql in r["reason"].lower()]
+    ranking.apply_rules(rows, facts, tenant.rules)
+    rows = ranking.order(rows)
+    for r in rows:
+        r.pop("_never_first", None)
+        r.pop("filename", None)
+        if "pod_lock" in r["flags"]:
+            _warn_lock(cur, r, job)
+    if emit_event:
+        emit(cur, "list.filtered", {"job_id": job["id"], "cost_usd": 0, "n": len(rows), "cached": True,
+                                   "weights": weights or DEFAULT_W})
+    return {"rows": rows, "weights": weights or DEFAULT_W, "cost_usd": 0, "cached": True, "rule_version": last_rule}
+
+
+def _warn_lock(cur, row, job):
+    cur.execute("SELECT 1 FROM events WHERE name='pod.lock_warned' AND props->>'candidate_id'=%s AND props->>'job_id'=%s LIMIT 1",
+                (str(row["candidate_id"]), job["id"]))
+    if not cur.fetchone():
+        emit(cur, "pod.lock_warned", {"candidate_id": row["candidate_id"], "job_id": job["id"], "lock_status": row["lock"]["status"]})
+
+
+def get_job(cur, job_id: str) -> dict | None:
+    cur.execute("SELECT * FROM jobs WHERE id=%s", (job_id,))
+    return cur.fetchone()
+
+
+def jobs_list(cur) -> list[dict]:
+    cur.execute("SELECT id, title, unit, confidentiality FROM jobs ORDER BY id")
+    out = []
+    for j in cur.fetchall():
+        cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s AND source_type<>'internal_bench'", (j["id"],))
+        n = cur.fetchone()["n"]
+        cur.execute("SELECT s.band, count(*) AS n FROM scores s JOIN cv_documents d ON d.id=s.cv_id WHERE s.job_id=%s AND d.source_type<>'internal_bench' GROUP BY s.band", (j["id"],))
+        bc = {"A": 0, "B": 0, "C": 0, "D": 0}
+        bc.update({r["band"]: r["n"] for r in cur.fetchall()})
+        out.append({**j, "cv_count": n, "band_counts": bc})
+    return out
