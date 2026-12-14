@@ -11,7 +11,7 @@ class YearOnlyAI:
     def extract(self, m, v):
         ids = {ln.text.split(" | ")[0]: ln.id for ln in m.lines}
         j, b = ids["Java Developer"], ids["Backend Developer"]
-        sk = [ln.id for ln in m.lines if ln.text.startswith("Java, Kafka")][0]
+        sk = next(ln.id for ln in m.lines if ln.text.startswith("Java, Kafka"))
         return {"role_family": "backend", "confidence": 0.9, "usage": {}, "facts": [
             {"kind": "role", "value": {"title": "Java Developer", "org": "Acme", "start": "2019", "end": "2024"}, "line_ids": [j]},
             {"kind": "role", "value": {"title": "Backend Developer", "org": "Beta", "start": "2015", "end": "present"}, "line_ids": [b]},
