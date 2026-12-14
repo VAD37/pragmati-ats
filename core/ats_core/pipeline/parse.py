@@ -40,17 +40,40 @@ def nfc(s: str) -> str:
     return re.sub(r"[ \t]+", " ", s).strip()
 
 
+MAX_BYTES = 10 * 1024 * 1024
+UNREADABLE_REASONS = {
+    "unsupported_type": "This file type cannot be read automatically (photo, .doc, .zip, .hwp). A person needs to open it.",
+    "encrypted": "The PDF is password-protected. Ask the candidate for an unlocked copy.",
+    "unreadable": "The file could not be opened. A person needs to check it.",
+    "too_large": "The file is larger than 10 MB. A person needs to check it.",
+}
+
+
+def unreadable(reason: str, pages: int = 0) -> ParsedDoc:
+    """No text is ever invented: the CV becomes a Band D row for a person, with a plain reason."""
+    return ParsedDoc(lines=[], pages=pages, needs_ocr=True, meta={"unsupported": reason})
+
+
 def parse_file(filename: str, data: bytes) -> ParsedDoc:
     name = filename.lower()
+    if len(data) > MAX_BYTES:
+        return unreadable("too_large")
     if name.endswith(".pdf"):
-        return _parse_pdf(data)
+        return _parse_pdf(data) if data[:1024].lstrip().startswith(b"%PDF") else unreadable("unreadable")
     if name.endswith(".docx"):
         return _parse_docx(data)
-    return _parse_text(data)
+    if name.endswith((".txt", ".md")):
+        return _parse_text(data)
+    return unreadable("unsupported_type")
 
 
 def _parse_text(data: bytes) -> ParsedDoc:
-    text = data.decode("utf-8", errors="replace").lstrip("﻿")
+    try:
+        text = (data.decode("utf-16") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else data.decode("utf-8-sig"))
+    except UnicodeDecodeError:
+        return unreadable("unsupported_type")
+    if "\x00" in text:
+        return unreadable("unsupported_type")
     lines: list[Line] = []
     n = 0
     for raw in text.splitlines():
@@ -68,7 +91,7 @@ def _parse_docx(data: bytes) -> ParsedDoc:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             root = ElementTree.fromstring(z.read("word/document.xml"))
     except Exception:  # noqa: BLE001
-        return ParsedDoc(lines=[], pages=1, needs_ocr=True)
+        return unreadable("unsupported_type" if not zipfile.is_zipfile(io.BytesIO(data)) else "unreadable", 1)
     lines: list[Line] = []
     n = 0
     for p in root.iter(f"{ns}p"):
@@ -91,7 +114,10 @@ def _parse_pdf(data: bytes) -> ParsedDoc:
     try:
         pdf = fitz.open(stream=data, filetype="pdf")
     except Exception:  # noqa: BLE001
-        return ParsedDoc(lines=[], pages=0, needs_ocr=True)
+        return unreadable("unreadable")
+    if pdf.needs_pass or pdf.is_encrypted:
+        pdf.close()
+        return unreadable("encrypted")
     lines: list[Line] = []
     hidden: list[str] = []
     for pno, page in enumerate(pdf, start=1):
@@ -121,7 +147,7 @@ def _parse_pdf(data: bytes) -> ParsedDoc:
     meta = {k: v for k, v in (pdf.metadata or {}).items() if v}
     pdf.close()
     visible = sum(len(ln.text) for ln in lines)
-    return ParsedDoc(lines=lines, pages=pages, needs_ocr=visible < MIN_TEXT_CHARS, hidden_spans=hidden, meta=meta)
+    return ParsedDoc(lines=lines, pages=pages, needs_ocr=visible < MIN_TEXT_CHARS or not any(not ln.zone for ln in lines), hidden_spans=hidden, meta=meta)
 
 
 def _mark_repeats(lines: list[Line], pdf, pages: int) -> None:

@@ -6,6 +6,7 @@ from collections import defaultdict
 from ats_core import ranking
 from ats_core.engine import criteria_of, load_extraction
 from ats_core.pipeline import Line, score
+from ats_core.pipeline.parse import UNREADABLE_REASONS
 from ats_core.serial import build, to_dict
 from ats_core.telemetry import emit
 
@@ -72,8 +73,9 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         lock = lock_for(cur, d["candidate_id"], job.get("pod_id"), tenant.lock_message) if d["candidate_id"] else None
         if lock:
             flags.append("pod_lock")
+        reason = UNREADABLE_REASONS.get(ex.fallback_reason or "") if sc.screened_by == "needs_person" else None
         row = {"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc.score,
-               "band": sc.band, "bucket": sc.bucket, "reason": sc.reason,
+               "band": sc.band, "bucket": sc.bucket, "reason": reason or sc.reason,
                "must_haves": [m["verdict"] if isinstance(m, dict) else m for m in sc.must_haves],
                "screened_by": sc.screened_by, "keyword_only": sc.screened_by == "rules_only", "fallback_reason": ex.fallback_reason, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
                "filename": d["filename"]}

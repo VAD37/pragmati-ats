@@ -26,6 +26,7 @@ from ats_core.pipeline import (  # noqa: F401  (contract signatures)
     score,
 )
 from ats_core.pipeline.mask import find_names
+from ats_core.pipeline.parse import UNREADABLE_REASONS
 from ats_core.serial import build, to_dict
 from ats_core.telemetry import emit
 
@@ -230,6 +231,11 @@ class Engine:
         latency = getattr(ex, "latency_ms", 0) or int((time.time() - t0) * 1000)
         sc = score(ex, crit, masked.lines)
         flags = []
+        unsupported = (doc.meta or {}).get("unsupported")
+        if unsupported:  # never scored, never sent to the model: Band D with a plain reason
+            ex.fallback_reason = unsupported
+            sc.reason = UNREADABLE_REASONS.get(unsupported, sc.reason)
+            flags.append("unsupported_file")
         if inj:
             flags.append("prompt_injection")
         if doc.needs_ocr:
