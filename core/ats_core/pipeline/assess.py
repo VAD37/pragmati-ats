@@ -151,8 +151,10 @@ def _build(masked: MaskedDoc, d: dict, screened_by: str, model: str | None, t0: 
         fallback_reason=reason, items=d["items"], relevant_years=d["relevant_years"], years_line_ids=d["years_line_ids"])
 
 
-def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float) -> Assessment:
-    return _build(masked, rules_data(masked.lines, crit), "rules_only", None, t0, reason=reason)
+def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float, usage: dict | None = None, model: str | None = None) -> Assessment:
+    """Keyword result. If the provider billed a reply we could not use (low confidence, partial, refusal), its tokens and cost are kept."""
+    billed = bool(usage) and float(usage.get("cost_usd", 0.0)) > 0
+    return _build(masked, rules_data(masked.lines, crit), "rules_only", model if billed else None, t0, reason=reason, usage=usage if billed else None)
 
 
 def _validate(raw, ids: set[str], crit: Criteria) -> dict | None:
@@ -198,16 +200,16 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         raw = ctx.ai.assess(sent, crit, PROMPT_VERSION)
     except AINotAllowed:
         return _rules_only(masked, crit, "ai_off", t0)
-    except AITimeout:
-        return _rules_only(masked, crit, "ai_timeout", t0)
+    except AITimeout as e:
+        return _rules_only(masked, crit, "ai_timeout", t0, getattr(e, "usage", None), ctx.model)
     except AIQuota:
         return _rules_only(masked, crit, "ai_quota", t0)
-    except Exception:  # noqa: BLE001  AIError or anything the adapter leaks
-        return _rules_only(masked, crit, "ai_error", t0)
+    except Exception as e:  # noqa: BLE001  AIError or anything the adapter leaks
+        return _rules_only(masked, crit, "ai_error", t0, getattr(e, "usage", None), ctx.model)
+    u = raw.get("usage", {}) if isinstance(raw, dict) else {}
     d = _validate(raw, {ln.id for ln in sent.lines}, crit)
     if d is None or d["confidence"] < MIN_CONFIDENCE:
-        return _rules_only(masked, crit, "low_confidence", t0)
-    u = raw.get("usage", {})
+        return _rules_only(masked, crit, "low_confidence", t0, u, ctx.model)
     ctx.cache.put(key, {**d, "model": ctx.model, "tokens_in": int(u.get("tokens_in", 0)), "tokens_out": int(u.get("tokens_out", 0)),
                         "cost_usd": float(u.get("cost_usd", 0.0))})
     return _build(masked, d, "ai", ctx.model, t0, usage=u)

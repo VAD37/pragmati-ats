@@ -23,7 +23,7 @@ def compute(cur, tenant) -> dict:
     cur.execute("SELECT props->>'cost_usd' AS c FROM events WHERE name='run.finished' ORDER BY id DESC LIMIT 1")
     r = cur.fetchone()
     cost_run = float(r["c"]) if r else None
-    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE screened_by='ai' AND NOT cache_hit")
+    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE (screened_by='ai' OR cost_usd>0) AND NOT cache_hit")
     r = cur.fetchone()
     cold_cv = (float(r["c"]) / r["n"]) if r["n"] else None
     cur.execute("SELECT COALESCE(sum((props->>'n')::numeric),0) AS n FROM events WHERE name='list.filtered'")

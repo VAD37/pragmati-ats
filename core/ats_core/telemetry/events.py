@@ -15,7 +15,7 @@ from ats_core.telemetry.registry import REGISTRY, UnknownEvent
 ICT = timezone(timedelta(hours=7))
 TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager", "support_name": "Support"}
 MAX_LEN = 90
-GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
+GUARD = {"pii.masked", "cv.instruction_flagged", "guardrail.shown", "budget.held", "budget.warned", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
 WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded", "fixture.cache_stale"}
 COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished", "ai.rescored"}
 COST_COLUMN = COST | {"ai.fallback"}
@@ -146,6 +146,10 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} injected a fault: {FAULT.get(x['fault'], 'a fault')}. New CVs use keyword rules"
         if name == "budget.held":
             return f"AI budget used: {_usd2(x.get('spent_usd'))} of {_usd2(x.get('cap_usd'))}. New CVs use keyword rules"
+        if name == "budget.warned":
+            return f"AI allowance warning: {_usd2(x.get('spent_usd'))} of {_usd2(x.get('cap_usd'))} used this month"
+        if name == "candidate.erased":
+            return f"{a} erased {x.get('ref') or 'a candidate'} at the candidate's request. Receipt {x.get('receipt') or ''}".strip()
         if name == "identity.hidden":
             return f"Identity hidden on the {job()} shortlist: {x.get('removed', 0)} details removed"
         if name == "band.viewed":

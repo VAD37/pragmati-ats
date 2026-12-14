@@ -29,9 +29,14 @@ DEFAULT_PATH = ROOT / ".agents/local/ai-ledger.jsonl"
 DEFAULT_CAP = 5.00
 DEFAULT_START = "2026-12-14"
 CONFIRM_OVER_USD = 1.00
-# USD per 1M tokens (input, output). Same numbers as core/ats_core/pipeline/extract.py PRICES and silver/score.py.
-PRICES = {"claude-haiku-5-5": (1.0, 5.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0),
-          "claude-fable-5-2": (8.0, 40.0), "claude-fable-5-1": (10.0, 50.0)}
+# One price table for the app and the ledger: core/ats_core/prices.py (stdlib only, loaded by path so the silver venv works too).
+import importlib.util as _ilu
+
+_spec = _ilu.spec_from_file_location("ats_prices", ROOT / "core/ats_core/prices.py")
+_prices = _ilu.module_from_spec(_spec)
+sys.modules["ats_prices"] = _prices  # dataclass-free module, but keeps reload cheap
+_spec.loader.exec_module(_prices)
+PRICES = _prices.PRICES
 _lock = threading.Lock()
 
 
@@ -59,7 +64,7 @@ def start_ts() -> float:
 
 def estimate_usd(model: str, chars_in: int, max_out_tokens: int) -> float:
     """Upper-ish estimate before a call: chars/3 input tokens, the full output allowance."""
-    pin, pout = PRICES.get(model, PRICES["claude-fable-5-2"])
+    pin, pout, _ = _prices.price(model)  # unknown model: UnknownModel, no call, no guess
     return round((chars_in / 3 * pin + max_out_tokens * pout) / 1e6, 6)
 
 

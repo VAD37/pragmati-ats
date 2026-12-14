@@ -130,6 +130,7 @@ class Engine:
             fault = setting(cur, "fault")
             spent, cap = self.spent(cur), allowance.cap(cur, self.tenant)
             held = spent >= cap and not ignore_budget
+            allowance.check_warn(cur, self.tenant, spent, cap)
             if held and not setting(cur, "budget_held", False):
                 set_setting(cur, "budget_held", True)
                 emit(cur, "budget.held", {"spent_usd": spent, "cap_usd": cap})
@@ -329,7 +330,7 @@ class Engine:
             if ex.cache_hit:
                 emit(cur, "extraction.cached", {**base, "cv_id": cv_id, "cost_usd": 0, "cached": True, "model": ex.model})
             if ex.fallback_reason:
-                emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason, "cost_usd": 0})
+                emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason, "cost_usd": ex.cost_usd})
                 if ex.fallback_reason == "ai_quota" and degraded.open_provider(cur):
                     log.error("AI provider usage limit reached: scoring by keyword rules until the probe succeeds")
         return cv_id

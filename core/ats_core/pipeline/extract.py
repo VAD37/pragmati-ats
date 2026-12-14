@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+from ..prices import DEFAULT_MODEL, PRICES, UnknownModel, cost_usd, price  # noqa: F401  one price table
 from . import rules
 from .guard import cap_for_ai, scan_lines
 from .mask import MaskedDoc
@@ -18,29 +19,19 @@ from .parse import Line
 
 PROMPT_VERSION = "extract_v1"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "extract_v1.md"
-DEFAULT_MODEL = "claude-haiku-5-5"
 FORBIDDEN_MODELS = {"claude-fable-5-2"}  # the labelling model never scores
 MIN_FACTS = 3
 MIN_CONFIDENCE = 0.5
 AI_TIMEOUT_S = 20.0
 KINDS = {"role", "skill", "cert", "language", "education", "assessment"}
 
-# USD per million tokens (input, output)
-PRICES = {
-    "claude-haiku-5-5": (0.10, 0.50),
-    "claude-haiku-4-5": (1.0, 5.0),
-    "claude-sonnet-5-5": (2.0, 10.0),
-    "claude-sonnet-5": (2.0, 10.0),
-    "claude-opus-5-5": (4.0, 20.0),
-}
-
 
 class AITimeout(Exception):
-    pass
+    usage: dict | None = None
 
 
 class AIError(Exception):
-    pass
+    usage: dict | None = None  # tokens the provider billed for a reply we then refused or could not use
 
 
 class AIRejected(AIError):
@@ -124,11 +115,6 @@ class PipelineCtx:
     fault: str | None  # None | "ai_timeout" | "low_confidence"
     cache: ExtractionCache = field(default_factory=DictCache)
     model: str = DEFAULT_MODEL
-
-
-def cost_usd(model: str, tokens_in: int, tokens_out: int) -> float:
-    pin, pout = PRICES.get(model, PRICES[DEFAULT_MODEL])
-    return round((tokens_in * pin + tokens_out * pout) / 1_000_000, 6)
 
 
 def cache_key(masked: MaskedDoc, prompt_version: str, model: str) -> str:
@@ -215,6 +201,7 @@ class AnthropicAI:
     def __init__(self, model: str = DEFAULT_MODEL, client=None, timeout: float = AI_TIMEOUT_S) -> None:
         if model in FORBIDDEN_MODELS:
             raise ValueError(f"{model} is the labelling model and may not score")
+        price(model)  # fail closed: an unpriced model never calls the provider
         self.model = model
         self._client = client
         self.timeout = timeout
@@ -265,11 +252,13 @@ class AnthropicAI:
             messages=[{"role": "user", "content": render_data(masked)}],
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}},
         )
-        if resp.stop_reason == "refusal":
-            raise AIError("refusal")
-        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
+        if resp.stop_reason == "refusal":
+            err = AIError("refusal")
+            err.usage = usage  # billed: the caller logs it
+            raise err
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         try:
             data = json.loads(text)
         except ValueError:
@@ -295,11 +284,13 @@ class AnthropicAI:
             messages=[{"role": "user", "content": render_user(masked, crit)}],
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": ASSESS_SCHEMA}},
         )
-        if resp.stop_reason == "refusal":
-            raise AIError("refusal")
-        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
+        if resp.stop_reason == "refusal":
+            err = AIError("refusal")
+            err.usage = usage  # billed: the caller logs it
+            raise err
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
         try:
             data = json.loads(text)
         except ValueError:
@@ -326,12 +317,20 @@ def _validate(raw: dict, ids: set[str]) -> tuple[list[Fact], str | None, float] 
     return out, raw.get("role_family"), conf
 
 
-def _rules_only(masked: MaskedDoc, reason: str | None, t0: float) -> Extraction:
+def _billed(usage: dict | None) -> dict:
+    """Tokens and cost the provider billed for a reply that fell back to rules (low confidence, partial, refusal): logged, never dropped."""
+    u = usage or {}
+    return {"tokens_in": int(u.get("tokens_in", 0)), "tokens_out": int(u.get("tokens_out", 0)), "cost_usd": float(u.get("cost_usd", 0.0))}
+
+
+def _rules_only(masked: MaskedDoc, reason: str | None, t0: float, usage: dict | None = None, model: str | None = None) -> Extraction:
     facts, fam, years = rules.extract_rules(masked.lines)
+    b = _billed(usage)
     return Extraction(
         facts=[Fact(f["kind"], f["value"], f["line_ids"]) for f in facts],
         role_family=fam, total_years=years, screened_by="rules_only", confidence=0.6 if facts else 0.0,
-        model=None, prompt_version=PROMPT_VERSION, fallback_reason=reason,
+        model=model if b["cost_usd"] else None, prompt_version=PROMPT_VERSION, fallback_reason=reason,
+        tokens_in=b["tokens_in"], tokens_out=b["tokens_out"], cost_usd=b["cost_usd"],
         latency_ms=int((time.monotonic() - t0) * 1000),
     )
 
@@ -361,18 +360,19 @@ def extract(masked: MaskedDoc, ctx: PipelineCtx) -> Extraction:
     sent = prompt_doc(masked)
     try:
         raw = ctx.ai.extract(sent, PROMPT_VERSION)
-    except AITimeout:
-        return _rules_only(masked, "ai_timeout", t0)
+    except AITimeout as e:
+        return _rules_only(masked, "ai_timeout", t0, getattr(e, "usage", None), ctx.model)
     except AIQuota:
         return _rules_only(masked, "ai_quota", t0)
-    except Exception:  # noqa: BLE001  AIError or anything the adapter leaks
-        return _rules_only(masked, "ai_error", t0)
+    except Exception as e:  # noqa: BLE001  AIError or anything the adapter leaks
+        return _rules_only(masked, "ai_error", t0, getattr(e, "usage", None), ctx.model)
+    bu = raw.get("usage") if isinstance(raw, dict) else None
     checked = _validate(raw, {ln.id for ln in sent.lines})
     if checked is None:
-        return _rules_only(masked, "low_confidence", t0)
+        return _rules_only(masked, "low_confidence", t0, bu, ctx.model)
     facts, fam, conf = checked
     if conf < MIN_CONFIDENCE or len(facts) < MIN_FACTS:
-        return _rules_only(masked, "low_confidence", t0)
+        return _rules_only(masked, "low_confidence", t0, bu, ctx.model)
     dicts = [{"kind": f.kind, "value": f.value, "line_ids": f.line_ids} for f in facts]
     rules.finalize_roles(dicts)
     roles = [d for d in dicts if d["kind"] == "role"]

@@ -66,14 +66,16 @@ cost:
     hirepulse_per_year_usd: 75000
     internal_build_per_month_usd: 2000
 roles: [fde, recruiter, branch_manager, risk_committee, exec_hr, admin]
+allowance:
+  max_request_usd: 25
+  max_month_usd: 100
+  billing_name: Carbon Bank
 ai:
   model: claude-haiku-5-5
   budget_usd_env: AI_BUDGET_USD
   default_budget_usd: 5.0
-  price_in_per_mtok_usd: 1.0
-  price_out_per_mtok_usd: 5.0
-  est_tokens_in: 1500
-  est_tokens_out: 400
+  est_tokens_in: 1800  # measured cold average; $/M comes from core prices.py
+  est_tokens_out: 700
 employer_aliases: {}
 rls:
   restricted_tiers: [exec_band_L9]

@@ -72,6 +72,11 @@ class Tenant:
         return float(v) if v not in (None, "") else float(self.ai.get("default_budget_usd", 5.0))
 
     @property
+    def warn_usd(self) -> float | None:
+        v = os.environ.get("AI_BUDGET_WARN_USD")
+        return float(v) if v not in (None, "") else None
+
+    @property
     def cost(self) -> dict:
         return self.raw.get("cost", {})
 
@@ -88,11 +93,11 @@ class Tenant:
         return self.raw.get("rls", {})
 
     def est_cost_per_cv(self) -> float:
+        """Dollars per cold CV: the shared price table x the tenant's measured average tokens. No price numbers in the yaml."""
+        from ats_core.prices import cost_usd
+
         a = self.ai
-        return (
-            a.get("est_tokens_in", 1500) * a.get("price_in_per_mtok_usd", 1.0)
-            + a.get("est_tokens_out", 400) * a.get("price_out_per_mtok_usd", 5.0)
-        ) / 1_000_000
+        return cost_usd(self.model, int(a.get("est_tokens_in", 1800)), int(a.get("est_tokens_out", 700)))
 
     def public(self) -> dict:
         """Tenant UI config for the browser. No secrets."""

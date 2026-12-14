@@ -108,7 +108,7 @@ def test_bench_client_reserves_and_is_stopped_at_cap():
     ai._create(model="claude-haiku-5-5", max_tokens=100, system="s", messages=[{"role": "user", "content": "x"}])
     assert fake.calls == 1 and ledger.total_usd() > 0
     with pytest.raises(ledger.CapExceeded):  # BaseException: an `except Exception` fallback cannot hide the stop
-        ai._create(model="claude-haiku-5-5", max_tokens=400_000, system="s", messages=[{"role": "user", "content": "x"}])
+        ai._create(model="claude-haiku-5-5", max_tokens=20_000_000, system="s", messages=[{"role": "user", "content": "x"}])
     assert fake.calls == 1
 
 

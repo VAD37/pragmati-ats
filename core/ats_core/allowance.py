@@ -6,36 +6,85 @@ from ats_core.db import set_setting, setting
 from ats_core.telemetry import emit
 
 MIN_REASON = 20
+TZ = "Asia/Ho_Chi_Minh"  # the allowance month is the ICT calendar month (Grafana and the invoice agree), not the DB's UTC
+MAX_REQUEST_USD, MAX_MONTH_USD = 25.0, 100.0  # defaults; the tenant yaml `allowance:` block overrides
+# first instant of the ICT month, as timestamptz
+_MONTH_START = "(date_trunc('month', now() AT TIME ZONE %(tz)s) AT TIME ZONE %(tz)s)"
+
+
+class AllowanceError(Exception):
+    def __init__(self, status: int, msg: str):
+        super().__init__(msg)
+        self.status, self.msg = status, msg
+
+
+def limits(tenant) -> tuple[float, float]:
+    a = tenant.raw.get("allowance") or {}
+    return float(a.get("max_request_usd", MAX_REQUEST_USD)), float(a.get("max_month_usd", MAX_MONTH_USD))
+
+
+def billing_line(tenant) -> str:
+    who = (tenant.raw.get("allowance") or {}).get("billing_name") or tenant.name.capitalize()
+    return f"Billed to {who} on the next invoice"
 
 
 def month_spent(cur) -> float:
-    cur.execute("SELECT COALESCE(SUM(cost_usd),0) AS s FROM ai_calls WHERE ts >= date_trunc('month', now()) AND NOT credited")
+    cur.execute(f"SELECT COALESCE(SUM(cost_usd),0) AS s FROM ai_calls WHERE ts >= {_MONTH_START} AND NOT credited", {"tz": TZ})
     return float(cur.fetchone()["s"])
 
 
 def cap(cur, tenant) -> float:
-    cur.execute("SELECT COALESCE(SUM(amount_usd),0) AS a FROM allowance_requests WHERE status='approved' AND decided_at >= date_trunc('month', now())")
-    return round(tenant.budget_usd + float(cur.fetchone()["a"]), 2)
+    ov = setting(cur, "test_cap_usd", None)  # only ever set by the ATS_TEST_HOOKS route
+    if ov is not None:
+        return round(float(ov), 6)
+    return round(tenant.budget_usd + approved_this_month(cur), 2)
+
+
+def approved_this_month(cur) -> float:
+    cur.execute(f"SELECT COALESCE(SUM(amount_usd),0) AS a FROM allowance_requests WHERE status='approved' AND decided_at >= {_MONTH_START}", {"tz": TZ})
+    return float(cur.fetchone()["a"])
 
 
 def month(cur) -> str:
-    cur.execute("SELECT to_char(now(), 'YYYY-MM') AS m")
+    cur.execute("SELECT to_char(now() AT TIME ZONE %s, 'YYYY-MM') AS m", (TZ,))
     return cur.fetchone()["m"]
 
 
-def row_view(cur, r: dict) -> dict:
-    return {"id": r["id"], "amount_usd": float(r["amount_usd"]), "reason": r["reason"], "status": r["status"], "note": r["note"],
+def row_view(cur, r: dict, tenant=None) -> dict:
+    return {**({"billing_line": billing_line(tenant)} if tenant is not None and r["status"] == "approved" else {}),"id": r["id"], "amount_usd": float(r["amount_usd"]), "reason": r["reason"], "status": r["status"], "note": r["note"],
             "requested_by": r["requested_by"], "requested_at": r["created_at"].isoformat(),
             "decided_at": r["decided_at"].isoformat() if r["decided_at"] else None, "ticket": support.view(cur, r["ticket_ref"])}
 
 
 def overview(cur, tenant) -> dict:
     cur.execute("SELECT * FROM allowance_requests ORDER BY id DESC LIMIT 50")
-    reqs = [row_view(cur, r) for r in cur.fetchall()]
-    return {"month": month(cur), "spent_usd": round(month_spent(cur), 6), "cap_usd": cap(cur, tenant), "requests": reqs}
+    reqs = [row_view(cur, r, tenant) for r in cur.fetchall()]
+    per, mon = limits(tenant)
+    return {"month": month(cur), "spent_usd": round(month_spent(cur), 6), "cap_usd": cap(cur, tenant), "requests": reqs,
+            "warn_usd": tenant.warn_usd, "warned": warned_month(cur) == month(cur),
+            "max_request_usd": per, "max_month_usd": mon, "approved_month_usd": approved_this_month(cur)}
 
 
-def request(cur, amount: float, reason: str, role: str) -> dict:
+def warned_month(cur) -> str | None:
+    return setting(cur, "budget_warned_month", None)
+
+
+def check_warn(cur, tenant, spent: float, cap_usd: float) -> bool:
+    """AI_BUDGET_WARN_USD crossed: emit budget.warned once per ICT month. True when it fired now."""
+    w = tenant.warn_usd
+    if w is None or spent < w or spent >= cap_usd:  # past the cap budget.held says it
+        return False
+    m = month(cur)
+    if warned_month(cur) == m:
+        return False
+    set_setting(cur, "budget_warned_month", m)
+    emit(cur, "budget.warned", {"spent_usd": round(spent, 6), "cap_usd": cap_usd, "warn_usd": w})
+    return True
+
+
+def request(cur, amount: float, reason: str, role: str, tenant=None) -> dict:
+    if tenant is not None and amount > limits(tenant)[0]:
+        raise AllowanceError(400, f"one request may not exceed ${limits(tenant)[0]:.2f}")
     cur.execute("INSERT INTO allowance_requests(amount_usd, reason, requested_by) VALUES (%s,%s,%s) RETURNING id", (amount, reason, role))
     rid = cur.fetchone()["id"]
     ref = f"allowance-{rid}"
@@ -50,12 +99,20 @@ def decide(cur, tenant, rid: int, approve: bool, note: str | None, role: str) ->
     r = cur.fetchone()
     if not r or r["status"] != "pending":
         return None
+    if approve:
+        if role == r["requested_by"]:
+            raise AllowanceError(403, "the requester cannot approve their own request")
+        per, mon = limits(tenant)
+        if float(r["amount_usd"]) > per or approved_this_month(cur) + float(r["amount_usd"]) > mon:
+            raise AllowanceError(409, f"approvals are limited to ${mon:.2f} a month")
     old = cap(cur, tenant)
     cur.execute("UPDATE allowance_requests SET status=%s, note=%s, decided_at=now() WHERE id=%s", ("approved" if approve else "declined", note, rid))
     amount = float(r["amount_usd"])
     if approve:
         new = cap(cur, tenant)
-        emit(cur, "allowance.approved", {"amount_usd": amount, "old_cap": old, "new_cap": new}, actor=role)
+        emit(cur, "allowance.approved", {"amount_usd": amount, "old_cap": old, "new_cap": new, "approved_by": role,
+                                         "requested_by": r["requested_by"], "reason": (r["reason"] or "")[:200], "note": (note or "")[:200],
+                                         "billing_line": billing_line(tenant)}, actor=role)
         if setting(cur, "budget_held", False) and month_spent(cur) < new:
             set_setting(cur, "budget_held", False)
     else:

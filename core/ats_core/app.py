@@ -564,17 +564,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         except (TypeError, ValueError):
             raise HTTPException(400, "amount_usd must be a number") from None
         reason = str(body.get("reason") or "").strip()
-        if amount <= 0 or amount > 1000:
-            raise HTTPException(400, "amount_usd out of range")
+        if amount <= 0 or amount > allowance.limits(tenant)[0]:
+            raise HTTPException(400, f"amount_usd must be between 0 and {allowance.limits(tenant)[0]:.2f}")
         if len(reason) < allowance.MIN_REASON:
             raise HTTPException(422, "reason too short")
         s = st(request)
         with s.db.tx(role) as cur:
-            r = allowance.request(cur, amount, reason, role)
+            r = allowance.request(cur, amount, reason, role, tenant)
         await s.outbox.run_once()  # the ticket id comes back through the outbox
         with s.db.tx(role) as cur:
             cur.execute("SELECT * FROM allowance_requests WHERE id=%s", (r["id"],))
-            return allowance.row_view(cur, cur.fetchone())
+            return allowance.row_view(cur, cur.fetchone(), tenant)
 
     async def _decide(rid: int, approve: bool, request: Request, role: str):
         body = {}
@@ -582,13 +582,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             body = await request.json()
         s = st(request)
         with s.db.tx(role) as cur:
-            if not allowance.decide(cur, tenant, rid, approve, (body.get("note") or None), role):
+            try:
+                done = allowance.decide(cur, tenant, rid, approve, (body.get("note") or None), role)
+            except allowance.AllowanceError as e:
+                raise HTTPException(e.status, e.msg) from None
+            if not done:
                 raise HTTPException(409, "request not pending")
             degraded.sync(cur)
         await s.outbox.run_once()
         with s.db.tx(role) as cur:
             cur.execute("SELECT * FROM allowance_requests WHERE id=%s", (rid,))
-            return allowance.row_view(cur, cur.fetchone())
+            return allowance.row_view(cur, cur.fetchone(), tenant)
 
     @app.post("/api/allowance/requests/{rid}/approve")
     async def allowance_approve(rid: int, request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_approve", ("fde",))))):
