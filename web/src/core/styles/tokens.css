@@ -1,0 +1,119 @@
+/* ==========================================================================
+   Pragmati Design System v2.0 — Core Design Tokens (Light Mode · Desktop)
+   Owner: Product Design (ORG-RD-02) | Target: pragmati-react-workbench
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* --- Brand: Modern Precision Teal --- */
+  --prg-brand-primary: #0f766e;
+  --prg-brand-hover: #0d9488;
+  --prg-brand-pressed: #115e59;
+  --prg-brand-subtle: #f0fdfa;
+  --prg-brand-border: #99f6e4;
+
+  /* --- Neutrals: Blue-Slate --- */
+  --prg-bg-canvas: #f8fafc;
+  --prg-bg-surface: #ffffff;
+  --prg-bg-muted: #f1f5f9;
+  --prg-border-default: #e2e8f0;
+  --prg-border-strong: #cbd5e1;
+  --prg-text-primary: #0f172a;
+  --prg-text-secondary: #334155;
+  --prg-text-muted: #64748b;
+  --prg-text-disabled: #94a3b8;
+
+  /* --- Probabilistic AI Accent (Restrained Slate-Indigo; No Gradients) --- */
+  --prg-ai-accent: #4338ca;
+  --prg-ai-bg: #eef2ff;
+  --prg-ai-border: #c7d2fe;
+
+  /* --- Locked AI Confidence Bands (DOC-GOV-2026-3.3) --- */
+  --prg-band-a-solid: #059669;
+  --prg-band-a-text: #065f46;
+  --prg-band-a-bg: #ecfdf5;
+  --prg-band-a-border: #a7f3d0;
+
+  --prg-band-b-solid: #d97706;
+  --prg-band-b-text: #92400e;
+  --prg-band-b-bg: #fffbeb;
+  --prg-band-b-border: #fde68a;
+
+  --prg-band-c-solid: #475569;
+  --prg-band-c-text: #334155;
+  --prg-band-c-bg: #f1f5f9;
+  --prg-band-c-border: #cbd5e1;
+
+  --prg-band-d-solid: #dc2626;
+  --prg-band-d-text: #991b1b;
+  --prg-band-d-bg: #fef2f2;
+  --prg-band-d-border: #fecaca;
+
+  /* --- Operational & Info Semantics --- */
+  --prg-info-solid: #0369a1;
+  --prg-info-text: #075985;
+  --prg-info-bg: #f0f9ff;
+  --prg-info-border: #bae6fd;
+
+  --prg-lock-solid: #b91c1c;
+  --prg-lock-text: #7f1d1d;
+  --prg-lock-bg: #fef2f2;
+  --prg-lock-border: #fca5a5;
+
+  /* --- Typography (Bilingual VN/EN Parity) --- */
+  --prg-font-sans: 'Inter', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  --prg-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --prg-lh-heading: 1.35;
+  --prg-lh-body: 1.5;
+  --prg-lh-compact: 1.45; /* Minimum floor for Vietnamese diacritic safety */
+
+  /* --- Compact Enterprise Density & Shell Dimensions --- */
+  --prg-rail-width-expanded: 220px;
+  --prg-rail-width-collapsed: 56px;
+  --prg-topbar-height: 48px;
+  --prg-row-height-compact: 38px;
+  --prg-control-height: 32px;
+  --prg-gutter: 16px;
+
+  /* --- Sharp Enterprise Radii --- */
+  --prg-radius-sm: 4px;
+  --prg-radius-md: 6px;
+  --prg-radius-lg: 8px;
+
+  /* --- VDI-Safe Flat Elevation (Zero Blur) --- */
+  --prg-shadow-none: none;
+  --prg-shadow-sticky: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --prg-shadow-overlay: 0 4px 12px rgba(15, 23, 42, 0.1);
+  --prg-scrim: rgba(15, 23, 42, 0.45);
+
+  /* --- Z-Index Scale --- */
+  --prg-z-sticky: 10;
+  --prg-z-banner: 20;
+  --prg-z-drawer: 40;
+  --prg-z-modal: 50;
+  --prg-z-toast: 60;
+
+  /* --- Motion (VDI-Safe) --- */
+  --prg-transition-fast: 120ms ease-out;
+}
+
+/* Global Bilingual & Numeric Guardrails */
+body {
+  font-family: var(--prg-font-sans);
+  font-size: 13px;
+  line-height: var(--prg-lh-body);
+  color: var(--prg-text-primary);
+  background-color: var(--prg-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+.prg-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.prg-focus-ring:focus-visible {
+  outline: 2px solid var(--prg-brand-primary);
+  outline-offset: 1px;
+}

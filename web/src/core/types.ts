@@ -1,0 +1,74 @@
+export type Band = 'A' | 'B' | 'C' | 'D';
+export type Verdict = 'met' | 'partial' | 'not_found' | string;
+
+export interface TenantUIConfig {
+  shellLayout: 'rail' | 'topnav';
+  density: 'compact' | 'comfortable';
+  showCoreHcmChrome: boolean;
+  showRecruiterFinOpsPopups: boolean;
+  terminology: Record<string, string>;
+  brand: { productName: string; wordmark?: string };
+  guestActions: string[];
+}
+export interface TenantConfig {
+  theme: string | null;
+  tenant_mode: 'with_hcm' | 'standalone';
+  ui: TenantUIConfig;
+  cost: {
+    cold_batch_modal_usd: number | null;
+    recruiter_cost_per_hour_usd?: number;
+    build_vs_buy?: Record<string, number | string>;
+  };
+  roles: string[];
+  adapters: string[];
+}
+export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean }
+export interface Session { role: string; roles: string[] }
+export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; cv_count: number; band_counts: Record<Band, number> }
+export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
+
+export interface Row {
+  cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
+  must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string; flags: string[];
+  source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
+  lock?: { status: string; message: string }; overridden_band?: Band;
+}
+export interface Weights { must_haves: number; years: number; skills: number; nice: number }
+export interface Ranked { rows: Row[]; weights: Weights; cost_usd: number; cached: boolean; rule_version: string }
+export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean }
+export interface RunItem { cv_id: string; filename: string; stage: 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string }
+export interface Run { id: string; status: 'queued' | 'running' | 'done' | 'partial'; total: number; done: number; cost_usd: number; items: RunItem[] }
+
+export interface Span { line_id: string; quote: string }
+export interface ScorePart { part: string; points: number; max: number; evidence: Span[]; detail: string }
+export interface MustHave { id: string; text: string; verdict: Verdict; line_ids: string[] }
+export interface Score { score: number; band: Band; bucket: string; reason: string; rule_version: string; parts: ScorePart[]; must_haves: MustHave[]; screened_by: string }
+export interface Line { id: string; text: string }
+export interface Evidence {
+  cv_id: string; job_id: string; display_name: string; score: Score;
+  extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null };
+  lines: Line[]; masked_lines: Line[]; pii_counts: Record<string, number>; flags: string[];
+  original_band: Band; overridden_band: Band | null;
+}
+export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[] }
+export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string }
+export interface GuestProfile {
+  ref: string; score: number; band: Band; reason: string; evidence: ScorePart[] | { parts: ScorePart[] };
+  removed: Record<string, number>; residual_pii_scan: string;
+}
+export interface Guest {
+  job_title: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
+  compliance: { masked_fields: string[]; pii_tokens_masked_count: number };
+}
+export interface InspectorEvent {
+  id: number; ts: string; name: string; props: Record<string, unknown>; metric?: string | null;
+  summary?: string; cost_usd?: number | null; level?: 'info' | 'warn' | 'guard'; actor?: string; run_id?: string | null; cv_id?: string | null;
+}
+export interface InspectorRun { run_id: string; cvs: number; cache_hits: number; ai_calls: number; cost_usd: number; duration_s: number }
+export interface AiCall { model: string; tokens_in: number; tokens_out: number; cost_usd: number; latency_ms: number; cache_hit: boolean; cv_id?: string | null }
+export interface Metrics {
+  time_to_shortlist_s: number | null; cache_hit_rate: number | null; cost_per_run_usd: number | null;
+  cost_per_eval_cached_usd: number | null; guardrail_catch_rate: number | null; override_rate: number | null;
+  budget: { spent_usd: number; cap_usd: number }; roi: { minutes_saved: number; usd_saved: number };
+}
+export interface Manifest { axes: { axis: string; core_pct: number; adapter_pct: number; config_pct: number }[]; total_core_pct: number; units: { path: string; axis: string; class: 'core' | 'adapter' | 'config' }[] }

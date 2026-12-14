@@ -1,0 +1,88 @@
+/* ==========================================================================
+   Silico Design System v1.0 — FDE White-Label Theme Override Layer
+   Requires: tokens.css (Pragmati Design System v2.0 Base)
+   Activate: <html data-tenant="silico">
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
+
+:root[data-tenant='silico'] {
+  /* --- Brand Override: Electric Cobalt --- */
+  --prg-brand-primary: #2563eb;
+  --prg-brand-hover: #1d4ed8;
+  --prg-brand-pressed: #1e40af;
+  --prg-brand-subtle: #eff6ff;
+  --prg-brand-border: #bfdbfe;
+
+  /* --- Neutral Override: Crisp Zinc-Graphite --- */
+  --prg-bg-canvas: #fafafa;
+  --prg-bg-surface: #ffffff;
+  --prg-bg-muted: #f4f4f5;
+  --prg-border-default: #e4e4e7;
+  --prg-border-strong: #d4d4d8;
+  --prg-text-primary: #09090b;
+  --prg-text-secondary: #3f3f46;
+  --prg-text-muted: #71717a;
+  --prg-text-disabled: #a1a1aa;
+
+  /* --- AI Surface Accent (Matches Cobalt Workbench; 4 AI Bands Remain LOCKED) --- */
+  --prg-ai-accent: #4f46e5;
+  --prg-ai-bg: #eef2ff;
+  --prg-ai-border: #c7d2fe;
+
+  /* --- Silico-Specific Shell & Supply Semantics --- */
+  --sil-topnav-bg: #18181b;
+  --sil-topnav-text: #fafafa;
+  --sil-topnav-muted: #a1a1aa;
+
+  --sil-bench-solid: #0284c7;
+  --sil-bench-text: #075985;
+  --sil-bench-bg: #f0f9ff;
+  --sil-bench-border: #bae6fd;
+
+  --sil-lock-soft-solid: #d97706;
+  --sil-lock-soft-text: #92400e;
+  --sil-lock-soft-bg: #fffbeb;
+  --sil-lock-soft-border: #fde68a;
+
+  --sil-lock-hard-solid: #dc2626;
+  --sil-lock-hard-text: #991b1b;
+  --sil-lock-hard-bg: #fef2f2;
+  --sil-lock-hard-border: #fecaca;
+
+  --sil-agency-solid: #7c3aed;
+  --sil-agency-text: #5b21b6;
+  --sil-agency-bg: #f5f3ff;
+  --sil-agency-border: #ddd6fe;
+
+  /* --- Typography Override (Display Only; Body Keeps Bilingual Inter + Be Vietnam Pro) --- */
+  --sil-font-display: 'Plus Jakarta Sans', 'Inter', 'Be Vietnam Pro', sans-serif;
+
+  /* --- Breathable Modern Density & Top-Nav Shell Overrides --- */
+  --prg-rail-width-expanded: 0px;
+  --prg-rail-width-collapsed: 0px;
+  --prg-topbar-height: 56px;
+  --prg-row-height-compact: 44px;
+  --prg-control-height: 36px;
+  --prg-gutter: 20px;
+
+  /* --- Modern Software Radii & Subtle Elevation --- */
+  --prg-radius-sm: 6px;
+  --prg-radius-md: 8px;
+  --prg-radius-lg: 12px;
+  --prg-shadow-card: 0 1px 3px rgba(9, 9, 11, 0.06), 0 1px 2px rgba(9, 9, 11, 0.04);
+}
+
+:root[data-tenant='silico'] h1,
+:root[data-tenant='silico'] .sil-display-title {
+  font-family: var(--sil-font-display);
+  letter-spacing: -0.015em;
+}
+
+/* D16: SIL §2.2 redaction-verified tokens, missing from the CSS pack */
+:root[data-tenant='silico'] {
+  --sil-redacted-solid: #059669;
+  --sil-redacted-text: #065f46;
+  --sil-redacted-bg: #ecfdf5;
+  --sil-redacted-border: #a7f3d0;
+}

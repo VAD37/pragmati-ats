@@ -1,0 +1,76 @@
+import type {
+  AiCall, Estimate, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
+  Session, Shortlist, TenantConfig, Row,
+} from './types';
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export const MOCK = import.meta.env.VITE_MOCK === '1';
+
+async function req<T>(method: string, path: string, body?: unknown, files?: File[]): Promise<T> {
+  if (MOCK) {
+    const m = await import('../mock');
+    return m.handle(method, path, body, files) as Promise<T>;
+  }
+  const init: RequestInit = { method, credentials: 'include', headers: {} };
+  if (files) {
+    const fd = new FormData();
+    files.forEach((f) => fd.append('files[]', f));
+    init.body = fd;
+  } else if (body !== undefined) {
+    (init.headers as Record<string, string>)['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, init);
+  if (!res.ok) throw new ApiError(res.status, (await res.text().catch(() => '')) || res.statusText);
+  return (await res.json()) as T;
+}
+const get = <T>(p: string) => req<T>('GET', p);
+const post = <T>(p: string, b?: unknown) => req<T>('POST', p, b ?? {});
+
+export interface RankedQuery { w_must?: number; w_years?: number; w_skills?: number; w_nice?: number; band?: string; min_score?: number; q?: string; include_bench?: boolean }
+function qs(o: object): string {
+  const p = new URLSearchParams();
+  Object.entries(o).forEach(([k, v]) => { if (v !== undefined && v !== '' && v !== null) p.set(k, String(v)); });
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}
+
+export const api = {
+  tenant: () => get<TenantConfig>('/api/tenant'),
+  health: () => get<Health>('/api/health'),
+  session: () => get<Session>('/api/session'),
+  setRole: (role: string) => post<Session>('/api/session', { role }),
+  jobs: () => get<JobSummary[]>('/api/jobs'),
+  job: (id: string) => get<Job>(`/api/jobs/${id}`),
+  ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),
+  estimate: (id: string, n_files: number) => post<Estimate>(`/api/jobs/${id}/estimate`, { n_files }),
+  upload: (id: string, files: File[]) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, undefined, files),
+  demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),
+  run: (id: string) => get<Run>(`/api/runs/${id}`),
+  evidence: (cv: string, job: string) => get<Evidence>(`/api/cvs/${cv}?job_id=${encodeURIComponent(job)}`),
+  override: (cv: string, job_id: string, band: string, reason: string) => post<{ ok: boolean }>(`/api/cvs/${cv}/override`, { job_id, band, reason }),
+  createShortlist: (job_id: string, cv_ids: string[]) => post<Shortlist>('/api/shortlists', { job_id, cv_ids }),
+  shortlist: (id: string) => get<Shortlist>(`/api/shortlists/${id}`),
+  createLink: (sid: string, expiry_hours: number, blind: boolean) => post<Link>(`/api/shortlists/${sid}/links`, { expiry_hours, blind }),
+  revokeLink: (id: string) => post<Link>(`/api/links/${id}/revoke`),
+  guest: (token: string) => get<Guest>(`/api/guest/${token}`),
+  guestAnswer: (token: string, ref: string, action: string, reason: string) => post<{ ok: boolean }>(`/api/guest/${token}/answer`, { ref, action, reason }),
+  events: (after: number) => get<InspectorEvent[]>(`/api/inspector/events?after=${after}`),
+  runs: () => get<InspectorRun[]>('/api/inspector/runs'),
+  aiCalls: (run_id: string) => get<AiCall[]>(`/api/inspector/ai-calls?run_id=${encodeURIComponent(run_id)}`),
+  metrics: () => get<Metrics>('/api/inspector/metrics'),
+  kill: (ai_on: boolean, reason: string) => post<{ ai_on: boolean }>('/api/inspector/kill', { ai_on, reason }),
+  fault: (fault: string | null) => post<{ fault: string | null }>('/api/inspector/fault', { fault }),
+  manifest: () => get<Manifest>('/api/core/manifest'),
+  reset: () => post<{ ok: boolean }>('/api/admin/reset'),
+  locks: (id: string) => get<{ status: string; message: string }>(`/api/candidates/${id}/locks`),
+};
+export type { Row };
+
+/** Fire-and-forget UI telemetry. Never throws. */
+export function fire(name: string, props: Record<string, unknown> = {}): void {
+  void post('/api/events', { name, props }).catch(() => undefined);
+}

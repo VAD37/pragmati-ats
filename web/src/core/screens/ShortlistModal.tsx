@@ -1,0 +1,87 @@
+import { useState } from 'react';
+import { api } from '../api';
+import type { Link, Row } from '../types';
+import { useApp } from '../state';
+import { Modal } from '../components/ui';
+import { absUrl, countdown } from '../util';
+import { S } from '../strings';
+import { LAST_SHORTLIST } from './ShortlistPage';
+
+/** Guest-ReviewTokenModal (560). */
+export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: Row[]; onClose: () => void }) {
+  const { cfg, toast } = useApp();
+  const standalone = cfg.tenant_mode === 'standalone';
+  const [hours, setHours] = useState<24 | 48 | 72>(72);
+  const [blind, setBlind] = useState(true);
+  const [include, setInclude] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.cv_id, !r.flags.includes('pod_lock')])));
+  const [link, setLink] = useState<Link | null>(null);
+  const [busy, setBusy] = useState(false);
+  const held = rows.filter((r) => r.flags.includes('pod_lock'));
+  const ids = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
+  const blindOn = standalone || blind;
+
+  const create = async () => {
+    setBusy(true);
+    try {
+      const sl = await api.createShortlist(jobId, ids);
+      localStorage.setItem(LAST_SHORTLIST, sl.id);
+      setLink(await api.createLink(sl.id, hours, blindOn));
+    } catch { toast('Could not create the link. Nothing was sent.', 'err'); }
+    setBusy(false);
+  };
+  const url = link ? absUrl(link.url || `/g/${link.token}`) : '';
+  const copy = () => { void navigator.clipboard?.writeText(url); toast('Link copied'); };
+  const revoke = async () => { if (link) { setLink(await api.revokeLink(link.id)); toast('Link revoked'); } };
+
+  return (
+    <Modal width={560} title={link ? 'Review link ready' : `Send ${ids.length} ${ids.length === 1 ? 'person' : 'people'} for review`} onClose={onClose}
+      footer={link
+        ? <button className="btn btn-primary" onClick={onClose}>{S.done}</button>
+        : <><button className="btn btn-secondary" onClick={onClose}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length} onClick={create}>{S.createLink}</button></>}>
+      {!link ? (
+        <>
+          {held.length > 0 && (
+            <div className="missing" role="note">
+              <strong>Held, not included by default:</strong> {held.map((h) => h.display_name).join(', ')}. {held[0].lock?.message ?? 'Locked elsewhere.'}
+              {held.map((h) => (
+                <label key={h.cv_id} className="row" style={{ marginTop: 4 }}><input type="checkbox" checked={!!include[h.cv_id]} onChange={(e) => setInclude({ ...include, [h.cv_id]: e.target.checked })} /> Include {h.display_name} anyway</label>
+              ))}
+            </div>
+          )}
+          <div>
+            <span className="field-label">Link expires after</span>
+            <div className="row" role="radiogroup" aria-label="Expiry">
+              {([24, 48, 72] as const).map((h) => <button key={h} role="radio" aria-checked={hours === h} aria-pressed={hours === h} className="chip" onClick={() => setHours(h)}>{h}h{h === 72 ? ' (default)' : ''}</button>)}
+            </div>
+          </div>
+          <label className="row">
+            <input type="checkbox" checked={blindOn} disabled={standalone} onChange={(e) => setBlind(e.target.checked)} />
+            <span>Hide identity (blind profiles){standalone && <span className="muted"> · always on</span>}</span>
+          </label>
+          <div className="card" style={{ padding: 'var(--prg-space-3)' }}>
+            <span className="field-label">Redaction preview (stripped on the server before the link exists)</span>
+            <ul className="check-list">
+              <li>Legal name</li><li>National ID</li><li>Phone and email</li><li>Compensation</li>
+              {blindOn && <><li>GitHub, LinkedIn and portfolio links</li><li>Past employers (shown as aliases)</li><li>Header and footer text</li></>}
+            </ul>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="link-bar">
+            <input className="input" readOnly value={url} aria-label="Guest link" onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn btn-secondary" onClick={copy}>{S.copyLink}</button>
+          </div>
+          <div className="row">
+            <span className={`badge ${link.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{link.status}</span>
+            <span className="num muted">Expires in {countdown(link.expires_at)}</span>
+            {link.blind && <span className="badge badge-redacted">Identity hidden</span>}
+            <span className="grow" />
+            {link.status === 'active' && <button className="btn btn-danger btn-sm" onClick={revoke}>{S.revokeLink}</button>}
+          </div>
+          <span className="muted">Issued and logged. The reviewer needs no login.</span>
+        </>
+      )}
+    </Modal>
+  );
+}

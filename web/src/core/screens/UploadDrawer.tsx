@@ -1,0 +1,55 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import type { Run } from '../types';
+import { useApp } from '../state';
+import { usd } from '../util';
+
+const STAGE: Record<string, string> = { parsed: 'Parsed', redacted: 'Redacted', scored: 'Scored', failed: 'Parse Error — Manual Review' };
+
+/** ATS-AsyncBatchDrawer: polls /api/runs/{id}. */
+export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClose: () => void; onDone: () => void }) {
+  const { showCost } = useApp();
+  const [run, setRun] = useState<Run | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let finished = false;
+    const tick = () => {
+      api.run(runId).then((r) => {
+        if (!live) return;
+        setRun(r); setErr(false);
+        if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; onDone(); clearInterval(t); }
+      }).catch(() => live && setErr(true));
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => { live = false; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runId]);
+  const pct = run && run.total ? Math.round((run.done / run.total) * 100) : 0;
+  const label = !run ? 'Queued' : run.status === 'queued' ? 'Queued' : run.status === 'running' ? 'Streaming' : run.status === 'done' ? 'Completed' : 'Partial Failure';
+  return (
+    <aside className="drawer under-top" aria-label="Batch progress">
+      <header>
+        <h2 className="grow">Batch <span className="mono">{runId}</span></h2>
+        <span className={`badge ${run?.status === 'done' ? 'badge-ok' : run?.status === 'partial' ? 'badge-warn' : 'badge-info'}`}>{label}</span>
+        <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close batch drawer">Close</button>
+      </header>
+      <div className="body">
+        {err && <div className="field-err">Could not reach the run. Retrying. Nothing was lost.</div>}
+        <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
+        <div className="num">{run ? `${run.done} / ${run.total} CVs parsed` : 'Waiting for the first file'}</div>
+        {showCost && run && <div className="mono num">{run.done} Cached or fresh · Run cost {usd(run.cost_usd)}</div>}
+        <div className="stack" style={{ gap: 0 }}>
+          {run?.items.slice(0, 50).map((it) => (
+            <div key={it.cv_id} className="ev-row">
+              <div className="row"><span className="mono grow">{it.filename}</span><span className={`badge ${it.stage === 'failed' ? 'badge-d' : it.stage === 'scored' ? 'badge-ok' : 'badge-info'}`}>{STAGE[it.stage] ?? it.stage}</span></div>
+              {it.ingest === 'needs_ocr' && <span className="muted">Needs OCR or a person to read it.</span>}
+            </div>
+          ))}
+        </div>
+      </div>
+      <footer>Results appear in the list as they finish. Safe to close this drawer or navigate away.</footer>
+    </aside>
+  );
+}

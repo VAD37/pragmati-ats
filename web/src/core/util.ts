@@ -1,0 +1,44 @@
+import type { Band, Verdict } from './types';
+
+export function bandFromScore(score: number): Band {
+  if (score >= 80) return 'A';
+  if (score >= 55) return 'B';
+  if (score >= 30) return 'C';
+  return 'D';
+}
+export const BAND_LABEL: Record<Band, string> = { A: 'Strong', B: 'Good', C: 'Partial', D: 'Low' };
+
+/** "p1.L14" -> "p.1 · L14" */
+export function spanLabel(lineId: string): string {
+  const m = /^p(\d+)\.L(\d+)$/i.exec(lineId);
+  return m ? `p.${m[1]} · L${m[2]}` : lineId;
+}
+export function usd(n: number | null | undefined, digits = 2): string {
+  return n == null ? '--' : `$${n.toFixed(digits)}`;
+}
+export function pct(n: number | null | undefined): string {
+  return n == null ? '--' : `${(n <= 1 ? n * 100 : n).toFixed(0)}%`;
+}
+export function countdown(expiresAt: string, now = Date.now()): string {
+  const ms = new Date(expiresAt).getTime() - now;
+  if (!(ms > 0)) return 'expired';
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+export function ictTime(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 7 * 3_600_000);
+  if (isNaN(d.getTime())) return iso;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+}
+export function mustCounts(v: Verdict[]): { met: number; total: number } {
+  return { met: v.filter((x) => x === 'met').length, total: v.length };
+}
+export function partLabel(part: string): string {
+  const map: Record<string, string> = { must_haves: 'Must-have coverage', years: 'Years of experience', skills: 'Skills coverage', nice: 'Nice-to-haves' };
+  return map[part] ?? part;
+}
+export function absUrl(u: string): string {
+  return /^https?:/i.test(u) ? u : `${window.location.origin}${u.startsWith('/') ? '' : '/'}${u}`;
+}
