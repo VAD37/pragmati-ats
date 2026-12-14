@@ -1,0 +1,22 @@
+Đoàn Văn Tuấn
+Linux System Administrator — 7 years
+Contact: doan.van.tuan64@example.com | +84 902 953 1900 | Quận 7, TP. Hồ Chí Minh
+CCCD: 092734764175
+
+PROFESSIONAL SUMMARY
+System administrator with 7 years of on-premise Linux, VMware and shell scripting; Docker basics.
+
+WORK EXPERIENCE
+Linux Sysadmin — DataCentre VN
+2019 – nay
+- Linux servers, VMware, backups, Nagios monitoring; Docker for internal tools.
+
+EDUCATION
+Cử nhân Mạng máy tính, Đại học Giao thông Vận tải, 2015 – 2019
+
+SKILLS
+Linux, VMware, Bash, Docker (basic), Nagios
+
+LANGUAGES
+Tiếng Việt: bản ngữ
+English: TOEIC 700

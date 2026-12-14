@@ -1,0 +1,23 @@
+Phạm Quang Hải
+Backend Engineer — Node.js, some Java — 5 years
+Contact: pham.quang.hai44@example.com | +84 901 255 9902 | Ninh Kiều, Cần Thơ
+CCCD: 084228201576
+
+PROFESSIONAL SUMMARY
+Node.js backend engineer with 5 years; 1.5 years of Java on a side project at work.
+
+WORK EXPERIENCE
+Backend Engineer — StartupHub
+2021 – nay
+- Express and NestJS APIs with MongoDB; Docker; Jenkins CI.
+- Contributed a small Java notification service (18 months).
+
+EDUCATION
+Cử nhân CNTT, Đại học Cần Thơ, 2017 – 2021
+
+SKILLS
+Node.js, NestJS, MongoDB, Docker, Java (basic), REST
+
+LANGUAGES
+Tiếng Việt: bản ngữ
+English: TOEIC 750

@@ -1,0 +1,367 @@
+{
+  "flags": {},
+  "pods": [
+    {
+      "id": "pod-us",
+      "name": "US FinTech Pod",
+      "client_name": "Northwind Payments Inc."
+    },
+    {
+      "id": "pod-eu",
+      "name": "EU Retail Pod",
+      "client_name": "Alpenhof Retail GmbH"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "si-java",
+      "title": "Senior Backend Engineer (Java/Spring)",
+      "unit": "US FinTech Pod",
+      "pod_id": "pod-us",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Senior Backend Engineer (Java/Spring)",
+        "role_family": "backend",
+        "required_years": 6,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Java with Spring Boot in production",
+            "keywords": [
+              "spring boot|spring cloud|spring mvc"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Microservices and REST APIs",
+            "keywords": [
+              "microservices|microservice|rest api|rest apis|dịch vụ vi mô"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Relational database (PostgreSQL)",
+            "keywords": [
+              "postgresql|postgres|oracle|mysql"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Event streaming (Kafka or RabbitMQ)",
+            "keywords": [
+              "kafka|rabbitmq|event streaming|event-driven"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Containers and cloud deployment",
+            "keywords": [
+              "kubernetes|docker|aws|eks|ecs"
+            ]
+          }
+        ],
+        "skills": [
+          "java",
+          "spring boot",
+          "kafka",
+          "postgresql",
+          "docker",
+          "kubernetes",
+          "aws",
+          "rest",
+          "ci/cd",
+          "redis"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Payments or fintech domain",
+            "keywords": [
+              "payments|payment|fintech|thanh toán|ví điện tử|lending"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "Mentoring or tech lead experience",
+            "keywords": [
+              "mentor|tech lead|led |dẫn dắt|lead"
+            ]
+          },
+          {
+            "id": "n3",
+            "text": "English fluency for US client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "nguyen-duc-anh-senior-java-spring.pdf",
+        "vu-thi-thanh-huyen-java-developer.pdf",
+        "pham-quang-hai-backend-nodejs.txt",
+        "lam-bao-chau-junior-java-developer.pdf",
+        "le-hoang-yen-frontend-react.pdf",
+        "ngo-thanh-long-java-tech-lead-bench.pdf",
+        "trinh-van-son-java-spring-bench.pdf",
+        "cao-thi-ngoc-anh-senior-java-fintech.txt"
+      ],
+      "demo_batch": [
+        "tran-quoc-khanh-principal-java-architect.pdf",
+        "ha-minh-triet-appsec-engineer.pdf",
+        "dinh-cong-minh-backend-engineer-codility-failed.pdf",
+        "agency-vu-thi-thanh-huyen-java-developer.pdf"
+      ]
+    },
+    {
+      "id": "si-go",
+      "title": "Go/Kubernetes Platform Engineer",
+      "unit": "EU Retail Pod",
+      "pod_id": "pod-eu",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Go/Kubernetes Platform Engineer",
+        "role_family": "devops",
+        "required_years": 5,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Go in production",
+            "keywords": [
+              "golang|go services|go,|go "
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Kubernetes operations",
+            "keywords": [
+              "kubernetes|k8s|eks|gke"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Infrastructure as code (Terraform)",
+            "keywords": [
+              "terraform|pulumi|infrastructure as code"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "CI/CD pipelines",
+            "keywords": [
+              "ci/cd|argocd|github actions|gitlab ci|jenkins"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Observability (Prometheus/Grafana)",
+            "keywords": [
+              "prometheus|grafana|opentelemetry"
+            ]
+          }
+        ],
+        "skills": [
+          "go",
+          "kubernetes",
+          "terraform",
+          "helm",
+          "argocd",
+          "prometheus",
+          "aws",
+          "linux"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Operators or internal developer platform",
+            "keywords": [
+              "operator|developer platform|backstage"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "Incident management / on-call",
+            "keywords": [
+              "on-call|incident"
+            ]
+          },
+          {
+            "id": "n3",
+            "text": "English fluency",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "dao-minh-quan-go-kubernetes-engineer.pdf",
+        "ta-thi-my-linh-devops-aws.pdf",
+        "doan-van-tuan-sysadmin-linux.txt"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-sre-us",
+      "title": "Site Reliability Engineer (Kubernetes)",
+      "unit": "US FinTech Pod",
+      "pod_id": "pod-us",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Site Reliability Engineer (Kubernetes)",
+        "role_family": "devops",
+        "required_years": 4,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Kubernetes operations",
+            "keywords": [
+              "kubernetes|k8s|eks|gke"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Infrastructure as code",
+            "keywords": [
+              "terraform|pulumi|infrastructure as code"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Monitoring and incident response",
+            "keywords": [
+              "prometheus|grafana|incident|on-call"
+            ]
+          }
+        ],
+        "skills": [
+          "kubernetes",
+          "terraform",
+          "prometheus",
+          "aws",
+          "linux",
+          "ci/cd"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Go",
+            "keywords": [
+              "go services|golang|go,"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "dao-minh-quan-go-kubernetes-engineer.pdf"
+      ],
+      "demo_batch": []
+    }
+  ],
+  "candidates": [
+    {
+      "file": "tran-quoc-khanh-principal-java-architect.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ha-minh-triet-appsec-engineer.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "dinh-cong-minh-backend-engineer-codility-failed.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "agency-vu-thi-thanh-huyen-java-developer.pdf",
+      "source_type": "external_agency",
+      "agency": "agency-intake@silico.vn"
+    },
+    {
+      "file": "nguyen-duc-anh-senior-java-spring.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "vu-thi-thanh-huyen-java-developer.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "pham-quang-hai-backend-nodejs.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "lam-bao-chau-junior-java-developer.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "le-hoang-yen-frontend-react.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ngo-thanh-long-java-tech-lead-bench.pdf",
+      "source_type": "internal_bench",
+      "bench_rolloff_date": "2026-12-28"
+    },
+    {
+      "file": "trinh-van-son-java-spring-bench.pdf",
+      "source_type": "internal_bench",
+      "bench_rolloff_date": "2027-01-10"
+    },
+    {
+      "file": "cao-thi-ngoc-anh-senior-java-fintech.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "dao-minh-quan-go-kubernetes-engineer.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ta-thi-my-linh-devops-aws.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "doan-van-tuan-sysadmin-linux.txt",
+      "source_type": "external_direct"
+    }
+  ],
+  "submittals": [
+    {
+      "file": "dao-minh-quan-go-kubernetes-engineer.pdf",
+      "job_id": "si-sre-us",
+      "pod_id": "pod-us",
+      "status": "INTERVIEW_FINAL"
+    },
+    {
+      "file": "dao-minh-quan-go-kubernetes-engineer.pdf",
+      "job_id": "si-go",
+      "pod_id": "pod-eu",
+      "status": "SUBMITTED"
+    }
+  ],
+  "bench_rolloffs": [
+    {
+      "file": "ngo-thanh-long-java-tech-lead-bench.pdf",
+      "engineer_ref": "BENCH-0412",
+      "rolloff_date": "2026-12-28",
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "Kafka",
+        "PostgreSQL",
+        "Kubernetes",
+        "AWS"
+      ]
+    },
+    {
+      "file": "trinh-van-son-java-spring-bench.pdf",
+      "engineer_ref": "BENCH-0377",
+      "rolloff_date": "2027-01-10",
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "PostgreSQL",
+        "Docker",
+        "AWS"
+      ]
+    }
+  ]
+}

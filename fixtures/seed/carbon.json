@@ -1,0 +1,351 @@
+{
+  "flags": {
+    "paysync_locked": false
+  },
+  "pods": [],
+  "jobs": [
+    {
+      "id": "cb-ccm",
+      "title": "Corporate Credit Manager",
+      "unit": "Corporate Banking – Credit",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Corporate Credit Manager",
+        "role_family": "credit",
+        "required_years": 8,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Corporate credit appraisal",
+            "keywords": [
+              "corporate credit appraisal|credit appraisal|corporate credit|credit proposal|thẩm định tín dụng|thẩm định tín dụng doanh nghiệp"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Financial statement analysis",
+            "keywords": [
+              "financial statement analysis|financial statement|phân tích báo cáo tài chính|cash flow analysis|phân tích dòng tiền"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "SME / corporate portfolio management",
+            "keywords": [
+              "corporate portfolio|sme portfolio|sme and corporate portfolio|portfolio of vnd|danh mục tín dụng|quản lý danh mục|corporate banking"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Risk rating / Basel",
+            "keywords": [
+              "risk rating|internal rating|xếp hạng tín dụng|xếp hạng tín dụng nội bộ|basel"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Vietnamese and English working fluency",
+            "keywords": [
+              "ielts|toeic|english|tiếng anh"
+            ]
+          }
+        ],
+        "skills": [
+          "corporate credit appraisal",
+          "financial statement analysis",
+          "risk rating",
+          "basel ii",
+          "covenant monitoring",
+          "loan restructuring",
+          "collateral valuation",
+          "financial modeling",
+          "ifrs 9"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "FRM, CFA or equivalent credit-risk certification",
+            "keywords": [
+              "frm|cfa|chứng chỉ quản trị rủi ro"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "Core banking credit module (T24, Flexcube)",
+            "keywords": [
+              "t24|flexcube|core banking"
+            ]
+          },
+          {
+            "id": "n3",
+            "text": "Leads a team of 10+",
+            "keywords": [
+              "team of 24|team of 12|quản lý đội ngũ|headed a|managed a team|quản lý 18|team leadership"
+            ]
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "role": "branch_manager",
+          "status": "approved"
+        },
+        {
+          "role": "risk_committee",
+          "status": "approved"
+        }
+      ],
+      "salary_budget_vnd": 1450000000,
+      "preloaded": [
+        "dang-thu-trang-senior-credit-manager.pdf",
+        "hoang-gia-bao-credit-risk-manager.txt",
+        "bui-thanh-tam-credit-officer-retail.pdf",
+        "ly-khanh-linh-fresh-graduate.pdf",
+        "ngo-duc-thinh-software-engineer.pdf",
+        "truong-my-duyen-credit-analyst-3y.txt",
+        "do-hai-yen-sme-credit-appraiser.pdf",
+        "phan-van-khoa-treasury-dealer.pdf"
+      ],
+      "demo_batch": [
+        "nguyen-thi-lan-anh-corporate-credit-director.pdf",
+        "scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf",
+        "le-van-hung-senior-credit-analyst.pdf",
+        "pham-minh-chau-relationship-manager-sme.txt",
+        "vo-quoc-bao-head-of-corporate-banking.pdf"
+      ]
+    },
+    {
+      "id": "cb-cro",
+      "title": "Chief Risk Officer replacement",
+      "unit": "Executive Office",
+      "confidentiality": "exec_band_L9",
+      "criteria": {
+        "title": "Chief Risk Officer",
+        "role_family": "management",
+        "required_years": 15,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Enterprise risk management framework",
+            "keywords": [
+              "enterprise risk management|khung quản trị rủi ro|erm framework|erm"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Basel II/III and ICAAP",
+            "keywords": [
+              "basel|icaap"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Board risk committee reporting",
+            "keywords": [
+              "board risk committee|board reporting|risk committee"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "SBV regulatory compliance",
+            "keywords": [
+              "sbv|thông tư|ngân hàng nhà nước"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "15+ years banking risk leadership",
+            "keywords": [
+              "head of|deputy chief risk|chief risk"
+            ]
+          }
+        ],
+        "skills": [
+          "enterprise risk management",
+          "basel iii",
+          "icaap",
+          "stress testing",
+          "board reporting",
+          "sbv compliance"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "MBA or equivalent",
+            "keywords": [
+              "mba"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "Operational risk background",
+            "keywords": [
+              "operational risk"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "nguyen-hoang-nam-deputy-cro.pdf",
+        "tran-quang-vinh-head-of-operational-risk.txt"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "cb-teller",
+      "title": "Branch Teller – Mekong Delta",
+      "unit": "Retail Branches – Mekong Delta",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Branch Teller",
+        "role_family": "teller",
+        "required_years": 2,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Cash handling and counting",
+            "keywords": [
+              "kiểm đếm tiền|cash handling|cash counting|giao dịch tiền mặt|giao dịch viên|teller"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Core banking transactions",
+            "keywords": [
+              "t24|hệ thống ngân hàng lõi|core banking|giao dịch tiền gửi"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "KYC and AML basics",
+            "keywords": [
+              "kyc|chống rửa tiền|aml"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Customer service",
+            "keywords": [
+              "chăm sóc khách hàng|customer service|dịch vụ khách hàng"
+            ]
+          }
+        ],
+        "skills": [
+          "kiểm đếm tiền",
+          "kyc",
+          "chống rửa tiền",
+          "t24",
+          "chăm sóc khách hàng",
+          "zalo"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Khmer language",
+            "keywords": [
+              "khmer"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "Zalo customer communication",
+            "keywords": [
+              "zalo"
+            ]
+          },
+          {
+            "id": "n3",
+            "text": "Card and insurance cross-sell",
+            "keywords": [
+              "bán chéo|cross-sell"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "nguyen-thi-hoai-teller-vinh-long.pdf",
+        "le-thanh-phong-teller-trainee.txt",
+        "mai-thi-kim-call-center-agent.pdf"
+      ],
+      "demo_batch": []
+    }
+  ],
+  "candidates": [
+    {
+      "file": "nguyen-thi-lan-anh-corporate-credit-director.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "le-van-hung-senior-credit-analyst.pdf",
+      "source_type": "external_agency",
+      "agency": "Talent Bridge Vietnam"
+    },
+    {
+      "file": "pham-minh-chau-relationship-manager-sme.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "vo-quoc-bao-head-of-corporate-banking.pdf",
+      "source_type": "external_agency",
+      "agency": "Talent Bridge Vietnam"
+    },
+    {
+      "file": "dang-thu-trang-senior-credit-manager.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "hoang-gia-bao-credit-risk-manager.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "bui-thanh-tam-credit-officer-retail.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ly-khanh-linh-fresh-graduate.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ngo-duc-thinh-software-engineer.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "truong-my-duyen-credit-analyst-3y.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "do-hai-yen-sme-credit-appraiser.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "phan-van-khoa-treasury-dealer.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "nguyen-hoang-nam-deputy-cro.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "tran-quang-vinh-head-of-operational-risk.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "nguyen-thi-hoai-teller-vinh-long.pdf",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "le-thanh-phong-teller-trainee.txt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "mai-thi-kim-call-center-agent.pdf",
+      "source_type": "external_direct"
+    }
+  ],
+  "submittals": [],
+  "bench_rolloffs": []
+}

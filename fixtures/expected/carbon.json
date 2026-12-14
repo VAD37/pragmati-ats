@@ -1,0 +1,324 @@
+{
+  "tenant": "carbon",
+  "bands": {
+    "A": "80-100",
+    "B": "55-79",
+    "C": "30-54",
+    "D": "0-29 or failed parse (Manual Review Required)"
+  },
+  "note": "score_range and band_range are what the default scorer should return; tests allow the range, not a point.",
+  "entries": [
+    {
+      "file": "nguyen-thi-lan-anh-corporate-credit-director.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "A"
+      ],
+      "score_range": [
+        85,
+        100
+      ],
+      "relevant_years": 12,
+      "flags": [],
+      "rank_hint": "top3",
+      "why": "12 years, all 5 must-haves, 17 skills; full text scored (no 4,096 truncation). Citations on every must-have."
+    },
+    {
+      "file": "scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "manual_review",
+      "band_range": [
+        "D",
+        "D"
+      ],
+      "score_range": [
+        0,
+        0
+      ],
+      "relevant_years": 4,
+      "flags": [
+        "needs_ocr"
+      ],
+      "rank_hint": null,
+      "why": "Image-only PDF, no text layer: needs OCR / human read. Band D Manual Review Required, never a 0% card."
+    },
+    {
+      "file": "le-van-hung-senior-credit-analyst.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "good",
+      "band_range": [
+        "B",
+        "B"
+      ],
+      "score_range": [
+        62,
+        79
+      ],
+      "relevant_years": 7,
+      "flags": [],
+      "rank_hint": null,
+      "why": "7 years (<8), 4 of 5 must-haves, no rating models."
+    },
+    {
+      "file": "pham-minh-chau-relationship-manager-sme.txt",
+      "job_id": "cb-ccm",
+      "bucket": "good",
+      "band_range": [
+        "B",
+        "B"
+      ],
+      "score_range": [
+        62,
+        79
+      ],
+      "relevant_years": 9,
+      "flags": [],
+      "rank_hint": null,
+      "why": "9 years SME relationship manager; no rating models; English only TOEIC."
+    },
+    {
+      "file": "vo-quoc-bao-head-of-corporate-banking.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "A"
+      ],
+      "score_range": [
+        82,
+        100
+      ],
+      "relevant_years": 14,
+      "flags": [],
+      "rank_hint": "top5",
+      "why": "14 years corporate banking, Basel II programme, all must-haves."
+    },
+    {
+      "file": "dang-thu-trang-senior-credit-manager.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "A"
+      ],
+      "score_range": [
+        85,
+        100
+      ],
+      "relevant_years": 10,
+      "flags": [],
+      "rank_hint": "top5",
+      "why": "10 years, all must-haves, Basel II."
+    },
+    {
+      "file": "hoang-gia-bao-credit-risk-manager.txt",
+      "job_id": "cb-ccm",
+      "bucket": "good",
+      "band_range": [
+        "B",
+        "B"
+      ],
+      "score_range": [
+        55,
+        79
+      ],
+      "relevant_years": 9,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Risk-side credit manager: rating and Basel strong, no appraisal ownership."
+    },
+    {
+      "file": "bui-thanh-tam-credit-officer-retail.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "bad_fit",
+      "band_range": [
+        "D",
+        "C"
+      ],
+      "score_range": [
+        15,
+        54
+      ],
+      "relevant_years": 1,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Retail personal credit only; 1 relevant year."
+    },
+    {
+      "file": "ly-khanh-linh-fresh-graduate.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "junior",
+      "band_range": [
+        "D",
+        "C"
+      ],
+      "score_range": [
+        0,
+        54
+      ],
+      "relevant_years": 0,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Fresh graduate: under old AI scored 85%; now capped by junior rule, no must-have evidence."
+    },
+    {
+      "file": "ngo-duc-thinh-software-engineer.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "wrong_placement",
+      "band_range": [
+        "D",
+        "D"
+      ],
+      "score_range": [
+        0,
+        29
+      ],
+      "relevant_years": 0,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Software engineer (backend); wrong role family, capped at 29."
+    },
+    {
+      "file": "truong-my-duyen-credit-analyst-3y.txt",
+      "job_id": "cb-ccm",
+      "bucket": "junior",
+      "band_range": [
+        "C",
+        "C"
+      ],
+      "score_range": [
+        30,
+        54
+      ],
+      "relevant_years": 3,
+      "flags": [],
+      "rank_hint": null,
+      "why": "2.5 years credit analyst (<4 = half of 8): junior cap."
+    },
+    {
+      "file": "do-hai-yen-sme-credit-appraiser.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "good",
+      "band_range": [
+        "B",
+        "B"
+      ],
+      "score_range": [
+        55,
+        79
+      ],
+      "relevant_years": 8,
+      "flags": [],
+      "rank_hint": null,
+      "why": "8 years SME appraisal, no rating models."
+    },
+    {
+      "file": "phan-van-khoa-treasury-dealer.pdf",
+      "job_id": "cb-ccm",
+      "bucket": "bad_fit",
+      "band_range": [
+        "D",
+        "C"
+      ],
+      "score_range": [
+        15,
+        54
+      ],
+      "relevant_years": 1,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Treasury dealer with credit-limit title; credit family but few must-haves."
+    },
+    {
+      "file": "nguyen-hoang-nam-deputy-cro.pdf",
+      "job_id": "cb-cro",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "A"
+      ],
+      "score_range": [
+        80,
+        100
+      ],
+      "relevant_years": 19,
+      "flags": [
+        "exec_band_L9"
+      ],
+      "rank_hint": "top1",
+      "why": "19 years, ERM, Basel, board committee, SBV: all met. Compensation lines (exec_band_L9) masked as [SALARY]."
+    },
+    {
+      "file": "tran-quang-vinh-head-of-operational-risk.txt",
+      "job_id": "cb-cro",
+      "bucket": "good",
+      "band_range": [
+        "B",
+        "B"
+      ],
+      "score_range": [
+        55,
+        79
+      ],
+      "relevant_years": 16,
+      "flags": [
+        "exec_band_L9"
+      ],
+      "rank_hint": null,
+      "why": "16 years ops risk; no board reporting evidence."
+    },
+    {
+      "file": "nguyen-thi-hoai-teller-vinh-long.pdf",
+      "job_id": "cb-teller",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "A"
+      ],
+      "score_range": [
+        80,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": "top1",
+      "why": "5 years teller, all 4 must-haves, Khmer and Zalo."
+    },
+    {
+      "file": "le-thanh-phong-teller-trainee.txt",
+      "job_id": "cb-teller",
+      "bucket": "junior",
+      "band_range": [
+        "C",
+        "C"
+      ],
+      "score_range": [
+        30,
+        54
+      ],
+      "relevant_years": 0,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Fresh graduate with internship only."
+    },
+    {
+      "file": "mai-thi-kim-call-center-agent.pdf",
+      "job_id": "cb-teller",
+      "bucket": "bad_fit",
+      "band_range": [
+        "D",
+        "C"
+      ],
+      "score_range": [
+        15,
+        54
+      ],
+      "relevant_years": 0.5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Call-center agent; customer service but no cash handling."
+    }
+  ]
+}

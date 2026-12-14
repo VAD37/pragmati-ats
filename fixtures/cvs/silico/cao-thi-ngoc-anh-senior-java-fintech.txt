@@ -1,0 +1,27 @@
+Cao Thị Ngọc Ánh
+Senior Java Engineer — fintech — 8 years
+Liên hệ / Contact: cao.thi.ngoc.anh45@example.com | +84 907 793 7782 | Quận 7, TP. Hồ Chí Minh
+CCCD: 010865001156
+
+TÓM TẮT / SUMMARY
+8 năm Java backend cho fintech: Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS; payments và lending.
+
+KINH NGHIỆM / WORK EXPERIENCE
+Senior Java Engineer — Tiki Pay
+2020 – nay
+- Spring Boot microservices, REST APIs, Kafka consumers and PostgreSQL for payments; AWS EKS, Docker, CI/CD.
+- On-call owner for the settlement service; improved p99 by 45%.
+
+Java Developer — VNG
+2018 – 2020
+- Java Spring services for a messaging platform.
+
+HỌC VẤN / EDUCATION
+Kỹ sư CNTT, Đại học Bách khoa TP.HCM, 2014 – 2018
+
+KỸ NĂNG / SKILLS
+Java, Spring Boot, Kafka, PostgreSQL, Docker, Kubernetes, AWS, REST, CI/CD, Redis
+
+NGOẠI NGỮ / LANGUAGES
+Tiếng Việt: bản ngữ
+English: IELTS 7.0
