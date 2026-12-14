@@ -1158,6 +1158,12 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "keyword-only send confirm"
+  },
+  {
+   "path": "web/src/core/tiles.ts",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "inspector KPI tile text"
   }
  ]
 }

@@ -58,21 +58,21 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 748,
-        "core_pct": 57.0,
-        "adapter_pct": 19.4,
-        "config_pct": 23.7
+        "loc": 752,
+        "core_pct": 56.6,
+        "adapter_pct": 19.3,
+        "config_pct": 24.1
       },
       {
         "axis": "core_workflows",
-        "loc": 2699,
+        "loc": 2734,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 2906,
+        "loc": 2921,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -86,13 +86,13 @@
       },
       {
         "axis": "base_ui_components",
-        "loc": 1212,
-        "core_pct": 91.8,
+        "loc": 1234,
+        "core_pct": 92.0,
         "adapter_pct": 0.0,
-        "config_pct": 8.2
+        "config_pct": 8.0
       }
     ],
-    "total_loc": 8995,
+    "total_loc": 9071,
     "total_core_pct": 95.3,
     "total_adapter_pct": 1.6,
     "total_config_pct": 3.1
@@ -913,7 +913,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2319
+      "loc": 2328
     },
     {
       "path": "core/ats_core/cache.py",
@@ -927,7 +927,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "metrics",
-      "loc": 68
+      "loc": 74
     },
     {
       "path": "core/ats_core/telemetry/**",
@@ -948,7 +948,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 175
+      "loc": 176
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -969,7 +969,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 140
+      "loc": 144
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1088,7 +1088,7 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 177
+      "loc": 181
     },
     {
       "path": "web/src/core/api.ts",
@@ -1116,14 +1116,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 206
+      "loc": 207
     },
     {
       "path": "web/src/core/screens/Guest.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 156
+      "loc": 157
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1137,7 +1137,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 343
+      "loc": 344
     },
     {
       "path": "web/src/core/screens/RankedList.tsx",
@@ -1151,7 +1151,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 117
+      "loc": 126
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
@@ -1193,14 +1193,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 191
+      "loc": 196
     },
     {
       "path": "web/src/core/util.ts",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 51
+      "loc": 65
     },
     {
       "path": "web/src/core/components/Shell.tsx",
@@ -1214,14 +1214,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 112
+      "loc": 114
     },
     {
       "path": "web/src/core/styles/base.css",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 228
+      "loc": 229
     },
     {
       "path": "web/src/core/styles/tokens.css",
@@ -1313,6 +1313,13 @@
       "class": "core",
       "note": "keyword-only send confirm",
       "loc": 14
+    },
+    {
+      "path": "web/src/core/tiles.ts",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "inspector KPI tile text",
+      "loc": 18
     }
   ],
   "warnings": [],
