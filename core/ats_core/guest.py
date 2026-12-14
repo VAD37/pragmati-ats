@@ -55,7 +55,7 @@ def _doc(cur, cv_id: int, d: dict) -> ParsedDoc:
 
 def profiles(cur, tenant, shortlist_id: int, blind: bool) -> tuple[list[dict], dict]:
     cur.execute(
-        "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.score, s.band, s.bucket, s.reason, s.detail, d.candidate_id"
+        "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.score, s.band, s.bucket, s.reason, s.detail, d.candidate_id, d.flags"
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
         " WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
     prefix = tenant.guest.get("ref_prefix", "Candidate")
@@ -63,7 +63,8 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool) -> tuple[list[dict], d
     for r in cur.fetchall():
         ref = f"{prefix} #{r['position']:02d}"
         sc = build(Score, r["detail"])
-        p = {"ref": ref, "score": r["score"], "band": r["band"], "reason": r["reason"]}
+        p = {"ref": ref, "score": r["score"], "band": r["band"], "reason": r["reason"],
+             "flags": [f for f in r["flags"] if f in ("prompt_injection", "assessment_failed", "needs_ocr")]}
         if blind:
             doc = _doc(cur, r["cv_id"], r)
             names = (r["parsed_meta"] or {}).get("names", [])

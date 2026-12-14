@@ -30,6 +30,17 @@ CONCURRENCY = 4
 AGENCY_DAYS = 180
 
 
+def nonul(x):
+    """Postgres text and jsonb reject NUL; some PDFs carry them in text or metadata. Strip, never fail the CV."""
+    if isinstance(x, str):
+        return x.replace("\x00", "")
+    if isinstance(x, dict):
+        return {nonul(k): nonul(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [nonul(v) for v in x]
+    return x
+
+
 def guess_name(doc, filename: str) -> str:
     for ln in doc.lines[:8]:
         if getattr(ln, "zone", "") in ("header", "footer"):
@@ -92,6 +103,9 @@ class Engine:
     def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None) -> int:
         meta = meta or {}
         doc = parse_file(filename, data)
+        for ln in doc.lines:
+            ln.text = nonul(ln.text)
+        doc.meta, doc.hidden_spans = nonul(doc.meta), nonul(doc.hidden_spans)
         self._stage(run_id, filename, "parsed")
         name = guess_name(doc, filename)
         masked = mask(doc, [name])

@@ -226,7 +226,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             items = [{"cv_id": i["cv_id"], "filename": i["filename"], "stage": STAGE.get(i["stage"], i["stage"]),
                       "ingest": i["ingest"] if i["stage"] != "queued" else "partial"} for i in cur.fetchall()]
             status = r["status"]
-            return {"id": r["id"], "status": status, "total": r["total"], "done": r["done"], "cost_usd": float(r["cost_usd"]), "items": items}
+            cur.execute("SELECT count(*) FILTER (WHERE cache_hit) AS cached, count(*) FILTER (WHERE NOT cache_hit AND screened_by='ai') AS fresh,"
+                        " count(*) FILTER (WHERE fallback_reason IS NOT NULL) AS fallbacks FROM ai_calls WHERE run_id=%s", (run_id,))
+            a = cur.fetchone()
+            cur.execute("SELECT count(*) FILTER (WHERE pii_counts <> '{}'::jsonb) AS pii, count(*) FILTER (WHERE flags ? 'prompt_injection') AS inj"
+                        " FROM cv_documents WHERE run_id=%s", (run_id,))
+            g = cur.fetchone()
+            return {"id": r["id"], "status": status, "total": r["total"], "done": r["done"], "cost_usd": float(r["cost_usd"]), "items": items,
+                    "cached": a["cached"], "fresh": a["fresh"], "fallbacks": a["fallbacks"],
+                    "pii_masked": g["pii"], "injection_flagged": g["inj"]}
 
     # ---- evidence, override ---------------------------------------------------------------
     @app.get("/api/cvs/{cv_id}")
@@ -243,8 +251,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(404, "no score for this job")
             cur.execute("SELECT line_id AS id, raw_text AS text, masked_text FROM cv_lines WHERE cv_id=%s ORDER BY page, n", (cv_id,))
             ls = cur.fetchall()
-            cur.execute("SELECT band FROM overrides WHERE cv_id=%s AND job_id=%s ORDER BY id DESC LIMIT 1", (cv_id, jid))
+            cur.execute("SELECT band, reason, role, created_at FROM overrides WHERE cv_id=%s AND job_id=%s ORDER BY id DESC LIMIT 1", (cv_id, jid))
             o = cur.fetchone()
+            inj_span = None
+            if "prompt_injection" in d["flags"]:
+                from ats_core.pipeline import Line, ParsedDoc, scan_injection
+                doc = ParsedDoc(lines=[Line(id=l["id"], page=0, n=0, text=l["text"]) for l in ls], pages=1, needs_ocr=False, hidden_spans=[], meta={})
+                inj_span = next((f.line_id for f in scan_injection(doc) if f.line_id), None)
             ex = d["extraction"] or {}
             flags = list(d["flags"])
             emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
@@ -254,7 +267,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
-                    "overridden_band": o["band"] if o else None}
+                    "overridden_band": o["band"] if o else None, "injection_span": inj_span,
+                    "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
 
     @app.post("/api/cvs/{cv_id}/override")
     async def override(cv_id: int, request: Request, role: str = Depends(need())):
@@ -356,11 +370,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def guest_get(token: str, request: Request):
         with st(request).db.tx("admin") as cur:  # token-authenticated; no recruiter role involved
             l = live_link(cur, token)
-            cur.execute("SELECT s.job_id, j.title FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
+            cur.execute("SELECT s.job_id, j.title, j.unit FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
             sl = cur.fetchone()
             profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"])
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
-            return {"job_title": sl["title"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
+            return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
                     "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp}
 
     @app.post("/api/guest/{token}/answer")

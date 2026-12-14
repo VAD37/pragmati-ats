@@ -56,7 +56,7 @@ export function RankedList() {
     api.ranked(id, query).then((r) => {
       if (mine !== seq.current) return;
       setData(r);
-      if (!touched) setW(r.weights);
+      if (!touched) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
       if (viewed.current !== id) { viewed.current = id; fire('band.viewed', { job_id: id, rows: r.rows.length }); }
     }).catch(() => mine === seq.current && setErr(true));
   }, [id, oneBand, q, bench, w, touched]);

@@ -83,6 +83,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             row["overridden_band"] = ovr[d["id"]]
         rows.append(row)
         facts[d["id"]] = [to_dict(f) for f in ex.facts]
+    bench_count = sum(1 for r in rows if r["source_type"] == "internal_bench")
     if not include_bench:
         rows = [r for r in rows if r["source_type"] != "internal_bench"]
     if band:
@@ -103,7 +104,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     if emit_event:
         emit(cur, "list.filtered", {"job_id": job["id"], "cost_usd": 0, "n": len(rows), "cached": True,
                                    "weights": weights or DEFAULT_W})
-    return {"rows": rows, "weights": weights or DEFAULT_W, "cost_usd": 0, "cached": True, "rule_version": last_rule}
+    return {"rows": rows, "weights": weights or DEFAULT_W, "cost_usd": 0, "cached": True, "rule_version": last_rule, "bench_count": bench_count}
 
 
 def _warn_lock(cur, row, job):
