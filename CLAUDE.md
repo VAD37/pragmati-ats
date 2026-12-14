@@ -1,0 +1,11 @@
+# CLAUDE.md
+
+Pragmati ATS prototype, rebuilt from the handover pack. One shared core, two deployments (Carbon Bank with the HCM module, Silico white label). Deadline: URLs live Tue 15 Dec 2026 20:00 GMT+7, then freeze.
+
+Index only.
+- [handover/](handover/): the owner's pack (HANDOVER.md, product, requirements, scoring, design-system, lessons). Product truth.
+- [sources/](sources/): brief and 12 Dec clinic documents (data room v2.0, DS specs, previews). They win over everything.
+- [docs/contract.md](docs/contract.md): layout, ownership, interfaces, API, events. Read before any change.
+- [DECISIONS.md](DECISIONS.md): every decision, one line of why, how to undo.
+- [STATUS.md](STATUS.md): URLs, commits, demo path, metrics, what is mocked or broken.
+- `silver/`: benchmark scripts and JD front matter. CV text and labels stay in `.agents/local/silver/` (gitignored, never commit).
