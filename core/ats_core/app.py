@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import os
@@ -10,15 +11,14 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
+from ats_core import export, locks, metrics, outbox, views
 from ats_core import guest as guestmod
-from ats_core import locks, metrics, outbox, views
 from ats_core import reset as resetmod
 from ats_core.config import ROOT, Tenant, load_tenant
 from ats_core.db import DB, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI
 from ats_core.ports import load_adapters
-from ats_core import export
 from ats_core.telemetry import UnknownEvent, emit
 from ats_core.telemetry import events as tevents
 
@@ -89,11 +89,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/health")
     def health(request: Request):
         ai_on, fault = True, None
-        try:
-            with request.app.state.db.tx() as cur:
-                ai_on, fault = bool(setting(cur, "ai_on", True)), setting(cur, "fault")
-        except Exception:  # noqa: BLE001  (health must answer even if the DB is briefly away)
-            pass
+        with contextlib.suppress(Exception), request.app.state.db.tx() as cur:  # must answer even if the DB is briefly away
+            ai_on, fault = bool(setting(cur, "ai_on", True)), setting(cur, "fault")
         return {"ok": True, "tenant_theme": tenant.theme, "commit": os.environ.get("GIT_COMMIT", "dev"), "ai_mode": ai_mode,
                 "ai_on": ai_on, "fault": fault}
 

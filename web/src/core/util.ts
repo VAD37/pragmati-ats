@@ -1,4 +1,5 @@
 import type { Band, Verdict } from './types';
+import { BAND_TEXT } from './strings';
 
 export function bandFromScore(score: number): Band {
   if (score >= 80) return 'A';
@@ -6,7 +7,7 @@ export function bandFromScore(score: number): Band {
   if (score >= 30) return 'C';
   return 'D';
 }
-export const BAND_LABEL: Record<Band, string> = { A: 'Strong', B: 'Good', C: 'Partial', D: 'Low' };
+export const BAND_LABEL: Record<Band, string> = BAND_TEXT;
 
 /** "p1.L14" -> "p.1 · L14" */
 export function spanLabel(lineId: string): string {
@@ -41,4 +42,8 @@ export function partLabel(part: string): string {
 }
 export function absUrl(u: string): string {
   return /^https?:/i.test(u) ? u : `${window.location.origin}${u.startsWith('/') ? '' : '/'}${u}`;
+}
+/** "86 · A · 4/5 must-haves" -> "4/5 must-haves" (score and band are already in the Band column). */
+export function stripReason(r: string): string {
+  return r.replace(/^\s*\d{1,3}\s*·\s*(?:[A-D]\b[^·]*)?·\s*/, '');
 }

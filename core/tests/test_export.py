@@ -1,5 +1,6 @@
 import csv
 import io
+import itertools
 import json
 import re
 
@@ -60,6 +61,6 @@ def test_export_has_no_fixture_person_names(sa):
         stem = f.stem.lower()
         assert stem not in body and f.name.lower() not in body
         toks = stem.removeprefix("agency-").split("-")
-        for a, b in zip(toks, toks[1:3]):
+        for a, b in itertools.pairwise(toks[:3]):
             assert f"{a} {b}" not in body and f"{a}-{b}" not in body, (a, b)
         assert not EMAIL.search(body)

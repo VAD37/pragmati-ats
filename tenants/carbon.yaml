@@ -16,15 +16,27 @@ ui:
     downstream_sync: VN-PaySync Pre-Payroll Handoff
     position_budget: Position Budget
     footer: Pragmati TalentFlow HCM
+    nav_1: Job Requisitions
+    nav_2: Talent Pool
+    nav_3: Shortlists & Review Links
+    nav_4: Payroll Handoff
+    isolation: Vietnam Sovereign VPC · RLS Active
+    send_shortlist: Send to Risk Committee
+    create_link: Create review link
+    shortlist_title: Send {n} candidates to Risk Committee
+    guest_strip: Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13
+    guest_prepared: Prepared for Risk Committee · {unit} · {n} candidates
+    people_plural: candidates
+    job_plural: Job Requisitions
   brand:
     productName: Pragmati TalentFlow
     wordmark: PRAGMATI
-  guestActions: [Approve Candidate, Request Changes, Hold, Decline]
+  guestActions: [Approve Candidate, Request Changes / Hold, Decline]
 guest:
   default_hours: 72
   always_blind: false
   ref_prefix: Candidate
-  reason_min: {Decline: 20, Request Changes: 1}
+  reason_min: {Decline: 20, Request Changes / Hold: 1}
 adapters: [peoplecore_budget, vn_paysync, matrix_approval]
 rules: []
 cost:

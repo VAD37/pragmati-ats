@@ -16,10 +16,24 @@ ui:
     downstream_sync: Bench-Allocation ERP Sync
     position_budget: null
     footer: Silico Talent Platform
+    nav_1: Active Demands
+    nav_2: Unified Talent Pool
+    nav_3: Shortlists & Guest Links
+    nav_4: ERP Webhooks
+    isolation: Pod Isolation Active
+    send_shortlist: Send blind shortlist
+    create_link: Create client link
+    shortlist_title: Send {n} engineers to the client, blind
+    guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side
+    guest_prepared: Prepared for {unit} · {n} engineers
+    people_plural: engineers
+    job_plural: Active Demands
+    bench_chip: Include Bench Roll-Offs
+    sync_pill: Bench ERP Synced
   brand:
     productName: Silico Talent
     wordmark: SILICO TALENT
-  guestActions: [Request Interview, Hold, Keep in Pool, Pass]
+  guestActions: [Request Interview, Hold / Keep in Pool, Pass]
 guest:
   default_hours: 72
   always_blind: true

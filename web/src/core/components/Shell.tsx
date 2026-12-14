@@ -2,15 +2,20 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Wordmark } from '../../tenant';
 import { useApp } from '../state';
-
-import { usd } from '../util';
+import { api } from '../api';
+import { ictTime, usd } from '../util';
 import { Banner, Toasts } from './ui';
-import { S } from '../strings';
+import { S, roleLabel } from '../strings';
 import { Inspector } from '../screens/Inspector';
 
 const Layout = createContext<(v: boolean) => void>(() => undefined);
 /** Screens call this with true while a split-pane inspector is open. */
 export const useRailCollapse = () => useContext(Layout);
+
+const CrumbCtx = createContext<(t: string | null) => void>(() => undefined);
+/** A screen calls this with its title so the Carbon crumb reads "Job Requisitions / {title}". */
+export const useCrumbTitle = () => useContext(CrumbCtx);
+export const INSPECTOR_TAB_KEY = 'ats_inspector_tab';
 
 const HCM_MODULES = ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'];
 
@@ -20,18 +25,18 @@ function AvatarMenu() {
   const initials = session.role.slice(0, 2).toUpperCase();
   return (
     <div style={{ position: 'relative' }}>
-      <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`Role: ${session.role}`} onClick={() => setOpen(!open)}>{initials}</button>
+      <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`${S.roleLabel}: ${roleLabel(session.role)}`} onClick={() => setOpen(!open)}>{initials}</button>
       {open && (
         <div className="menu" role="menu">
-          <div className="menu-title">Signed in as role (demo sign-in)</div>
+          <div className="menu-title">{S.roleLabel}: {roleLabel(session.role)}</div>
           {(session.roles.length ? session.roles : cfg.roles).map((r) => (
             <button key={r} role="menuitemradio" aria-checked={r === session.role} className="menu-item"
-              onClick={() => { setRole(r).then(() => toast(`Role set to ${r}`)).catch(() => toast('Could not change role', 'err')); setOpen(false); }}>
-              <span>{r}</span>{r === session.role && <span>✓</span>}
+              onClick={() => { setRole(r).then(() => toast(`Role set to ${roleLabel(r)}`)).catch(() => toast('Could not change role', 'err')); setOpen(false); }}>
+              <span>{roleLabel(r)}</span>{r === session.role && <span>✓</span>}
             </button>
           ))}
           {canInspect && cfg.ui.shellLayout === 'topnav' && (
-            <Link to="/core" className="menu-item" role="menuitem" onClick={() => setOpen(false)}>Shared core</Link>
+            <Link to="/core" className="menu-item" role="menuitem" onClick={() => setOpen(false)}>{S.sharedCore}</Link>
           )}
         </div>
       )}
@@ -39,8 +44,8 @@ function AvatarMenu() {
   );
 }
 
-function TopBar() {
-  const { cfg, canInspect, inspectorOpen, setInspectorOpen, metrics, showCost, term } = useApp();
+function TopBar({ crumbTitle }: { crumbTitle: string | null }) {
+  const { cfg, canInspect, inspectorOpen, setInspectorOpen, metrics, term } = useApp();
   const loc = useLocation();
   const topnav = cfg.ui.shellLayout === 'topnav';
   const brand = (
@@ -48,32 +53,36 @@ function TopBar() {
       <Wordmark id={cfg.ui.brand.wordmark} name={cfg.ui.brand.productName} />
     </Link>
   );
-  const pill = showCost && metrics && (cfg.ui.showRecruiterFinOpsPopups || canInspect) && (
+  // Quota pill: only where the tenant shows FinOps popups, and only to fde and admin.
+  const pill = cfg.ui.showRecruiterFinOpsPopups && canInspect && metrics && (
     <span className="badge num" title="AI spend against the monthly cap">
       AI Quota: {usd(metrics.budget.spent_usd, 0)} / {usd(metrics.budget.cap_usd, 0)} ({Math.round((metrics.budget.spent_usd / (metrics.budget.cap_usd || 1)) * 100)}%)
     </span>
   );
+  const onJobs = loc.pathname === '/' || loc.pathname.startsWith('/jobs');
   const links = [
-    { to: '/', label: term('nav_1', 'Jobs') },
-    { to: '/soon/pool', label: term('nav_2', 'Talent Pool') },
-    { to: '/shortlist', label: term('nav_3', 'Shortlists & Guest Links') },
-    { to: '/soon/sync', label: term('nav_4', 'Sync') },
+    { to: '/', label: term('nav_1', 'Active Demands'), active: onJobs },
+    { to: '/soon/pool', label: term('nav_2', 'Unified Talent Pool'), active: loc.pathname.startsWith('/soon/pool') },
+    { to: '/shortlist', label: term('nav_3', 'Shortlists & Guest Links'), active: loc.pathname.startsWith('/shortlist') },
+    { to: '/soon/sync', label: term('nav_4', 'ERP Webhooks'), active: loc.pathname.startsWith('/soon/sync') },
   ];
-  const crumb = loc.pathname.startsWith('/core') ? 'Shared core' : loc.pathname.startsWith('/shortlist') ? 'Shortlists' : term('job', 'Job') + 's';
+  const where = loc.pathname.startsWith('/core') ? S.sharedCore : loc.pathname.startsWith('/shortlist') ? term('nav_3', 'Shortlists') : term('job_plural', term('nav_1', 'Jobs'));
+  const crumb = onJobs && crumbTitle ? `${where} / ${crumbTitle}` : where;
+  const sync = term('sync_pill', '');
   return (
     <header className={`topbar ${topnav ? 'topnav' : ''}`}>
       {brand}
       {topnav ? (
         <nav className="topnav-links" aria-label="Main">
-          {links.map((l) => <NavLink key={l.to} to={l.to} end={l.to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>{l.label}</NavLink>)}
+          {links.map((l) => <Link key={l.to} to={l.to} aria-current={l.active ? 'page' : undefined} className={l.active ? 'active' : ''}>{l.label}</Link>)}
         </nav>
       ) : (
-        <span className="crumbs grow">ATS / {crumb}</span>
+        <span className="crumbs grow">{crumb}</span>
       )}
       {!topnav && <span className="grow" />}
       {pill}
-      {term('downstream_sync', '') && <span className="badge badge-ok" title="Downstream sync health"><i className="dot" /> {term('downstream_sync', '')} synced</span>}
-      <span className="badge" title="Row-level security scopes every read">{term('isolation', cfg.ui.showCoreHcmChrome ? 'Sovereign VPC · RLS Active' : 'Isolation Active')}</span>
+      {sync && <span className="badge badge-ok" title="Downstream sync health"><i className="dot" /> {sync}</span>}
+      <span className="badge" title="Row-level security scopes every read">{term('isolation', cfg.ui.showCoreHcmChrome ? S.vpc : S.isolation)}</span>
       {canInspect && (
         <button className="btn btn-secondary btn-sm" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>{S.inspector}</button>
       )}
@@ -83,7 +92,7 @@ function TopBar() {
 }
 
 function Rail({ collapsed }: { collapsed: boolean }) {
-  const { cfg, term } = useApp();
+  const { cfg, term, canInspect } = useApp();
   const item = (to: string, ico: string, label: string, end = false) => (
     <NavLink to={to} end={end} className={({ isActive }) => `rail-item ${isActive ? 'active' : ''}`} title={label}>
       <span className="rail-ico">{ico}</span><span className="rail-label">{label}</span>
@@ -92,14 +101,14 @@ function Rail({ collapsed }: { collapsed: boolean }) {
   return (
     <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Modules">
       <div className="rail-group">TalentFlow ATS</div>
-      {item('/', 'R', term('job', 'Job') + 's', true)}
-      {item('/shortlist', 'S', 'Shortlists & links')}
-      {item('/core', 'C', 'Shared core')}
+      {item('/', 'R', term('job_plural', term('nav_1', 'Jobs')), true)}
+      {item('/shortlist', 'S', term('nav_3', 'Shortlists'))}
+      {canInspect && item('/core', 'C', S.sharedCore)}
       {cfg.ui.showCoreHcmChrome && (
         <>
           <div className="rail-group">Pragmati HCM</div>
           {HCM_MODULES.map((m) => (
-            <span key={m} className="rail-item off" title={`${m} (not part of this demo)`}><span className="rail-ico">{m[0]}</span><span className="rail-label">{m}</span></span>
+            <span key={m} className="rail-item off" title={S.notDemo}><span className="rail-ico">{m[0]}</span><span className="rail-label">{m}</span></span>
           ))}
         </>
       )}
@@ -108,8 +117,17 @@ function Rail({ collapsed }: { collapsed: boolean }) {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { cfg, aiOff, budgetHeld, inspectorOpen } = useApp();
+  const { cfg, aiOff, budgetHeld, inspectorOpen, canInspect, setInspectorOpen } = useApp();
   const [inspecting, setInspecting] = useState(false);
+  const [crumbTitle, setCrumbTitle] = useState<string | null>(null);
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aiOff) { setSince(null); return; }
+    api.events(0).then((ev) => {
+      const off = ev.filter((e) => e.name === 'ai.off').pop();
+      if (off) setSince(ictTime(off.ts).slice(0, 5));
+    }).catch(() => undefined);
+  }, [aiOff]);
   const [wide, setWide] = useState(window.innerWidth >= 1440);
   useEffect(() => {
     const h = () => setWide(window.innerWidth >= 1440);
@@ -119,10 +137,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const rail = cfg.ui.shellLayout === 'rail';
   return (
     <Layout.Provider value={setInspecting}>
+      <CrumbCtx.Provider value={setCrumbTitle}>
       <div className="app">
-        <TopBar />
-        {aiOff && <Banner kind="warn"><strong>AI Scoring Paused</strong> — Deterministic Keyword Triage Active. Scores come from keyword rules only.</Banner>}
-        {budgetHeld && <Banner kind="lock"><strong>AI budget reached</strong> — new AI scoring is held. Cached results still work.</Banner>}
+        <TopBar crumbTitle={crumbTitle} />
+        {aiOff && (
+          <Banner kind="warn">
+            <strong>{S.kill}</strong> — {S.killRest}{since ? ` · since ${since} ICT` : ''}
+            {canInspect && <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }}>{S.turnAiOn}</button>}
+          </Banner>
+        )}
+        {budgetHeld && <Banner kind="lock"><strong>{S.budget}</strong> · {S.budgetRest}</Banner>}
         <div className="app-body">
           {rail && <Rail collapsed={inspecting && !wide} />}
           <main className="main">{children}</main>
@@ -130,6 +154,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {inspectorOpen && <Inspector />}
         <Toasts />
       </div>
+      </CrumbCtx.Provider>
     </Layout.Provider>
   );
 }

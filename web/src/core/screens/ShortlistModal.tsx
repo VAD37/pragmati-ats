@@ -9,14 +9,15 @@ import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
 
 /** Guest-ReviewTokenModal (560). */
 export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: Row[]; onClose: () => void }) {
-  const { cfg, toast } = useApp();
+  const { cfg, toast, term } = useApp();
   const standalone = cfg.tenant_mode === 'standalone';
   const [hours, setHours] = useState<24 | 48 | 72>(72);
-  const [blind, setBlind] = useState(true);
+  const [blind, setBlind] = useState(false);
   const [include, setInclude] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.cv_id, !r.flags.includes('pod_lock')])));
   const [link, setLink] = useState<Link | null>(null);
   const [busy, setBusy] = useState(false);
   const held = rows.filter((r) => r.flags.includes('pod_lock'));
+  const failed = rows.filter((r) => r.flags.includes('assessment_failed'));
   const ids = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
   const blindOn = standalone || blind;
 
@@ -36,19 +37,23 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
   const revoke = async () => { if (link) { setLink(await api.revokeLink(link.id)); toast('Link revoked'); } };
 
   return (
-    <Modal width={560} title={link ? 'Review link ready' : `Send ${ids.length} ${ids.length === 1 ? 'person' : 'people'} for review`} onClose={onClose}
+    <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={onClose}
       footer={link
         ? <button className="btn btn-primary" onClick={onClose}>{S.done}</button>
-        : <><button className="btn btn-secondary" onClick={onClose}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length} onClick={create}>{S.createLink}</button></>}>
+        : <><button className="btn btn-secondary" onClick={onClose}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !ids.length} onClick={create}>{term('create_link', S.createLink)}</button></>}>
       {!link ? (
         <>
           {held.length > 0 && (
             <div className="missing" role="note">
-              <strong>Held, not included by default:</strong> {held.map((h) => h.display_name).join(', ')}. {held[0].lock?.message ?? 'Locked elsewhere.'}
               {held.map((h) => (
-                <label key={h.cv_id} className="row" style={{ marginTop: 4 }}><input type="checkbox" checked={!!include[h.cv_id]} onChange={(e) => setInclude({ ...include, [h.cv_id]: e.target.checked })} /> Include {h.display_name} anyway</label>
+                <div key={h.cv_id}>{h.display_name} is interviewing in another pod. Left off this link.
+                  <label className="row" style={{ marginTop: 4 }}><input type="checkbox" checked={!!include[h.cv_id]} onChange={(e) => setInclude({ ...include, [h.cv_id]: e.target.checked })} /> Include anyway</label>
+                </div>
               ))}
             </div>
+          )}
+          {failed.length > 0 && (
+            <div className="missing" role="note">{failed.map((f) => <div key={f.cv_id}>{f.display_name} failed the coding assessment. Untick to leave off.</div>)}</div>
           )}
           <div>
             <span className="field-label">Link expires after</span>
@@ -56,15 +61,14 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
               {([24, 48, 72] as const).map((h) => <button key={h} role="radio" aria-checked={hours === h} aria-pressed={hours === h} className="chip" onClick={() => setHours(h)}>{h}h{h === 72 ? ' (default)' : ''}</button>)}
             </div>
           </div>
-          <label className="row">
-            <input type="checkbox" checked={blindOn} disabled={standalone} onChange={(e) => setBlind(e.target.checked)} />
-            <span>Hide identity (blind profiles){standalone && <span className="muted"> · always on</span>}</span>
-          </label>
+          {standalone
+            ? <span className="badge badge-redacted">Blind profile · always on</span>
+            : <label className="row"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /><span>Also hide employers and profile links</span></label>}
           <div className="card" style={{ padding: 'var(--prg-space-3)' }}>
-            <span className="field-label">Redaction preview (stripped on the server before the link exists)</span>
+            <span className="field-label">Removed on the server before the link exists</span>
             <ul className="check-list">
               <li>Legal name</li><li>National ID</li><li>Phone and email</li><li>Compensation</li>
-              {blindOn && <><li>GitHub, LinkedIn and portfolio links</li><li>Past employers (shown as aliases)</li><li>Header and footer text</li></>}
+              {blindOn && <><li>GitHub and LinkedIn links</li><li>Past employers, shown as aliases</li><li>Header and footer text</li><li>PDF metadata</li></>}
             </ul>
           </div>
         </>
@@ -75,13 +79,13 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
             <button className="btn btn-secondary" onClick={copy}>{S.copyLink}</button>
           </div>
           <div className="row">
-            <span className={`badge ${link.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{link.status}</span>
+            <span className={`badge ${link.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{link.status === 'active' ? 'Active' : link.status === 'revoked' ? 'Revoked' : 'Expired'}</span>
             <span className="num muted">Expires in {countdown(link.expires_at)}</span>
             {link.blind && <span className="badge badge-redacted">Identity hidden</span>}
             <span className="grow" />
             {link.status === 'active' && <button className="btn btn-danger btn-sm" onClick={revoke}>{S.revokeLink}</button>}
           </div>
-          <span className="muted">Issued and logged. The reviewer needs no login.</span>
+          <span className="muted">No login needed. Logged.</span>
         </>
       )}
     </Modal>

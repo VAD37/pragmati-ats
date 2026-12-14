@@ -2,11 +2,12 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import type { Band, Row, Verdict } from '../types';
 import { BAND_LABEL, mustCounts } from '../util';
 import { useApp } from '../state';
+import { FALLBACK_WORD, S } from '../strings';
 
 export function BandBadge({ band, score, manual }: { band: Band; score?: number; manual?: boolean }) {
   return (
     <span className="band-score">
-      <span className={`badge badge-${band.toLowerCase()}`}>{manual ? 'D · Manual Review Required' : `${band} · ${BAND_LABEL[band]}`}</span>
+      <span className={`badge badge-${band.toLowerCase()}`}>{manual ? `D · ${BAND_LABEL.D}` : `${band} · ${BAND_LABEL[band]}`}</span>
       {score !== undefined && !manual && <span className="s num">{score}</span>}
     </span>
   );
@@ -25,25 +26,28 @@ export function MustStrip({ verdicts }: { verdicts: Verdict[] }) {
   );
 }
 
-export function IngestBadge({ ingest }: { ingest: string }) {
-  if (ingest === 'complete') return <span className="badge mono">Parsed: complete</span>;
+export function IngestBadge({ ingest, pages }: { ingest: string; pages?: number }) {
+  if (ingest === 'complete') return <span className="badge mono num">{pages ? `Parsed: ${pages}/${pages} pages` : 'Parsed'}</span>;
   if (ingest === 'partial') return <span className="badge badge-warn mono">Partial Extraction</span>;
-  if (ingest === 'needs_ocr') return <span className="badge badge-d mono">Needs OCR</span>;
+  if (ingest === 'needs_ocr') return <span className="badge badge-d mono">Needs OCR or human read</span>;
   return <span className="badge badge-d mono">Extraction Failed</span>;
 }
 
 export function RowFlags({ row }: { row: Row }) {
   const { term, aiOff } = useApp();
   const f = row.flags;
+  const kw = row.screened_by === 'rules_only' || (aiOff && row.screened_by === 'ai');
+  const fb = row.fallback_reason ? FALLBACK_WORD[row.fallback_reason] : null;
+  const lock = row.lock?.status === 'hard' ? 'Hard-Locked · other pod' : 'Soft-Locked · other pod';
   return (
     <span className="flags">
-      {(row.screened_by === 'rules_only' || (aiOff && row.screened_by === 'ai')) && <span className="pill-keyword">Keyword Match</span>}
-      {f.includes('prompt_injection') && <span className="badge badge-d" title="Instruction text found in the CV. Scored normally.">Instruction flagged</span>}
-      {f.includes('needs_ocr') && <span className="badge badge-d">Needs OCR</span>}
-      {f.includes('assessment_failed') && <span className="badge badge-lock">Assessment failed</span>}
-      {f.includes('pod_lock') && <span className="badge badge-warn" title={row.lock?.message}>{row.lock?.message ? 'Locked: ' + row.lock.message.slice(0, 34) : 'Pod lock'}</span>}
+      {kw && <span className="pill-keyword" title="Scored by keyword rules. Same scoring rule, quotes from the CV.">Keyword Match{fb ? ` · ${fb}` : aiOff ? ' · AI off' : ''}</span>}
+      {f.includes('prompt_injection') && <span className="badge badge-d" title="Text in this CV tried to instruct the AI. It was not sent as an instruction.">Hidden instruction ignored</span>}
+      {f.includes('needs_ocr') && <span className="badge badge-d" title="Never a 0, never an empty card.">Needs OCR or human read</span>}
+      {f.includes('assessment_failed') && <span className="badge badge-lock" title="Failed coding assessment. Never ranked first.">Codility: FAIL</span>}
+      {f.includes('pod_lock') && <span className="badge badge-warn" title={row.lock?.message}>{lock}</span>}
       {f.includes('bench') && <span className="badge badge-bench">{term('internal_source', 'Internal bench')}</span>}
-      {f.includes('duplicate') && <span className="badge badge-agency">Duplicate</span>}
+      {f.includes('duplicate') && <span className="badge badge-agency" title="Same person from two sources. One record.">Duplicate{row.source_type ? ` · ${row.source_type.replace(/_/g, ' ')}` : ''}</span>}
       {row.ingest !== 'complete' && row.ingest !== 'needs_ocr' && <IngestBadge ingest={row.ingest} />}
     </span>
   );
@@ -85,8 +89,8 @@ export function ErrorState({ what, onRetry }: { what: string; onRetry?: () => vo
   return (
     <div className="empty" role="alert">
       <div><strong>{what}</strong></div>
-      <div className="muted">Nothing was lost.</div>
-      {onRetry && <button className="btn btn-secondary" onClick={onRetry}>Retry</button>}
+      <div className="muted">{S.nothingLost}</div>
+      {onRetry && <button className="btn btn-secondary" onClick={onRetry}>{S.retry}</button>}
     </div>
   );
 }

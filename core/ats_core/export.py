@@ -38,7 +38,7 @@ def _since(since: str | None):
     if not since:
         return None
     try:
-        return datetime.fromisoformat(since.replace("Z", "+00:00"))
+        return datetime.fromisoformat(since)
     except ValueError:
         raise HTTPException(400, "since must be an ISO date or time, e.g. 2026-12-14T09:00:00Z")
 
