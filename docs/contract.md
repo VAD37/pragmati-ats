@@ -25,6 +25,7 @@ Tests: `core/tests/` (pytest; pipeline tests under `core/tests/pipeline/`, api t
 - No secrets in git. Real AI only when `ATS_AI=anthropic` and `ANTHROPIC_API_KEY` set.
 - Work on `main` in `/Users/vad/projects/pragmati-ats`. Commit only your own paths (`git add <paths>`), small commits, `git pull --rebase` before push. Never `git add -A`.
 - Docker: name things with project `ats`; never `docker * prune`.
+- CI on GitHub is off (Actions minutes ran out). Before every push run the checks for what you touched; the orchestrator runs `scripts/ci-local.sh --promote` to deploy. Never push to `live` or `deploy` yourself.
 - Terse output: no narration; final report = what works, proof command tail, commit ids, what is left.
 
 ## Pipeline interface (`ats_core.pipeline`, pure functions, no DB)
