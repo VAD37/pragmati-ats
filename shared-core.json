@@ -1,9 +1,257 @@
 {
-  "_todo": "First manifest from the near-empty skeleton. Refresh when core/, adapters/, tenants/, web/src/ land: one unit per module, every file covered exactly once, total core 60-75%. Run: uv run --no-project python scripts/shared_core.py",
-  "units": [
-    {"path": "core/ats_core/__init__.py", "axis": "backend_ai_services", "class": "core", "note": "package root"},
-    {"path": "adapters/__init__.py", "axis": "functional_modules", "class": "adapter", "note": "adapter package root"},
-    {"path": "web/src/core/**", "axis": "base_ui_components", "class": "core", "note": "shared UI, tokens, api client"},
-    {"path": "web/src/tenant/**", "axis": "base_ui_components", "class": "config", "note": "tenant themes"}
-  ]
+ "_note": "One unit per file group; classified by what the file is, not to hit the range. Refresh with scripts/shared_core.py",
+ "units": [
+  {
+   "path": "core/ats_core/pipeline/**",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "parse, mask, redact, rules, extract (AI port), score, guard"
+  },
+  {
+   "path": "core/ats_core/cache.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "extraction cache"
+  },
+  {
+   "path": "core/ats_core/metrics.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "metrics"
+  },
+  {
+   "path": "core/ats_core/telemetry/**",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "event registry, emit"
+  },
+  {
+   "path": "core/ats_core/engine.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "run engine"
+  },
+  {
+   "path": "core/ats_core/guest.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "guest links"
+  },
+  {
+   "path": "core/ats_core/ranking.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "tenant rules, ordering"
+  },
+  {
+   "path": "core/ats_core/locks.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "candidate lock recompute"
+  },
+  {
+   "path": "core/ats_core/reset.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "demo reset"
+  },
+  {
+   "path": "core/ats_core/outbox.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "outbox"
+  },
+  {
+   "path": "core/ats_core/app.py",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": "FastAPI routes"
+  },
+  {
+   "path": "core/ats_core/serial.py",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": "serializers"
+  },
+  {
+   "path": "core/ats_core/views.py",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": "ranked/job views"
+  },
+  {
+   "path": "core/ats_core/__init__.py",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "package root"
+  },
+  {
+   "path": "core/ats_core/config.py",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "tenant loader"
+  },
+  {
+   "path": "core/ats_core/ports.py",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "ports and adapter loader"
+  },
+  {
+   "path": "core/ats_core/db.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "db access"
+  },
+  {
+   "path": "adapters/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "HCM, payroll, bench ERP, approval adapters"
+  },
+  {
+   "path": "tenants/*.yaml",
+   "axis": "functional_modules",
+   "class": "config",
+   "note": "tenant config"
+  },
+  {
+   "path": "web/src/core/api.ts",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/types.ts",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/mock/index.ts",
+   "axis": "api_contracts",
+   "class": "adapter",
+   "note": "dev mock of the HTTP contract"
+  },
+  {
+   "path": "web/src/core/screens/CorePanel.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/EvidencePane.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/Guest.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/Home.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/Inspector.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/RankedList.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/ShortlistModal.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/ShortlistPage.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/screens/UploadDrawer.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/App.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/state.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/strings.ts",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/util.ts",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/components/Shell.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/components/ui.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/styles/base.css",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/core/styles/tokens.css",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/main.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/test-setup.ts",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": ""
+  },
+  {
+   "path": "web/src/tenant/**",
+   "axis": "base_ui_components",
+   "class": "config",
+   "note": "tenant themes and wordmark"
+  }
+ ]
 }
