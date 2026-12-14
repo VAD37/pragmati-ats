@@ -1,28 +1,97 @@
 # Status
 
-Updated: 14 Dec 2026 12:52 GMT+7 (first live deploy). Next updates: 15 Dec 12:00 and 20:00.
+Updated: 14 Dec 2026 17:40 GMT+7. Next updates: 15 Dec 12:00 and 20:00 (freeze).
 
 | Deployment | URL | Commit | State |
 |---|---|---|---|
-| Carbon Bank | https://ats-carbon.vad37.com | 71668ee | live, real AI (claude-haiku-5-5), demo data reset 12:50 |
-| Silico | https://ats-silico.vad37.com | 71668ee | live, real AI, demo data reset 12:50 |
-| Judges and ops | https://ats.vad37.com | 71668ee | landing page, `/mcp` (read-only MCP), `/telemetry/` (Grafana) |
+| Carbon Bank | https://ats-carbon.vad37.com | e5d4a86 | live, demo data reset 17:20, real Haiku results replayed from the fixture cache ($0) |
+| Silico | https://ats-silico.vad37.com | e5d4a86 | live, demo data reset 17:20, same |
+| Judges and ops | https://ats.vad37.com | e5d4a86 | landing page, `/mcp` (read-only MCP), `/telemetry/` (Grafana); export at `/api/telemetry/export` on each tenant |
 
-## Numbers so far
-- Shared core (capability units, data room v2.0 method): 70.5% core, 10.3% adapter, 19.2% config (Carbon 15.4%, Silico 14.1%). Per axis: modules 71.4, workflows 56.2, backend/AI 78.6, API 76.5, UI 70.6. Lines of code view: 93.3% core. CI gate: 60-75% on capabilities, hard fail.
-- Real AI cost on live: about $0.0004 per CV cold (Haiku, ~1,600 tokens in, ~500 out); re-sorts $0.00 from cache.
-- Scorer vs silver: pending (benchmark running on 249 labelled CVs).
+**Checks at e5d4a86:**
+- Local CI gate (`scripts/ci-local.sh --promote`): pytest 360 passed, web 15 tests passed, guard eval 410/410 (benign 54/54), shared-core range pass.
+- Reset cost $0.00 on both tenants. The seed check found every preloaded CV.
+- Live smoke, GET only: both tenants green. The MCP handshake works.
 
-## In progress
-- Integration builder: full demo path against the real API, both tenants.
-- E2E walks (tests/e2e), then cold persona tests on screenshots.
-- Silver multi-engine benchmark.
-- Architecture drift fixes (docs/reviews/arch-1237.md findings D03-D06) after the integration pass.
+## Zero AI cost on live
+- **The live deployment calls the AI only when a person acts.** This is `ATS_AUTOMATED_AI=off`: no probe loop, no automatic re-score, and a reset never calls the AI.
+- **Demo data:** Haiku results recorded once, locally, for $0.02 (`fixtures/ai_cache/`), and replayed on every reset.
+- **Remaining live spend:**
+  - a person dropping the demo batch costs about $0.002
+  - "Re-score with AI" also spends
+  - each tenant is capped at AI_BUDGET_USD $1.00
+- **AI spend so far on the node:** Carbon $0.020, Silico $0.023.
+- **Benchmarks and other paid tests run locally only,** through the dev ledger (`scripts/ai_ledger.py`, which has a cap and needs `--confirm-spend` above $1).
 
-## Known gaps
-- BLOCKER (14 Dec ~14:00): the Anthropic API key hit its account usage limit ("regain access on 2027-01-01"). Every AI call on both URLs now falls back to keyword rules (Keyword Match). Needs the owner: raise the limit in the Anthropic console or supply another key. Then run `scripts/demo-reset.sh all` to re-score with the model.
-- A score under 30 that is not wrong_placement gets bucket bad_fit (should be outside 30-54 rule); checking against the benchmark.
-- Tenant-id branching left in core (app.py:103, Guest.tsx:24, ShortlistModal.tsx:13): warned by the shared-core check, fix queued.
-- OCR not implemented: the scanned teller PDF goes to Band D "Manual Review Required" by design.
+## Scoring (evidence: `reports/scoring-brief.md`)
+- **Shipped scorer:** claude-haiku-5-5, one call per CV per job. The model marks criteria met, partial or not found, with line ids. Code computes the score. No verdicts.
+- **Silver test results (81 held-out CVs x 10 jobs):**
+  - Spearman 0.762 (pass)
+  - band agreement 0.833 (pass)
+  - wrong-role recall 0.791 (fail, target 0.95)
+  - Vietnamese CVs 0.775 / 0.812 / 0.839
+- **Cost:** $0.00051 per CV per job.
+- **Keyword rules fallback (no AI):** Spearman 0.51 and band agreement 0.63. Each fallback row is labelled "keyword match only", and sending one needs a confirm.
+- **Holistic fit score:** built behind a flag, not the default. Three iterations, $1.57 in total. It ranks better (0.81 vs 0.79) but band agreement stays at 0.73 against the 0.80 bar.
+- **Sonnet 5.5:** +0.03 for 17.5 times the cost, so not used.
+
+## Pilot cost brief
+**Per unit:**
+
+| Item | Cost |
+|---|---|
+| One CV x one job, cold (Haiku 5.5, measured on live) | $0.00049 Carbon, $0.00055 Silico |
+| Re-sort, re-weight, filter, reset, re-open | $0 (cached) |
+| Cold 150-CV screening run | $0.08 (today's process: $4.12, model calls only, about 50x less) |
+
+**A month at data room volumes:**
+
+| Tenant | New CVs a month | AI cost, normal (1 job each) | Worst case, no cache (runs x 150 CVs) | Revenue | Gross margin at today's cloud + AM |
+|---|---|---|---|---|---|
+| Silico | 6,000 | $3.30 | $117 | $11,250 | 71.4% |
+| Carbon | 2,000 | $1.10 | $78 | $23,750 | 73.4% |
+
+- **AI share of revenue:** under 1% in every case.
+- **What decides the 65% margin floor:** cloud and account-manager hours, not AI.
+- **The only AI-driven floor breach** is a switch to Sonnet with no cache (Silico 54%). That switch is locked out by the price table and the tenant cap.
+
+**Spend on this build:**
+- **$5 raise for testing and building:** $2.04 used, about $2.96 left.
+
+  | Item | Spend |
+  |---|---|
+  | Core engine benchmark | $0.43 |
+  | Holistic fit, three iterations | $1.57 |
+  | Red-team probes | $0.02 |
+  | Demo fixture cache | $0.02 |
+
+- **Before the raise:**
+  - $39.03 for silver labels (Fable, one time)
+  - $6.74 for the first engine benchmarks
+  - $18.59 for the other session's experiments
+  - The account hit its $66 limit on 14 Dec at 13:19. Every dev run now goes through the ledger.
+
+## Shared core
+- **70.5% core** by capability units (data room v2.0 method), 10.3% adapter, 19.2% config.
+- **Per axis:** modules 71.4, workflows 56.2, backend/AI 78.6, API 76.5, UI 70.6.
+- **Lines of code:** 95.3% core.
+- **Gate:** 60-75% on capabilities, hard fail.
+
+## Known gaps (honest list)
+- **One Carbon demo CV shows "Keyword match only".** The model gave a low-confidence reply for the treasury dealer CV (cb-ccm), so the fallback rules scored it. It is expected to be weak anyway (bad_fit). The reset log calls it "stale cache"; that wording is wrong.
+- **Wrong-role recall is 0.79 against 0.95.** Three jobs rank below 0.7: jd-03, jd-04 and jd-06 (Android).
+- **Resilience matrix:** 65 scenarios. On main: 15 handled, 34 partial, 16 none. See `docs/resilience/README.md`.
+- **Not real yet:** OCR (a scanned CV goes to Manual Review), sign-in (role cookie plus ops code), billing port.
+- **Pi platform:** no autoheal, no scheduled DB backup.
+
+## For the owner
+- **The deck quotes stale numbers:** 63.4% shared core, and 49 CVs in 87 s. Use 70.5% (capabilities) and the scorer and cost figures above.
+- **Freeze plan, 15 Dec:**
+  - final resilience synthesis
+  - the architect's cold recount of shared core
+  - a held-out guard round
+  - full local walks on both tenants
+  - README review
+  - one last `ci-local.sh --promote` before 20:00
 
 Decisions: see DECISIONS.md.
