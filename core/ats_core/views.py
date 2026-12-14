@@ -66,6 +66,13 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         sc = score(ex, crit, lines[d["id"]], weights)
         last_rule = sc.rule_version
         flags = list(d["flags"])
+        if "erased" in d["flags"] and d["id"] in erased:
+            s = erased[d["id"]]
+            rows.append({"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": s["score"], "band": s["band"],
+                         "bucket": s["bucket"], "reason": s["reason"], "must_haves": [], "screened_by": "erased", "keyword_only": False,
+                         "fallback_reason": None, "flags": ["erased"], "source_type": d["source_type"], "ingest": d["ingest"], "filename": "erased"})
+            facts[d["id"]] = []
+            continue
         if d["source_type"] == "internal_bench" and "bench" not in flags:
             flags.append("bench")
         if d["candidate_id"] in dups and "duplicate" not in flags:

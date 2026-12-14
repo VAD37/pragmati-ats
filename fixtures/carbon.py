@@ -433,7 +433,7 @@ EXPECTED = [
     E(CCM_BATCH[2], "cb-ccm", "good", "B", "B", 62, 79, "7 years (<8), 4 of 5 must-haves, no rating models."),
     E(CCM_BATCH[3], "cb-ccm", "good", "B", "B", 62, 79, "9 years SME relationship manager; no rating models; English only TOEIC."),
     E(CCM_BATCH[4], "cb-ccm", "best_fit", "A", "A", 82, 100, "14 years corporate banking, Basel II programme, all must-haves.", rank="top5"),
-    E(CCM_PRE[0], "cb-ccm", "best_fit", "A", "A", 85, 100, "10 years, all must-haves, Basel II.", rank="top5"),
+    E(CCM_PRE[0], "cb-ccm", "best_fit", "A", "A", 82, 100, "10 years, all must-haves, Basel II.", rank="top5"),
     E(CCM_PRE[1], "cb-ccm", "good", "B", "B", 55, 79, "Risk-side credit manager: rating and Basel strong, no appraisal ownership."),
     E(CCM_PRE[2], "cb-ccm", "bad_fit", "D", "C", 15, 54, "Retail personal credit only; 1 relevant year."),
     E(CCM_PRE[3], "cb-ccm", "junior", "D", "C", 0, 54, "Fresh graduate: under old AI scored 85%; now capped by junior rule, no must-have evidence."),

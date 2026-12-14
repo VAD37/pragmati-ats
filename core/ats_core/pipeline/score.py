@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 
 from . import rules
 from .assess import Assessment, rules_data, usable_lines
 from .parse import Line
 
-RULE_VERSION = "rules-2026.12.2"
+RULE_VERSION = "rules-2026.12.3"
 DEFAULT_WEIGHTS = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
 WRONG_CAP, JUNIOR_CAP = 29, 69
 FLOOR = 30  # scoring.md anchors: in-family scores are never below 30 (bad_fit 30-54, junior 30-69); only wrong_placement may go lower
@@ -36,6 +37,58 @@ class Score:
     parts: list[dict]
     must_haves: list[dict]
     screened_by: str
+    years_check: dict | None = None  # {"claimed": 10, "dated": 4.5} when the CV claims more years than its dated roles support
+
+
+# ---- anti-stuffing: a skill that only appears in a skills list is not evidence of work
+LISTED_CREDIT = 0.5  # a skill only listed in a skills section is "partial" at most; its points are capped as a group (below)
+LISTED_MAX_POINTS = 4.0
+_SKILL_HEAD = re.compile(r"(?i)^\s*(?:key\s+|core\s+|technical\s+|tech\s+)?(?:skills?|technologies|tech\s*stack|keywords?|competenc\w+|expertise|kỹ\s*năng.*|công\s*nghệ.*|chuyên\s*môn)\s*[:\-–]?\s*$")
+_OTHER_HEAD = re.compile(
+    r"(?i)^\s*(?:work\s+)?(?:experience|employment|work\s+history|professional\s+experience|education|projects?|certifications?|languages?|summary|profile|"
+    r"objective|achievements|awards|interests|references|kinh\s*nghiệm.*|học\s*vấn|dự\s*án|chứng\s*chỉ|ngoại\s*ngữ|mục\s*tiêu.*)\s*[:\-–]?\s*$")
+_SKILL_INLINE = re.compile(r"(?i)^\s*(?:key\s+|core\s+|technical\s+|tech\s+)?(?:skills?|technologies|tech\s*stack|keywords?|competenc\w+|kỹ\s*năng|công\s*nghệ)\s*[:\-–]\s*\S")
+
+
+def _list_like(t: str) -> bool:
+    items = [x for x in re.split(r"\s*[,;|•·/]\s*", t) if x.strip()]
+    return len(items) >= 5 and sum(len(x.split()) for x in items) / len(items) <= 2.5 and not re.search(r"[.!?]\s*$|\d{4}", t)
+
+
+def listed_only_ids(lines: list[Line]) -> set[str]:
+    """Ids of lines that are a skills/keywords list: inside a Skills section, a 'Skills: a, b, c' line, or a bare comma list."""
+    out: set[str] = set()
+    in_skills = False
+    for ln in lines:
+        if ln.zone:
+            continue
+        t = ln.text.strip()
+        parts = re.split(r"\s*/\s*", t)  # bilingual headings: "KỸ NĂNG / SKILLS"
+        if any(_SKILL_HEAD.match(x) for x in parts):
+            in_skills = True
+            continue
+        if any(_OTHER_HEAD.match(x) for x in parts):
+            in_skills = False
+            continue
+        if in_skills or _SKILL_INLINE.match(t) or _list_like(t):
+            out.add(ln.id)
+    return out
+
+
+_CLAIM = re.compile(r"(?i)\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b(?!\s*old)|\b(\d{1,2})\s*\+?\s*năm\s+kinh\s+nghiệm")
+
+
+def claimed_years(lines: list[Line]) -> float:
+    """The most years any non-dated body line claims ('10 years of Java', '19 years in banking risk', '8 năm kinh nghiệm')."""
+    best = 0.0
+    for ln in lines:
+        if ln.zone or rules.RANGE.search(ln.text):
+            continue
+        for m in _CLAIM.finditer(ln.text):
+            v = float(m.group(1) or m.group(2))
+            if 1 <= v <= 50:
+                best = max(best, v)
+    return best
 
 
 def band_of(score: int) -> str:
@@ -70,18 +123,26 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
     if items is None:  # a row stored before assess_v1: keyword rules on the stored lines
         d = rules_data(lines, crit)
         items, rel_years, yr_ids = d["items"], d["relevant_years"], d["years_line_ids"]
-    ver = {}
+    listed = listed_only_ids(lines)
+    ver, only_listed, listed_n = {}, set(), {}
     for it in items:
         ids = [i for i in it.get("line_ids", []) if i in byid]
         v = it.get("verdict")
-        ver[it.get("id")] = (v if v in ("met", "partial") and ids else "not_found", ids)
+        v = v if v in ("met", "partial") and ids else "not_found"
+        if v != "not_found" and all(i in listed for i in ids):  # only a skills list backs it: partial at most, and worth little
+            v = "partial"
+            only_listed.add(it.get("id"))
+        ver[it.get("id")] = (v, ids)
 
-    def unit(v):
+    def unit(v, key=None):
+        if key in only_listed and v == "partial":
+            return 0.0  # earns the capped listed credit below, not a normal partial
         return 1.0 if v == "met" else 0.5 if v == "partial" else 0.0
 
     def group(prefix, n):
         res = [ver.get(f"{prefix}{i}", ("not_found", [])) for i in range(1, n + 1)]
-        return res, sum(unit(v) for v, _ in res), [byid[i] for _, ids in res for i in ids[:2]]
+        listed_n[prefix] = sum(1 for i, (v, _) in enumerate(res, 1) if f"{prefix}{i}" in only_listed and v == "partial")
+        return res, sum(unit(v, f"{prefix}{i}") for i, (v, _) in enumerate(res, 1)), [byid[i] for _, ids in res for i in ids[:2]]
 
     mh, mh_units, mh_lines = group("m", len(crit.must_haves))
     nh, nice_units, nice_lines = group("n", len(crit.nice_to_haves))
@@ -94,6 +155,16 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
     yr_lines = [byid[i] for i in yr_ids if i in byid]
     rel_years = max(0.0, float(rel_years or 0)) if yr_lines else 0.0
     req = crit.required_years
+    years_check = None
+    facts_d, _fam, dated_total = rules.extract_rules(usable_lines(lines), crit.role_family)
+    dated_roles = [f for f in facts_d if f["kind"] == "role" and f["value"].get("start")]
+    if dated_roles:
+        dated_rel = rules.union_years([f for f in dated_roles if rules.families_match(f["value"].get("family", "other"), crit.role_family)])
+        claim = claimed_years(usable_lines(lines))
+        if rel_years > dated_rel + 1.5:  # score years from dated roles, never from the claim
+            rel_years = dated_rel
+        if claim - dated_total > 1.5:
+            years_check = {"claimed": claim, "dated": dated_total}
 
     spec = [
         ("must_haves", len(crit.must_haves), mh_units / max(1, len(crit.must_haves)), mh_lines,
@@ -107,9 +178,12 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
     active = {k: w[k] for k, n, *_ in spec if n}
     scale = 100 / (sum(active.values()) or 1)
     parts, total = [], 0.0
+    lst = {"must_haves": ("m", len(crit.must_haves)), "skills": ("s", len(crit.skills)), "nice": ("n", len(crit.nice_to_haves))}
+    raw_listed = {k: LISTED_CREDIT * listed_n.get(p_, 0) / max(1, n_) * w[k] * scale for k, (p_, n_) in lst.items()}
+    shrink = min(1.0, LISTED_MAX_POINTS / (sum(raw_listed.values()) or 1))  # stuffing a skills list can never buy more than a few points in all
     for key, n, frac, lns, detail in spec:
         mx = _round(w[key] * scale) if n else 0
-        pts = round(frac * w[key] * scale, 2) if (n and lns) else 0.0
+        pts = round(frac * w[key] * scale + raw_listed.get(key, 0) * shrink, 2) if (n and lns) else 0.0
         parts.append({"part": key, "points": pts, "max": mx, "evidence": _evidence(lns), "detail": detail})
         total += pts
     raw = _round(total)
@@ -130,4 +204,6 @@ def score(a: Assessment, crit: Criteria, lines: list[Line], weights: dict | None
             + (f" (no {', '.join(_cap(m[:40]) for m in mh_missing[:3])})" if mh_missing else ""),
             f"{rel_years:g} years {_cap(label)} ({req:g} asked)", f"{sk_hit}/{len(crit.skills)} skills",
             f"{nice_met}/{len(crit.nice_to_haves)} nice-to-haves"]
-    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by)
+    if years_check:
+        bits.append(f"claims {years_check['claimed']:g} years, dated roles show {years_check['dated']:g}")
+    return Score(final, band, bucket, " · ".join(bits), RULE_VERSION, parts, mh_out, a.screened_by, years_check)
