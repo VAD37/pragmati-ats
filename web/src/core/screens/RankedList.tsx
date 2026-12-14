@@ -120,7 +120,7 @@ export function RankedList() {
           <span className="grow">{S.dropHint}</span>
           <input ref={fileRef} type="file" multiple hidden accept=".pdf,.docx,.txt,.md" onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label="Choose CV files" />
           <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}>{S.chooseFiles}</button>
-          {canInspect && <button className="btn btn-ghost" onClick={() => void begin(null)}>{S.demoBatch}</button>}
+          {canInspect && summary?.demo_batch_size !== 0 && <button className="btn btn-ghost" onClick={() => void begin(null)}>{S.demoBatch}</button>}
         </div>
 
         <div className="toolbar" role="group" aria-label="Filters">

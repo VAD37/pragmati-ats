@@ -24,7 +24,7 @@ export interface TenantConfig {
 }
 export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null }
 export interface Session { role: string; roles: string[] }
-export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; cv_count: number; band_counts: Record<Band, number> }
+export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
 export interface Row {

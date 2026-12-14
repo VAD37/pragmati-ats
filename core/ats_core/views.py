@@ -120,7 +120,7 @@ def get_job(cur, job_id: str) -> dict | None:
 
 
 def jobs_list(cur) -> list[dict]:
-    cur.execute("SELECT id, title, unit, confidentiality FROM jobs ORDER BY id")
+    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size FROM jobs ORDER BY id")
     out = []
     for j in cur.fetchall():
         cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s AND source_type<>'internal_bench'", (j["id"],))

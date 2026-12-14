@@ -50,7 +50,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     let live = true;
     const tick = () => {
       api.health().then((h) => { if (live) { setHealth(h); setAiOverride(null); } }).catch(() => undefined);
-      api.metrics().then((m) => live && setMetrics(m)).catch(() => undefined);
+      if (!location.pathname.startsWith('/g/')) api.metrics().then((m) => live && setMetrics(m)).catch(() => undefined); // guests never call staff endpoints
     };
     refresh.current = tick;
     tick();
