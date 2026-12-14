@@ -100,3 +100,6 @@ Sources: `reports/holistic-fit.md`, `reports/fit2.json`. Spend: $0.60 for iterat
 - **Small classes.** Only 1 pair reached best_fit, and only 12 test pairs score 55 or more. Read rank measures, not bucket counts.
 - **The Opus reference is small.** It covers 12 CVs x 2 jobs from another AI, and one swap moves Spearman by 0.05 to 0.1.
 - **The stuffing gate rests on 2 held-out CVs.**
+
+## 6. Other models (OpenAI probe, 14 Dec)
+On the same 24 blind cases: Sonnet 5.5 judgement .95, GPT-6 Sol .87 (packet), GPT-6 Luna .83 (packet, Haiku price), Haiku 5.5 fit .81 (isolated per CV, product prompt). Manipulation is caught in code for every model: hidden instructions 3/3 by the pre-AI scan, inflated years 3/3 by the timeline check. Decision and the $2 gate test for Sonnet: `~/projects/pragmati-ats-prototype/handover/model-choice.md` and DECISIONS.md.
