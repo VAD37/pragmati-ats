@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from ats_core import integrity, ranking
+from ats_core import second_pass as secondpass
 from ats_core.engine import criteria_of, load_extraction
 from ats_core.pipeline import Line, score
 from ats_core.pipeline.parse import UNREADABLE_REASONS
@@ -136,6 +137,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         ql = q.lower()
         rows = [r for r in rows if ql in r["display_name"].lower() or ql in r["filename"].lower() or ql in r["reason"].lower()]
     rows = ranking.order(rows)
+    secondpass.attach(cur, tenant, job["id"], rows)  # after the order is final: the second check never moves a row or its score
     for r in rows:
         r.pop("_never_first", None)
         r.pop("_tie", None)

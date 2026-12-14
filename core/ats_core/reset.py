@@ -15,7 +15,7 @@ from ats_core.telemetry import emit
 
 log = logging.getLogger("ats.reset")
 TRUNC = ("pods, jobs, candidates, runs, cv_documents, cv_lines, run_items, scores, submittals, shortlists, shortlist_items, "
-         "guest_links, guest_answers, overrides, events, outbox, degraded_windows, support_tickets, allowance_requests, intake_items, integrity_reviews")  # the feed is fresh after a reset
+         "guest_links, guest_answers, overrides, events, outbox, degraded_windows, support_tickets, allowance_requests, intake_items, integrity_reviews, second_pass")  # the feed is fresh after a reset
 
 
 def sync_rls_tiers(db: DB, tenant: Tenant):

@@ -1060,6 +1060,12 @@
    "note": "integrity report: findings, labels, actions"
   },
   {
+   "path": "core/ats_core/second_pass.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "second check (stronger model, own score) and the shortlist integrity gate"
+  },
+  {
    "path": "adapters/jobboard_mock/**",
    "axis": "functional_modules",
    "class": "adapter",

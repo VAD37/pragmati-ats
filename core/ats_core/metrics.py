@@ -24,7 +24,8 @@ def compute(cur, tenant) -> dict:
     cur.execute("SELECT props->>'cost_usd' AS c FROM events WHERE name='run.finished' ORDER BY id DESC LIMIT 1")
     r = cur.fetchone()
     cost_run = float(r["c"]) if r else None
-    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE (screened_by='ai' OR cost_usd>0) AND NOT cache_hit")
+    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE (screened_by='ai' OR cost_usd>0) AND NOT cache_hit"
+                " AND screened_by IS DISTINCT FROM 'second_pass'")  # first pass only; the second check has its own tile
     r = cur.fetchone()
     cold_cv = (float(r["c"]) / r["n"]) if r["n"] else None
     cold_n = int(r["n"])
@@ -32,7 +33,7 @@ def compute(cur, tenant) -> dict:
     shortlists = int(cur.fetchone()["n"])
     cur.execute("SELECT COALESCE(sum((props->>'n')::numeric),0) AS n FROM events WHERE name='list.filtered'")
     resorts = float(cur.fetchone()["n"])
-    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls")
+    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE screened_by IS DISTINCT FROM 'second_pass'")
     r = cur.fetchone()
     evals = float(r["n"]) + resorts
     blended = (float(r["c"]) / evals) if evals else None
@@ -72,8 +73,22 @@ def compute(cur, tenant) -> dict:
         "guardrail_seeded": seeded,
         "override_rate": _f(ovr),
         "budget": {"spent_usd": round(spent, 6), "cap_usd": allowance.cap(cur, tenant)},
+        "second_pass": second_pass_spend(cur, tenant),
         **degraded.shares(cur),
         "roi": {"minutes_saved": round(minutes, 1), "usd_saved": round(minutes / 60 * rate, 2),
                 "rate_usd_per_hour": rate, "assumption": bool(cost.get("manual_minutes_assumption") or cost.get("recruiter_cost_assumption")),
                 "minutes_assumption": bool(cost.get("manual_minutes_assumption")), "rate_assumption": bool(cost.get("recruiter_cost_assumption")), "build_vs_buy": cost.get("build_vs_buy", {})},
     }
+
+
+def second_pass_spend(cur, tenant) -> dict:
+    """The second check's own cost tile, never mixed into first-pass cost: spend this month (it counts toward the allowance), calls, cache replays."""
+    from ats_core.allowance import _MONTH_START, TZ
+
+    cur.execute(f"""SELECT COALESCE(sum(cost_usd),0) AS c, count(*) FILTER (WHERE NOT cache_hit AND cost_usd>0) AS calls,
+                    count(*) FILTER (WHERE cache_hit) AS cached, count(*) AS n FROM ai_calls WHERE screened_by='second_pass' AND ts >= {_MONTH_START}""",
+                {"tz": TZ})
+    r = cur.fetchone()
+    sp = tenant.second_pass
+    return {"enabled": sp["enabled"], "model": sp["model"], "spent_usd": round(float(r["c"]), 6), "calls": int(r["calls"]), "cached": int(r["cached"]),
+            "cvs": int(r["n"]), "est_per_cv_usd": round(tenant.est_second_pass_per_cv(), 6)}

@@ -14,6 +14,7 @@ os.environ["ATS_OUTBOX_LOOP"] = "0"
 os.environ["APP_SECRET_KEY"] = "test-secret"
 os.environ["ATS_OPS_CODE"] = "test-ops"
 os.environ["AI_BUDGET_USD"] = "100"
+os.environ.setdefault("ATS_SECOND_PASS_SYNC", "1")  # the shortlist second check runs inline: a link right after a shortlist never races it
 
 
 def tenant_by_mode(mode: str) -> str:

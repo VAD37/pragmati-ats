@@ -68,6 +68,7 @@ def erase(cur, tenant, engine, cid: int, role: str, confirm_name: str | None = N
                 if isinstance(e, dict):
                     e["quote"] = "[erased]"
         cur.execute("UPDATE scores SET detail=%s, reason=%s WHERE cv_id=%s AND job_id=%s", (J(det), REMOVED_TEXT, s["cv_id"], s["job_id"]))
+    cur.execute("UPDATE second_pass SET reasons='[]'::jsonb, findings='[]'::jsonb WHERE cv_id = ANY(%s)", (ids,))  # the model's words about this person
     cur.execute("UPDATE run_items SET filename='erased' WHERE cv_id = ANY(%s)", (ids,))
     cur.execute("UPDATE candidates SET display_name=%s, dedupe_hash=%s, erased_at=now() WHERE id=%s", (tomb, f"erased:{receipt}", cid))
     cur.execute("INSERT INTO erasure_receipts(receipt, candidate_ref, erased_by, record_sha256, n_docs) VALUES (%s,%s,%s,%s,%s) RETURNING erased_at",
@@ -91,7 +92,10 @@ def _drop_cache(cur, tenant, engine, docs, lines) -> None:
             continue
         pm = d["parsed_meta"] or {}
         ml = [Line(id=x["id"], page=1, n=i, text=x["masked"]) for i, x in enumerate(lines.get(d["id"], []))]
-        keys.append(assess_key(MaskedDoc(lines=ml, counts={}, needs_ocr=False, pages=pm.get("pages", 1)), criteria_of(j["criteria"]), tenant.model))
+        md = MaskedDoc(lines=ml, counts={}, needs_ocr=False, pages=pm.get("pages", 1))
+        keys.append(assess_key(md, criteria_of(j["criteria"]), tenant.model))
+        sp = tenant.second_pass
+        keys.append(assess_key(md, criteria_of(j["criteria"]), sp["model"], sp["prompt"]))  # the second check's cached reply too
     if keys:
         cur.execute("DELETE FROM extraction_cache WHERE key = ANY(%s)", (keys,))
 

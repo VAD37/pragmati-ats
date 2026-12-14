@@ -2,9 +2,12 @@
 """Record real-model assess replies for every preloaded CV x job pair, so live resets cost $0 and still show real-AI results.
 
 Run LOCALLY, never on the node:
-    ATS_DEV_AI_CAP_USD=0.50 ANTHROPIC_API_KEY=... uv run python scripts/build_fixture_cache.py [carbon|silico|all] --confirm-spend
+    ATS_DEV_AI_CAP_USD=0.50 ANTHROPIC_API_KEY=... uv run python scripts/build_fixture_cache.py [carbon|silico|all] [--second-pass] --confirm-spend
 
-Prints the estimate first; without --confirm-spend it stops there. Every call goes through scripts/ai_ledger.py (cap + ledger).
+--second-pass records the tenant's second check instead (`second_pass` block: Sonnet 5.5, effort low, assess_v2) for the same pairs,
+so a second check on live replays them at $0. Its keys carry that model and prompt, so both kinds live in one file.
+Only misses are sent: a pair whose key (or recorded unassessed outcome) is already in the file costs nothing and is not re-called.
+Prints the miss count and its estimate first; without --confirm-spend it stops there. Every call goes through scripts/ai_ledger.py (cap + ledger).
 Merges into fixtures/ai_cache/<tenant>.json: {"entries": {cache_key: reply}, "unassessed": {cache_key: reason}} where the key is the app's own assess_key
 (masked text + criteria hash + prompt version + model). A mask, criteria, prompt or model change makes a key miss: rebuild.
 Synthetic fixture CVs only; safe to commit.
@@ -29,6 +32,7 @@ from ats_core.pipeline.extract import DictCache, PipelineCtx
 from ats_core.reset import cache_path, cv_bytes, read_seed
 
 OUT_TOKENS_EST = 1000
+OUT_TOKENS_EST_SECOND = 1500  # the second check thinks a little at effort low before its JSON reply
 
 
 class LedgerAI:
@@ -96,31 +100,63 @@ def masked_for(eng: Engine, name: str, data: bytes):
     return mask(doc, [guess_name(doc, name)], list(eng.tenant.employer_aliases))
 
 
-def estimate(tenant: Tenant) -> tuple[int, float]:
+def mode_of(tenant: Tenant, second: bool) -> tuple[str, str]:
+    """(model, prompt version) the recording uses: the first pass (ai block) or the second check (second_pass block)."""
+    if second:
+        return tenant.second_pass["model"], tenant.second_pass["prompt"]
+    return tenant.model, tenant.prompt
+
+
+def recorded(tenant: Tenant, out_dir: Path | None = None) -> set[str]:
+    """Keys already in the fixture file (good replies and recorded unassessed outcomes): never re-called."""
+    p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)
+    if not p.exists():
+        return set()
+    old = json.loads(p.read_text(encoding="utf-8"))
+    return set(old.get("entries") or {}) | set(old.get("unassessed") or {})
+
+
+def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None) -> tuple[int, list[tuple]]:
+    """(pairs in all, [(job, name, data, crit, masked, key)] for the pairs whose key is not in the file yet)."""
     eng = Engine(tenant, None)
+    model, prompt = mode_of(tenant, second)
+    have = recorded(tenant, out_dir)
     ps = pairs(tenant)
-    usd = 0.0
-    for _, name, data, crit in ps:
+    out = []
+    for job_id, name, data, crit in ps:
         m = masked_for(eng, name, data)
-        usd += ai_ledger.estimate_usd(tenant.model, sum(len(ln.text) for ln in m.lines) + 1500 + 200 * len(crit.get("skills", [])), OUT_TOKENS_EST)
-    return len(ps), usd
+        if m.needs_ocr or not any(ln.text.strip() for ln in m.lines):
+            continue  # a scan has no text layer: nothing to send
+        key = assess_key(m, criteria_of(crit), model, prompt)
+        if key not in have:
+            out.append((job_id, name, data, crit, m, key))
+    return len(ps), out
 
 
-def build(tenant: Tenant, ai, out_dir: Path | None = None) -> dict:
+def estimate(tenant: Tenant, second: bool = False, out_dir: Path | None = None) -> tuple[int, int, float]:
+    """(pairs in all, misses, dollars for the misses only)."""
+    model, _ = mode_of(tenant, second)
+    n, todo = misses(tenant, second, out_dir)
+    out_tokens = OUT_TOKENS_EST_SECOND if second else OUT_TOKENS_EST
+    usd = sum(ai_ledger.estimate_usd(model, sum(len(ln.text) for ln in m.lines) + 1500 + 200 * len(crit.get("skills", [])), out_tokens)
+              for _, _, _, crit, m, _ in todo)
+    return n, len(todo), usd
+
+
+def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False) -> dict:
     """Run the real assess path for every pair and MERGE into the existing file: earlier entries are kept, a pair that came back as a good
     AI answer is overwritten, a failed call (quota, timeout, error) changes nothing. A pair the model read and could not assess
     (low confidence, refusal) is recorded under `unassessed`, so a live reset replays that outcome instead of reporting a stale cache."""
-    eng = Engine(tenant, None)
+    model, prompt = mode_of(tenant, second)
     cache = DictCache()
-    ctx = PipelineCtx(ai=LedgerAI(ai, tenant.model), ai_enabled=True, fault=None, cache=cache, model=tenant.model)
+    ctx = PipelineCtx(ai=LedgerAI(ai, model), ai_enabled=True, fault=None, cache=cache, model=model, prompt=prompt)
     p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)
     old = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     entries, unassessed = dict(old.get("entries") or {}), dict(old.get("unassessed") or {})
     ok, bad, kept = 0, [], len(entries)
-    for job_id, name, data, crit in pairs(tenant):
-        masked = masked_for(eng, name, data)
+    _, todo = misses(tenant, second, out_dir)  # a pair already in the file is never re-called
+    for job_id, name, _data, crit, masked, key in todo:
         c = criteria_of(crit)
-        key = assess_key(masked, c, tenant.model)
         ex = assess(masked, c, ctx)
         if ex.screened_by == "ai" and key in cache.d:
             ok += 1
@@ -134,17 +170,21 @@ def build(tenant: Tenant, ai, out_dir: Path | None = None) -> dict:
             bad.append(f"{job_id}/{name}: {ex.fallback_reason}")
     assert len(entries) >= kept  # a run with failures never writes an emptier file
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"tenant": tenant.name, "model": tenant.model, "prompt_version": PROMPT_VERSION,
+    head = {"model": old.get("model", tenant.model), "prompt_version": old.get("prompt_version", PROMPT_VERSION)} if second else \
+        {"model": tenant.model, "prompt_version": PROMPT_VERSION}
+    sp = {"second_pass": {"model": model, "prompt_version": prompt}} if second else ({"second_pass": old["second_pass"]} if old.get("second_pass") else {})
+    p.write_text(json.dumps({"tenant": tenant.name, **head, **sp,
                              "note": "synthetic fixtures only; rebuild with scripts/build_fixture_cache.py (merges: failed calls keep old entries)",
                              "entries": dict(sorted(entries.items())), "unassessed": dict(sorted(unassessed.items()))},
                             indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    return {"tenant": tenant.name, "ok": ok, "failed": bad, "path": str(p), "entries": len(entries), "kept": kept}
+    return {"tenant": tenant.name, "ok": ok, "failed": bad, "path": str(p), "entries": len(entries), "kept": kept, "sent": len(todo)}
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("tenant", nargs="?", default="all", choices=["carbon", "silico", "all"])
     ap.add_argument("--confirm-spend", action="store_true", help="actually call the model (the estimate is printed either way)")
+    ap.add_argument("--second-pass", action="store_true", help="record the tenant's second check (second_pass block) instead of the first pass")
     a = ap.parse_args(argv[1:])
     if not os.environ.get("ATS_DEV_AI_CAP_USD"):
         print("set ATS_DEV_AI_CAP_USD (the ledger cap for this run), e.g. ATS_DEV_AI_CAP_USD=0.50", file=sys.stderr)
@@ -153,10 +193,11 @@ def main(argv: list[str]) -> int:
     tenants = [load_tenant(n) for n in names]
     total = 0.0
     for t in tenants:
-        n, usd = estimate(t)
+        n, miss, usd = estimate(t, a.second_pass)
         total += usd
-        print(f"{t.name}: {n} CV x job pairs, model {t.model}, estimate ${usd:.4f}")
-    print(f"total estimate ${total:.4f}, cap ${ai_ledger.cap_usd():.2f}, ledger {ai_ledger.path()}")
+        model, prompt = mode_of(t, a.second_pass)
+        print(f"{t.name}: {n} CV x job pairs, {miss} not in the file yet (only these are sent), model {model} {prompt}, estimate ${usd:.4f}")
+    print(f"total estimate ${total:.4f} (misses only), cap ${ai_ledger.cap_usd():.2f}, ledger {ai_ledger.path()}")
     if not a.confirm_spend:
         print("nothing sent. Add --confirm-spend to run.")
         return 2
@@ -164,8 +205,13 @@ def main(argv: list[str]) -> int:
 
     rc = 0
     for t in tenants:
-        rep = build(t, AnthropicAI(model=t.model))
-        print(f"{t.name}: {rep['ok']} fresh, {rep['entries']} entries in all ({rep['kept']} before) -> {rep['path']}")
+        if a.second_pass:
+            sp = t.second_pass
+            ai = AnthropicAI(model=sp["model"], effort=sp["effort"], max_tokens=sp["max_tokens"], timeout=90.0)
+        else:
+            ai = AnthropicAI(model=t.model)
+        rep = build(t, ai, second=a.second_pass)
+        print(f"{t.name}: {rep['sent']} sent, {rep['ok']} fresh, {rep['entries']} entries in all ({rep['kept']} before) -> {rep['path']}")
         for f in rep["failed"]:
             print(f"  NOT cached {f}")
             rc = 1

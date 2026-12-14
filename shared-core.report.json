@@ -58,44 +58,44 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 832,
-        "core_pct": 56.2,
-        "adapter_pct": 21.0,
-        "config_pct": 22.7
+        "loc": 884,
+        "core_pct": 56.8,
+        "adapter_pct": 19.8,
+        "config_pct": 23.4
       },
       {
         "axis": "core_workflows",
-        "loc": 2948,
+        "loc": 3185,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3135,
+        "loc": 3552,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 1556,
+        "loc": 1696,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 1282,
-        "core_pct": 92.3,
+        "loc": 1348,
+        "core_pct": 92.7,
         "adapter_pct": 0.0,
-        "config_pct": 7.7
+        "config_pct": 7.3
       }
     ],
-    "total_loc": 9753,
-    "total_core_pct": 95.3,
-    "total_adapter_pct": 1.8,
-    "total_config_pct": 3.0
+    "total_loc": 10665,
+    "total_core_pct": 95.5,
+    "total_adapter_pct": 1.6,
+    "total_config_pct": 2.9
   },
   "capabilities": [
     {
@@ -999,7 +999,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2357
+      "loc": 2399
     },
     {
       "path": "core/ats_core/cache.py",
@@ -1013,21 +1013,21 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "metrics",
-      "loc": 74
+      "loc": 86
     },
     {
       "path": "core/ats_core/telemetry/**",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 419
+      "loc": 458
     },
     {
       "path": "core/ats_core/engine.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 465
+      "loc": 466
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1041,7 +1041,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "tenant rules, ordering",
-      "loc": 50
+      "loc": 51
     },
     {
       "path": "core/ats_core/locks.py",
@@ -1055,7 +1055,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 144
+      "loc": 148
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1097,7 +1097,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 863
+      "loc": 972
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1111,7 +1111,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 177
+      "loc": 180
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1125,7 +1125,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "tenant loader",
-      "loc": 122
+      "loc": 139
     },
     {
       "path": "core/ats_core/ports.py",
@@ -1181,7 +1181,14 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "integrity report: findings, labels, actions",
-      "loc": 163
+      "loc": 194
+    },
+    {
+      "path": "core/ats_core/second_pass.py",
+      "axis": "backend_ai_services",
+      "class": "core",
+      "note": "second check (stronger model, own score) and the shortlist integrity gate",
+      "loc": 293
     },
     {
       "path": "adapters/jobboard_mock/**",
@@ -1195,21 +1202,21 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 189
+      "loc": 207
     },
     {
       "path": "web/src/core/api.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "",
-      "loc": 103
+      "loc": 116
     },
     {
       "path": "web/src/core/types.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "",
-      "loc": 115
+      "loc": 125
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1223,7 +1230,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 229
+      "loc": 251
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1238,6 +1245,13 @@
       "class": "core",
       "note": "",
       "loc": 33
+    },
+    {
+      "path": "web/src/core/screens/SecondCheck.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "",
+      "loc": 133
     },
     {
       "path": "web/src/core/screens/Guest.tsx",
@@ -1265,21 +1279,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 283
+      "loc": 318
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 126
+      "loc": 159
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 47
+      "loc": 51
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1314,14 +1328,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 232
+      "loc": 290
     },
     {
       "path": "web/src/core/util.ts",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 70
+      "loc": 75
     },
     {
       "path": "web/src/core/components/Shell.tsx",
@@ -1342,7 +1356,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 229
+      "loc": 232
     },
     {
       "path": "web/src/core/styles/tokens.css",
@@ -1370,14 +1384,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 203
+      "loc": 208
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 255
+      "loc": 272
     },
     {
       "path": "adapters/__init__.py",
@@ -1398,7 +1412,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 87
+      "loc": 91
     },
     {
       "path": "core/ats_core/prices.py",

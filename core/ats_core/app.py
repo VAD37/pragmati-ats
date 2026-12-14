@@ -30,6 +30,7 @@ from ats_core import (
 )
 from ats_core import guest as guestmod
 from ats_core import reset as resetmod
+from ats_core import second_pass as secondpass
 from ats_core.config import ROOT, Tenant, automated_ai, load_tenant
 from ats_core.db import CURRENT_POD, DB, set_setting, setting
 from ats_core.engine import Engine
@@ -52,13 +53,29 @@ def make_ai(tenant: Tenant):
     return MockAI(model=tenant.model)
 
 
+def make_sp_ai(tenant: Tenant):
+    """The second-check client: its own model and effort (tenant `second_pass`). No thinking field; no fallback to another model."""
+    sp = tenant.second_pass
+    if not sp["enabled"]:
+        return None
+    mode = os.environ.get("ATS_AI", "mock")
+    if mode == "anthropic":
+        return AnthropicAI(model=sp["model"], effort=sp["effort"], max_tokens=sp["max_tokens"], timeout=SECOND_PASS_TIMEOUT_S)
+    if mode == "none":
+        return None
+    return MockAI(model=sp["model"])
+
+
+SECOND_PASS_TIMEOUT_S = 90.0  # a stronger model at effort low with up to 8k output tokens takes longer than the first pass's 20 s
+
+
 _reset_lock = threading.Lock()
 
 
 log = logging.getLogger("ats.app")
 
 
-def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None) -> FastAPI:
+def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None, sp_ai=None) -> FastAPI:
     tenant = tenant or load_tenant()
     tevents.TENANT["name"] = tenant.name
     tevents.TENANT["hcm"] = bool((tenant.get("ui") or {}).get("showCoreHcmChrome"))
@@ -80,6 +97,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         db.migrate()
         resetmod.sync_rls_tiers(db, tenant)
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
+        eng.sp_ai = sp_ai if sp_ai is not None else make_sp_ai(tenant)
         log.info("AI mode=%s model=%s tenant budget hard stop $%.2f (AI_BUDGET_USD): new CVs use keyword rules once spent; "
                  "a provider usage-limit 400 maps to ai_quota and opens a persistent hold (probe every 5 min)", ai_mode, tenant.model, tenant.budget_usd)
         app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
@@ -403,6 +421,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             crit = engine_criteria(job_row["criteria"]) if job_row else None
             integ = integrity.report((d["parsed_meta"] or {}).get("integrity_scan"), sc["detail"] or {}, views.lines_for(cur, [cv_id])[cv_id], crit, flags)
             integ["reviewed"] = views.reviews_for(cur, jid).get(cv_id)
+            sp_row = secondpass.latest(cur, jid).get(cv_id)
             emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
             return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc["detail"],
                     "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
@@ -411,6 +430,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
+                    "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
 
     # ---- automated intake (job-board feed) and the integrity review --------------------------
@@ -555,19 +575,103 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
         return {"id": sid, "job_id": sl["job_id"], "items": items, "links": links,
-                "answers": [{"ref": k, **v} for k, v in latest.items()]}
+                "answers": [{"ref": k, **v} for k, v in latest.items()], "check": secondpass.check(items, tenant)}
 
     @app.post("/api/shortlists")
     async def make_shortlist(request: Request, role: str = Depends(writer)):
         body = await request.json()
         ids = list(dict.fromkeys(body.get("cv_ids", [])))
-        with st(request).db.tx(role) as cur:
-            job_or_404(cur, body["job_id"])
+        s = st(request)
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, body["job_id"])
             cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (body["job_id"],))
             sid = cur.fetchone()["id"]
             for pos, cid in enumerate(ids, 1):
                 cur.execute("INSERT INTO shortlist_items VALUES (%s,%s,%s)", (sid, cid, pos))
             emit(cur, "shortlist.added", {"job_id": body["job_id"], "shortlist_id": sid, "n": len(ids)})
+        sp, started = tenant.second_pass, None
+        if sp["enabled"] and sp["on_shortlist"] and ids:  # the second check starts with the shortlist, on CVs without a current result
+            with s.db.tx(role) as cur:
+                todo, done = secondpass.plan(cur, tenant, j["id"], job_cv_ids(cur, j["id"], ids))
+            todo = todo[: sp["max_cvs"]]
+            started = {"run_id": None, "pending": 0, "already_done": len(done)}
+            if todo:
+                got = await launch_second_pass(s, j, todo, role, "shortlist", sid)
+                started.update(run_id=got["run_id"], pending=got["pending"], n=got["n"], cached=got["cached"], estimate_usd=got["estimate_usd"])
+        with s.db.tx(role) as cur:
+            view = shortlist_view(cur, sid)
+        return {**view, "second_pass": started}
+
+    def job_cv_ids(cur, job_id: str, ids: list) -> list[int]:
+        """The given ids that are CVs of this job, in the given order."""
+        cur.execute("SELECT id FROM cv_documents WHERE job_id=%s AND id = ANY(%s)", (job_id, [i for i in ids if isinstance(i, int)]))
+        mine = {r["id"] for r in cur.fetchall()}
+        return [i for i in ids if i in mine]
+
+    async def launch_second_pass(s, job: dict, todo: list[int], role: str, trigger: str, sid: int | None = None) -> dict:
+        """Pending rows and second_pass.started now; the checks run in the background (inline with ATS_SECOND_PASS_SYNC=1, tests only)."""
+        with s.db.tx(role) as cur:
+            est = secondpass.estimate(cur, s.engine, job, todo)
+        rid = await asyncio.to_thread(secondpass.start, s.engine, job, todo, role, trigger, sid, est)
+        work = asyncio.to_thread(secondpass.run, s.engine, job, todo, rid, trigger, sid, role)
+        if os.environ.get("ATS_SECOND_PASS_SYNC") == "1":
+            await work
+            return {"run_id": rid, "pending": 0, **est}
+        t = asyncio.create_task(work)
+        s.tasks.add(t)
+        t.add_done_callback(s.tasks.discard)
+        return {"run_id": rid, "pending": len(todo), **est}
+
+    def second_pass_on():
+        if not tenant.second_pass["enabled"]:
+            raise HTTPException(404, "the second check is not enabled for this deployment")
+
+    @app.post("/api/jobs/{job_id}/second-pass")
+    async def run_second_pass(job_id: str, request: Request, role: str = Depends(need(*tenant.second_pass["roles"]))):
+        """A person asks for the second check on one CV or a batch. dry_run: the estimate only. Live (ATS_AUTOMATED_AI=off): cache replay only."""
+        second_pass_on()
+        body = {}
+        with contextlib.suppress(Exception):
+            body = await request.json()
+        raw = body.get("cv_ids") if isinstance(body, dict) else None
+        if not isinstance(raw, list) or not raw or not all(isinstance(i, int) and not isinstance(i, bool) for i in raw):
+            raise HTTPException(400, "cv_ids must be a non-empty list of CV ids")
+        ids = list(dict.fromkeys(raw))
+        mx = tenant.second_pass["max_cvs"]
+        if len(ids) > mx:
+            raise HTTPException(400, f"at most {mx} CVs per second check")
+        s = st(request)
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            mine = job_cv_ids(cur, job_id, ids)
+            if len(mine) != len(ids):
+                raise HTTPException(404, "cv not found for this job")
+            todo, done = secondpass.plan(cur, tenant, job_id, ids)
+            est = secondpass.estimate(cur, s.engine, j, todo)
+        if body.get("dry_run") is True:
+            return {"run_id": None, "dry_run": True, **est, "already_done": len(done)}
+        if not todo:
+            return JSONResponse({"run_id": None, **est, "already_done": len(done)}, status_code=202)
+        got = await launch_second_pass(s, j, todo, role, "manual")
+        return JSONResponse({**got, "already_done": len(done)}, status_code=202)
+
+    @app.delete("/api/shortlists/{sid}/items/{cv_id}")
+    def remove_shortlist_item(sid: int, cv_id: int, request: Request, role: str = Depends(writer)):
+        """Take a CV off a shortlist (the way through a `confirmed` manipulation finding). Refused once a review link exists:
+        guest answers are keyed by position, and a sent link must not change under the guest."""
+        with st(request).db.tx(role) as cur:
+            cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
+            if not cur.fetchone():
+                raise HTTPException(404, "shortlist not found")
+            cur.execute("SELECT 1 FROM guest_links WHERE shortlist_id=%s LIMIT 1", (sid,))
+            if cur.fetchone():
+                return JSONResponse({"link_exists": True, "detail": "a review link was already made from this shortlist; make a new shortlist instead"},
+                                    status_code=409)
+            cur.execute("DELETE FROM shortlist_items WHERE shortlist_id=%s AND cv_id=%s RETURNING position", (sid, cv_id))
+            gone = cur.fetchone()
+            if not gone:
+                raise HTTPException(404, "cv is not on this shortlist")
+            cur.execute("UPDATE shortlist_items SET position=position-1 WHERE shortlist_id=%s AND position>%s", (sid, gone["position"]))
             return shortlist_view(cur, sid)
 
     @app.get("/api/shortlists/{sid}")
@@ -602,6 +706,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             ids = [r["cv_id"] for r in cur.fetchall()]
             rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, views.get_job(cur, sl["job_id"]), emit_event=False, include_bench=True)["rows"]}
+            chk = secondpass.check([rk[i] for i in ids if i in rk], tenant)  # the integrity gate: no override flag for a failed check
+            if chk["status"] == "failed":
+                secondpass.emit_check(cur, tenant, sid, sl["job_id"], chk, actor=role, blocked=True)
+                return JSONResponse({"needs_review": True, "check": chk}, status_code=409)
+            if chk["status"] == "pending":
+                return JSONResponse({"pending": True, "check": chk}, status_code=409)
+            unchecked = chk["n"] if chk["status"] == "unavailable" else 0
+            if unchecked and body.get("confirm_unchecked") is not True:
+                return JSONResponse({"needs_confirm_unchecked": True, "n": unchecked, "check": chk}, status_code=409)
             kw = [i for i in ids if rk.get(i, {}).get("keyword_only")]
             if kw and body.get("confirm_keyword_only") is not True:
                 return JSONResponse({"needs_confirm": True, "keyword_only_count": len(kw)}, status_code=409)
@@ -612,9 +725,14 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 profs, comp = guestmod.profiles(cur, tenant, sid, True)
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
+            if chk["status"] == "passed":
+                secondpass.emit_check(cur, tenant, sid, sl["job_id"], chk, actor=role, link_id=link["id"])
+            if unchecked:
+                emit(cur, "shortlist.sent_unchecked", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "n": unchecked,
+                                                       "reasons": sorted({r["kind"] for r in chk["reasons"]})}, actor=role)
             emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours,
                                        "keyword_only_count": len(kw), "n_items": len(ids)})
-            return {**link, "keyword_only_count": len(kw), "notices": send_notices(request, sl["job_id"])}
+            return {**link, "keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"])}
 
     @app.post("/api/links/{lid}/revoke")
     def revoke(lid: int, request: Request, role: str = Depends(writer)):

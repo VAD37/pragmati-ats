@@ -152,7 +152,7 @@ def registry_rows() -> list[dict]:
 SAMPLE_KEYS = ("n", "job_id", "run_id", "cv_id", "cvs", "cache_hits", "duration_s", "model", "tokens_in", "tokens_out", "latency_ms",
                "cost_usd", "kind", "reason", "fault", "spent_usd", "cap_usd", "score", "screen", "from", "to", "shortlist_id", "expiry_hours",
                "action", "link_id", "outbox_id", "attempts", "candidate_id", "lock_status", "ingest", "pages", "failed", "calls",
-               "received", "already_ingested", "flagged", "kinds", "decision")
+               "received", "already_ingested", "flagged", "kinds", "decision", "estimate_usd", "trigger", "disagreements", "unavailable")
 
 
 def _template(name: str) -> str:
@@ -173,6 +173,11 @@ DESCRIPTIONS = {
     "intake.reset": "The job-board feed was made fresh again for a demo: its applications were removed from the job.",
     "cv.integrity_flagged": "Possible manipulation found in a CV (hidden or visible instruction, forged answer, keyword block, inflated years).",
     "cv.integrity_reviewed": "A person confirmed or cleared a possible-manipulation flag.",
+    "second_pass.started": "A person (or a new shortlist) started the second check: a stronger model re-reads the chosen CVs. Carries the estimate.",
+    "second_pass.finished": "The second check ended: how many CVs, how many disagree with the first pass, possible manipulation found, its own cost.",
+    "shortlist.check_failed": "A shortlist holds a CV with possible manipulation no person has cleared: it cannot be sent until reviewed.",
+    "shortlist.check_passed": "A shortlist's check passed: every CV had its second check and no possible manipulation is open.",
+    "shortlist.sent_unchecked": "A person sent a shortlist although some CVs could not get a second check (they confirmed it).",
     "guardrail.shown": "A guardrail message was shown to the user.",
     "ai.fallback": "AI not used for a CV; keyword rules scored it.",
     "ai.off": "AI switched off for the deployment.",

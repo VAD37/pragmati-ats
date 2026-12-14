@@ -117,6 +117,7 @@ def criteria_of(d: dict):
 class Engine:
     def __init__(self, tenant: Tenant, db: DB, ai=None, ai_mode: str = "mock"):
         self.tenant, self.db, self.ai, self.ai_mode = tenant, db, ai, ai_mode
+        self.sp_ai = None  # the second-check client (tenant second_pass model); set by the app
         self.cache = DbCache(db)
         self._sem: asyncio.Semaphore | None = None
 

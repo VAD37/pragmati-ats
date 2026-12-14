@@ -204,13 +204,16 @@ SCHEMA = {
 class AnthropicAI:
     """Real model. Returns facts with line ids; code (extract()) validates ids and copies text."""
 
-    def __init__(self, model: str = DEFAULT_MODEL, client=None, timeout: float = AI_TIMEOUT_S) -> None:
+    def __init__(self, model: str = DEFAULT_MODEL, client=None, timeout: float = AI_TIMEOUT_S, effort: str = "low", max_tokens: int = 3000) -> None:
+        """`effort` goes to output_config.effort. No `thinking` field is ever sent: Sonnet 5.5 rejects disabled thinking with a 400."""
         if model in FORBIDDEN_MODELS:
             raise ValueError(f"{model} is the labelling model and may not score")
         price(model)  # fail closed: an unpriced model never calls the provider
         self.model = model
         self._client = client
         self.timeout = timeout
+        self.effort = effort
+        self.max_tokens = max_tokens
 
     def _c(self):
         if self._client is None:
@@ -287,10 +290,10 @@ class AnthropicAI:
 
         resp = self._create(
             model=self.model,
-            max_tokens=3000,
+            max_tokens=self.max_tokens,
             system=prompt_path(prompt_version).read_text(encoding="utf-8"),
             messages=[{"role": "user", "content": render_user(masked, crit)}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema_for(prompt_version)}},
+            output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": schema_for(prompt_version)}},
         )
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}

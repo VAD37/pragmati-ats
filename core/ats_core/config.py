@@ -111,6 +111,25 @@ class Tenant:
         return {"enabled": bool(i.get("enabled")), "source_label": str(i.get("source_label") or ""),
                 "pull_roles": list(i.get("pull_roles") or ["recruiter", "fde", "admin"])}
 
+    @property
+    def second_pass(self) -> dict:
+        """second_pass: the stronger model's second check (docs/contract.md). Absent or enabled: false = no second check, the endpoint answers 404."""
+        s = self.raw.get("second_pass") or {}
+        prompt = s.get("prompt", "assess_v2")
+        return {"enabled": bool(s.get("enabled")), "model": str(s.get("model") or "claude-sonnet-5-5"), "effort": str(s.get("effort") or "low"),
+                "prompt": prompt if prompt in ("assess_v1", "assess_v2") else "assess_v2", "on_shortlist": bool(s.get("on_shortlist", True)),
+                "max_cvs": int(s.get("max_cvs") or 20), "label": str(s.get("label") or "Second check"),
+                "max_tokens": int(s.get("max_tokens") or 8000), "roles": list(s.get("roles") or ["recruiter", "fde", "admin"]),
+                "est_tokens_in": int(s.get("est_tokens_in") or self.ai.get("est_tokens_in", 1800)),
+                "est_tokens_out": int(s.get("est_tokens_out") or self.ai.get("est_tokens_out", 700))}
+
+    def est_second_pass_per_cv(self) -> float:
+        """Dollars per cold second check: the price table x the tenant's token estimate, at the second-check model."""
+        from ats_core.prices import cost_usd
+
+        s = self.second_pass
+        return cost_usd(s["model"], s["est_tokens_in"], s["est_tokens_out"])
+
     def est_cost_per_cv(self) -> float:
         """Dollars per cold CV: the shared price table x the tenant's measured average tokens. No price numbers in the yaml."""
         from ats_core.prices import cost_usd
@@ -131,7 +150,8 @@ class Tenant:
             "permissions": self.raw.get("permissions") or {},
             "adapters": self.adapters,
             "intake": {"enabled": self.intake["enabled"], "source_label": self.intake["source_label"]},
-        }
+        } | ({"second_pass": {k: self.second_pass[k] for k in ("enabled", "model", "label", "max_cvs", "on_shortlist")}
+               | {"est_per_cv_usd": round(self.est_second_pass_per_cv(), 6)}} if self.raw.get("second_pass") else {})
 
 
 def tenant_dir() -> Path:

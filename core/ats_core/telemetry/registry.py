@@ -55,6 +55,11 @@ REGISTRY: dict[str, str | None] = {
     "intake.reset": None,
     "cv.integrity_flagged": "guardrail_catch_rate",
     "cv.integrity_reviewed": None,
+    "second_pass.started": None,
+    "second_pass.finished": "second_pass_cost",
+    "shortlist.check_failed": "guardrail_catch_rate",
+    "shortlist.check_passed": None,
+    "shortlist.sent_unchecked": None,
 }
 
 
@@ -118,4 +123,9 @@ TEMPLATES: dict[str, str] = {
     "intake.reset": "{actor} reset the job-board feed for {job}: {n} applications removed",
     "cv.integrity_flagged": "{cv}: possible manipulation ({what})",
     "cv.integrity_reviewed": "{actor} {confirmed|cleared} the possible manipulation on {cv}",
+    "second_pass.started": "{actor} started the second check on {n} CVs ({Sonnet}), about {$0.06}",
+    "second_pass.finished": "Second check on {n} CVs ({Sonnet}): {k} disagree with the first pass, {f} possible manipulation, {$0.06}",
+    "shortlist.check_failed": "Shortlist {3} check failed: cv-{24} shows possible manipulation ({what})",
+    "shortlist.check_passed": "Shortlist {3} check passed: {n} CVs, no possible manipulation open",
+    "shortlist.sent_unchecked": "{actor} sent shortlist {3} with {n} CVs the second check could not read",
 }

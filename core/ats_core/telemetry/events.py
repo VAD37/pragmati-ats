@@ -15,9 +15,9 @@ from ats_core.telemetry.registry import REGISTRY, UnknownEvent
 ICT = timezone(timedelta(hours=7))
 TENANT = {"name": "unknown", "hcm": True, "hiring_manager": "Hiring manager", "support_name": "Support"}
 MAX_LEN = 90
-GUARD = {"pii.masked", "cv.instruction_flagged", "cv.integrity_flagged", "guardrail.shown", "budget.held", "budget.warned", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
-WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded", "fixture.cache_stale"}
-COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished", "ai.rescored"}
+GUARD = {"pii.masked", "cv.instruction_flagged", "cv.integrity_flagged", "shortlist.check_failed", "guardrail.shown", "budget.held", "budget.warned", "identity.hidden", "allowance.requested", "shortlist.keyword_confirm"}
+WARN = {"ai.fallback", "ai.quota", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown", "incident.opened", "run.degraded", "fixture.cache_stale", "shortlist.sent_unchecked"}
+COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished", "ai.rescored", "second_pass.finished"}
 COST_COLUMN = COST | {"ai.fallback"}
 
 ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Guest"}
@@ -78,6 +78,12 @@ def plain_cause(err) -> str:
 
 def port_label(p) -> str:
     return "HCM hire sync" if TENANT.get("hcm", True) else "ERP sync"
+
+
+def _model(m) -> str:
+    """'claude-sonnet-5-5' -> 'Sonnet'."""
+    m = str(m or "")
+    return next((f.capitalize() for f in ("fable", "opus", "sonnet", "haiku") if f in m), m or "AI")
 
 
 def _span(line_id) -> str:
@@ -234,6 +240,31 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             if x.get("decision") == "cleared":
                 return f"{a} cleared {cv}: no manipulation after review"
             return f"{a} confirmed the possible manipulation on {cv}"
+        if name == "second_pass.started":
+            return (f"{a} started the second check on {x.get('n', 0)} CVs ({_model(x.get('model'))}), about {_usd2(x.get('estimate_usd'))}"
+                    + (f", {x['cached']} from cache" if x.get("cached") else ""))
+        if name == "second_pass.finished":
+            bits = [f"{x.get('disagreements', 0)} disagree{'s' if x.get('disagreements') == 1 else ''} with the first pass",
+                    f"{x.get('flagged', 0)} possible manipulation"]
+            if x.get("unavailable"):
+                bits.append(f"{x['unavailable']} not checked")
+            out = f"Second check on {x.get('n', 0)} CVs ({_model(x.get('model'))}): {', '.join(bits)}, {_usd2(x.get('cost_usd'))}"
+            if len(out) > MAX_LEN:  # keep the cost visible: drop words, never the dollar figure
+                bits[0] = f"{x.get('disagreements', 0)} disagree{'s' if x.get('disagreements') == 1 else ''}"
+                out = f"Second check on {x.get('n', 0)} CVs ({_model(x.get('model'))}): {', '.join(bits)}, {_usd2(x.get('cost_usd'))}"
+            if len(out) > MAX_LEN:
+                bits = [b.replace(" not checked", " unchecked") for b in bits]
+                out = f"Second check, {x.get('n', 0)} CVs: {', '.join(bits)}, {_usd2(x.get('cost_usd'))}"
+            return out
+        if name == "shortlist.check_failed":
+            more = int(x.get("n") or 1) - 1
+            who = f"cv-{x.get('cv_id')}" + (f" and {more} more" if more > 0 else "")
+            verb = "show" if more > 0 else "shows"
+            return f"Shortlist {x.get('shortlist_id')} check failed: {who} {verb} possible manipulation ({x.get('what') or 'flagged for review'})"
+        if name == "shortlist.check_passed":
+            return f"Shortlist {x.get('shortlist_id')} check passed: {x.get('n', 0)} CVs, no possible manipulation open"
+        if name == "shortlist.sent_unchecked":
+            return f"{a} sent shortlist {x.get('shortlist_id')} with {x.get('n', 0)} CVs the second check could not read"
         if name == "rating.given":
             return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
         return name

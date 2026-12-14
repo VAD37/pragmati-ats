@@ -56,6 +56,15 @@ intake:
   enabled: true
   source_label: "Careers page and job board (demo)"  # shown on the pull button and in events; never a real job-board brand
   pull_roles: [recruiter, fde, admin]
+second_pass:
+  enabled: true
+  model: claude-sonnet-5-5
+  effort: low            # output_config.effort; no `thinking` field (Sonnet 5.5 rejects disabled thinking)
+  prompt: assess_v2
+  on_shortlist: true     # run on every shortlisted CV when the shortlist is made
+  max_cvs: 20            # per request
+  label: "Second check"
+  est_tokens_out: 900    # assumption until measured: assess_v2 + light thinking; about $0.012 per cold CV at Sonnet 5.5 prices
 rules:
   - when_fact: {kind: assessment, value.status: FAILED}
     cap_bucket: good

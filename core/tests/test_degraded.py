@@ -124,9 +124,11 @@ def test_confirm_keyword_only_guest_disclosure_and_rescore_note(env):
     ids = [r["cv_id"] for r in rows(c, jid) if r["keyword_only"] and r["fallback_reason"] not in UNASSESSED]
     assert len(ids) == 2
     sid = c.post("/api/shortlists", json={"job_id": jid, "cv_ids": ids}).json()["id"]
-    r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True})
+    r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True})  # AI paused: the second check could not run either
+    assert r.status_code == 409 and r.json()["needs_confirm_unchecked"] is True and r.json()["n"] == 2
+    r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True, "confirm_unchecked": True})
     assert r.status_code == 409 and r.json() == {"needs_confirm": True, "keyword_only_count": 2}
-    r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True, "confirm_keyword_only": True})
+    r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True, "confirm_keyword_only": True, "confirm_unchecked": True})
     assert r.status_code == 200 and r.json()["keyword_only_count"] == 2
     g = c.get(r.json()["url"].replace("/g/", "/api/guest/")).json()
     assert g["disclosure"] == {"keyword_only_count": 2, "text_key": "keyword_screened"}
@@ -143,7 +145,7 @@ def test_confirm_keyword_only_guest_disclosure_and_rescore_note(env):
         cur.execute("SELECT count(*) AS n FROM ai_calls WHERE credited")
         assert cur.fetchone()["n"] == 0
     assert c.post(f"/api/jobs/{jid}/rescore-ai", json={"scope": "fallback"}).status_code == 409  # nothing left
-    clean = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24})
+    clean = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "confirm_unchecked": True})
     assert clean.status_code == 200 and clean.json()["keyword_only_count"] == 0
 
 
