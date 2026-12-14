@@ -1,0 +1,1454 @@
+{
+ "uid": "ats-telemetry",
+ "title": "ATS telemetry",
+ "tags": [
+  "ats"
+ ],
+ "timezone": "Asia/Ho_Chi_Minh",
+ "schemaVersion": 39,
+ "version": 1,
+ "editable": false,
+ "refresh": "30s",
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "graphTooltip": 1,
+ "templating": {
+  "list": [
+   {
+    "name": "tenant",
+    "label": "Tenant",
+    "type": "datasource",
+    "query": "grafana-postgresql-datasource",
+    "pluginId": "postgres",
+    "current": {
+     "text": "carbon",
+     "value": "carbon"
+    },
+    "options": [],
+    "includeAll": false,
+    "refresh": 1
+   },
+   {
+    "name": "budget",
+    "label": "AI budget cap ($)",
+    "type": "textbox",
+    "query": "5",
+    "current": {
+     "text": "5",
+     "value": "5"
+    },
+    "options": [
+     {
+      "selected": true,
+      "text": "5",
+      "value": "5"
+     }
+    ]
+   },
+   {
+    "name": "level",
+    "label": "Levels",
+    "type": "custom",
+    "multi": true,
+    "includeAll": true,
+    "allValue": "",
+    "query": "info,warn,guard",
+    "current": {
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "options": []
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Event log (newest first, ICT)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 2,
+   "title": "Event log",
+   "type": "table",
+   "description": "One row per app event. Same sentences as the Inspector drawer.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 24,
+    "h": 12
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  cost_usd::float AS \"Cost ($)\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cost ($)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 4
+       },
+       {
+        "id": "custom.width",
+        "value": 90
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Time (ICT)"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Run"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 60
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Metric"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Level"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "info": {
+            "text": "info",
+            "color": "blue"
+           },
+           "warn": {
+            "text": "warn",
+            "color": "orange"
+           },
+           "guard": {
+            "text": "guard",
+            "color": "purple"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "What happened"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 700
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   }
+  },
+  {
+   "id": 3,
+   "type": "row",
+   "title": "Runs and cost",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 4,
+   "title": "Runs",
+   "type": "table",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 14,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT r.id AS \"Run\", to_char(r.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI') AS \"Started (ICT)\", r.job_id AS \"Job\", r.status AS \"Status\",\n  r.total AS \"CVs\", COALESCE(a.hits,0) AS \"Cache hits\", COALESCE(a.calls,0) AS \"AI calls\", r.cost_usd::float AS \"Cost ($)\",\n  COALESCE(round(extract(epoch FROM (r.finished_at - r.created_at))::numeric,1)::float, 0) AS \"Duration (s)\"\nFROM runs r LEFT JOIN (SELECT run_id, count(*) FILTER (WHERE NOT cache_hit) AS calls, count(*) FILTER (WHERE cache_hit) AS hits FROM ai_calls GROUP BY run_id) a ON a.run_id = r.id\nWHERE r.created_at BETWEEN $__timeFrom() AND $__timeTo() ORDER BY r.id DESC LIMIT 100"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cost ($)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 4
+       }
+      ]
+     }
+    ]
+   },
+   "options": {}
+  },
+  {
+   "id": 5,
+   "title": "Cost per run over time",
+   "type": "timeseries",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 14,
+    "y": 14,
+    "w": 10,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT created_at AS time, cost_usd::float AS \"Run cost ($)\" FROM runs WHERE $__timeFilter(created_at) AND status <> 'queued' ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "decimals": 4,
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 60
+     }
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 6,
+   "type": "row",
+   "title": "AI calls and spend",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 7,
+   "title": "AI spend (selected range)",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"Spend\" FROM ai_calls WHERE $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 8,
+   "title": "Spend vs budget cap",
+   "type": "bargauge",
+   "description": "Budget cap is the dashboard variable `budget` (AI_BUDGET_USD of the deployment, default 5).",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 24,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float / NULLIF(${budget},0) * 100 AS \"All-time spend as % of cap ($${budget})\" FROM ai_calls"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 60
+       },
+       {
+        "color": "red",
+        "value": 100
+       }
+      ]
+     },
+     "min": 0,
+     "max": 100
+    },
+    "overrides": []
+   },
+   "options": {
+    "displayMode": "gradient",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 9,
+   "title": "AI calls vs cache hits",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*) FILTER (WHERE NOT cache_hit) AS \"Calls\", count(*) FILTER (WHERE cache_hit) AS \"Cache hits\" FROM ai_calls WHERE $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 10,
+   "title": "Avg latency per call",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 24,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(avg(latency_ms) FILTER (WHERE NOT cache_hit),0)::float AS \"ms\" FROM ai_calls WHERE $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 11,
+   "title": "AI calls",
+   "type": "table",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", COALESCE(run_id::text,'') AS \"Run\", COALESCE(model,'rules') AS \"Model\",\n  tokens_in AS \"Tokens in\", tokens_out AS \"Tokens out\", cost_usd::float AS \"Cost ($)\", latency_ms AS \"Latency (ms)\",\n  CASE WHEN cache_hit THEN 'cache hit' ELSE 'live call' END AS \"Cache\", COALESCE(fallback_reason,'') AS \"Fallback\"\nFROM ai_calls WHERE $__timeFilter(ts) ORDER BY ts DESC, id DESC LIMIT 300"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Cost ($)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 4
+       }
+      ]
+     }
+    ]
+   },
+   "options": {}
+  },
+  {
+   "id": 12,
+   "type": "row",
+   "title": "Metrics (framework in the title)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 13,
+   "title": "time_to_shortlist (E-E-S efficiency, HEART task success)",
+   "type": "stat",
+   "description": "Average per job: first cvs.uploaded to first guest.link_sent.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 38,
+    "w": 5,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "WITH u AS (SELECT props->>'job_id' j, min(ts) t FROM events WHERE name='cvs.uploaded' GROUP BY 1),\ng AS (SELECT e.props->>'job_id' j, min(e.ts) t FROM events e WHERE e.name='guest.link_sent' GROUP BY 1)\nSELECT COALESCE(avg(extract(epoch FROM g.t - u.t)),0)::float AS \"seconds, upload to guest link\" FROM u JOIN g USING (j) WHERE g.t > u.t"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 14,
+   "title": "cache_hit_rate (E-E-S efficiency, cost ladder)",
+   "type": "stat",
+   "description": "Cached extractions over all extractions.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 5,
+    "y": 38,
+    "w": 5,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(avg(cache_hit::int),0)::float AS \"hit rate\" FROM ai_calls WHERE $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 15,
+   "title": "cost_per_run (cost ladder)",
+   "type": "stat",
+   "description": "Summed AI call cost per run, averaged.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 10,
+    "y": 38,
+    "w": 5,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(avg(cost_usd),0)::float AS \"avg $/run\" FROM runs WHERE status NOT IN ('queued') AND created_at BETWEEN $__timeFrom() AND $__timeTo()"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 16,
+   "title": "guardrail_catch_rate (E-E-S effectiveness)",
+   "type": "stat",
+   "description": "guardrail.shown over CVs where PII was masked or an instruction was flagged. The seeded-case denominator is measured by the eval scripts.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 38,
+    "w": 5,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE((SELECT count(*) FROM events WHERE name='guardrail.shown' AND $__timeFilter(ts))::float\n  / NULLIF((SELECT count(DISTINCT cv_id) FROM events WHERE name IN ('pii.masked','cv.instruction_flagged') AND $__timeFilter(ts)),0), 0) AS \"shown / cases caught\" "
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 17,
+   "title": "override_rate (HEART happiness, trust)",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 38,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE((SELECT count(*) FROM events WHERE name='band.overridden' AND $__timeFilter(ts))::float / NULLIF((SELECT count(*) FROM events WHERE name='cv.opened' AND $__timeFilter(ts)),0), 0) AS \"overrides / CVs opened\" "
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 18,
+   "title": "Cost per evaluation vs ladder ($0.08) and Deal Desk gate ($0.12)",
+   "type": "stat",
+   "description": "Total AI cost over all CV evaluations, cache hits counted at $0. Green under $0.08, amber to $0.12, red above.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 42,
+    "w": 8,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd)/NULLIF(count(*),0),0)::float AS \"$ per CV, cached ones included\" FROM ai_calls WHERE $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.08
+       },
+       {
+        "color": "red",
+        "value": 0.12
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 19,
+   "title": "Cost per evaluation over time vs gates",
+   "type": "timeseries",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 42,
+    "w": 16,
+    "h": 5
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT date_trunc('hour', ts) AS time, (sum(cost_usd)/NULLIF(count(*),0))::float AS \"$ per CV\",\n  0.08::float AS \"ladder 0.08\", 0.12::float AS \"Deal Desk gate 0.12\" FROM ai_calls WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "decimals": 4
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "ladder 0.08"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          8
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Deal Desk gate 0.12"
+      },
+      "properties": [
+       {
+        "id": "custom.lineStyle",
+        "value": {
+         "fill": "dash",
+         "dash": [
+          8,
+          8
+         ]
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {}
+  },
+  {
+   "id": 20,
+   "type": "row",
+   "title": "Guardrails",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 47,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 21,
+   "title": "PII details masked",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 48,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(v::int),0)::float AS \"details\" FROM events e, LATERAL jsonb_each_text(COALESCE(e.props->'counts','{}')) AS c(k,v) WHERE e.name='pii.masked' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 22,
+   "title": "Injection flags",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 48,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"CVs flagged\" FROM events WHERE name='cv.instruction_flagged' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 23,
+   "title": "AI fallbacks to rules",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 48,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"fallbacks\" FROM events WHERE name='ai.fallback' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 24,
+   "title": "Kill switch changes",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 48,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"on/off changes\" FROM events WHERE name IN ('ai.off','ai.on') AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 25,
+   "title": "Budget holds",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 48,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"holds\" FROM events WHERE name='budget.held' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 26,
+   "title": "Faults injected",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 48,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"faults\" FROM events WHERE name='fault.set' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 27,
+   "title": "Guardrail and kill switch events",
+   "type": "table",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 52,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\", COALESCE(run_id::text,'') AS \"Run\"\nFROM events WHERE $__timeFilter(ts) AND name IN ('pii.masked','cv.instruction_flagged','guardrail.shown','ai.fallback','ai.off','ai.on','fault.set','budget.held') ORDER BY ts DESC, id DESC LIMIT 200"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "What happened"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 700
+       }
+      ]
+     }
+    ]
+   },
+   "options": {}
+  }
+ ]
+}

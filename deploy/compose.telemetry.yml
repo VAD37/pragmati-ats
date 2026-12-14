@@ -1,0 +1,77 @@
+# Telemetry overlay: Grafana over each tenant's Postgres. Add to the node stack:
+#   docker compose -p ats -f deploy/compose.node.yml -f deploy/compose.telemetry.yml --env-file .env up -d --build
+# Needs GRAFANA_RO_PASSWORD and GRAFANA_ADMIN_PASSWORD in .env. Served at /telemetry/ by the proxy.
+x-ro-init: &ro-init
+  image: postgres:16
+  restart: on-failure
+  mem_limit: 32m
+  networks: [internal]
+  environment:
+    PGUSER: ${POSTGRES_USER:-ats}
+    PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    PGDATABASE: ${POSTGRES_DB:-ats}
+    RO_PW: ${GRAFANA_RO_PASSWORD:?set GRAFANA_RO_PASSWORD in .env}
+
+services:
+  # Waits for the app's migration 090 to create grafana_ro, then sets its password from env.
+  telemetry-init-carbon:
+    <<: *ro-init
+    environment:
+      PGHOST: db-carbon
+      PGUSER: ${POSTGRES_USER:-ats}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-ats}
+      RO_PW: ${GRAFANA_RO_PASSWORD:?set GRAFANA_RO_PASSWORD in .env}
+    entrypoint: ["sh", "-c", "until psql -tAc \"select 1 from pg_roles where rolname='grafana_ro'\" | grep -q 1; do sleep 3; done; echo \"ALTER ROLE grafana_ro PASSWORD :'pw'\" | psql -v pw=\"$$RO_PW\""]
+    depends_on: { db-carbon: { condition: service_healthy } }
+  telemetry-init-silico:
+    <<: *ro-init
+    environment:
+      PGHOST: db-silico
+      PGUSER: ${POSTGRES_USER:-ats}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-ats}
+      RO_PW: ${GRAFANA_RO_PASSWORD:?set GRAFANA_RO_PASSWORD in .env}
+    entrypoint: ["sh", "-c", "until psql -tAc \"select 1 from pg_roles where rolname='grafana_ro'\" | grep -q 1; do sleep 3; done; echo \"ALTER ROLE grafana_ro PASSWORD :'pw'\" | psql -v pw=\"$$RO_PW\""]
+    depends_on: { db-silico: { condition: service_healthy } }
+
+  grafana:
+    image: grafana/grafana-oss:11.3.0   # multi-arch, runs on arm64
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    networks: [internal]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./telemetry/provisioning:/etc/grafana/provisioning:ro
+      - ./telemetry/dashboards:/etc/grafana/dashboards:ro
+    environment:
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://ats-carbon.vad37.com/telemetry/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_USERS_DEFAULT_THEME: light
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      GF_FEATURE_TOGGLES_ENABLE: ""
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/ats.json
+      GF_LOG_LEVEL: warn
+      GOMEMLIMIT: 200MiB
+      GRAFANA_RO_PASSWORD: ${GRAFANA_RO_PASSWORD:?set GRAFANA_RO_PASSWORD in .env}
+    # Cold start on the Pi runs SQLite migrations for minutes (lesson from the old stack): long start window.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/telemetry/api/health | grep -q ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 240s
+
+  proxy:
+    depends_on: [grafana]
+
+volumes:
+  grafana-data: {}

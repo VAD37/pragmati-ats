@@ -25,3 +25,4 @@ One line each: date, decision, why, how to undo. Newest last.
 - 14 Dec: ROI inputs: Silico 35 min per CV (data room 3.2 SI-PP-05); Carbon 20 min and $43/h are assumptions, flagged `assumption` in `/api/inspector/metrics` roi. Why: no sourced Carbon figure. Undo: edit tenants/*.yaml.
 - 14 Dec: Added event `rating.given` (props score 1-5, screen), metric satisfaction. Why: E-E-S satisfaction. Undo: remove from registry.
 - 14 Dec: `guardrail_catch_rate` denominator = seed candidates with `"guardrail": true` (Silico injection CV, Silico PII-heavy architect CV, Carbon scanned teller); numerator = those files shown a pii/injection guardrail or triaged needs_ocr. Why: rate was not tied to seeded cases. Undo: restore the old query.
+- 14 Dec: Grafana over Postgres added as the telemetry stack; reverses the no-Grafana decision because the owner asked for a real telemetry stack with readable, cost-bearing logs. Undo: drop the compose.telemetry overlay.
