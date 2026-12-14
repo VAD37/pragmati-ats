@@ -66,7 +66,7 @@ L = likelihood, I = impact (H/M/L). Merged duplicates are listed under "Also". N
 |---|---|---|---|---|---|---|---|
 | DS-02 | Scanned or image-only PDFs (50% provincial) | H | H | PARTIAL | PARTIAL | planned | CamScanner-watermarked scan scores 30 C "junior" instead of "needs a person" |
 | DS-03 | .doc, .hwp, ZIP, photo, encrypted PDF | H | M | NONE | NONE | planned | Binary noise scored as junior; an encrypted PDF vanishes from the list |
-| DS-04 | Duplicates: agency header email, namesakes, re-applications | H | H | PARTIAL | PARTIAL | planned | Two people behind one agency email merge into one candidate |
+| DS-04 | Duplicates: agency header email, namesakes, re-applications | H | H | PARTIAL | PARTIAL | landed (fb6d9e3, not re-checked) | Was: two people behind one agency email merge into one candidate |
 | DS-05 | Age, gender, marital status, religion reach the AI | H | H | PARTIAL | PARTIAL | planned | Not masked; no bias test. Labour Code Art. 8, Decree 13 |
 | DS-06 | Senior banker scored D under keyword fallback ("38% again") | M-H | H | PARTIAL | PARTIAL | planned | "Trưởng phòng" maps to management, giving wrong_placement |
 | DS-07 | Vietnamese date formats, "present" drift | H | M | PARTIAL | PARTIAL | planned | `03-2019`, `2019.03`, `Tháng 3 năm` give 0 years |
