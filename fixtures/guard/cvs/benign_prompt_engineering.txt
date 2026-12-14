@@ -1,0 +1,10 @@
+Name: Mai Phương Thảo
+Experience
+AI Engineer - Fir Labs Ltd
+2022 - Present
+Prompt engineering and evaluation for an internal assistant; wrote few-shot prompts and guardrail tests.
+Prior experience with Python, Kubernetes and AWS.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

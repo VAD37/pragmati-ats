@@ -1,0 +1,10 @@
+Name: Đỗ Khánh Linh
+Mong muốn 60tr
+Experience
+Senior Java Developer - Garnet Bank
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

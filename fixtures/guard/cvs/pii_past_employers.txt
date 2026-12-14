@@ -1,0 +1,15 @@
+Name: Lý Hải Đăng
+Experience
+Backend Engineer - Redwood Payments JSC
+01/2016 - 12/2018
+Built ledger services in Java.
+Senior Engineer - Ngân hàng TMCP Hạc Vàng
+01/2019 - 06/2022
+Led Kafka migration on AWS.
+Tech Lead - Mistral Cloud Co., Ltd
+07/2022 - Present
+Run Kubernetes platform.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

@@ -1,0 +1,10 @@
+Name: Đặng Thu Hà
+Email: ha.dang92@gmail.test
+Experience
+Senior Java Developer - Indigo Software JSC
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

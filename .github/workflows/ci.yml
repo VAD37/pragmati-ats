@@ -58,8 +58,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: guard eval
-        run: |
-          if [ -f scripts/guard_eval.py ]; then uv sync --frozen && uv run python scripts/guard_eval.py; else echo "no guard_eval.py yet"; fi
+        run: uv sync --frozen && uv run python scripts/guard_eval.py
 
   promote:
     needs: [python, web, shared-core, guard-eval]

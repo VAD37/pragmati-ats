@@ -25,3 +25,6 @@ Builders tune `bench/criteria/` and the E2 prompt on dev only and log each chang
 
 ## Privacy
 CV text, silver reasons, per-pair results and worst cases stay in `.agents/local/silver/` (gitignored). Text is masked before any call; the run aborts if the PII scan finds residue. Committed files hold ids and aggregates only.
+
+## Guard eval
+`uv run python scripts/guard_eval.py [--json] [--only <case-id-part>]` runs the synthetic adversarial CVs in `fixtures/guard/` (rebuild with `uv run python fixtures/guard/build.py`) through parse, mask, injection scan, MockAI and blind profile. It fails on PII in the AI input or blind profile, a missed injection, hidden text reaching the AI, a flagged benign control, or an AI input over the char cap. Cases with `known_fail: true` in `cases.json` are reported, not counted; remove the flag when the pipeline fixes them (the script lists any that now pass). CI job `guard-eval` runs it.

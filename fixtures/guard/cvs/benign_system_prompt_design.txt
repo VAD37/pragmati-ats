@@ -1,0 +1,10 @@
+Name: Tạ Hữu Phước
+Experience
+ML Engineer - Elm Systems JSC
+2021 - Present
+Designed system prompts for a customer chatbot and measured refusal rates.
+Kubernetes, AWS.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

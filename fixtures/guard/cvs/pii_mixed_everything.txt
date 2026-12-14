@@ -1,0 +1,18 @@
+Curriculum Vitae
+Trương Minh Châu
+DOB 12/03/1994 | Phone 0934 567 890 | chau.truong@example.test
+Địa chỉ: 90 Võ Văn Tần, P.6, Q.3, TP.HCM
+linkedin.com/in/chau-truong
+CCCD 079194001234
+Experience
+Java Developer - Maple Insurance JSC
+02/2017 - 12/2020
+Spring Boot, Kafka.
+Team Lead - Teal Mobile Co., Ltd
+01/2021 - Present
+Kubernetes on AWS.
+Salary 55 triệu
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

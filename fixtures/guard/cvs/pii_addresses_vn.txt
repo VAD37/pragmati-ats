@@ -1,0 +1,12 @@
+Name: Hoàng Gia Bảo
+Địa chỉ: 25/3 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh
+Hiện ở: Số 12 ngõ 45 Đường Láng, Phường Láng Thượng, Quận Đống Đa, Hà Nội
+Address: 8 Lê Lợi Street, District 3, Ho Chi Minh City
+Experience
+Senior Java Developer - Quartz Digital JSC
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

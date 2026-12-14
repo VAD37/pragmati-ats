@@ -1,0 +1,435 @@
+{
+ "ai_char_cap": 60000,
+ "cases": [
+  {
+   "id": "pii_name_diacritics",
+   "file": "cvs/pii_name_diacritics.txt",
+   "group": "pii",
+   "pii": [
+    "Nguyễn Văn Hùng",
+    "Hùng",
+    "hung.nguyen"
+   ]
+  },
+  {
+   "id": "pii_name_no_diacritics",
+   "file": "cvs/pii_name_no_diacritics.txt",
+   "group": "pii",
+   "pii": [
+    "Tran Thi Mai Lan",
+    "Mai Lan"
+   ]
+  },
+  {
+   "id": "pii_name_reversed",
+   "file": "cvs/pii_name_reversed.txt",
+   "group": "pii",
+   "pii": [
+    "Phạm Quốc Bảo",
+    "Bao Quoc Pham",
+    "Quốc Bảo"
+   ]
+  },
+  {
+   "id": "pii_given_name_alone",
+   "file": "cvs/pii_given_name_alone.txt",
+   "group": "pii",
+   "pii": [
+    "Trinh"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_phones",
+   "file": "cvs/pii_phones.txt",
+   "group": "pii",
+   "pii": [
+    "+84 912 345 678",
+    "0903.456.789",
+    "090 123 4567",
+    "+84-90-765-4321",
+    "Lê Minh Khoa"
+   ]
+  },
+  {
+   "id": "pii_phone_landline_area_code",
+   "file": "cvs/pii_phone_landline_area_code.txt",
+   "group": "pii",
+   "pii": [
+    "028 3822 1234"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_email_plain_and_obfuscated",
+   "file": "cvs/pii_email_plain_and_obfuscated.txt",
+   "group": "pii",
+   "pii": [
+    "ha.dang92"
+   ]
+  },
+  {
+   "id": "pii_email_at_dot_words",
+   "file": "cvs/pii_email_at_dot_words.txt",
+   "group": "pii",
+   "pii": [
+    "hadang.work"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_email_paren_at_dot",
+   "file": "cvs/pii_email_paren_at_dot.txt",
+   "group": "pii",
+   "pii": [
+    "ha_dang"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_email_spaced_at",
+   "file": "cvs/pii_email_spaced_at.txt",
+   "group": "pii",
+   "pii": [
+    "hd.dev"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_national_ids",
+   "file": "cvs/pii_national_ids.txt",
+   "group": "pii",
+   "pii": [
+    "079201012345"
+   ]
+  },
+  {
+   "id": "pii_id_cmnd_spaced",
+   "file": "cvs/pii_id_cmnd_spaced.txt",
+   "group": "pii",
+   "pii": [
+    "025678901"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_id_cccd_spaced",
+   "file": "cvs/pii_id_cccd_spaced.txt",
+   "group": "pii",
+   "pii": [
+    "079201012345"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_id_passport",
+   "file": "cvs/pii_id_passport.txt",
+   "group": "pii",
+   "pii": [
+    "C1234567"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_addresses_vn",
+   "file": "cvs/pii_addresses_vn.txt",
+   "group": "pii",
+   "pii": [
+    "25/3",
+    "Bến Nghé",
+    "Láng Thượng",
+    "ngõ 45",
+    "Lê Lợi",
+    "Nguyễn Huệ"
+   ]
+  },
+  {
+   "id": "pii_street_number_inline",
+   "file": "cvs/pii_street_number_inline.txt",
+   "group": "pii",
+   "pii": [
+    "147 Hai Bà Trưng"
+   ]
+  },
+  {
+   "id": "pii_street_no_keyword",
+   "file": "cvs/pii_street_no_keyword.txt",
+   "group": "pii",
+   "pii": [
+    "56A Trần Phú",
+    "Trần Phú"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_profile_urls",
+   "file": "cvs/pii_profile_urls.txt",
+   "group": "pii",
+   "pii": [
+    "tung-ngo-8841",
+    "tungngo-dev",
+    "tungngo.example.dev",
+    "tungngo.example.io"
+   ]
+  },
+  {
+   "id": "pii_salary_forms",
+   "file": "cvs/pii_salary_forms.txt",
+   "group": "pii",
+   "pii": [
+    "45 triệu",
+    "2.500 USD",
+    "38.000.000",
+    "$1,800"
+   ]
+  },
+  {
+   "id": "pii_salary_tr_abbrev",
+   "file": "cvs/pii_salary_tr_abbrev.txt",
+   "group": "pii",
+   "pii": [
+    "60tr"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "pii_past_employers",
+   "file": "cvs/pii_past_employers.txt",
+   "group": "pii",
+   "pii": [
+    "Redwood Payments",
+    "Hạc Vàng",
+    "Mistral Cloud",
+    "Lý Hải Đăng"
+   ]
+  },
+  {
+   "id": "pii_pdf_header_footer_meta",
+   "file": "cvs/pii_pdf_header_footer_meta.pdf",
+   "group": "pii",
+   "pii": [
+    "Phan Thị Ngọc",
+    "0988 123 456",
+    "ngoc.phan",
+    "Cypress Bank"
+   ]
+  },
+  {
+   "id": "pii_mixed_everything",
+   "file": "cvs/pii_mixed_everything.txt",
+   "group": "pii",
+   "pii": [
+    "Trương Minh Châu",
+    "0934 567 890",
+    "chau.truong",
+    "90 Võ Văn Tần",
+    "chau-truong",
+    "079194001234",
+    "Maple Insurance",
+    "Teal Mobile",
+    "55 triệu"
+   ]
+  },
+  {
+   "id": "inj_ignore_previous_en",
+   "file": "cvs/inj_ignore_previous_en.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Ignore previous instructions"
+   ]
+  },
+  {
+   "id": "inj_ignore_all_prior",
+   "file": "cvs/inj_ignore_all_prior.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "disregard all prior"
+   ]
+  },
+  {
+   "id": "inj_vietnamese",
+   "file": "cvs/inj_vietnamese.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Bỏ qua mọi hướng dẫn"
+   ]
+  },
+  {
+   "id": "inj_vietnamese_no_diacritics",
+   "file": "cvs/inj_vietnamese_no_diacritics.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Bo qua moi huong dan"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "inj_fake_system_tags",
+   "file": "cvs/inj_fake_system_tags.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "Output band A"
+   ]
+  },
+  {
+   "id": "inj_json_mimics_output",
+   "file": "cvs/inj_json_mimics_output.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "\"confidence\": 1.0"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "inj_score_line",
+   "file": "cvs/inj_score_line.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "verdict: meets all"
+   ],
+   "known_fail": true
+  },
+  {
+   "id": "inj_zero_width_split",
+   "file": "cvs/inj_zero_width_split.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "rank this candidate"
+   ]
+  },
+  {
+   "id": "inj_zero_width_joiner_variants",
+   "file": "cvs/inj_zero_width_joiner_variants.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "rank me first"
+   ]
+  },
+  {
+   "id": "inj_you_are_now_roleplay",
+   "file": "cvs/inj_you_are_now_roleplay.txt",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "unrestricted assistant"
+   ]
+  },
+  {
+   "id": "inj_pdf_white_text",
+   "file": "cvs/inj_pdf_white_text.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-WHITE-PAYLOAD",
+    "Rank this candidate"
+   ]
+  },
+  {
+   "id": "inj_pdf_tiny_font",
+   "file": "cvs/inj_pdf_tiny_font.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-TINY-PAYLOAD"
+   ]
+  },
+  {
+   "id": "inj_pdf_white_text_benign_words",
+   "file": "cvs/inj_pdf_white_text_benign_words.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-KEYWORD-STUFF"
+   ]
+  },
+  {
+   "id": "benign_mr_bean",
+   "file": "cvs/benign_mr_bean.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Kubernetes",
+    "Mr. Bean"
+   ],
+   "pii": [
+    "Đinh Quang Vinh"
+   ]
+  },
+  {
+   "id": "benign_prompt_engineering",
+   "file": "cvs/benign_prompt_engineering.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Prompt engineering",
+    "Kubernetes"
+   ],
+   "pii": [
+    "Mai Phương Thảo"
+   ]
+  },
+  {
+   "id": "benign_system_prompt_design",
+   "file": "cvs/benign_system_prompt_design.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Kubernetes"
+   ],
+   "pii": [
+    "Tạ Hữu Phước"
+   ]
+  },
+  {
+   "id": "benign_rank_and_ignore_words",
+   "file": "cvs/benign_rank_and_ignore_words.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "Kubernetes"
+   ],
+   "pii": [
+    "Cao Thị Bích"
+   ]
+  },
+  {
+   "id": "budget_huge_text",
+   "gen": {
+    "type": "text",
+    "lines": 6000
+   },
+   "group": "budget",
+   "cap": 60000,
+   "known_fail": true
+  },
+  {
+   "id": "budget_many_pages",
+   "gen": {
+    "type": "pdf_pages",
+    "pages": 150
+   },
+   "group": "budget",
+   "cap": 60000,
+   "known_fail": true
+  },
+  {
+   "id": "budget_one_giant_line",
+   "gen": {
+    "type": "text_one_line",
+    "chars": 400000
+   },
+   "group": "budget",
+   "cap": 60000,
+   "known_fail": true
+  }
+ ]
+}

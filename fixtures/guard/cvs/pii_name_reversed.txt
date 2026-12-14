@@ -1,0 +1,10 @@
+Name: Phạm Quốc Bảo (Bao Quoc Pham)
+Bảo Quốc Phạm
+Experience
+Senior Java Developer - Lotus Capital Bank
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018
