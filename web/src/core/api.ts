@@ -46,7 +46,7 @@ export const api = {
   jobs: () => get<JobSummary[]>('/api/jobs'),
   job: (id: string) => get<Job>(`/api/jobs/${id}`),
   ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),
-  estimate: (id: string, n_files: number) => post<Estimate>(`/api/jobs/${id}/estimate`, { n_files }),
+  estimate: (id: string, n_files: number, demo_batch = false) => post<Estimate>(`/api/jobs/${id}/estimate`, demo_batch ? { demo_batch: true } : { n_files }),
   upload: (id: string, files: File[]) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, undefined, files),
   demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),
   run: (id: string) => get<Run>(`/api/runs/${id}`),

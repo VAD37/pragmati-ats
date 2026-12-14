@@ -4,7 +4,7 @@ import type { Run } from '../types';
 import { useApp } from '../state';
 import { usd } from '../util';
 
-const STAGE: Record<string, string> = { parsed: 'Parsed', redacted: 'Redacted', scored: 'Scored', failed: 'Parse Error — Manual Review' };
+const STAGE: Record<string, string> = { queued: 'Queued', parsed: 'Parsed', redacted: 'Redacted', scored: 'Scored', failed: 'Parse Error — Manual Review' };
 
 /** ATS-AsyncBatchDrawer: polls /api/runs/{id}. */
 export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClose: () => void; onDone: () => void }) {
@@ -42,7 +42,7 @@ export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClos
         {showCost && run && <div className="mono num">{run.done} Cached or fresh · Run cost {usd(run.cost_usd)}</div>}
         <div className="stack" style={{ gap: 0 }}>
           {run?.items.slice(0, 50).map((it) => (
-            <div key={it.cv_id} className="ev-row">
+            <div key={it.filename} className="ev-row">
               <div className="row"><span className="mono grow">{it.filename}</span><span className={`badge ${it.stage === 'failed' ? 'badge-d' : it.stage === 'scored' ? 'badge-ok' : 'badge-info'}`}>{STAGE[it.stage] ?? it.stage}</span></div>
               {it.ingest === 'needs_ocr' && <span className="muted">Needs OCR or a person to read it.</span>}
             </div>

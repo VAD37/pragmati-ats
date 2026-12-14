@@ -43,7 +43,7 @@ function RunsTab({ m }: { m: Metrics | null }) {
     return () => { live = false; clearInterval(t); };
   }, []);
   useEffect(() => { setCalls(null); if (open) api.aiCalls(open).then(setCalls).catch(() => setCalls([])); }, [open]);
-  const latest = runs?.length ? runs[runs.length - 1] : null;
+  const latest = runs?.length ? runs[0] : null;
   return (
     <>
       <div className="card mono num" style={{ padding: 'var(--prg-space-3)' }}>

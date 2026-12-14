@@ -22,21 +22,23 @@ export interface TenantConfig {
   roles: string[];
   adapters: string[];
 }
-export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean }
+export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null }
 export interface Session { role: string; roles: string[] }
 export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; cv_count: number; band_counts: Record<Band, number> }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
 export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
-  must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string; flags: string[];
+  must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
+  fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'low_confidence' | 'no_text' | null; flags: string[];
+  ref?: string; answer?: GuestAnswer | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   lock?: { status: string; message: string }; overridden_band?: Band;
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
 export interface Ranked { rows: Row[]; weights: Weights; cost_usd: number; cached: boolean; rule_version: string }
-export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean }
-export interface RunItem { cv_id: string; filename: string; stage: 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string }
+export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number }
+export interface RunItem { cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string }
 export interface Run { id: string; status: 'queued' | 'running' | 'done' | 'partial'; total: number; done: number; cost_usd: number; items: RunItem[] }
 
 export interface Span { line_id: string; quote: string }
@@ -50,7 +52,8 @@ export interface Evidence {
   lines: Line[]; masked_lines: Line[]; pii_counts: Record<string, number>; flags: string[];
   original_band: Band; overridden_band: Band | null;
 }
-export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[] }
+export interface GuestAnswer { action: string; reason: string | null; at: string }
+export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[]; answers?: (GuestAnswer & { ref: string })[] }
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string }
 export interface GuestProfile {
   ref: string; score: number; band: Band; reason: string; evidence: ScorePart[] | { parts: ScorePart[] };

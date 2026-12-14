@@ -45,14 +45,16 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     if (kind === 'ok') setTimeout(() => dismissToast(id), 5000);
   }, [dismissToast]);
 
+  const refresh = useRef<() => void>(() => undefined);
   useEffect(() => {
     let live = true;
     const tick = () => {
       api.health().then((h) => { if (live) { setHealth(h); setAiOverride(null); } }).catch(() => undefined);
       api.metrics().then((m) => live && setMetrics(m)).catch(() => undefined);
     };
+    refresh.current = tick;
     tick();
-    const t = setInterval(tick, 6000);
+    const t = setInterval(tick, 4000);
     return () => { live = false; clearInterval(t); };
   }, [session.role]);
 
@@ -69,7 +71,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     return {
       cfg, session, health, aiOff, metrics,
       budgetHeld: !!metrics && metrics.budget.cap_usd > 0 && metrics.budget.spent_usd >= metrics.budget.cap_usd,
-      inspectorOpen, setInspectorOpen, setRole, setAiOn: (v) => setAiOverride(v), toast, toasts, dismissToast,
+      inspectorOpen, setInspectorOpen, setRole, setAiOn: (v) => { setAiOverride(v); setTimeout(() => refresh.current(), 300); }, toast, toasts, dismissToast,
       term: (k, f) => cfg.ui.terminology[k] ?? f,
       isFde: role === 'fde',
       canInspect: role === 'fde' || role === 'admin',

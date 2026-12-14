@@ -6,6 +6,12 @@ import { BandBadge, ErrorState } from '../components/ui';
 import { useApp } from '../state';
 
 export const LAST_SHORTLIST = 'ats_last_shortlist';
+const LINK_URLS = 'ats_link_urls';
+/** The API returns a link's token once (only its hash is stored), so the browser keeps the URL from the create response. */
+export function rememberLink(id: string | number, url: string) {
+  try { const m = JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}'); m[String(id)] = url; localStorage.setItem(LINK_URLS, JSON.stringify(m)); } catch { /* ignore */ }
+}
+const knownLink = (id: string | number): string | null => { try { return JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}')[String(id)] ?? null; } catch { return null; } };
 
 export function ShortlistPage() {
   const { toast } = useApp();
@@ -22,14 +28,14 @@ export function ShortlistPage() {
       <h1>Shortlist and guest links</h1>
       <div className="card stack">
         <h2>People ({sl.items.length})</h2>
-        {sl.items.map((r) => <div key={r.cv_id} className="row"><span className="grow">{r.display_name}</span><BandBadge band={r.band} score={r.score} /></div>)}
+        {sl.items.map((r) => <div key={r.cv_id} className="row"><span className="grow">{r.display_name}</span><BandBadge band={r.band} score={r.score} />{r.answer && <span className="badge badge-info" title={r.answer.reason ?? ""}>{r.answer.action}</span>}</div>)}
       </div>
       <div className="card stack">
         <h2>Links</h2>
         {!sl.links?.length && <span className="muted">No links yet.</span>}
         {sl.links?.map((l) => (
           <div key={l.id} className="row">
-            <span className="mono grow">{absUrl(l.url)}</span>
+            <span className="mono grow">{l.url || knownLink(l.id) ? absUrl((l.url || knownLink(l.id)) as string) : 'Link issued. The URL was shown once when it was created.'}</span>
             <span className={`badge ${l.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{l.status}</span>
             <span className="num muted">{countdown(l.expires_at)}</span>
             {l.status === 'active' && <button className="btn btn-secondary btn-sm" onClick={() => api.revokeLink(l.id).then(() => { toast('Link revoked'); load(); })}>Revoke</button>}

@@ -33,7 +33,7 @@ export function RankedList() {
   const [open, setOpen] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const [over, setOver] = useState(false);
-  const [costGate, setCostGate] = useState<{ est: Estimate; files: File[] | null; fresh: number } | null>(null);
+  const [costGate, setCostGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; total: number } | null>(null);
   const [shortlisting, setShortlisting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
@@ -78,8 +78,8 @@ export function RankedList() {
     const n = files ? files.length : DEMO_BATCH_FILES;
     if (cfg.cost.cold_batch_modal_usd != null) {
       try {
-        const est = await api.estimate(id, n);
-        if (est.modal) { setCostGate({ est, files, fresh: n }); fire('guardrail.shown', { kind: 'cost_modal', job_id: id }); return; }
+        const est = await api.estimate(id, n, !files);
+        if (est.modal) { setCostGate({ est, files, fresh: est.cold_files ?? n, total: est.n_files ?? n }); fire('guardrail.shown', { kind: 'cost_modal', job_id: id }); return; }
       } catch { /* estimate unavailable: do not block the upload */ }
     }
     await startRun(files);
@@ -160,7 +160,7 @@ export function RankedList() {
           <table className="grid" style={{ width: '100%' }}>
             <tbody>
               <tr style={{ cursor: 'default' }}><td>Fresh CVs</td><td className="r num">{costGate.fresh}</td></tr>
-              <tr style={{ cursor: 'default' }}><td>Cached CVs</td><td className="r num">{costGate.est.cold ? 0 : costGate.fresh}</td></tr>
+              <tr style={{ cursor: 'default' }}><td>Cached CVs</td><td className="r num">{costGate.total - costGate.fresh}</td></tr>
               <tr style={{ cursor: 'default' }}><td>Projected batch cost</td><td className="r num"><strong>{usd(costGate.est.est_cost_usd)}</strong></td></tr>
               <tr style={{ cursor: 'default' }}><td>Quota left this month</td><td className="r num">{usd(quota)}</td></tr>
             </tbody>

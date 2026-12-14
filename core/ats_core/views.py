@@ -75,7 +75,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         row = {"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc.score,
                "band": sc.band, "bucket": sc.bucket, "reason": sc.reason,
                "must_haves": [m["verdict"] if isinstance(m, dict) else m for m in sc.must_haves],
-               "screened_by": sc.screened_by, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
+               "screened_by": sc.screened_by, "fallback_reason": ex.fallback_reason, "flags": flags, "source_type": d["source_type"], "ingest": d["ingest"],
                "filename": d["filename"]}
         if lock:
             row["lock"] = lock

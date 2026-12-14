@@ -69,6 +69,7 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool) -> tuple[list[dict], d
             names = (r["parsed_meta"] or {}).get("names", [])
             bp = blind_profile(doc, load_extraction(r["extraction"]), sc, tenant.employer_aliases, names)
             payload = _scrub(bp.payload, doc, " ".join([r["display_name"], *names]))
+            payload["parts"] = _blind_parts(sc, payload.get("lines", []), bp.payload)
             p.update(evidence=payload, removed=bp.removed, residual_pii_scan=bp.residual_pii_scan)
             masked_fields.update(k for k, v in bp.removed.items() if v)
             pii_total += bp.pii_tokens_masked_count
@@ -76,6 +77,22 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool) -> tuple[list[dict], d
             p.update(display_name=r["display_name"], evidence=[x for x in r["detail"].get("parts", [])], removed={}, residual_pii_scan="PASS")
         out.append(p)
     return out, {"masked_fields": sorted(masked_fields), "pii_tokens_masked_count": pii_total}
+
+
+def _blind_parts(sc: Score, blind_lines: list[dict], payload: dict) -> list[dict]:
+    """Score parts for the guest view: quotes only from lines that survived blind redaction (never the raw masked line)."""
+    by_id = {ln["id"]: ln["text"] for ln in blind_lines}
+    parts = []
+    for part in sc.parts:
+        ev = []
+        for e in part.get("evidence", []):
+            text = by_id.get(e.get("line_id"))
+            if text is None:
+                continue
+            q = e.get("quote", "")
+            ev.append({"line_id": e["line_id"], "quote": q if q and q in text else text})
+        parts.append({"part": part["part"], "points": part["points"], "max": part["max"], "detail": part.get("detail", ""), "evidence": ev})
+    return parts
 
 
 def _scrub(payload, doc: ParsedDoc, name: str):

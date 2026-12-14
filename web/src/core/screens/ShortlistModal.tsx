@@ -5,7 +5,7 @@ import { useApp } from '../state';
 import { Modal } from '../components/ui';
 import { absUrl, countdown } from '../util';
 import { S } from '../strings';
-import { LAST_SHORTLIST } from './ShortlistPage';
+import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
 
 /** Guest-ReviewTokenModal (560). */
 export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: Row[]; onClose: () => void }) {
@@ -25,7 +25,9 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
     try {
       const sl = await api.createShortlist(jobId, ids);
       localStorage.setItem(LAST_SHORTLIST, sl.id);
-      setLink(await api.createLink(sl.id, hours, blindOn));
+      const l = await api.createLink(sl.id, hours, blindOn);
+      rememberLink(l.id, l.url || `/g/${l.token}`);
+      setLink(l);
     } catch { toast('Could not create the link. Nothing was sent.', 'err'); }
     setBusy(false);
   };
