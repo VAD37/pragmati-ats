@@ -309,10 +309,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
         latest = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
         prefix = tenant.guest.get("ref_prefix", "Candidate")
+        held = {p["ref"] for p in guestmod.profiles(cur, tenant, sid, True, notify=False)[0] if p.get("held")}
         items = []
         for pos, i in enumerate(ids, 1):
             if i in by:
-                items.append({**by[i], "ref": f"{prefix} #{pos:02d}", "answer": latest.get(f"{prefix} #{pos:02d}")})
+                ref = f"{prefix} #{pos:02d}"
+                items.append({**by[i], "ref": ref, "answer": latest.get(ref),
+                              "held": ref in held, "held_reason": guestmod.HELD_REASON if ref in held else None})
         return {"id": sid, "job_id": sl["job_id"], "items": items, "links": links,
                 "answers": [{"ref": k, **v} for k, v in latest.items()]}
 

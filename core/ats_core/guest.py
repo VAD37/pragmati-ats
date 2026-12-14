@@ -8,8 +8,10 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from ats_core.engine import load_extraction
-from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile
+from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile, residual_pii_scan
+from ats_core.pipeline.redact import looks_like_dates
 from ats_core.serial import build
+from ats_core.telemetry.events import emit
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
@@ -69,25 +71,44 @@ def _doc(cur, cv_id: int, d: dict) -> ParsedDoc:
                      hidden_spans=pm.get("hidden_spans", []), meta=pm.get("meta", {}))
 
 
-def profiles(cur, tenant, shortlist_id: int, blind: bool) -> tuple[list[dict], dict]:
+HELD_TEXT = "Held back for a privacy check — the sender has been notified"
+HELD_REASON = "Privacy check failed: the blind profile still showed personal details, so it was not sent."
+
+
+def _held(ref: str) -> dict:
+    return {"ref": ref, "held": True, "held_text": HELD_TEXT, "held_reason": HELD_REASON, "score": None, "band": None, "reason": "",
+            "flags": [], "evidence": {"parts": []}, "removed": {}, "residual_pii_scan": "FAIL"}
+
+
+def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True) -> tuple[list[dict], dict]:
     cur.execute(
         "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.score, s.band, s.bucket, s.reason, s.detail, d.candidate_id, d.flags"
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
         " WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
+    rows = cur.fetchall()
     prefix = tenant.guest.get("ref_prefix", "Candidate")
+    cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
+    job_id = (cur.fetchone() or {}).get("job_id")
     out, masked_fields, pii_total = [], set(), 0
-    for r in cur.fetchall():
+    for r in rows:
         ref = f"{prefix} #{r['position']:02d}"
         sc = build(Score, r["detail"])
         p = {"ref": ref, "score": r["score"], "band": r["band"], "reason": r["reason"],
-             "flags": [f for f in r["flags"] if f in ("prompt_injection", "assessment_failed", "needs_ocr")]}
+             "flags": [f for f in r["flags"] if f in ("assessment_failed", "needs_ocr")]}
         if blind:
             doc = _doc(cur, r["cv_id"], r)
             names = (r["parsed_meta"] or {}).get("names", [])
-            bp = blind_profile(doc, load_extraction(r["extraction"]), sc, tenant.employer_aliases, names)
-            payload = _scrub(bp.payload, doc, " ".join([r["display_name"], *names]))
-            payload["parts"] = _blind_parts(sc, payload.get("lines", []), bp.payload)
-            p.update(evidence=payload, removed=bp.removed, residual_pii_scan=bp.residual_pii_scan)
+            try:
+                bp = blind_profile(doc, load_extraction(r["extraction"]), sc, tenant.employer_aliases, names)
+                p = _blind_payload(p, bp, sc, doc, [r["display_name"], *names])
+                ok = p["residual_pii_scan"] == "PASS"
+            except Exception:  # noqa: BLE001  never serve what could not be checked
+                ok = False
+            if not ok:
+                out.append(_held(ref))
+                if notify:
+                    emit(cur, "guardrail.shown", {"kind": "pii", "job_id": job_id, "cv_id": r["cv_id"], "held": True, "guest": True})
+                continue
             masked_fields.update(k for k, v in bp.removed.items() if v)
             pii_total += bp.pii_tokens_masked_count
         else:
@@ -96,8 +117,21 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool) -> tuple[list[dict], d
     return out, {"masked_fields": sorted(masked_fields), "pii_tokens_masked_count": pii_total}
 
 
-def _blind_parts(sc: Score, blind_lines: list[dict], payload: dict) -> list[dict]:
-    """Score parts for the guest view: quotes only from lines that survived blind redaction (never the raw masked line)."""
+def _blind_payload(p: dict, bp, sc: Score, doc: ParsedDoc, name_sources: list[str]) -> dict:
+    """Guest payload from structured fields only: no raw lines, file names or internal ids; scrubbed, then scanned again."""
+    pl = bp.payload
+    parts = _blind_parts(sc, pl.get("lines", []))
+    evidence = {k: pl[k] for k in ("role_family", "total_years", "roles", "skills", "certs", "languages") if k in pl}
+    evidence["parts"] = parts
+    p = {**p, "reason": pl.get("reason", ""), "evidence": evidence, "removed": bp.removed}
+    p = _scrub(p, doc, " ".join(name_sources))
+    names = [*bp.names, *name_sources]
+    p["residual_pii_scan"] = residual_pii_scan({"e": p["evidence"], "r": p["reason"]}, names, bp.employers)
+    return p
+
+
+def _blind_parts(sc: Score, blind_lines: list[dict]) -> list[dict]:
+    """Score parts for the guest view: quotes only from lines that survived blind redaction (injection lines are already gone)."""
     by_id = {ln["id"]: ln["text"] for ln in blind_lines}
     parts = []
     for part in sc.parts:
@@ -107,19 +141,25 @@ def _blind_parts(sc: Score, blind_lines: list[dict], payload: dict) -> list[dict
             if text is None:
                 continue
             q = e.get("quote", "")
-            ev.append({"line_id": e["line_id"], "quote": q if q and q in text else text})
-        parts.append({"part": part["part"], "points": part["points"], "max": part["max"], "detail": part.get("detail", ""), "evidence": ev})
+            ev.append({"line_id": e["line_id"], "quote": (q if q and q in text else text)[:300]})
+        parts.append({"part": part["part"], "points": part["points"], "max": part["max"], "detail": _detail(part.get("detail", ""), by_id), "evidence": ev})
     return parts
 
 
+def _detail(d: str, by_id: dict) -> str:
+    from ats_core.pipeline.guard import scan_lines
+
+    return "" if scan_lines([Line(id="x", page=0, n=0, text=str(d))]) else str(d)
+
+
 def _scrub(payload, doc: ParsedDoc, name: str):
-    """Last server-side guard: contact tokens and the candidate name must never reach a blind payload."""
+    """Last server-side guard: contact tokens and the candidate name never reach a blind payload. Date ranges survive."""
     text = "\n".join(l.text for l in doc.lines)
-    needles = set(EMAIL.findall(text)) | {m.group(0) for m in PHONE.finditer(text)}
+    needles = set(EMAIL.findall(text)) | {m.group(0) for m in PHONE.finditer(text) if not looks_like_dates(m.group(0))}
     toks = {t for t in re.split(r"\s+", name) if len(t) >= 3}
     s = json.dumps(payload, ensure_ascii=False)
     for n in sorted(needles, key=len, reverse=True):
         s = re.sub(re.escape(n), "[REDACTED]", s, flags=re.IGNORECASE)
     for t in toks:
-        s = re.sub(rf"\b{re.escape(t)}\b", "[REDACTED]", s, flags=re.IGNORECASE)
+        s = re.sub(rf"(?<![\w]){re.escape(t)}(?![\w])", "[REDACTED]", s, flags=re.IGNORECASE)
     return json.loads(s)

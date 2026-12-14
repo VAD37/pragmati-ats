@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+import unicodedata
+from dataclasses import dataclass, field
 
 from .extract import Extraction
-from .mask import PLACEHOLDER, find_pii, fold, mask_text
+from .guard import scan_lines
+from .mask import NON_NAME, PLACEHOLDER, TOKEN_STOP, find_pii, fold, mask_text
 from .parse import ParsedDoc
 from .score import Score
 
@@ -20,11 +22,34 @@ class BlindProfile:
     removed: dict[str, int]
     pii_tokens_masked_count: int
     residual_pii_scan: str  # "PASS" | "FAIL"
+    employers: list[str] = field(default_factory=list)  # real employer names found (for the final scan)
+    names: list[str] = field(default_factory=list)
 
 
 def _safe(s: str) -> str:
     s = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", s)
     return s.replace("<", "‹").replace(">", "›")
+
+
+_YEAR = re.compile(r"(?:1[89]|20)\d\d")
+_DATE_WORD = {"present", "now", "current", "nay", "hien", "tai", "to", "den"}
+
+
+def looks_like_dates(s: str) -> bool:
+    """True for job date ranges such as '2019 - 2024' or '03/2018 – 06/2021' (not phone numbers)."""
+    toks = [t for t in re.split(r"[\s/.\-–—]+", s.strip()) if t]
+    if not toks or not any(_YEAR.fullmatch(t) for t in toks):
+        return False
+    return all(_YEAR.fullmatch(t) or (t.isdigit() and len(t) <= 2) or t.lower() in _DATE_WORD for t in toks)
+
+
+_ZERO_WIDTH = re.compile("[\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]")
+
+
+def normalise(s: str) -> str:
+    """Strip zero-width characters and map any unicode decimal digit to ASCII."""
+    s = unicodedata.normalize("NFKC", _ZERO_WIDTH.sub("", s))
+    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c for c in s)
 
 
 def _walk(o):
@@ -36,6 +61,24 @@ def _walk(o):
     elif isinstance(o, list):
         for v in o:
             yield from _walk(v)
+
+
+def _L(text: str):
+    from .parse import Line
+
+    return Line(id="x", page=0, n=0, text=text)
+
+
+def _plain(v: dict) -> dict:
+    """Scalars only, short, injection-free: assessment facts never carry free text through."""
+    out = {}
+    for k, x in v.items():
+        if isinstance(x, str):
+            if len(x) <= 120 and not scan_lines([_L(x)]):
+                out[str(k)] = _safe(x)
+        elif isinstance(x, (int, float, bool)) or x is None:
+            out[str(k)] = x
+    return out
 
 
 def _employer_map(orgs: list[str], aliases: dict[str, str]) -> dict[str, str]:
@@ -65,7 +108,10 @@ def blind_profile(doc: ParsedDoc, ex: Extraction, sc: Score, employer_aliases: d
     removed: dict[str, int] = {}
     # pass 1: structural strip (header/footer zones, PDF metadata), then deterministic PII regexes
     zone_n = sum(1 for ln in doc.lines if ln.zone)
-    body = [ln for ln in doc.lines if not ln.zone]
+    inj = {f.line_id for f in scan_lines(doc.lines)}
+    hidden = [h.strip() for h in doc.hidden_spans if h.strip()]
+    body = [ln for ln in doc.lines if not ln.zone and ln.id not in inj and not any(h[:60] in ln.text for h in hidden)]
+    removed["injection_lines"] = len(inj)
     removed["header_footer_lines"] = zone_n
     removed["pdf_meta_fields"] = len(doc.meta)
     names = find_names(doc.lines, list(known_names))
@@ -99,27 +145,51 @@ def blind_profile(doc: ParsedDoc, ex: Extraction, sc: Score, employer_aliases: d
     by_kind = lambda k, key: sorted({_safe(str(f.value.get(key, ""))) for f in ex.facts if f.kind == k and f.value.get(key)})
     payload = {
         "role_family": ex.role_family, "total_years": ex.total_years,
-        "score": sc.score, "band": sc.band, "bucket": sc.bucket, "reason": _safe(sc.reason),
+        "score": sc.score, "band": sc.band, "bucket": sc.bucket, "reason": "" if scan_lines([_L(sc.reason)]) else _safe(sc.reason),
         "roles": roles, "skills": by_kind("skill", "name"), "certs": by_kind("cert", "name"),
-        "languages": by_kind("language", "name"), "assessments": [dict(f.value) for f in ex.facts if f.kind == "assessment"],
+        "languages": by_kind("language", "name"), "assessments": [_plain(f.value) for f in ex.facts if f.kind == "assessment"],
         "lines": lines_out,
     }
     payload = json.loads(json.dumps(payload))  # JSON-safe by construction
     masked_n = sum(counts.values()) + emp_n
-    return BlindProfile(payload, removed, masked_n, residual_pii_scan(payload, names, list(emap)))
+    return BlindProfile(payload, removed, masked_n, residual_pii_scan(payload, names, list(emap)), list(emap), list(names))
+
+
+_URL_BARE = re.compile(
+    r"(?<![\w@.-])(?:www\.|(?:[a-z0-9-]+\.)+(?:com|org|vn|edu|info|biz|xyz)(?![a-z0-9])|(?:[a-z0-9-]+\.)+(?:io|ai|dev|app|me|co|ly)(?=/))[\w./?#=&%~:-]*",
+    re.IGNORECASE)
+_EMAIL_WORDS = re.compile(r"[\w.+-]+\s+at\s+[\w-]+(?:\s+dot\s+[a-z][\w-]*)+", re.IGNORECASE)
+_PHONE_LOOSE = re.compile(r"\+?\d[\d\s().\-–]{7,}\d")
+_HOLES = ("[REDACTED]",)
+
+
+def _phone_left(s: str) -> bool:
+    for m in _PHONE_LOOSE.finditer(s):
+        if sum(c.isdigit() for c in m.group(0)) >= 9 and not looks_like_dates(m.group(0)):
+            return True
+    return False
+
+
+def _word_in(needle: str, low: str) -> bool:
+    ws = fold(needle).lower().split()
+    return bool(ws) and re.search(r"(?<![\w])" + r"\s+".join(re.escape(w) for w in ws) + r"(?![\w])", low) is not None
 
 
 def residual_pii_scan(payload: dict, names: list[str] = (), employers: list[str] = ()) -> str:
-    """Re-run the PII detectors on the output. FAIL if anything is left."""
-    blob = "\n".join(_walk(payload))
-    for ph in PLACEHOLDER.values():
+    """Re-run the full masker detectors plus name, employer, obfuscated email, bare URL and digit checks. FAIL if anything is left."""
+    strings = list(_walk(payload))
+    blob = "\n".join(strings)
+    for ph in (*PLACEHOLDER.values(), *_HOLES):
         blob = blob.replace(ph, " ")
-    for s in _walk(payload):
-        if any(find_pii(s).values()):
-            return "FAIL"
-    low = fold(blob).lower()
-    for n in list(names) + list(employers):
-        for v in {n, fold(n)}:
-            if v and re.search(r"(?<![\w])" + r"\s+".join(re.escape(w) for w in fold(v).lower().split()) + r"(?![\w])", low):
+    for raw in strings:
+        for s in {raw, normalise(raw)}:
+            for ph in _HOLES:
+                s = s.replace(ph, " ")
+            if any(find_pii(s).values()) or _URL_BARE.search(s) or _EMAIL_WORDS.search(s) or _phone_left(s):
                 return "FAIL"
+    low = fold(normalise(blob)).lower()
+    toks = {t for n in names for t in re.split(r"\s+", n) if len(t) >= 3 and t.lower() not in TOKEN_STOP and t.lower() not in NON_NAME}
+    for n in [*names, *toks, *employers]:
+        if _word_in(n, low):
+            return "FAIL"
     return "PASS"

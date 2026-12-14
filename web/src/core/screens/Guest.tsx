@@ -86,10 +86,16 @@ export function GuestPage() {
         <div style={{ gridColumn: '1 / -1' }} className="guest-list" role="group" aria-label="Candidates">
           {g.profiles.map((x, i) => (
             <button key={x.ref} className="guest-pick" aria-pressed={i === cur} onClick={() => { setCur(i); setAsk(null); }}>
-              <strong>{x.ref}</strong><BandBadge band={x.band} score={x.score} />{answered[x.ref] && <span className="badge badge-ok">{answered[x.ref]}</span>}
+              <strong>{x.ref}</strong>{x.held ? <span className="badge badge-lock">Held</span> : <BandBadge band={x.band} score={x.score} />}{answered[x.ref] && <span className="badge badge-ok">{answered[x.ref]}</span>}
             </button>
           ))}
         </div>
+        {p.held ? (
+          <section className="card stack" style={{ gridColumn: '1 / -1' }} aria-label="Held back" role="status">
+            <h2>{p.ref}</h2>
+            <p className="sec">{p.held_text ?? 'Held back for a privacy check — the sender has been notified'}</p>
+          </section>
+        ) : (<>
         <section className="card stack" aria-label="Candidate packet">
           <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} /></div>
           <p className="sec">{p.reason}</p>
@@ -114,6 +120,7 @@ export function GuestPage() {
             </div>
           ))}
         </section>
+        </>)}
       </div>
       {ask && (
         <div className="scrim"><div className="modal w440" role="dialog" aria-label="Reason">
@@ -131,7 +138,7 @@ export function GuestPage() {
         <div className="row">
           {actions.slice(0, 3).map((a, i) => {
             const cls = i === 0 ? 'btn-primary' : i === 2 ? 'btn-ghost' : 'btn-secondary';
-            return <button key={a} className={`btn ${cls}`} disabled={!!answered[p.ref]}
+            return <button key={a} className={`btn ${cls}`} disabled={!!answered[p.ref] || !!p.held}
               onClick={() => (reasonMin(a) > 0 ? setAsk(a) : void send(a, ''))}>{a}</button>;
           })}
         </div>

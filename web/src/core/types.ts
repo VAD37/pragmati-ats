@@ -35,7 +35,7 @@ export interface Row {
   cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
   fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'low_confidence' | 'no_text' | null; flags: string[];
-  ref?: string; answer?: GuestAnswer | null;
+  ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   lock?: { status: string; message: string }; overridden_band?: Band;
 }
@@ -65,6 +65,7 @@ export interface Shortlist { id: string; job_id: string; items: Row[]; links?: L
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
 export interface GuestProfile {
+  held?: boolean; held_text?: string; held_reason?: string;
   ref: string; score: number; band: Band; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
 }
