@@ -124,6 +124,41 @@ Fields: `id` (theme id used for `data-tenant`; carbon has none → `default`), `
 `cvs.uploaded`, `file.triaged`, `run.started`, `run.finished` (`cost_usd`), `ai.call` (model, tokens, cost, cache_hit, latency), `extraction.cached`, `pii.masked`, `cv.instruction_flagged`, `guardrail.shown` (`kind`), `ai.fallback` (`reason`), `ai.off`, `ai.on`, `fault.set`, `budget.held`, `band.viewed`, `list.filtered` (`cost_usd: 0`), `cv.opened`, `reason.opened`, `span.opened`, `ai_input.opened`, `band.overridden`, `shortlist.added`, `identity.hidden`, `guest.link_sent`, `guest.opened`, `guest.answered`, `link.revoked`, `inspector.toggled`, `core.viewed`, `outbox.sent`, `outbox.retry`, `pod.lock_warned`, `demo.reset`, `error.shown`.
 Metric map: `time_to_shortlist` = first `cvs.uploaded` → `guest.link_sent` per job; `cache_hit_rate` = cached / all extractions; `cost_per_run` = sum `ai.call.cost` per run at `run.finished`; `guardrail_catch_rate` = `guardrail.shown` (pii, injection) over seeded cases; `override_rate` = `band.overridden` / `cv.opened`.
 
+## Automated intake and integrity report (added 14 Dec, builders A = backend+fixtures, B = web)
+
+**Purpose.** New applications arrive from a job board feed, not only from a person's upload. Screening flags CVs that try to game the screen. It shows a plain report for each flagged CV, and a person decides. **Wording rule:** never call a candidate "malicious" or "fraud". Say "Possible manipulation found", then name what was found and what the system did. AI gives evidence; people decide.
+
+**Port and adapter.**
+- `IntakePort.fetch_new(job_id) -> [{file, received_at, source_label}]` in `ports.py`.
+- Mock adapter `adapters/jobboard_mock/`. It reads `fixtures/intake/<tenant>.json` (items per job) and returns the items not yet ingested for that job.
+- Tenant yaml block: `intake: {enabled: true, source_label: "<shown name>"}`. A disabled tenant has no button and the endpoint answers 404.
+
+**HTTP API.**
+- `POST /api/jobs/{job_id}/intake/pull`. Roles: recruiter, fde, admin; a viewer gets 403.
+  - Answer: `{run_id, received, already_ingested}`.
+  - It runs the normal pipeline as one run, with `source_type: external_direct` and `source: "job_board"` on the document.
+  - It counts as a human action. On live (`ATS_AUTOMATED_AI=off`) the AI client still refuses calls nobody asked for. The feed CVs are in `fixtures/ai_cache`, so a pull costs $0.
+- `POST /api/jobs/{job_id}/intake/reset` (fde/admin): forgets ingested intake items, so the demo can be pulled again. `demo.reset` does this too.
+- `GET /api/jobs/{job_id}/integrity`. Roles: recruiter, fde, admin.
+  - Answer: `{flagged: [IntegrityRow], cleared: n, reviewed: n}`.
+  - `IntegrityRow = {cv_id, display_name, score, band, status, findings, reviewed?: {decision, by, at, note}}`.
+- `POST /api/cvs/{cv_id}/integrity/review` with body `{decision: "confirmed"|"cleared", note}`. Roles: recruiter, fde, admin. Emits `cv.integrity_reviewed`.
+- `GET /api/runs/{id}` gains `flagged: n`.
+
+**Data shapes.**
+- `Row` and `Evidence` gain `integrity: {status: "clear"|"flagged", findings: [Finding]}`.
+- `Finding = {kind, label, line_refs: ["p1 L12"], action}`.
+  - `kind` is one of: `prompt_injection`, `hidden_text`, `keyword_block`, `skills_only`, `jd_echo`, `years_inconsistent`, `forged_reply`.
+  - `label` is plain words, for example "Hidden instruction to the screening AI".
+  - `action` is what the system did, for example "Held back from the AI", "Score capped at 69" or "Years counted from dated roles only".
+- Findings are derived from the existing detectors and flags. A new detector is allowed only with tests and benign-lookalike checks (guard_eval benign must stay 100%).
+
+**Events.**
+- `intake.pulled` (`received`, `source_label`).
+- `cv.integrity_flagged`: level `guard`, props `kinds`, summary "cv-12: possible manipulation (hidden instruction held back from the AI)". Metric `guardrail_catch_rate`.
+- `cv.integrity_reviewed`: props `decision`.
+- `run.finished` summary adds "N flagged for review" when N > 0.
+
 ## Deploy
 
 rpi5 (arm64, 4 GB, shared with other stacks) via `ssh vadpc` then `ssh home-pi5`. Compose project `ats`. Services: `db-carbon`, `db-silico` (one Postgres per deployment), `api-carbon` (`ATS_TENANT=carbon`), `api-silico` (`ATS_TENANT=silico`), `proxy` (Caddy serving the one web build + routing by host), `cloudflared` (existing tunnel token; ingress sends all to `http://proxy:80`). Hosts: `ats-carbon.vad37.com`, `ats-silico.vad37.com`. CI on green `main` fast-forwards `live`; the node deployer pulls `live`.
