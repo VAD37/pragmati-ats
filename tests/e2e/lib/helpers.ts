@@ -42,8 +42,18 @@ export function rowBy(rows: Row[], needle: string) {
 }
 export const uiRow = (page: Page, r: Row) => page.locator('tbody tr', { hasText: r.display_name }).first();
 
+/** Ops roles are rate limited (10 per minute per IP): skip a no-op switch and wait out a 429. */
+const lastRole = new WeakMap<object, string>();
 export async function setRole(page: Page, role: string) {
-  await postJson(page.context().request, '/api/session', { role, ops_code: process.env.E2E_OPS_CODE ?? 'e2e-ops' });
+  const req = page.context().request;
+  if (lastRole.get(page.context()) === role) return;
+  for (let i = 0; i < 10; i++) {
+    const r = await req.post('/api/session', { data: { role, ops_code: process.env.E2E_OPS_CODE ?? 'e2e-ops' }, timeout: 120_000 });
+    if (r.ok()) { lastRole.set(page.context(), role); return; }
+    if (r.status() !== 429) throw new Error(`POST /api/session -> ${r.status()}: ${(await r.text()).slice(0, 200)}`);
+    await new Promise((res) => setTimeout(res, 8000));
+  }
+  throw new Error('POST /api/session kept returning 429');
 }
 
 export async function openInspector(page: Page, tab?: 'Events' | 'Runs & cost' | 'Controls') {
