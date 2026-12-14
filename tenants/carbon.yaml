@@ -5,6 +5,7 @@ ui:
   shellLayout: rail
   density: compact
   showCoreHcmChrome: true
+  hcmModules: [PeopleCore, VN-PaySync, TimeGrid, PerfCycle 360]
   showRecruiterFinOpsPopups: true
   terminology:
     job: Job Requisition
@@ -15,6 +16,8 @@ ui:
     downstream_sync: VN-PaySync Pre-Payroll Handoff
     position_budget: Position Budget
     footer: Pragmati TalentFlow HCM
+    rail_group: TalentFlow ATS
+    rail_group_hcm: Pragmati HCM
     nav_1: Job Requisitions
     nav_2: Talent Pool
     nav_3: Shortlists & Review Links

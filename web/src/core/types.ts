@@ -9,6 +9,7 @@ export interface TenantUIConfig {
   terminology: Record<string, string>;
   brand: { productName: string; wordmark?: string };
   guestActions: string[];
+  hcmModules?: string[];
 }
 export interface TenantConfig {
   theme: string | null;

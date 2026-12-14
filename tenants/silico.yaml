@@ -32,7 +32,7 @@ ui:
     sync_pill: Bench ERP Synced
   brand:
     productName: Silico Talent
-    wordmark: SILICO TALENT
+    wordmark: SILICO|TALENT
   guestActions: [Request Interview, Hold / Keep in Pool, Pass]
 permissions:
   submittal_status: [fde, recruiter, pod_lead, admin]

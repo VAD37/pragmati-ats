@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Wordmark } from '../../tenant';
+import { Wordmark } from '../tenantSlot';
 import { useApp } from '../state';
 import { api } from '../api';
 import { ictTime, usd } from '../util';
@@ -16,8 +16,6 @@ const CrumbCtx = createContext<(t: string | null) => void>(() => undefined);
 /** A screen calls this with its title so the page crumb reads "Job Requisitions / {title}". */
 export const useCrumbTitle = () => useContext(CrumbCtx);
 export const INSPECTOR_TAB_KEY = 'ats_inspector_tab';
-
-const HCM_MODULES = ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'];
 
 function AvatarMenu() {
   const { session, setRole, cfg, canInspect, toast } = useApp();
@@ -101,14 +99,14 @@ function Rail({ collapsed }: { collapsed: boolean }) {
   );
   return (
     <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Modules">
-      <div className="rail-group">TalentFlow ATS</div>
+      <div className="rail-group">{term('rail_group', cfg.ui.brand.productName)}</div>
       {item('/', 'R', term('job_plural', term('nav_1', 'Jobs')), true)}
       {item('/shortlist', 'S', term('nav_3', 'Shortlists'))}
       {canInspect && item('/core', 'C', S.sharedCore)}
       {cfg.ui.showCoreHcmChrome && (
         <>
-          <div className="rail-group">Pragmati HCM</div>
-          {HCM_MODULES.map((m) => (
+          <div className="rail-group">{term('rail_group_hcm', 'Modules')}</div>
+          {(cfg.ui.hcmModules ?? []).map((m) => (
             <span key={m} className="rail-item off" title={S.notDemo}><span className="rail-ico">{m[0]}</span><span className="rail-label">{m}</span></span>
           ))}
         </>

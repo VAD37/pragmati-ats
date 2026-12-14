@@ -5,7 +5,7 @@ import type { Guest, GuestProfile, ScorePart } from '../types';
 import { useApp } from '../state';
 import { BandBadge } from '../components/ui';
 import { countdown, partLabel, spanLabel } from '../util';
-import { Wordmark } from '../../tenant';
+import { Wordmark } from '../tenantSlot';
 import { S } from '../strings';
 
 const partsOf = (p: GuestProfile): ScorePart[] => (Array.isArray(p.evidence) ? p.evidence : p.evidence?.parts ?? []);
@@ -53,7 +53,7 @@ export function GuestPage() {
       {cfg.guest.wordmark_header
         ? <div style={{ marginBottom: 4 }}><Wordmark id={cfg.ui.brand.wordmark} name={cfg.ui.brand.productName} /></div>
         : <div className="muted" style={{ marginBottom: 4 }}>{cfg.ui.brand.productName}</div>}
-      <h1 className="sil-display-title">{g?.job_title ?? ''}</h1>
+      <h1 className="prg-display-title">{g?.job_title ?? ''}</h1>
       {g && <div className="muted">{term('guest_prepared', 'Prepared for you · {n}').replace('{unit}', unit).replace('{n}', String(g.profiles.length))}</div>}
     </div>
   );

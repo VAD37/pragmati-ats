@@ -74,7 +74,7 @@
 }
 
 :root[data-tenant='silico'] h1,
-:root[data-tenant='silico'] .sil-display-title {
+:root[data-tenant='silico'] .prg-display-title {
   font-family: var(--sil-font-display);
   letter-spacing: -0.015em;
 }
@@ -85,4 +85,20 @@
   --sil-redacted-text: #065f46;
   --sil-redacted-bg: #ecfdf5;
   --sil-redacted-border: #a7f3d0;
+}
+
+/* Semantic tokens that core CSS reads (--prg-*), fed from the Silico --sil-* pack. Core never reads --sil-*. */
+:root[data-tenant='silico'] {
+  --prg-topnav-bg: var(--sil-topnav-bg);
+  --prg-topnav-text: var(--sil-topnav-text);
+  --prg-topnav-muted: var(--sil-topnav-muted);
+  --prg-bench-bg: var(--sil-bench-bg);
+  --prg-bench-text: var(--sil-bench-text);
+  --prg-bench-border: var(--sil-bench-border);
+  --prg-agency-bg: var(--sil-agency-bg);
+  --prg-agency-text: var(--sil-agency-text);
+  --prg-agency-border: var(--sil-agency-border);
+  --prg-redacted-bg: var(--sil-redacted-bg);
+  --prg-redacted-text: var(--sil-redacted-text);
+  --prg-redacted-border: var(--sil-redacted-border);
 }

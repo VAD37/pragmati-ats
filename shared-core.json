@@ -1004,6 +1004,12 @@
    "note": ""
   },
   {
+   "path": "web/src/core/tenantSlot.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "registry the composition root fills with the tenant module"
+  },
+  {
    "path": "web/src/core/strings.ts",
    "axis": "base_ui_components",
    "class": "core",
