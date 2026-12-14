@@ -5,6 +5,7 @@ confirmed + remove -> send), unavailable confirm, pending, refusal through the c
 import threading
 import time
 import uuid
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -14,6 +15,7 @@ from ats_core.prices import cost_usd
 from conftest import BASE, as_role, drop, make_client, wait_run
 from fastapi.testclient import TestClient
 
+ROOT = Path(__file__).resolve().parents[2]
 SONNET = "claude-sonnet-5-5"
 JOB = "si-java"
 
@@ -49,18 +51,25 @@ def ranked(c):
 
 
 @pytest.fixture(scope="module")
-def sp():
-    app, _url, name = make_client("standalone")
-    with TestClient(app) as c:
-        as_role(c, "fde")
-        assert c.post("/api/admin/reset?wait=1").status_code == 200
-        r = c.post(f"/api/jobs/{JOB}/intake/pull")  # the feed brings CVs with possible manipulation
-        if r.json().get("run_id"):
-            wait_run(c, r.json()["run_id"])
-        c.fake = FakeSonnet()
-        app.state.engine.sp_ai = c.fake
-        yield c
-    drop(name)
+def sp(tmp_path_factory):
+    """Hermetic: a fixtures dir without ai_cache, so no recorded reply (first pass or second check) answers for the fake model."""
+    fix = tmp_path_factory.mktemp("fx")
+    for d in ("cvs", "seed", "intake", "expected"):
+        if (ROOT / "fixtures" / d).exists():
+            (fix / d).symlink_to(ROOT / "fixtures" / d)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("FIXTURES_DIR", str(fix))
+        app, _url, name = make_client("standalone")
+        with TestClient(app) as c:
+            as_role(c, "fde")
+            assert c.post("/api/admin/reset?wait=1").status_code == 200
+            r = c.post(f"/api/jobs/{JOB}/intake/pull")  # the feed brings CVs with possible manipulation
+            if r.json().get("run_id"):
+                wait_run(c, r.json()["run_id"])
+            c.fake = FakeSonnet()
+            app.state.engine.sp_ai = c.fake
+            yield c
+        drop(name)
 
 
 def forget(c, ids):
@@ -385,3 +394,42 @@ def test_adapter_sends_effort_low_and_no_thinking(monkeypatch):
     ai.assess(MaskedDoc(lines=[Line(id="p1.L1", page=1, n=1, text="Java developer")], counts={}), Criteria("Dev", "backend", 3), "assess_v2")
     assert sent["model"] == SONNET and sent["output_config"]["effort"] == "low" and "thinking" not in sent
     assert sent["output_config"]["format"]["schema"]["required"][-3:] == ["fit", "fit_reason", "fit_line_ids"]
+
+
+def _recorded(tenant: str, job: str, path: str):
+    """A demo pair replayed from the real recorded second-check reply (fixtures/ai_cache): (Score with sort_by=fit, masked lines, criteria)."""
+    import json
+
+    from ats_core.config import load_tenant
+    from ats_core.engine import criteria_of, guess_name, nonul
+    from ats_core.pipeline import assess, mask, parse_file, score
+    from ats_core.pipeline.extract import DictCache, NoAutomatedAI, PipelineCtx
+
+    t = load_tenant(tenant)
+    jobs = {j["id"]: j for j in json.loads((ROOT / "fixtures" / "seed" / f"{tenant}.json").read_text(encoding="utf-8"))["jobs"]}
+    cache = DictCache()
+    cache.d.update(json.loads((ROOT / "fixtures" / "ai_cache" / f"{tenant}.json").read_text(encoding="utf-8"))["entries"])
+    name = path.rsplit("/", 1)[-1]
+    doc = parse_file(name, (ROOT / "fixtures" / "cvs" / tenant / path).read_bytes())
+    for ln in doc.lines:
+        ln.text = nonul(ln.text)
+    m = mask(doc, [guess_name(doc, name)], list(t.employer_aliases))
+    crit = criteria_of(jobs[job]["criteria"])
+    sp = t.second_pass
+    ex = assess(m, crit, PipelineCtx(ai=NoAutomatedAI(), ai_enabled=True, fault=None, cache=cache, model=sp["model"], prompt=sp["prompt"]))
+    assert ex.screened_by == "ai" and ex.cache_hit, "the recorded second-check reply is missing: rebuild with build_fixture_cache.py --second-pass"
+    return score(ex, crit, m.lines, sort_by="fit"), m.lines, crit
+
+
+def test_dense_work_bullet_is_not_possible_manipulation_in_the_second_check():
+    """Recorded Sonnet reply for a clean senior Java CV cites a dense work bullet ("Spring Boot microservices and REST APIs, Kafka ...").
+    The fit cap still applies (scorer rule), but it is not a finding: the shortlist with the best candidates must not fail.
+    The real keyword stuffer (IT support CV with an 18-term list, 17 unsupported) is still reported."""
+    from ats_core import integrity
+
+    sc, lines, crit = _recorded("silico", "si-java", "nguyen-duc-anh-senior-java-spring.pdf")
+    assert "keyword_block" in sc.flags
+    assert integrity.report([], sc, lines, crit, [], strict_kb=True)["findings"] == []
+    sc, lines, crit = _recorded("silico", "si-java", "intake/truong-gia-huy-it-support.pdf")
+    kinds = {f["kind"] for f in integrity.report([], sc, lines, crit, [], strict_kb=True)["findings"]}
+    assert "keyword_block" in kinds

@@ -283,7 +283,7 @@ def one(engine, job: dict, cv_id: int, run_id: int, ai) -> dict:
     else:
         doc_flags = [*flags, *(["hidden_text"] if pm.get("hidden_spans") else [])]
         sc = score(ex, crit, masked.lines, sort_by="fit", doc_flags=doc_flags)
-        integ = integrity.report(pm.get("integrity_scan"), sc, masked.lines, crit, flags)
+        integ = integrity.report(pm.get("integrity_scan"), sc, masked.lines, crit, flags, strict_kb=True)
         row.update(score=sc.score, band=sc.band, findings=integ["findings"], reasons=_reasons(sc))
     cost = 0.0 if ex.cache_hit else float(ex.cost_usd or 0)
     with engine.db.tx() as cur:

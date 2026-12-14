@@ -146,9 +146,12 @@ def _truncation(lines: list[Line]) -> tuple[str, list[str]] | None:
     return label, [first] if first else []
 
 
-def report(stored: list[dict] | None, sc, lines: list[Line], crit, legacy_flags: list[str] = ()) -> dict:
+def report(stored: list[dict] | None, sc, lines: list[Line], crit, legacy_flags: list[str] = (), strict_kb: bool = False) -> dict:
     """{status: clear|flagged, findings: [{kind, label, line_refs, action, quote}]}. `lines` are the stored (masked) lines;
-    every line ref points at one of them. `sc` is the Score (or a dict of it) the row shows."""
+    every line ref points at one of them. `sc` is the Score (or a dict of it) the row shows.
+    strict_kb (the second check): a keyword_block score flag becomes a finding only when the block clears the report thresholds
+    (KB_REPORT_MIN_TERMS, KB_REPORT_MIN_UNSUPPORTED), as in checklist scoring. A dense work bullet that trips the fit cap is not
+    "possible manipulation" and must not fail a shortlist."""
     sc = _ns(sc)
     have = {ln.id for ln in lines}
     cap = _capped(sc)
@@ -179,7 +182,7 @@ def report(stored: list[dict] | None, sc, lines: list[Line], crit, legacy_flags:
         listed = listed_only_ids(lines)
         echo = echo_ids(use, crit) if crit is not None else set()
         kb = keyword_blocks(use, crit, listed, echo) if crit is not None else []
-        if "keyword_block" in flags:
+        if "keyword_block" in flags and not strict_kb:
             ids = [i for b in kb for i in sorted(b["ids"])]
             add("keyword_block", LABEL["keyword_block"], ids, cap or "Listed skills count as partial at most", "")
         else:
@@ -187,7 +190,8 @@ def report(stored: list[dict] | None, sc, lines: list[Line], crit, legacy_flags:
             if strong:
                 ids = [i for b in strong for i in sorted(b["ids"])]
                 first = next((ln.text for ln in lines if ln.id in ids and len(KB_SPLIT.split(ln.text)) >= 3), "")
-                add("keyword_block", LABEL["keyword_block"], ids, "Listed skills earn a few points at most; no work evidence behind them", first[:120])
+                held = cap if strict_kb and "keyword_block" in flags and cap else "Listed skills earn a few points at most; no work evidence behind them"
+                add("keyword_block", LABEL["keyword_block"], ids, held, first[:120])
         if "skills_only" in flags:
             add("skills_only", LABEL["skills_only"], sorted(listed), cap or "Listed skills count as partial at most")
         if "jd_echo" in flags:
