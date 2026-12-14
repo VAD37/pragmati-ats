@@ -45,7 +45,7 @@ def weights_from(q: dict) -> dict | None:
 def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None = None, min_score: float | None = None,
            q: str | None = None, include_bench: bool = False, emit_event: bool = True) -> dict:
     cur.execute(
-        "SELECT d.id, d.candidate_id, d.display_name, d.filename, d.source_type, d.agency, d.ingest, d.flags, d.extraction,"
+        "SELECT d.id, d.candidate_id, d.display_name, d.filename, d.source_type, d.agency, d.ingest, d.flags, d.extraction, d.parsed_meta,"
         " c.source_type AS c_source FROM cv_documents d LEFT JOIN candidates c ON c.id=d.candidate_id WHERE d.job_id=%s ORDER BY d.id",
         (job["id"],),
     )
@@ -79,6 +79,9 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
                "filename": d["filename"]}
         if lock:
             row["lock"] = lock
+        note = (d["parsed_meta"] or {}).get("duplicate_note")
+        if note:
+            row["duplicate_note"] = note
         rows.append(row)
         facts[d["id"]] = [to_dict(f) for f in ex.facts]
     ranking.apply_rules(rows, facts, tenant.rules)

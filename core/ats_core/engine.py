@@ -59,8 +59,8 @@ def guess_name(doc, filename: str) -> str:
 
 # Mailboxes and lines that belong to an agency, a tenant or a job board, never to the candidate.
 _SHARED_LOCAL = re.compile(r"^(?:hr|hiring|jobs?|careers?|recruit\w*|talent|cv|info|contact|admin|apply|intake|noreply|no-reply|agency[\w.-]*|"
-                           r"[\w.-]*(?:intake|recruit|hiring|careers)[\w.-]*)$", re.I)
-_SHARED_DOMAINS = ("silico.vn", "pragmati", "carbon.vn", "carbonbank")
+                           r"[\w.-]*(?:intake|recruit|hiring|careers)[\w.-]*)$", re.IGNORECASE)
+_SHARED_DOMAINS = ("pragmati",)  # tenant and agency domains are caught by the mailbox pattern and the name tokens in the key
 _BOILER = re.compile(r"(?i)(?:agency|presented by|submitted by|sourced by|recruiter|consultant|headhunt|tuyển dụng|liên hệ nhân sự|contact us|powered by|reference)")
 RE_APPLY_DAYS = 180
 
