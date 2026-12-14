@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import type { Link, Row } from '../types';
+import type { Link, Row, SendNotice } from '../types';
 import { useApp } from '../state';
 import { Modal } from '../components/ui';
 import { absUrl, countdown } from '../util';
@@ -15,6 +15,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
   const [blind, setBlind] = useState(false);
   const [include, setInclude] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.cv_id, !r.flags.includes('pod_lock')])));
   const [link, setLink] = useState<Link | null>(null);
+  const [notices, setNotices] = useState<SendNotice[]>([]);
   const [busy, setBusy] = useState(false);
   const held = rows.filter((r) => r.flags.includes('pod_lock'));
   const failed = rows.filter((r) => r.flags.includes('assessment_failed'));
@@ -29,6 +30,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
       const l = await api.createLink(sl.id, hours, blindOn);
       rememberLink(l.id, l.url || `/g/${l.token}`);
       setLink(l);
+      setNotices(l.notices ?? []);
     } catch { toast('Could not create the link. Nothing was sent.', 'err'); }
     setBusy(false);
   };
@@ -85,6 +87,15 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
             <span className="grow" />
             {link.status === 'active' && <button className="btn btn-danger btn-sm" onClick={revoke}>{S.revokeLink}</button>}
           </div>
+          {notices.map((n) => (
+            <div key={n.kind} className="banner banner-warn" role="status">
+              {n.kind === 'sync_locked'
+                ? `${term('downstream_sync', 'The downstream system')} is locked for ${n.window_hours ?? 48} h. Hires are held and retried.`
+                : n.kind === 'budget'
+                  ? `${term('position_budget', 'Budget')}: ${n.reason ?? 'no free slot for this role'}.`
+                  : String(n.kind)}
+            </div>
+          ))}
           <span className="muted">No login needed. Logged.</span>
         </>
       )}

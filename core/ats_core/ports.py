@@ -12,6 +12,9 @@ class PositionBudgetPort(Protocol):
 
 class HireEventPort(Protocol):
     async def deliver(self, payload: bytes, headers: dict[str, str]) -> tuple[int, dict]: ...
+    def held(self) -> dict | None:
+        """Optional. A dict while the downstream system holds hire events (for example a payroll lock), else None."""
+        ...
 
 
 class BenchSupplyPort(Protocol):
@@ -25,6 +28,13 @@ class Ports:
     bench: Any = None
     routers: list = field(default_factory=list)
     loaded: list[str] = field(default_factory=list)
+
+
+PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench"}
+
+
+def port_by_name(ports: Ports, name: str):
+    return getattr(ports, PORT_ATTR[name], None) if name in PORT_ATTR else None
 
 
 def load_adapters(names: list[str], ctx: dict) -> Ports:

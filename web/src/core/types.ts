@@ -62,7 +62,8 @@ export interface Evidence {
 }
 export interface GuestAnswer { action: string; reason: string | null; at: string }
 export interface Shortlist { id: string; job_id: string; items: Row[]; links?: Link[]; answers?: (GuestAnswer & { ref: string })[] }
-export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string }
+export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }
+export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
 export interface GuestProfile {
   ref: string; score: number; band: Band; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;

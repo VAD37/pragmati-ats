@@ -329,6 +329,18 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx(role) as cur:
             return shortlist_view(cur, sid)
 
+    def send_notices(request: Request, job_id: str) -> list[dict]:
+        """What the downstream systems say about this send, asked through their ports. Empty when no such adapter is loaded."""
+        ports, out = st(request).ports, []
+        if ports.budget is not None:
+            b = ports.budget.check(job_id)
+            if b.get("blocked") or b.get("slots_free", 1) < 1:
+                out.append({"kind": "budget", "slots_free": b.get("slots_free"), "reason": b.get("reason")})
+        held = ports.hire.held() if ports.hire is not None and hasattr(ports.hire, "held") else None
+        if held:
+            out.append({"kind": "sync_locked", **held})
+        return out
+
     @app.post("/api/shortlists/{sid}/links")
     async def make_link(sid: int, request: Request, role: str = Depends(need())):
         body = await request.json()
@@ -347,7 +359,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
             emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours})
-            return link
+            return {**link, "notices": send_notices(request, sl["job_id"])}
 
     @app.post("/api/links/{lid}/revoke")
     def revoke(lid: int, request: Request, role: str = Depends(need())):
@@ -491,7 +503,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.post("/api/admin/reset")
     def admin_reset(request: Request, role: str = Depends(need("fde"))):
         s = st(request)
-        return resetmod.reset(s.db, s.engine, tenant)
+        return resetmod.reset(s.db, s.engine, tenant, s.ports)
 
     return app
 

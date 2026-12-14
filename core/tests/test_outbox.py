@@ -40,3 +40,13 @@ def test_bench_erp_lock_window_and_outbox_retry(sa):
         cur.execute("SELECT name FROM events WHERE name LIKE 'outbox.%'")
         assert {r["name"] for r in cur.fetchall()} == {"outbox.retry", "outbox.sent"}
     sa.post("/mock/bench-erp/_control", json={"now": None})
+
+
+def test_outbox_dispatches_by_row_port(sa):
+    with sa.app_.state.db.tx() as cur:
+        outbox.enqueue(cur, "placement", "NoSuchPort", {"candidate_id": 1}, "k-port-1")
+    asyncio.run(sa.app_.state.outbox.run_once())
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("SELECT status, last_error FROM outbox WHERE idempotency_key='k-port-1'")
+        r = cur.fetchone()
+    assert r["status"] == "pending" and "NoSuchPort" in r["last_error"]

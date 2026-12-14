@@ -8,15 +8,20 @@ from datetime import datetime, timedelta, timezone
 from typing import ClassVar
 
 import httpx
+from ats_core.config import fixtures_dir
 from ats_core.outbox import verify
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 ICT = timezone(timedelta(hours=7))
-ROLLOFFS = [
-    {"external_id": "BE-1001", "name": "Bench Engineer One", "rolloff_date": "2027-01-05", "skills": ["Java", "Spring", "Kafka"]},
-    {"external_id": "BE-1002", "name": "Bench Engineer Two", "rolloff_date": "2027-01-12", "skills": ["Go", "Kubernetes"]},
-]
+
+
+def rolloffs_data() -> list[dict]:
+    """The mock ERP's roll-off list: bench engineers rolling off in the next weeks, each with the CV file the demo ships."""
+    p = fixtures_dir() / "seed" / "silico.json"
+    seed = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    return [{"external_id": b["engineer_ref"], "rolloff_date": b["rolloff_date"], "skills": b.get("skills", []), "file": b["file"]}
+            for b in seed.get("bench_rolloffs", [])]
 
 
 class State:
@@ -39,7 +44,7 @@ def build(ctx: dict) -> dict:
 
     @router.get("/rolloffs")
     def rolloffs():
-        return ROLLOFFS
+        return rolloffs_data()
 
     @router.post("/_control")
     async def control(request: Request):
@@ -82,6 +87,6 @@ def build(ctx: dict) -> dict:
 
     class Bench:
         def list_rolloffs(self):
-            return ROLLOFFS
+            return rolloffs_data()
 
     return {"ports": {"HireEventPort": Hire(), "BenchSupplyPort": Bench()}, "router": router}

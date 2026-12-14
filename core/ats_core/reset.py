@@ -34,7 +34,7 @@ def cv_bytes(tenant: Tenant, name: str) -> bytes:
     return (fixtures_dir() / "cvs" / tenant.name / name).read_bytes()
 
 
-def reset(db: DB, engine: Engine, tenant: Tenant) -> dict:
+def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     seed = read_seed(tenant)
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
     with db.tx(None) as cur:
@@ -60,8 +60,9 @@ def reset(db: DB, engine: Engine, tenant: Tenant) -> dict:
             rid = engine.create_run(job["id"], [f[0] for f in files], emit_upload=False)
             engine.run_sync(rid, job, files)
         if job["confidentiality"] == "standard":
-            for b in seed.get("bench_rolloffs", []):
-                m = {"source_type": "internal_bench", **{k: v for k, v in b.items() if k != "file"}}
+            for b in (ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []):
+                m = {"source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
+                     "bench_rolloff_date": b["rolloff_date"], "skills": b.get("skills", [])}
                 engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)
     with db.tx(None) as cur:
         for s in seed.get("submittals", []):
@@ -89,7 +90,8 @@ def main():
     from ats_core.telemetry import events
     events.TENANT["name"] = tenant.name
     eng = Engine(tenant, db, make_ai(tenant), os.environ.get("ATS_AI", "mock"))
-    print(json.dumps(reset(db, eng, tenant)))
+    from ats_core.ports import load_adapters
+    print(json.dumps(reset(db, eng, tenant, load_adapters(tenant.adapters, {"tenant": tenant, "get_app": lambda: None}))))
 
 
 if __name__ == "__main__":

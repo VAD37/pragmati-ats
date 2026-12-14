@@ -215,3 +215,16 @@ def test_tenant_exposes_guest_and_permissions(hcm):
     t = hcm.get("/api/tenant").json()
     assert t["guest"]["reason_min"]["Decline"] == 20 and t["guest"]["always_blind"] is False
     assert "show_cost" in t["permissions"] and t["theme"] is None
+
+
+def test_send_notices_from_ports(hcm):
+    j = first_job(hcm)
+    cv = hcm.get(f"/api/jobs/{j}/ranked").json()["rows"][0]["cv_id"]
+    sid = hcm.post("/api/shortlists", json={"job_id": j, "cv_ids": [cv]}).json()["id"]
+    assert hcm.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24}).json()["notices"] == []
+    hcm.post("/mock/vn-paysync/lock", json={"locked": True})
+    try:
+        n = hcm.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24}).json()["notices"]
+    finally:
+        hcm.post("/mock/vn-paysync/lock", json={"locked": False})
+    assert [x["kind"] for x in n] == ["sync_locked"]

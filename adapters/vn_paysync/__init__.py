@@ -19,6 +19,9 @@ def build(ctx: dict) -> dict:
         return {"locked": STATE["locked"]}
 
     class Hire:
+        def held(self):
+            return {"window_hours": 48} if STATE["locked"] else None
+
         async def deliver(self, payload: bytes, headers: dict) -> tuple[int, dict]:
             if STATE["locked"]:
                 return 423, {"error": "payroll lock active (48h)"}
