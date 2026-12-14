@@ -161,3 +161,18 @@ Reviewed 14 Dec 2026 against [screens.md](screens.md), at `855469c`. Labels live
 | `Loading…` (app, home) | `Loading` + skeleton |
 | `No jobs yet.` | `No open {job_plural} for your role.` |
 | `/soon/:key` `Not part of this demo.` | keep |
+
+## Status (web UX builder, 14 Dec 2026)
+
+Done: A (all keys; labels in `web/src/core/strings.ts`, tenant words from `ui.terminology`: `send_shortlist`, `create_link`, `shortlist_title`, `guest_strip`, `guest_prepared`, `job_plural`, `bench_chip`, `sync_pill`, `nav_1..4`, `isolation`), B, C, D, E, F, G, H, I, J, K, L, plus both `guestActions` lists and `reason_min` keys.
+
+Done with a gap, waiting on the API:
+- C Silico pill `Bench ERP Synced · {ms} ms`: pill shows without `{ms}`; needs a sync latency field.
+- C kill banner `since HH:MM`: read from the latest `ai.off` event (fde/admin only); other roles see no time.
+- D bench chip count: shown only while the chip is on (rows are absent otherwise); needs `bench_count` on `/ranked`.
+- F guard line (`{m} masked · {i} hidden instructions ignored · {k} keyword fallback`) and cached/fresh counts: not on `/api/runs/{id}`; only `{o} need a person` and Carbon run cost show. ETA is measured in the browser.
+- G `Hidden instruction on {span}`: span guessed from the masked lines; needs `injection_span` on the evidence. `changed by {role}`: needs the override role, so it reads `a person`.
+- I guest `Prepared for {unit}`: needs `unit` on `/api/guest/{token}`; falls back to the tenant unit label. Codility and bench pills on guest items need `flags` per profile.
+- J `Time to shortlist`/cost header read `/metrics` keys `cost_per_cv_cold_usd`, `cost_per_eval_blended_usd`, `cost_per_run_usd`, `budget`, `roi` (assumption flags shown as `Assumption`).
+
+Not done: `cv.opened` is no longer sent from the UI (server emits it); the per-CV sub-lines of a run roll up show events, not `cv-12 · 78 · B · AI` summaries.
