@@ -116,7 +116,7 @@ def usable_lines(lines: list[Line]) -> list[Line]:
 def rules_data(lines: list[Line], crit: Criteria) -> dict:
     """Keyword verdicts and role-family years from the dictionary rules (what E0 scored)."""
     text_lines = usable_lines(lines)
-    facts, fam, _ = rules.extract_rules(text_lines)
+    facts, fam, _ = rules.extract_rules(text_lines, crit.role_family)
     items = []
     for i, m in enumerate(crit.must_haves, 1):
         v, got = eval_keywords(m, text_lines)

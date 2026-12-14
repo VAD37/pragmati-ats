@@ -97,13 +97,18 @@ FAMILY_KW = [
     ("frontend", ["frontend", "front-end", "front end", "ui developer", "react developer", "web developer"]),
     ("backend", ["backend", "back-end", "back end", "java", "golang", "python developer", ".net", "php", "software engineer",
                  "software developer", "developer", "lap trinh", "architect"]),
-    ("credit", ["credit", "tin dung", "underwriter", "loan", "relationship manager", "cho vay", "banker"]),
+    ("credit", ["credit", "tin dung", "underwriter", "loan", "relationship manager", "cho vay", "banker", "quan he khach hang",
+                "khach hang doanh nghiep", "khach hang ca nhan", "khdn", "khcn"]),
     ("teller", ["teller", "giao dich vien", "cashier", "operations officer", "back office", "customer service officer", "thu ngan"]),
-    ("management", ["manager", "director", "head of", "giam doc", "truong phong", "vp ", "chief", "team lead"]),
+    ("management", ["manager", "director", "head of", "giam doc", "truong phong", "pho phong", "pho giam doc", "vp ", "chief", "team lead"]),
 ]
+# A management title at a bank is seniority inside the credit career, not a different domain.
+BANK_KW = ["chi nhanh", "branch", "ngan hang", "bank", "khach hang", "tin dung", "cho vay", "lending"]
+CREDIT_CTX = re.compile(r"(?i)(tín dụng|tin dung|cho vay|thẩm định|thẩm định|credit|loan|lending|underwrit|rủi ro tín dụng|khách hàng doanh nghiệp|"
+                        r"quan hệ khách hàng|relationship manager|corporate banking|ngân hàng|bank)")
 ROLE_GENERIC = ["engineer", "developer", "officer", "manager", "director", "analyst", "lead", "architect", "intern",
                 "specialist", "consultant", "teller", "executive", "head", "supervisor", "administrator", "associate",
-                "chuyen vien", "truong", "giam doc", "nhan vien", "kỹ sư", "ky su"]
+                "chuyen vien", "truong", "pho phong", "giam doc", "nhan vien", "kỹ sư", "ky su"]
 
 
 def title_family(title: str) -> str:
@@ -121,20 +126,27 @@ def is_role_title(text: str) -> bool:
 
 # ---- dates
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
-_TOK = r"(?:(?:\d{1,2}\s*[/.]\s*)?(?:19|20)\d{2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*,?\s*(?:19|20)\d{2})"
-_END = rf"(?:{_TOK}|present|now|current|today|nay|hiện\s+tại|hiện\s+nay)(?![\w])"
-RANGE = re.compile(rf"(?P<s>{_TOK})\s*(?:-|–|—|to|until|till|đến|->|→)\s*(?P<e>{_END})", re.IGNORECASE)
+_Y = r"(?:19|20)\d{2}"
+_M = r"(?:0?[1-9]|1[0-2])"
+_MONTHNAME = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*,?\s*"
+# 03/2019, 03-2019, 03.2019, 2019.03, 2019-03, Mar 2019, Tháng 3 năm 2019, Tháng 3/2019, T3/2019, year alone
+_TOK = (rf"(?<!\d)(?:(?:th[aáà]ng\s*{_M}\s*(?:n[aăắ]m\s*|[/.,\-]\s*)?|t\s*{_M}\s*[/.\-]\s*|{_M}\s*[/.\-]\s*){_Y}"
+        rf"|{_Y}\s*[/.\-]\s*{_M}(?!\d)|{_MONTHNAME}{_Y}|{_Y})")
+_PRESENT = r"present|now|current|today|nay|hiện\s+tại|hiện\s+nay|hien\s+tai|hien\s+nay"
+_END = rf"(?:{_TOK}|{_PRESENT})(?![\w])"
+RANGE = re.compile(rf"(?P<s>{_TOK})\s*(?:-|–|—|to|until|till|đến|tới|den|->|→)\s*(?:đến\s+|den\s+)?(?P<e>{_END})", re.IGNORECASE)
 
 
 def _tok(tok: str, end: bool) -> tuple[int, int]:
     tok = tok.strip().lower()
-    if re.fullmatch(r"present|now|current|today|nay|hiện\s+tại|hiện\s+nay", tok):
+    if re.fullmatch(_PRESENT, tok):
         t = today()
         return t.year, t.month
-    y = int(re.search(r"(?:19|20)\d{2}", tok).group())
-    m = re.match(r"(\d{1,2})\s*[/.]", tok)
-    if m and 1 <= int(m.group(1)) <= 12:
-        return y, int(m.group(1))
+    y = int(re.search(_Y, tok).group())
+    for pat in (rf"th[aáà]ng\s*({_M})", rf"^t\s*({_M})\s*[/.\-]", rf"^({_M})\s*[/.\-]", rf"{_Y}\s*[/.\-]\s*({_M})(?!\d)"):
+        m = re.search(pat, tok)
+        if m:
+            return y, int(m.group(1))
     mn = re.match(r"([a-z]{3})", tok)
     if mn and mn.group(1) in MONTHS:
         return y, MONTHS[mn.group(1)]
@@ -146,7 +158,7 @@ def parse_range(text: str):
     if not m:
         return None
     s, e = _tok(m.group("s"), False), _tok(m.group("e"), True)
-    cur = bool(re.fullmatch(r"(?i)present|now|current|today|nay|hiện\s+tại|hiện\s+nay", m.group("e").strip()))
+    cur = bool(re.fullmatch(rf"(?i){_PRESENT}", m.group("e").strip()))
     if e < s:
         return None
     return m, s, e, cur
@@ -292,8 +304,8 @@ def pick_family(facts: list[dict], lines: list[Line]) -> str:
     return max(sorted(score), key=lambda k: score[k])
 
 
-def extract_rules(lines: list[Line]) -> tuple[list[dict], str, float]:
-    """Returns (facts as dicts, role_family, total_years)."""
+def extract_rules(lines: list[Line], job_family: str | None = None) -> tuple[list[dict], str, float]:
+    """Returns (facts as dicts, role_family, total_years). A credit job reads bank management titles as credit seniority."""
     body = [ln for ln in lines if not ln.zone]
     facts: list[dict] = []
     for i, ln in enumerate(body):
@@ -330,7 +342,26 @@ def extract_rules(lines: list[Line]) -> tuple[list[dict], str, float]:
             facts.append({"kind": "education", "value": {"level": _edu_level(ln.text)}, "line_ids": [ln.id]})
     finalize_roles(facts)
     roles = [f for f in facts if f["kind"] == "role"]
+    if norm_family(job_family) == "credit":
+        _bank_context(roles, body)
     return facts, pick_family(facts, body), union_years(roles)
+
+
+def _bank_context(roles: list[dict], body: list[Line]) -> None:
+    """A bare 'Trưởng phòng' / 'Giám đốc' whose role text is about credit or lending is seniority in the credit career."""
+    pos = {ln.id: i for i, ln in enumerate(body)}
+    for f in roles:
+        if f["value"].get("family") != "management":
+            continue
+        if any(k in " " + fold(f["value"].get("title", "")).lower() + " " for k in BANK_KW):
+            f["value"]["family"] = "credit"
+            continue
+        idx = [pos[i] for i in f["line_ids"] if i in pos]
+        if not idx:
+            continue
+        window = body[max(0, min(idx) - 1): max(idx) + 5]
+        if any(CREDIT_CTX.search(ln.text) for ln in window if not RANGE.search(ln.text) or ln.id in f["line_ids"]):
+            f["value"]["family"] = "credit"
 
 
 def _edu_level(t: str) -> str:
