@@ -30,6 +30,14 @@ class Tenant:
         return tuple((self.raw.get("permissions") or {}).get(name) or default)
 
     @property
+    def agency_ownership_days(self) -> int | None:
+        return (self.raw.get("candidate_master") or {}).get("agency_ownership_days")
+
+    @property
+    def lock_message(self) -> str:
+        return (self.raw.get("submittal_locks") or {}).get("message") or "Unavailable — locked by another active submittal"
+
+    @property
     def role_labels(self) -> dict:
         return dict(self.raw.get("role_labels") or {})
 

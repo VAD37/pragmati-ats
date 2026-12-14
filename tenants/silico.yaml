@@ -44,6 +44,10 @@ guest:
   wordmark_header: true
   ref_prefix: Engineer
   reason_min: {Pass: 1}
+submittal_locks:
+  message: "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
+candidate_master:
+  agency_ownership_days: 180
 adapters: [bench_erp]
 rules:
   - when_fact: {kind: assessment, value.status: FAILED}

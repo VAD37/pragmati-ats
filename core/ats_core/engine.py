@@ -27,7 +27,6 @@ from ats_core.telemetry import emit
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"(?:\+?\d[\d\s().-]{7,}\d)")
 CONCURRENCY = 4
-AGENCY_DAYS = 180
 
 
 def nonul(x):
@@ -135,7 +134,7 @@ class Engine:
             cand = cur.fetchone()
             now = datetime.now(UTC)
             if cand is None:
-                exp = now + timedelta(days=AGENCY_DAYS) if src == "external_agency" else None
+                exp = now + timedelta(days=self.tenant.agency_ownership_days) if src == "external_agency" and self.tenant.agency_ownership_days else None
                 cur.execute(
                     "INSERT INTO candidates(dedupe_hash, display_name, source_type, agency, agency_ownership_expires_at, bench_rolloff_date)"
                     " VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",

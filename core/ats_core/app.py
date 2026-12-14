@@ -399,7 +399,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             pod = None
             if job_id:
                 pod = job_or_404(cur, job_id).get("pod_id")
-            lk = views.lock_for(cur, cid, pod)
+            lk = views.lock_for(cur, cid, pod, tenant.lock_message)
             return lk or {"status": "AVAILABLE", "message": ""}
 
     @app.post("/api/submittals/{sid}/status")

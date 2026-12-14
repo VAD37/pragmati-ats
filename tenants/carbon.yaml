@@ -44,6 +44,8 @@ guest:
   wordmark_header: false
   ref_prefix: Candidate
   reason_min: {Decline: 20, Request Changes / Hold: 1}
+candidate_master:
+  agency_ownership_days: 180
 adapters: [peoplecore_budget, vn_paysync, matrix_approval]
 rules: []
 cost:

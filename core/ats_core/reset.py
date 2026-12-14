@@ -19,6 +19,7 @@ TRUNC = ("pods, jobs, candidates, runs, cv_documents, cv_lines, run_items, score
 def sync_rls_tiers(db: DB, tenant: Tenant):
     readers = tenant.rls.get("restricted_readers", ["fde", "admin"])
     with db.tx(None) as cur:
+        cur.execute("DELETE FROM rls_tier_roles")
         for tier in tenant.rls.get("restricted_tiers", []):
             for r in readers:
                 cur.execute("INSERT INTO rls_tier_roles VALUES (%s,%s) ON CONFLICT DO NOTHING", (tier, r))

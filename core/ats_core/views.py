@@ -10,7 +10,6 @@ from ats_core.serial import build, to_dict
 from ats_core.telemetry import emit
 
 DEFAULT_W = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
-LOCK_MESSAGE = "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
 LOCKERS = {"INTERVIEW_FINAL": "SOFT_LOCKED", "OFFER_ACCEPTED": "HARD_LOCKED", "PLACED": "PLACED"}
 RANK_STATUS = {"SOFT_LOCKED": 1, "HARD_LOCKED": 2, "PLACED": 3}
 
@@ -25,7 +24,7 @@ def lines_for(cur, cv_ids: list[int]) -> dict[int, list[Line]]:
     return out
 
 
-def lock_for(cur, candidate_id: int, own_pod: str | None) -> dict | None:
+def lock_for(cur, candidate_id: int, own_pod: str | None, message: str) -> dict | None:
     """Lock shown to a viewer in `own_pod`: only submittals held by OTHER pods count. Never names a client."""
     cur.execute("SELECT status, pod_id FROM submittals WHERE candidate_id=%s", (candidate_id,))
     best = None
@@ -33,7 +32,7 @@ def lock_for(cur, candidate_id: int, own_pod: str | None) -> dict | None:
         st = LOCKERS.get(r["status"])
         if st and r["pod_id"] != own_pod and (best is None or RANK_STATUS[st] > RANK_STATUS[best]):
             best = st
-    return {"status": best, "message": LOCK_MESSAGE} if best else None
+    return {"status": best, "message": message} if best else None
 
 
 def weights_from(q: dict) -> dict | None:
@@ -69,7 +68,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             flags.append("bench")
         if d["candidate_id"] in dups and "duplicate" not in flags:
             flags.append("duplicate")
-        lock = lock_for(cur, d["candidate_id"], job.get("pod_id")) if d["candidate_id"] else None
+        lock = lock_for(cur, d["candidate_id"], job.get("pod_id"), tenant.lock_message) if d["candidate_id"] else None
         if lock:
             flags.append("pod_lock")
         row = {"cv_id": d["id"], "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc.score,
