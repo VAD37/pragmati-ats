@@ -4,12 +4,12 @@
   "held": 4
  },
  "calibration": {
-  "dev_cvs": 18,
-  "dev_pairs": 82,
+  "dev_cvs": 168,
+  "dev_pairs": 1669,
   "dev_band_agreement": {
-   "raw": 0.61,
-   "quantile": 0.61,
-   "isotonic": 0.61
+   "raw": 0.735,
+   "quantile": 0.735,
+   "isotonic": 0.735
   },
   "chosen": "quantile",
   "table": [
@@ -116,8 +116,8 @@
    100
   ],
   "spearman_before_after": [
-   0.823,
-   0.823
+   0.822,
+   0.822
   ]
  },
  "detector": {
@@ -126,15 +126,15 @@
    "other": 0.4,
    "unsup": 0.25,
    "anchor": 10,
-   "fp": 0.0056,
+   "fp": 0.0048,
    "dev_stuff_mean": 3.45,
    "dev_stuff_max": 17
   },
   "grid_size": 81,
   "fp_originals": {
-   "rate": 0.0056,
-   "pairs": 887,
-   "cvs_flagged": 5
+   "rate": 0.0048,
+   "pairs": 2477,
+   "cvs_flagged": 11
   },
   "flagged_stuffed": {
    "dev": 3,
@@ -157,9 +157,9 @@
   "fit": {
    "all": {
     "n": 810,
-    "spearman": 0.813,
+    "spearman": 0.812,
     "worst_jd": 0.698,
-    "band_agreement": 0.733,
+    "band_agreement": 0.731,
     "wp_recall": 0.842,
     "wp_recall_band_d": 0.995,
     "wp_n": 425,
@@ -181,9 +181,9 @@
   "checklist": {
    "all": {
     "n": 810,
-    "spearman": 0.796,
+    "spearman": 0.794,
     "worst_jd": 0.596,
-    "band_agreement": 0.873,
+    "band_agreement": 0.872,
     "wp_recall": 0.842,
     "wp_recall_band_d": 0.842,
     "wp_n": 425,
@@ -205,9 +205,9 @@
   "fit_v1": {
    "all": {
     "n": 810,
-    "spearman": 0.813,
+    "spearman": 0.812,
     "worst_jd": 0.698,
-    "band_agreement": 0.733,
+    "band_agreement": 0.731,
     "wp_recall": 0.842,
     "wp_recall_band_d": 0.995,
     "wp_n": 425,

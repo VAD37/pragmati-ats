@@ -50,8 +50,8 @@ def prep(cv: dict) -> dict:
     return {"id": cv["id"], "masked": m, "flags": ["prompt_injection"] if inj else []}
 
 
-def plan():
-    """-> prepared CVs by id, criteria, the (cv_id, jd) pairs to assess."""
+def plan(dev: bool = False):
+    """-> prepared CVs by id, criteria, the (cv_id, jd) pairs to assess. dev=True adds the silver DEV CVs (for the calibration fit)."""
     crits = load_crit()
     key = json.loads((EXP / "reference/key.json").read_text())
     pool_exp = {r["id"]: r for r in jl(EXP / "pool.jsonl")}
@@ -63,7 +63,7 @@ def plan():
         orig = g[3:].rsplit("-", 1)[0]
         for jd in crits:
             pairs |= {(g, jd), (orig, jd)}
-    for i in sorted(pick_ids("test")):
+    for i in sorted(pick_ids("test") | (pick_ids("dev") if dev else set())):
         pairs |= {(i, jd) for jd in crits}
     cvs = {i: prep(pool_exp.get(i) or pool_all[i]) for i in {c for c, _ in pairs}}
     return cvs, crits, sorted(pairs)
@@ -175,11 +175,12 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--confirm-spend", action="store_true")
     ap.add_argument("--report", action="store_true")
+    ap.add_argument("--dev", action="store_true", help="also assess the silver DEV CVs (calibration fit); does not touch the saved aggregates")
     args = ap.parse_args()
     if args.report:
         write_report(json.loads(OUT.read_text()))
         return
-    cvs, crits, pairs = plan()
+    cvs, crits, pairs = plan(args.dev)
     cache = DiskCache(LOCAL / "extract_cache_core_v2")
     ctx = make_ctx(cache)
     todo = [p for p in pairs if cache.get(assess_key(cvs[p[0]]["masked"], crits[p[1]], DEFAULT_MODEL, PROMPT)) is None]
@@ -192,6 +193,10 @@ def main():
     if not os.environ.get("ANTHROPIC_API_KEY"):
         os.environ["ANTHROPIC_API_KEY"] = api_key() or ""
     res = evaluate(cvs, crits, pairs, ctx)
+    if args.dev:
+        fresh = [r for r in res.values() if r["fresh"]]
+        print(json.dumps({"fresh": len(fresh), "usd": round(sum(r["cost"] for r in fresh), 4), "ai_rows": sum(r["ai"] for r in res.values()), "rows": len(res)}))
+        return
     fresh = [r for r in res.values() if r["fresh"]]
     agg = {"ref": ref_table(res), "test": test_table(res), "gamed": gamed_table(res),
            "calls": {"fresh": len(fresh), "usd": round(sum(r["cost"] for r in fresh), 4), "ai_rows": sum(r["ai"] for r in res.values()), "rows": len(res)}}

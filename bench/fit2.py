@@ -36,7 +36,7 @@ class NoAI:
 
 def load():
     """-> cvs, crits, assessments {(cv, jd): Assessment} from the cache. Aborts when a pair is not cached."""
-    cvs, crits, pairs = plan()
+    cvs, crits, pairs = plan(dev=True)
     cache = DiskCache(LOCAL / "extract_cache_core_v2")
     ctx = PipelineCtx(ai=NoAI(), ai_enabled=True, fault=None, cache=cache, model=DEFAULT_MODEL, prompt=PROMPT)
     off = PipelineCtx(ai=None, ai_enabled=False, fault=None, cache=cache, model=DEFAULT_MODEL, prompt=PROMPT)

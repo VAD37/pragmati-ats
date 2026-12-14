@@ -61,3 +61,20 @@ Changes: (1) `keyword_block` flag: a run of adjacent skills-list lines, or one d
 Before this iteration the same 40 pairs gave +2.75, worst +25. Stuffed pairs flagged `keyword_block`: 3 of 20 on dev, 3 of 20 held out. Only 4 stuffed CVs exist, so the held-out stuffing gate rests on 2 CVs: treat its pass as weak evidence.
 
 **Verdict: no switch.** Gate (b) band agreement is 0.733 against the 0.80 bar, and the calibration that was meant to fix it cannot be fitted from cached dev data. `scoring.sort_by` stays `checklist` and `ai.prompt` stays `assess_v1` in both tenant yaml files. The MockAI fit for pipeline_check was not needed. Next, if wanted: run assess_v2 on the 168 dev CVs (about $1.00), refit with `uv run python bench/fit2.py --write-table`, and re-run the gates.
+
+## Iteration 3 (assess_v2 run on the 168 silver DEV CVs, then calibration fitted on DEV)
+
+Spend: 1,590 fresh calls, $0.9583 (ledger tool `bench:holistic`, cap set to settled + $1.20). The calibration now fits on 1,669 labelled DEV pairs (168 CVs, no per-job fitting).
+
+Result: the quantile map and the isotonic map both come out as the identity. Fit scores already have the same pooled distribution as the silver labels on DEV (band agreement 0.735 raw, 0.735 mapped, for both maps). The test-split gap (band agreement 0.731 vs 0.872 for checklist) is per-pair disagreement, not a shifted scale, so no monotone relabelling can close it. Order check: Spearman before and after mapping identical (0.822).
+
+| Gate | fit | checklist | needed | pass |
+|---|---|---|---|---|
+| (a) Opus reference Spearman, mean | 0.808 | 0.07 | +0.05 | yes |
+| (b) silver test Spearman pooled | 0.812 | 0.794 | not worse by > 0.03 | yes |
+| (b) band agreement | 0.731 | 0.872 | >= 0.80 | **no** |
+| (c) held-out stuffed, mean / worst | +1.40 / +11 | +0.65 / +4 | <= +1.0 over checklist, worst <= 15 | yes |
+
+`keyword_block` false positives on originals with the dev CVs included: 0.48% of 2,477 pairs (11 CVs).
+
+**Verdict: no switch.** Band agreement stays below 0.80 and calibration cannot fix it. Both tenants stay on `scoring.sort_by: checklist` and `ai.prompt: assess_v1`; no MockAI fit was added and `fixtures/ai_cache` is untouched. Fit stays usable as a second opinion shown beside the checklist. A prompt change (anchor the fit to the band definitions) would be the next lever, and needs a new paid measurement.
