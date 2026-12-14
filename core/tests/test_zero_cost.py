@@ -40,7 +40,11 @@ def events(c):
 
 
 def test_reset_probe_window_and_recovery_never_call_ai(off, monkeypatch, tmp_path):
-    app, name = spawn(monkeypatch, tmp_path)
+    fix = tmp_path / "fx"  # an empty fixture cache: every preloaded CV misses
+    fix.mkdir()
+    for d in ("cvs", "seed", "intake"):
+        (fix / d).symlink_to(ROOT / "fixtures" / d)
+    app, name = spawn(monkeypatch, tmp_path, cache_dir=fix)
     ai = CountingAI(model="claude-haiku-5-5")
     try:
         with TestClient(app) as c:

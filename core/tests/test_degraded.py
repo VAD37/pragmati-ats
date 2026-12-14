@@ -9,6 +9,7 @@ from conftest import as_role, cv_text, drop, make_client, wait_run
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
+UNASSESSED = ("low_confidence", "refusal")  # a seeded CV the fixture cache records as "the AI could not assess it" (carbon treasury dealer)
 
 
 class LimitAI(MockAI):
@@ -73,7 +74,7 @@ def test_provider_limit_one_ticket_restart_probe_credited_rescore(env):
     h = c.get("/api/health").json()
     assert h["degraded"]["cause"] == "provider_limit" and h["degraded"]["ticket"]["id"].startswith("SUP-")
     assert h["degraded"]["ticket"]["target_minutes"] == 15 and h["degraded"]["message_key"]
-    assert sum(r["keyword_only"] for r in rows(c, jid)) == 20
+    assert sum(r["keyword_only"] and r["fallback_reason"] not in UNASSESSED for r in rows(c, jid)) == 20
     # restart keeps the hold: a fresh Engine with a healthy AI still does not call it
     from ats_core.engine import Engine
     eng2 = Engine(eng.tenant, eng.db, MockAI(model=eng.tenant.model))
@@ -90,7 +91,7 @@ def test_provider_limit_one_ticket_restart_probe_credited_rescore(env):
     assert r["resolved"] and r["rescored"] and r["rescored"][0]["n"] == 20
     flush(c)
     assert c.get("/api/health").json()["degraded"] is None
-    assert not any(x["keyword_only"] for x in rows(c, jid))
+    assert not any(x["keyword_only"] and x["fallback_reason"] not in UNASSESSED for x in rows(c, jid))
     ev = c.get("/api/inspector/events").json()
     assert any(e["name"] == "incident.resolved" for e in ev) and any(e["name"] == "ai.rescored" for e in ev)
     with c.app.state.db.tx() as cur:
@@ -120,8 +121,8 @@ def test_confirm_keyword_only_guest_disclosure_and_rescore_note(env):
     jid = job(c)
     c.post("/api/inspector/kill", json={"ai_on": False, "reason": "demo kill"})
     upload(c, jid, ["g1", "g2"])
-    ids = [r["cv_id"] for r in rows(c, jid) if r["keyword_only"]]
-    assert sum(r["keyword_only"] for r in rows(c, jid)) == 2
+    ids = [r["cv_id"] for r in rows(c, jid) if r["keyword_only"] and r["fallback_reason"] not in UNASSESSED]
+    assert len(ids) == 2
     sid = c.post("/api/shortlists", json={"job_id": jid, "cv_ids": ids}).json()["id"]
     r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True})
     assert r.status_code == 409 and r.json() == {"needs_confirm": True, "keyword_only_count": 2}
