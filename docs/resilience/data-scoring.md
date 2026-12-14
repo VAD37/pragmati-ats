@@ -18,7 +18,7 @@ Grades: **HANDLED** means the system does the right thing today. **PARTIAL** mea
 | 8 | Recruiter override abuse; overrides never reach guest, sort or filter | Medium | High | PARTIAL | M | Yes (server-side reason: S) |
 | 9 | Automatic rejection path | Low | High | HANDLED | – | – |
 | 10 | Criteria edited after scoring: verdicts land on the wrong criterion | Low now, High after an edit screen | High | PARTIAL | S | Yes |
-| 11 | Two sources of truth: the guest page shows the stored band, the list shows the live band | High (live now) | High | NONE | S | Yes |
+| 11 | Two sources of truth: the guest page shows the stored band, the list shows the live band | High (live now) | High | HANDLED on main f9aff54 (NONE live) | S | Yes |
 | 12 | "Why was I ranked here?" from a candidate, the Risk Committee or an auditor | Medium | High | PARTIAL | M | Snapshot yes |
 | 13 | Long bilingual CV truncated | Low | Medium | HANDLED | S | Optional |
 | 14 | Erasure or retention request (Decree 13, Silico 90/180-day MSAs) | Medium | High (legal) | NONE | L | No (document it) |
@@ -117,6 +117,7 @@ Counts: HANDLED 2, PARTIAL 10, NONE 2 (one of the NONE rows is #14, outside the 
 - **Proving test.** Reorder the must-haves of cb-ccm. Every row must show `criteria_changed`, with no AI verdict reused.
 
 ## 11. Two sources of truth: the guest page shows the stored band, the list shows the live band
+- **Re-checked by synthesizer 14 Dec (docs/resilience/README.md §2): ** upgraded to HANDLED on main: f9aff54 builds guest and job counts from the live ranked band (`test_scoring_integrity.py`). Live 3c90049 still NONE.
 - **Today.** `scores` is written once at ingest (engine.py:193-195).
   - The ranked list re-scores live with current code and tenant rules (views.py:64, :85).
   - The job list band counts (views.py:127) and the guest and Risk Committee page (guest.py:85-96) read the stored row.

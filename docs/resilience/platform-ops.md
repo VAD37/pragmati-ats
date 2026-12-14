@@ -12,7 +12,7 @@ Dates: URLs live by 15 Dec 20:00 ICT, then freeze. Rehearsal 17–18 Dec. Showca
 | 3 | Disk full | very low | high | HANDLED | – | – |
 | 4 | Cloudflare tunnel, DNS or Pi uplink down | low | total | PARTIAL | M | standby doc |
 | 5 | Bad commit deploys minutes before the demo | medium | high | PARTIAL | S | yes |
-| 6 | CI not running at freeze (gate drift) | **happening now** | high | **NONE** | S | **yes** |
+| 6 | CI not running at freeze (gate drift) | **happening now** | high | **PARTIAL** (main; NONE live) | S | **yes** |
 | 7 | Demo reset fails or is slow mid-rehearsal | medium | medium | PARTIAL | S | measure |
 | 8 | Cold-start latency on first request after deploy/boot | medium | low | PARTIAL | S | yes |
 | 9 | Clock / timezone errors (ICT vs UTC) | low | medium | HANDLED | – | – |
@@ -72,6 +72,7 @@ restarts=0 oom=false on all 8 ats containers; policy unless-stopped; Linger=yes;
 - Drill: on 17 Dec, push a harmless known commit to `live` with the timer enabled, time it to `/deploy-version`, roll back to `showcase-good`, and time that too. Then disable the timer again.
 
 ## 6. CI not running at freeze (NONE: happening now)
+- Re-checked by synthesizer 14 Dec (docs/resilience/README.md §2): upgraded to PARTIAL on main: bf72f97 adds `scripts/ci-local.sh --promote`; it is voluntary (`live` unprotected, no `deploy` branch on origin, live 18 commits behind).
 - Today: `ci.yml:3-4` triggers on `push: branches: [deploy]` (commit 6fab919, "Actions limit reached"). `promote` requires `refs/heads/main` (ci.yml:65), so it can never run. Branch `deploy` does not exist on origin (`git branch -r` shows only `main` and `live`). The last CI run was 06:30:59Z. **`live` is 7 commits behind `main`** (`git rev-list --count origin/live..origin/main` = 7), and one of those is `2327dfa`, the ai_quota circuit-breaker fix for the real incident. That fix is **not live**. `deploy-check` no longer runs either. No local CI script exists in scripts/.
 - Gap: deploys can now happen only by hand-pushing `live`, with nothing gating them and nothing checking afterwards. This is the CI gate drift from handover/lessons.md:18 in a new form.
 - Fix (S, before freeze): add `scripts/ci-local.sh`, which runs the same four jobs: `uv run ruff check core adapters scripts && uv run pytest -q`, the web `tsc/vitest/build`, `python scripts/shared_core.py`, and `uv run python scripts/guard_eval.py`. Rule: green ci-local, then push `<sha>:live`, then `python scripts/deploy_check.py <sha> --timeout-min 10`. The owner decides whether `2327dfa`+ goes live before 20:00 on 15 Dec.

@@ -12,10 +12,10 @@ Reviewed 14 Dec 2026 against `main` at dc4b6aa and the two live URLs (read-only 
 
 | # | Scenario | Likely | Grade today (main) | Worst hurt | Fix size | Before freeze |
 |---|---|---|---|---|---|---|
-| 1 | Provider account usage limit (400) | happened | PARTIAL (NONE on live) | client VP, Pragmati | S | yes |
+| 1 | Provider account usage limit (400) | happened | HANDLED on main b3a3625 (NONE on live) | client VP, Pragmati | S | yes |
 | 2 | Spend cap as 429 `enforced_spend_limit_reached`, or 402 billing | medium | NONE | recruiter, Pragmati | S | yes |
 | 3 | API key leaked, revoked or missing (401/403) | low-med | NONE (falls back, no breaker, no alert) | Pragmati | S | yes |
-| 4 | Tenant AI budget reached | medium | PARTIAL | recruiter, tenant admin | S | yes |
+| 4 | Tenant AI budget reached | medium | HANDLED on main b3a3625 (PARTIAL live) | recruiter, tenant admin | S | yes |
 | 5 | 429 rate limit under a 120-CV batch | low | PARTIAL | recruiter | S | no |
 | 6 | Provider outage / 5xx / 529 mid-batch | medium | PARTIAL | recruiter, demo | M | yes (breaker) |
 | 7 | Latency spike / timeouts during the live demo | medium | PARTIAL | judges, client VP | S | yes |
@@ -23,14 +23,15 @@ Reviewed 14 Dec 2026 against `main` at dc4b6aa and the two live URLs (read-only 
 | 9 | Hallucinated line ids / fabricated quotes | medium | HANDLED (ids); PARTIAL (relevance) | candidate | M | no |
 | 10 | Model change, retirement or prompt edit shifting scores | medium | NONE | candidate, client VP | M | partly |
 | 11 | Prompt injection that beats the guard | medium | PARTIAL | candidate, client VP | L | no |
-| 12 | Cost runaway (huge CVs, loops, cache invalidation) | low | HANDLED | Pragmati | — | — |
-| 13 | Mixed batch (AI + keyword rows) on one ranked list | **live now** | PARTIAL | recruiter, client VP, candidate | M | yes |
+| 12 | Cost runaway (huge CVs, loops, cache invalidation) | low | PARTIAL | Pragmati | — | — |
+| 13 | Mixed batch (AI + keyword rows) on one ranked list | **live now** | HANDLED on main b3a3625 (PARTIAL live) | recruiter, client VP, candidate | M | yes |
 | 14 | Ledger drift: app cost vs provider bill | certain | NONE | Pragmati CFO | S | yes |
 | 15 | Spend abuse via self-chosen role cookie | low-med | PARTIAL (capped) | Pragmati, demo | S | yes |
 
-Counts: HANDLED 3, PARTIAL 8, NONE 4 (scenario 9 counted HANDLED on ids).
+Counts: HANDLED 3, PARTIAL 8, NONE 4 (scenario 9 counted HANDLED on ids). After synthesizer re-check (main b3a3625): HANDLED 5, PARTIAL 6, NONE 4.
 
 ## 1. Provider account usage limit (the 14 Dec incident)
+- Re-checked by synthesizer 14 Dec (docs/resilience/README.md §2): upgraded to HANDLED on main: b3a3625 persists `provider_hold`, opens one incident and ticket, probes, shows `degraded` in `/api/health`. Live (3c90049) still NONE.
 - Trigger: the shared key hits its account usage limit (400 "You have reached your specified API usage limits"). Happened 14 Dec ~06:34 UTC; bench spend on the same key starved the demo (DECISIONS, dc4b6aa line).
 - Today (main): `extract.py:231-233` matches `usage limit|credit balance|spend limit` on a 400, sets `_quota_until` (`extract.py:57`, process-global) for 600 s, raises `AIQuota`; `assess.py:199-200` maps it to `ai_quota` → keyword rules. `engine.py:216-219` emits one `ai.quota` event per window. Test: `core/tests/pipeline/test_ai_errors.py:59`, `core/tests/test_quota_budget.py`.
 - Gaps: breaker is in-process (two tenant containers and `python -m ats_core.reset` each rediscover it; a restart forgets it). `/api/health` (`app.py:100-106`) still says `"ai_on":true` (verified live while every call fails). Only the FDE Inspector shows the banner (`Inspector.tsx:169-184`); recruiter and admin see only a row pill. No ticket, no probe, no auto-recovery message (degraded.md §3.2 not built). Live: none of this is deployed.
@@ -53,6 +54,7 @@ Counts: HANDLED 3, PARTIAL 8, NONE 4 (scenario 9 counted HANDLED on ids).
 - Test: fake 401 → `ai_auth`, one call; app with empty key reports `ai_auth` in health.
 
 ## 4. Tenant AI budget reached
+- Re-checked by synthesizer 14 Dec (docs/resilience/README.md §2): upgraded to HANDLED on main: b3a3625 counts the calendar month (`allowance.month_spent`) and exposes `degraded` to every role. Live still lifetime.
 - Today: `engine.py:89-104` checks `SUM(cost_usd) FROM ai_calls` against `tenant.budget_usd` before **each** CV; when reached, AI is skipped and `budget.held` emitted once. Overshoot bounded by `CONCURRENCY = 4` in-flight calls (`engine.py:32`), about $0.002. Live cap is $10 (spent $0.020 Carbon, $0.023 Silico, `/api/telemetry/export?what=metrics`).
 - Gaps: (a) the sum has **no date filter**: it is a lifetime cap, while the UI says "AI quota left this month" (`strings.ts:40`); once hit it never clears (reset keeps `ai_calls`, `reset.py:1`; `budget_held` is reset but recomputed true). (b) The banner (`Shell.tsx:149`) depends on `metrics`, fetched from `/api/inspector/metrics` (`api.ts:64`), which is fde/admin only (`app.py:475-476`): recruiters never see it. (c) Banner text says "budget" to Silico recruiters if they ever did (degraded.md bans it).
 - Fix (S, before freeze): `WHERE ts >= date_trunc('month', now())` in `Engine.spent` and `metrics.py:47`; expose `budget_held` (boolean, no $) in `/api/health` so every role gets the banner.
@@ -100,12 +102,14 @@ Counts: HANDLED 3, PARTIAL 8, NONE 4 (scenario 9 counted HANDLED on ids).
 - Test: held-out paraphrase corpus in guard_eval with a target catch rate.
 
 ## 12. Cost runaway
+- Re-checked by synthesizer 14 Dec (docs/resilience/README.md §2): downgraded to PARTIAL: paid `low_confidence` replies are logged $0 (assess.py:206), so the cap never sees them (live: 10 such rows, 7 with 3-6 s real latency); uploads uncapped; live 3c90049 has no AI input cap.
 - Huge CVs: input cut to 60,000 chars / 12 pages (`guard.py:126-150`), stays below Haiku 5.5's 100K-token price step. Output bounded by `max_tokens=3000`.
 - Loops: re-sort and re-weight read stored verdicts, $0 (`DECISIONS` 14 Dec; `list.filtered` cost 0). No re-score endpoint exists, so no loop.
 - Cache: Postgres `extraction_cache` survives deploys; it misses only when masked text, criteria, prompt version or model change. Reset deliberately drops demo-batch entries (`reset.py:37-47`), cost ~$0.06 per 120 cold CVs. A mask change re-pays all, bounded by #4.
 - Backstop: tenant hard stop (#4). Grade HANDLED; the caveat is #15 (who may upload).
 
 ## 13. Mixed batch on one ranked list
+- Re-checked by synthesizer 14 Dec (docs/resilience/README.md §2): upgraded to HANDLED on main: d665db5 + b3a3625 add keyword-only rows, `confirm_keyword_only`, frozen guest disclosure and credited auto re-score. Live unchanged.
 - Live now: Carbon `cb-ccm` 46 AI + 13 keyword rows, Silico `si-java` 79 AI + 20 keyword (live ledger).
 - Today: each keyword row carries `Keyword Match · {reason}` (`ui.tsx:39-45`) and the evidence pane says why (`EvidencePane.tsx:118`). Both kinds sort on the same 0-100 axis. Nothing at list level says "20 of 99 keyword-scored", no confirm before sending a shortlist with keyword rows, no "Re-score with AI" (degraded.md §2.3-§4 not built; `grep rescore core/` finds nothing). Guests see no mark.
 - Personas: recruiter may shortlist a wrong-role CV (keyword wrong_placement recall 45% vs 80%). Client VP gets a packet with no hint. Candidate: a good CV under a keyword score sits below AI-scored peers.
