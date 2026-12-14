@@ -226,12 +226,30 @@ def _role_from(lines: list[Line], i: int, rng) -> dict | None:
                                        "years": round(months(s, e) / 12, 1), "family": title_family(title)}, "line_ids": ids}
 
 
+def norm_date(x, end: bool = False) -> str:
+    """'2019', '2019-3', '2019/03' -> 'YYYY-MM' (year-only: January for a start, December for an end); 'present'/'nay' stay 'present'; else ''."""
+    s = str(x or "").strip().lower()
+    if s in ("present", "now", "current", "today", "nay", "hiện tại", "hiện nay"):
+        return "present"
+    m = re.match(r"^((?:19|20)\d{2})(?:\s*[-/.]\s*(\d{1,2}))?(?!\d)", s)
+    if not m:
+        return ""
+    mo = int(m.group(2)) if m.group(2) else (12 if end else 1)
+    return f"{m.group(1)}-{min(max(mo, 1), 12):02d}"
+
+
 def finalize_roles(facts: list[dict]) -> None:
     """Code owns years and family: recompute from title/dates, whatever the model said."""
     for f in facts:
         if f["kind"] != "role":
             continue
         v = f["value"]
+        for k, end in (("start", False), ("end", True)):
+            d = norm_date(v.get(k), end)
+            if d:
+                v[k] = d
+            else:
+                v.pop(k, None)
         v["family"] = title_family(v.get("title", ""))
         if v.get("start") and v.get("end"):
             try:
@@ -239,7 +257,7 @@ def finalize_roles(facts: list[dict]) -> None:
                 e = today() if v["end"] == "present" else None
                 e = (e.year, e.month) if e else tuple(int(x) for x in v["end"].split("-"))
                 v["years"] = round(months(s, e) / 12, 1)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, IndexError):
                 v.setdefault("years", 0.0)
         else:
             v.setdefault("years", 0.0)
