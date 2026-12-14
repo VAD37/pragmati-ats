@@ -179,3 +179,38 @@ def _scrub(payload, doc: ParsedDoc, name: str):
     for t in toks:
         s = re.sub(rf"(?<![\w]){re.escape(t)}(?![\w])", "[REDACTED]", s, flags=re.IGNORECASE)
     return json.loads(s)
+
+
+REASON_MAX = 500
+
+
+class AnswerError(ValueError):
+    def __init__(self, status: int, msg: str):
+        super().__init__(msg)
+        self.status, self.msg = status, msg
+
+
+def shortlist_refs(cur, tenant, shortlist_id: int) -> set[str]:
+    cur.execute("SELECT count(*) AS n FROM shortlist_items WHERE shortlist_id=%s", (shortlist_id,))
+    prefix = tenant.guest.get("ref_prefix", "Candidate")
+    return {f"{prefix} #{i:02d}" for i in range(1, int(cur.fetchone()["n"]) + 1)}
+
+
+def record_answer(cur, tenant, link: dict, body: dict) -> dict:
+    """One answer per profile per link. The ref must be on the link's shortlist, the action in the tenant enum.
+    The reason is stored for staff only: it never goes into an event summary or telemetry. A second answer needs revise=true; history stays."""
+    ref, action = body.get("ref"), body.get("action")
+    reason = str(body.get("reason") or "").strip()[:REASON_MAX]
+    if not isinstance(ref, str) or ref not in shortlist_refs(cur, tenant, link["shortlist_id"]):
+        raise AnswerError(400, "unknown profile")
+    if not isinstance(action, str) or action not in tenant["ui"]["guestActions"]:
+        raise AnswerError(400, "unknown action")
+    if len(reason) < int(tenant.guest.get("reason_min", {}).get(action, 0)):
+        raise AnswerError(422, "reason too short")
+    cur.execute("SELECT 1 FROM guest_answers WHERE link_id=%s AND ref=%s LIMIT 1", (link["id"], ref))
+    exists = cur.fetchone() is not None
+    if exists and body.get("revise") is not True:
+        raise AnswerError(409, "already answered; send revise=true to change it")
+    cur.execute("INSERT INTO guest_answers(link_id, ref, action, reason) VALUES (%s,%s,%s,%s)", (link["id"], ref, action, reason))
+    emit(cur, "guest.answered", {"link_id": link["id"], "ref": ref, "action": action, "revised": exists}, actor="guest")
+    return {"ok": True, "revised": exists}

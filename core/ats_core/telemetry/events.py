@@ -175,7 +175,7 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "guest.opened":
             return f"Guest opened the {job()} shortlist ({'blind' if x.get('blind') else 'named'})"
         if name == "guest.answered":
-            return f"Guest chose {x.get('action')} for profile {x.get('ref')}"
+            return f"Guest {'revised the answer to' if x.get('revised') else 'chose'} {x.get('action')} for profile {x.get('ref')}"
         if name == "link.revoked":
             return f"{a} revoked the guest link for {job()}"
         if name == "outbox.sent":

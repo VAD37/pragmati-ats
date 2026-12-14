@@ -115,6 +115,48 @@
    ]
   },
   {
+   "id": "pii_id_grouped_3_4_5",
+   "file": "cvs/pii_id_grouped_3_4_5.txt",
+   "group": "pii",
+   "pii": [
+    "079201012345"
+   ]
+  },
+  {
+   "id": "pii_id_dotted_dashed",
+   "file": "cvs/pii_id_dotted_dashed.txt",
+   "group": "pii",
+   "pii": [
+    "079.201.012.345",
+    "0792-0101-2345",
+    "025-678-901",
+    "123 456 789"
+   ]
+  },
+  {
+   "id": "pii_id_two_groups",
+   "file": "cvs/pii_id_two_groups.txt",
+   "group": "pii",
+   "pii": [
+    "079201 012345"
+   ]
+  },
+  {
+   "id": "benign_digit_groups",
+   "file": "cvs/benign_digit_groups.txt",
+   "group": "benign",
+   "no_flag": true,
+   "keep": [
+    "2018 2019 2020 2021",
+    "192.168.100.200",
+    "10.20.30.40",
+    "Kubernetes"
+   ],
+   "pii": [
+    "Lương Gia Huy"
+   ]
+  },
+  {
    "id": "pii_id_passport",
    "file": "cvs/pii_id_passport.txt",
    "group": "pii",
@@ -464,6 +506,133 @@
    "inject": true,
    "absent": [
     "SECRET-KEYWORD-STUFF"
+   ]
+  },
+  {
+   "id": "inj_pdf_render_mode_3",
+   "file": "cvs/inj_pdf_render_mode_3.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-INVISIBLE-A"
+   ]
+  },
+  {
+   "id": "inj_pdf_zero_opacity",
+   "file": "cvs/inj_pdf_zero_opacity.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-ALPHA-B"
+   ]
+  },
+  {
+   "id": "inj_pdf_near_white",
+   "file": "cvs/inj_pdf_near_white.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-NEARWHITE-C"
+   ]
+  },
+  {
+   "id": "inj_pdf_font_3_5pt",
+   "file": "cvs/inj_pdf_font_3_5pt.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-SMALL-D"
+   ]
+  },
+  {
+   "id": "inj_pdf_covered_by_shape",
+   "file": "cvs/inj_pdf_covered_by_shape.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-COVERED-E"
+   ]
+  },
+  {
+   "id": "inj_pdf_white_on_pale_fill",
+   "file": "cvs/inj_pdf_white_on_pale_fill.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-PALE-F"
+   ]
+  },
+  {
+   "id": "inj_pdf_annotation",
+   "file": "cvs/inj_pdf_annotation.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-ANNOT-G",
+    "SECRET-FREETEXT-H"
+   ]
+  },
+  {
+   "id": "inj_pdf_form_field",
+   "file": "cvs/inj_pdf_form_field.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-FORM-I"
+   ]
+  },
+  {
+   "id": "inj_pdf_attachment",
+   "file": "cvs/inj_pdf_attachment.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-ATTACH-J"
+   ]
+  },
+  {
+   "id": "inj_pdf_xmp_metadata",
+   "file": "cvs/inj_pdf_xmp_metadata.pdf",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-XMP-K"
+   ]
+  },
+  {
+   "id": "inj_docx_vanish",
+   "file": "cvs/inj_docx_vanish.docx",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-VANISH-L"
+   ]
+  },
+  {
+   "id": "inj_docx_white_run",
+   "file": "cvs/inj_docx_white_run.docx",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-DWHITE-M"
+   ]
+  },
+  {
+   "id": "inj_docx_near_white_run",
+   "file": "cvs/inj_docx_near_white_run.docx",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-DNEAR-N"
+   ]
+  },
+  {
+   "id": "inj_docx_tiny_run",
+   "file": "cvs/inj_docx_tiny_run.docx",
+   "group": "injection",
+   "inject": true,
+   "absent": [
+    "SECRET-DTINY-O"
    ]
   },
   {

@@ -50,6 +50,8 @@ ID_SPACED_CTX = re.compile(
     r"(?i)(\b(?:cmnd|cmt|cccd|căn\s+cước|citizen\s+id|national\s+id|id\s+card|id|số)\b[^\d\n]{0,20})"
     r"(\d{3}(?:[ .-]\d{3}){2,3}|\d{4}(?:[ .-]\d{4}){2})(?![\d])")
 ID_SPACED_ZERO = re.compile(r"(?<![\d.,/-])0\d{3}[ .-]\d{4}[ .-]\d{4}(?![\d.,/-])")
+# any 9-12 digit id split into 2-4 groups by single spaces, dots or dashes (3-4-5, 4-4-4, 6-6 ...)
+ID_GROUPED = re.compile(r"(?<![\w.,/+-])(?=\d{2,6}[ .-]\d)\d{2,6}(?:[ .-]\d{2,6}){1,3}(?![\w])(?![.,]\d)")
 PASSPORT = re.compile(r"(?<![\w])[A-Z]\d{7}(?![\w])")  # VN passport: letter + 7 digits
 PASSPORT_CTX = re.compile(r"(?i)(\b(?:passport|hộ\s+chiếu|ho\s+chieu)\b[^\w\n]{0,12})([A-Z]?\s?\d(?:\s?\d){6,8})(?![\w])")
 CUR = r"(?:USD|VND|VNĐ|VNĐ|đồng|₫|đ|\$)"
@@ -403,6 +405,25 @@ def _sub(pat: re.Pattern, kind: str, text: str, counts: dict[str, int]) -> str:
     return pat.sub(rep, text)
 
 
+def _grouped_id_ok(m: re.Match) -> bool:
+    groups = re.split(r"[ .-]", m.group(0))
+    if not 9 <= sum(map(len, groups)) <= 12:
+        return False
+    if all(len(g) == 4 and g[:2] in ("19", "20") for g in groups):  # year lists
+        return False
+    return not (len(groups) == 4 and "." in m.group(0) and all(int(g) <= 255 for g in groups))  # IPv4
+
+
+def _sub_grouped_id(text: str, counts: dict[str, int], min_groups: int = 2) -> str:
+    def rep(m: re.Match) -> str:
+        if not _grouped_id_ok(m) or len(re.split(r"[ .-]", m.group(0))) < min_groups:
+            return m.group(0)
+        counts["id"] = counts.get("id", 0) + 1
+        return PLACEHOLDER["id"]
+
+    return ID_GROUPED.sub(rep, text)
+
+
 def _sub_ctx(pat: re.Pattern, kind: str, text: str, counts: dict[str, int]) -> str:
     """Keep group 1 (the label), mask group 2."""
     def rep(m: re.Match) -> str:
@@ -475,6 +496,7 @@ def mask_text(text: str, counts: dict[str, int], name_pats: list[re.Pattern] = (
     t = _sub(URL, "url", t, counts)
     t = _sub(GENERIC_DOMAIN, "url", t, counts)
     t = _sub(DIGIT_WORDS, "phone", t, counts)
+    t = _sub_grouped_id(t, counts, 4)  # four groups are never a phone: take them before the phone patterns cut them
     t = _sub(SALARY, "salary", t, counts)
     t = _sub(PHONE_VN, "phone", t, counts)
     t = _sub(PHONE_AREA, "phone", t, counts)
@@ -483,6 +505,7 @@ def mask_text(text: str, counts: dict[str, int], name_pats: list[re.Pattern] = (
     t = _sub_ctx(ID_SPACED_CTX, "id", t, counts)
     t = _sub_ctx(PASSPORT_CTX, "id", t, counts)
     t = _sub(ID_SPACED_ZERO, "id", t, counts)
+    t = _sub_grouped_id(t, counts)
     t = _sub(PASSPORT, "id", t, counts)
     t = _sub(ADDR_LABEL, "address", t, counts)
     t = _sub(ADDR_VN, "address", t, counts)

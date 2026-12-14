@@ -1,0 +1,12 @@
+Name: Vũ Đức Anh
+ID no. 079.201.012.345
+Citizen 0792-0101-2345 / old 025-678-901
+Code 123 456 789
+Experience
+Senior Java Developer - Amber Group
+03/2019 - Present
+Built payment APIs in Java and Spring Boot. Ran Kubernetes clusters on AWS. Cut batch time by 40%.
+Skills
+Java, Spring Boot, Kafka, PostgreSQL, Kubernetes, AWS
+Education
+BSc Computer Science, 2014 - 2018

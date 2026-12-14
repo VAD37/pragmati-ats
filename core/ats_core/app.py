@@ -562,16 +562,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.post("/api/guest/{token}/answer")
     async def guest_answer(token: str, request: Request):
         body = await request.json()
-        action, reason = body.get("action"), (body.get("reason") or "").strip()
-        if action not in tenant["ui"]["guestActions"]:
-            raise HTTPException(400, "unknown action")
-        if len(reason) < int(tenant.guest.get("reason_min", {}).get(action, 0)):
-            raise HTTPException(422, "reason too short")
         with st(request).db.tx("admin") as cur:
             l = live_link(cur, token)
-            cur.execute("INSERT INTO guest_answers(link_id, ref, action, reason) VALUES (%s,%s,%s,%s)", (l["id"], body.get("ref", ""), action, reason))
-            emit(cur, "guest.answered", {"link_id": l["id"], "ref": body.get("ref"), "action": action}, actor="guest")
-        return {"ok": True}
+            try:
+                return guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
+            except guestmod.AnswerError as e:
+                raise HTTPException(e.status, e.msg) from None
 
     # ---- pod locks, submittals -------------------------------------------------------------
     @app.get("/api/candidates/{cid}/locks")
