@@ -15,7 +15,7 @@ export async function getJson<T = any>(req: APIRequestContext, path: string, exp
   return r.json() as Promise<T>;
 }
 export async function postJson<T = any>(req: APIRequestContext, path: string, data?: unknown): Promise<T> {
-  const r = await req.post(path, data === undefined ? {} : { data });
+  const r = await req.post(path, data === undefined ? { timeout: 120_000 } : { data, timeout: 120_000 });
   if (!r.ok()) throw new Error(`POST ${path} -> ${r.status()}: ${(await r.text()).slice(0, 200)}`);
   return r.json().catch(() => ({})) as Promise<T>;
 }
