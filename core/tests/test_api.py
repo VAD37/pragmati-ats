@@ -209,3 +209,9 @@ def test_metrics_after_guest_link(hcm):
     assert hcm.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 72, "blind": False}).status_code == 200
     m = hcm.get("/api/inspector/metrics")
     assert m.status_code == 200 and m.json()["time_to_shortlist_s"] is not None
+
+
+def test_tenant_exposes_guest_and_permissions(hcm):
+    t = hcm.get("/api/tenant").json()
+    assert t["guest"]["reason_min"]["Decline"] == 20 and t["guest"]["always_blind"] is False
+    assert "show_cost" in t["permissions"] and t["theme"] is None

@@ -75,7 +75,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
       term: (k, f) => cfg.ui.terminology[k] ?? f,
       isFde: role === 'fde',
       canInspect: role === 'fde' || role === 'admin',
-      showCost: cfg.ui.showRecruiterFinOpsPopups || role === 'admin' || role === 'fde' || role === 'ta_lead',
+      showCost: cfg.ui.showRecruiterFinOpsPopups || (cfg.permissions.show_cost ?? []).includes(role),
     };
   }, [cfg, session, health, aiOverride, metrics, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);
 

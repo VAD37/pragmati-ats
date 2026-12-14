@@ -1,4 +1,4 @@
-id: silico
+theme: silico
 name: silico
 tenant_mode: standalone
 default_role: fde
@@ -34,9 +34,14 @@ ui:
     productName: Silico Talent
     wordmark: SILICO TALENT
   guestActions: [Request Interview, Hold / Keep in Pool, Pass]
+permissions:
+  submittal_status: [fde, recruiter, pod_lead, admin]
+  show_cost: [fde, admin]
+role_labels: {pod_lead: Pod lead}
 guest:
   default_hours: 72
   always_blind: true
+  wordmark_header: true
   ref_prefix: Engineer
   reason_min: {Pass: 1}
 adapters: [bench_erp]

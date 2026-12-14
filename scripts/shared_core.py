@@ -5,7 +5,7 @@ PRIMARY measure: capability units per axis (data room v2.0: "not raw LOC"). LOC 
 Fails (exit 1) when: a unit path matches nothing; a capability evidence path is missing; a source file in scope
 is covered by zero or several units; the capability total core share is outside 60-75%; a core-class file names
 a client (carbon|silico); a core-class file imports adapters.
-WARN only (TODO, until core is cleaned): tenant-id branching in core (tenant_mode ==, theme id comparisons).
+Also fails on tenant-id branching in a core-class file (tenant_mode ==, theme id comparisons).
 Scope: core/, adapters/, tenants/, web/src/core, web/src/tenant, web/src/main.tsx, db/migrations.
 Excluded: fixtures, deploy, tests, web/src/mock, web/src/test-setup.ts.
 """
@@ -104,7 +104,7 @@ def main() -> int:
                     errors.append(f"core imports adapters: {p}")
                 for ln, line in enumerate(text.splitlines(), 1):
                     if BRANCH_RE.search(line):
-                        warns.append(f"TODO tenant-id branching in core: {p}:{ln}: {line.strip()[:80]}")
+                        errors.append(f"tenant-id branching in core: {p}:{ln}: {line.strip()[:80]}")
 
     def pct(a: float, b: float) -> float:
         return round(100 * a / b, 1) if b else 0.0

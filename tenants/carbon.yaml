@@ -1,4 +1,3 @@
-id: default
 name: carbon
 tenant_mode: with_hcm
 default_role: fde
@@ -32,9 +31,14 @@ ui:
     productName: Pragmati TalentFlow
     wordmark: PRAGMATI
   guestActions: [Approve Candidate, Request Changes / Hold, Decline]
+permissions:
+  submittal_status: [fde, recruiter, admin]
+  show_cost: [fde, admin]
+role_labels: {exec_hr: Executive HR, risk_committee: Risk committee, branch_manager: Branch manager}
 guest:
   default_hours: 72
   always_blind: false
+  wordmark_header: false
   ref_prefix: Candidate
   reason_min: {Decline: 20, Request Changes / Hold: 1}
 adapters: [peoplecore_budget, vn_paysync, matrix_approval]

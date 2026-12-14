@@ -20,6 +20,9 @@ export interface TenantConfig {
     build_vs_buy?: Record<string, number | string>;
   };
   roles: string[];
+  role_labels?: Record<string, string>;
+  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number> };
+  permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
 }
 export interface Health { ok: boolean; tenant_theme: string | null; commit: string; ai_mode: string; ai_on?: boolean; fault?: string | null }

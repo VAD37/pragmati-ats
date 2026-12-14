@@ -22,8 +22,16 @@ class Tenant:
         return self.raw.get(k, default)
 
     @property
-    def theme(self) -> str:
-        return self.raw.get("id", "default")
+    def theme(self) -> str | None:
+        """CSS theme key from config; None means the base theme."""
+        return self.raw.get("theme") or None
+
+    def permission(self, name: str, default: tuple = ("fde", "admin")) -> tuple:
+        return tuple((self.raw.get("permissions") or {}).get(name) or default)
+
+    @property
+    def role_labels(self) -> dict:
+        return dict(self.raw.get("role_labels") or {})
 
     @property
     def roles(self) -> list[str]:
@@ -86,6 +94,9 @@ class Tenant:
             "ui": self.raw.get("ui", {}),
             "cost": self.cost,
             "roles": self.roles,
+            "role_labels": self.role_labels,
+            "guest": self.guest,
+            "permissions": self.raw.get("permissions") or {},
             "adapters": self.adapters,
         }
 

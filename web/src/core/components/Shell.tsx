@@ -22,17 +22,18 @@ const HCM_MODULES = ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'];
 function AvatarMenu() {
   const { session, setRole, cfg, canInspect, toast } = useApp();
   const [open, setOpen] = useState(false);
+  const rl = (r: string) => cfg.role_labels?.[r] ?? roleLabel(r);
   const initials = session.role.slice(0, 2).toUpperCase();
   return (
     <div style={{ position: 'relative' }}>
-      <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`${S.roleLabel}: ${roleLabel(session.role)}`} onClick={() => setOpen(!open)}>{initials}</button>
+      <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`${S.roleLabel}: ${rl(session.role)}`} onClick={() => setOpen(!open)}>{initials}</button>
       {open && (
         <div className="menu" role="menu">
-          <div className="menu-title">{S.roleLabel}: {roleLabel(session.role)}</div>
+          <div className="menu-title">{S.roleLabel}: {rl(session.role)}</div>
           {(session.roles.length ? session.roles : cfg.roles).map((r) => (
             <button key={r} role="menuitemradio" aria-checked={r === session.role} className="menu-item"
-              onClick={() => { setRole(r).then(() => toast(`Role set to ${roleLabel(r)}`)).catch(() => toast('Could not change role', 'err')); setOpen(false); }}>
-              <span>{roleLabel(r)}</span>{r === session.role && <span>✓</span>}
+              onClick={() => { setRole(r).then(() => toast(`Role set to ${rl(r)}`)).catch(() => toast('Could not change role', 'err')); setOpen(false); }}>
+              <span>{rl(r)}</span>{r === session.role && <span>✓</span>}
             </button>
           ))}
           {canInspect && cfg.ui.shellLayout === 'topnav' && (

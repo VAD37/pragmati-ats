@@ -21,7 +21,6 @@ export function GuestPage() {
   const [reason, setReason] = useState('');
   const [now, setNow] = useState(Date.now());
   const [err, setErr] = useState<string | null>(null);
-  const standalone = cfg.tenant_mode === 'standalone';
 
   useEffect(() => {
     api.guest(token).then(setG).catch((e: unknown) => {
@@ -34,7 +33,7 @@ export function GuestPage() {
   const p = g?.profiles[cur];
   const parts = useMemo(() => (p ? partsOf(p) : []), [p]);
   const actions = g?.actions?.length ? g.actions : cfg.ui.guestActions;
-  const reasonMin = (a: string): number => { const i = actions.indexOf(a); return i === 2 ? (standalone ? 1 : 20) : i === 1 && !standalone ? 1 : 0; };
+  const reasonMin = (a: string): number => cfg.guest.reason_min[a] ?? 0;
   const minReason = ask ? reasonMin(ask) : 0;
   const doneCount = Object.keys(answered).length;
 
@@ -51,7 +50,7 @@ export function GuestPage() {
   const unit = g?.unit ?? term('unit', '');
   const Head = (
     <div className="guest-head">
-      {standalone
+      {cfg.guest.wordmark_header
         ? <div style={{ marginBottom: 4 }}><Wordmark id={cfg.ui.brand.wordmark} name={cfg.ui.brand.productName} /></div>
         : <div className="muted" style={{ marginBottom: 4 }}>{cfg.ui.brand.productName}</div>}
       <h1 className="sil-display-title">{g?.job_title ?? ''}</h1>
@@ -105,7 +104,7 @@ export function GuestPage() {
         <div className="scrim"><div className="modal w440" role="dialog" aria-label="Reason">
           <header><h2>{ask}: add a reason</h2></header>
           <div className="body">
-            <textarea className="textarea" rows={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder={standalone ? 'One line for the reason' : 'At least 20 characters'} />
+            <textarea className="textarea" rows={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder={minReason > 1 ? `At least ${minReason} characters` : 'One line for the reason'} />
             {reason.trim().length < minReason && <span className="field-err num">{reason.trim().length}/{minReason}</span>}
           </div>
           <footer><button className="btn btn-secondary" onClick={() => setAsk(null)}>{S.back}</button><button className="btn btn-primary" disabled={reason.trim().length < minReason} onClick={() => void send(ask, reason.trim())}>{S.sendAnswer}</button></footer>

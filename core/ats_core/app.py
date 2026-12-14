@@ -37,7 +37,8 @@ def make_ai(tenant: Tenant):
 def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None) -> FastAPI:
     tenant = tenant or load_tenant()
     tevents.TENANT["name"] = tenant.name
-    tevents.TENANT["hcm"] = tenant.get("tenant_mode") == "with_hcm"
+    tevents.TENANT["hcm"] = bool((tenant.get("ui") or {}).get("showCoreHcmChrome"))
+    tevents.TENANT["role_labels"] = tenant.role_labels
     tevents.TENANT["hiring_manager"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("hiring_manager") or "Hiring manager"
     ai_mode = os.environ.get("ATS_AI", "mock")
 
@@ -100,7 +101,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/tenant.js")
     def tenant_js():
-        js = f'document.documentElement.dataset.tenant="{tenant.theme}";' if tenant.theme != "default" else "/* default theme */"
+        js = f'document.documentElement.dataset.tenant="{tenant.theme}";' if tenant.theme else "/* default theme */"
         return Response(js, media_type="application/javascript")
 
     @app.get("/api/session")
@@ -402,7 +403,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return lk or {"status": "AVAILABLE", "message": ""}
 
     @app.post("/api/submittals/{sid}/status")
-    async def submittal_status(sid: int, request: Request, role: str = Depends(need("fde", "recruiter", "pod_lead", "admin"))):
+    async def submittal_status(sid: int, request: Request, role: str = Depends(need(*tenant.permission("submittal_status")))):
         body = await request.json()
         status = body.get("status")
         if status not in ("SUBMITTED", "INTERVIEW_FINAL", "OFFER_ACCEPTED", "PLACED", "CANCELLED"):

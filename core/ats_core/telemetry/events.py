@@ -20,7 +20,7 @@ WARN = {"ai.fallback", "ai.off", "outbox.retry", "pod.lock_warned", "error.shown
 COST = {"ai.call", "extraction.cached", "list.filtered", "run.finished"}
 COST_COLUMN = COST | {"ai.fallback"}
 
-ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Guest", "pod_lead": "Pod lead", "exec_hr": "Exec HR"}
+ACTORS = {"fde": "FDE", "recruiter": "Recruiter", "admin": "Admin", "guest": "Guest"}
 INGEST = {"complete": "text complete", "partial": "partial text", "failed": "could not be read", "needs_ocr": "no readable text, needs a person"}
 REASON = {"ai_off": "AI is paused", "ai_timeout": "AI took too long", "ai_error": "AI returned an error",
           "low_confidence": "AI was unsure", "no_text": "no readable text"}
@@ -51,7 +51,7 @@ def actor_label(role: str | None) -> str:
         return "System"
     if role == "hiring_manager":
         return TENANT.get("hiring_manager") or "Hiring manager"
-    return ACTORS.get(role) or role.replace("_", " ").capitalize()
+    return ACTORS.get(role) or (TENANT.get("role_labels") or {}).get(role) or role.replace("_", " ").capitalize()
 
 
 def plain_cause(err) -> str:

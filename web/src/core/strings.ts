@@ -107,8 +107,7 @@ export const FALLBACK_LINE: Record<string, string> = {
 };
 
 export const ROLE_LABEL: Record<string, string> = {
-  recruiter: 'Recruiter', branch_manager: 'Branch manager', risk_committee: 'Risk committee', exec_hr: 'Executive HR',
-  fde: 'FDE', admin: 'Admin', ta_lead: 'TA lead', client_viewer: 'Client viewer',
+  recruiter: 'Recruiter', fde: 'FDE', admin: 'Admin',
 };
 export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 

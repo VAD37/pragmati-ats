@@ -10,7 +10,7 @@ import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
 /** Guest-ReviewTokenModal (560). */
 export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: Row[]; onClose: () => void }) {
   const { cfg, toast, term } = useApp();
-  const standalone = cfg.tenant_mode === 'standalone';
+  const alwaysBlind = cfg.guest.always_blind;
   const [hours, setHours] = useState<24 | 48 | 72>(72);
   const [blind, setBlind] = useState(false);
   const [include, setInclude] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.cv_id, !r.flags.includes('pod_lock')])));
@@ -19,7 +19,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
   const held = rows.filter((r) => r.flags.includes('pod_lock'));
   const failed = rows.filter((r) => r.flags.includes('assessment_failed'));
   const ids = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
-  const blindOn = standalone || blind;
+  const blindOn = alwaysBlind || blind;
 
   const create = async () => {
     setBusy(true);
@@ -61,7 +61,7 @@ export function ShortlistModal({ jobId, rows, onClose }: { jobId: string; rows: 
               {([24, 48, 72] as const).map((h) => <button key={h} role="radio" aria-checked={hours === h} aria-pressed={hours === h} className="chip" onClick={() => setHours(h)}>{h}h{h === 72 ? ' (default)' : ''}</button>)}
             </div>
           </div>
-          {standalone
+          {alwaysBlind
             ? <span className="badge badge-redacted">Blind profile · always on</span>
             : <label className="row"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /><span>Also hide employers and profile links</span></label>}
           <div className="card" style={{ padding: 'var(--prg-space-3)' }}>
