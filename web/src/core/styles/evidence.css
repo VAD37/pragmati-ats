@@ -129,6 +129,9 @@
 .sl-detail-head { display: flex; align-items: center; gap: var(--prg-space-3); }
 .sl-reject { display: flex; align-items: center; gap: var(--prg-space-2); margin-top: var(--prg-space-2); }
 .sl-reject .input { flex: 1 1 auto; min-width: 0; }
+/* Hire steps (contract T): the step inputs keep their own width, the facts line sits under the person head. */
+.sl-step .input { flex: 0 1 220px; }
+.sl-step-facts { margin-top: var(--prg-space-1); flex-wrap: wrap; }
 /* Print (Export > Print): the open shortlist only, no shell, no controls. */
 @media print {
   .sl-print aside, .sl-print nav, .sl-print header, .sl-print footer, .sl-print .btn, .sl-print .menu, .sl-print [role="status"], .sl-print .sl-unsent, .sl-print .sl-reject { display: none !important; }

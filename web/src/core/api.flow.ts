@@ -1,6 +1,6 @@
 // Calls for the send → review → decide → next-step flow. Shapes: docs/ux/v2-api.md.
 import { MOCK, get, post } from './api';
-import type { FlowJob, FlowLink, FlowShortlist, MoveReply, SendBody, SendReply, ShortlistSummary, SubmittalStatus } from './types.flow';
+import type { Decision, FlowJob, FlowLink, FlowShortlist, MoveReply, OfferReply, SendBody, SendReply, ShortlistSummary, StepBody, SubmittalStatus } from './types.flow';
 
 export const flow = {
   /** Sent shortlists, newest first. `all` also lists ones with no link yet. */
@@ -9,7 +9,12 @@ export const flow = {
   /** One link per reviewer; the mock mail port delivers it. */
   send: (sid: string, body: SendBody) => post<SendReply>(`/api/shortlists/${sid}/links`, body),
   revoke: (id: string | number) => post<FlowLink>(`/api/links/${id}/revoke`),
-  move: (submittalId: number, status: SubmittalStatus, reason?: string) => post<MoveReply>(`/api/submittals/${submittalId}/status`, reason ? { status, reason } : { status }),
+  /** One step. A forward step takes its data (`step`: interview time, offer) and needs every reviewer's approval (409 `not_approved`). */
+  move: (submittalId: number, status: SubmittalStatus, reason?: string, step?: StepBody) => post<MoveReply>(`/api/submittals/${submittalId}/status`, { status, ...(reason ? { reason } : {}), ...(step ?? {}) }),
+  /** Reopen a reviewer's hold for one person and mail them the note. */
+  askAgain: (sid: string, ref: string, audience: string, note: string) => post<{ ref: string; decisions: Decision[] }>(`/api/shortlists/${sid}/ask-again`, { ref, audience, note }),
+  /** Change the offer amount (tenants whose offer takes an amount). After the relock reviewer approved, it reopens that approval. */
+  editOffer: (submittalId: number, amount: number) => post<OfferReply>(`/api/submittals/${submittalId}/offer`, { amount }),
   job: (id: string) => get<FlowJob>(`/api/jobs/${id}`),
   /** One more message to a reviewer who still owes an answer. 409 inside the hour after the last one. */
   remind: (sid: string, linkId: string | number) => post<FlowLink>(`/api/shortlists/${sid}/links/${linkId}/remind`),

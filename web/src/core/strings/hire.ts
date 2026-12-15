@@ -1,0 +1,63 @@
+// Copy for the hire steps on Shortlists (contract T) and the sent line of the send modal (T4). One owner per file; en and vi carry the same keys.
+// Voice (contract A): bare facts. Button ≤ 3 words, hint ≤ 6, status ≤ 6, toast ≤ 3.
+import { byLang } from './lang';
+
+export const en = {
+  waiting: (who: string) => `Waiting: ${who}`,
+  askAgain: 'Ask again',
+  askAgainTip: 'Reopens this answer, mails the note',
+  noteFor: (who: string) => `Note for ${who}`,
+  send: 'Send',
+  askedAgain: 'Asked again',
+  offerChanged: 'Offer changed',
+  reopenedTip: (who: string) => `${who} approval reopened`,
+  interviewTime: 'Interview time',
+  place: 'Place or link',
+  setInterview: 'Set interview',
+  offerAmount: (cur: string, per: string) => `Offer, ${cur}/${per}`,
+  startDate: 'Start date',
+  offerAccepted: 'Offer accepted',
+  factInterview: (t: string) => `Interview ${t}`,
+  factOffer: (amt: string, cur: string, per: string) => `Offer ${amt} ${cur}/${per}`,
+  offerSet: 'Offer set',
+  factStart: (d: string) => `Start ${d}`,
+  editOffer: 'Edit offer',
+  save: 'Save',
+  month: 'month',
+  interviewSet: 'Interview set',
+  offerSaved: 'Offer saved',
+  notApproved: 'Not approved yet',
+  overBudget: 'Above position budget',
+  answersIn: 'Answers in',
+};
+
+export const vi: typeof en = {
+  waiting: (who: string) => `Đang chờ: ${who}`,
+  askAgain: 'Hỏi lại',
+  askAgainTip: 'Mở lại câu trả lời, gửi ghi chú',
+  noteFor: (who: string) => `Ghi chú cho ${who}`,
+  send: 'Gửi',
+  askedAgain: 'Đã hỏi lại',
+  offerChanged: 'Đề nghị đã đổi',
+  reopenedTip: (who: string) => `Phê duyệt của ${who} được mở lại`,
+  interviewTime: 'Giờ phỏng vấn',
+  place: 'Địa điểm hoặc link',
+  setInterview: 'Đặt phỏng vấn',
+  offerAmount: (cur: string, per: string) => `Đề nghị, ${cur}/${per}`,
+  startDate: 'Ngày bắt đầu',
+  offerAccepted: 'Đã nhận đề nghị',
+  factInterview: (t: string) => `Phỏng vấn ${t}`,
+  factOffer: (amt: string, cur: string, per: string) => `Đề nghị ${amt} ${cur}/${per}`,
+  offerSet: 'Đã có đề nghị',
+  factStart: (d: string) => `Bắt đầu ${d}`,
+  editOffer: 'Sửa đề nghị',
+  save: 'Lưu',
+  month: 'tháng',
+  interviewSet: 'Đã đặt lịch',
+  offerSaved: 'Đã lưu đề nghị',
+  notApproved: 'Chưa được duyệt',
+  overBudget: 'Vượt ngân sách vị trí',
+  answersIn: 'Câu trả lời ở',
+};
+
+export const HIRE = byLang(en, vi);

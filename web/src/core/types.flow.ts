@@ -20,7 +20,13 @@ export interface SendReply {
 }
 /** One reviewer's latest answer for one person. `action: null` = pending. */
 /** `decision_hash` is not in the API yet: shown only when a payload carries it. */
-export interface Decision { audience: string | null; link_id: string | number; link_status: string; action: string | null; reason: string | null; at: string | null; decision_hash?: string | null }
+export interface Decision { audience: string | null; link_id: string | number; link_status: string; action: string | null; reason: string | null; at: string | null; decision_hash?: string | null;
+  /** The answer was reopened: the recruiter asked again after a hold (`note`), or the offer changed after approval. */
+  reset?: { kind: 'ask_again' | 'offer_changed' | string; note: string | null; at: string } | null }
+/** Hire steps (docs/ux/v2-api.md "Hire steps"). `amount` only for roles that may see salary; else `amount_hidden`. */
+export interface Interview { at: string; place: string | null }
+export interface Offer { start_date: string | null; amount?: number; currency?: string; period?: string; amount_hidden?: boolean }
+export interface StepBody { interview?: { at: string; place?: string }; offer?: { amount?: number; start_date?: string } }
 /** Reviewer SLA facts on a link (DS approval graph): reminded, or escalated once past the tenant's threshold without an answer. */
 export interface LinkSla { state: 'Auto-Reminder Sent' | 'SLA Escalated' | null; reminded_at: string | null; reminders: number }
 export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; attempts?: number; window_hours?: number }
@@ -29,6 +35,9 @@ export interface FlowItem extends Row {
   submittal_id?: number | null; status?: SubmittalStatus | null; next_status?: SubmittalStatus | null; sync?: Sync | null;
   /** The one-line reason typed when the submittal was rejected or withdrawn. */
   exit_reason?: string | null;
+  interview?: Interview | null; offer?: Offer | null;
+  /** Reviewers who still owe an answer for this person; `frozen`: the offer changed after approval and waits for it again. */
+  waiting?: string[]; frozen?: boolean;
 }
 export interface FlowShortlist {
   id: string; job_id: string; job_title?: string; unit?: string; created_at?: string; sent_at?: string | null; decided_count?: number;
@@ -42,6 +51,7 @@ export interface ShortlistSummary {
   reviewers?: { audience: string | null; link_id: string | number; status: string; delivery: string; answered: number }[];
   links: FlowLink[];
 }
-export interface MoveReply { id: number; status: SubmittalStatus; global_lock_status?: string; next_status: SubmittalStatus | null; moved: boolean; sync: Sync | null }
+export interface MoveReply { id: number; status: SubmittalStatus; global_lock_status?: string; next_status: SubmittalStatus | null; moved: boolean; sync: Sync | null; interview?: Interview | null; offer?: Offer | null }
+export interface OfferReply { id: number; status: SubmittalStatus; changed: boolean; relocked: string | null; interview: Interview | null; offer: Offer | null; frozen: boolean; waiting: string[] }
 export interface Position { id: string; free: number; slots: number }
 export type FlowJob = Job & { position?: Position };
