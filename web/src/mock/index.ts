@@ -1,4 +1,5 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
+import { jobsMock, resetJobs, type JobsCtx } from './jobs';
 import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, Guest, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
@@ -99,7 +100,7 @@ const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
 const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 
 const state = {
-  role: 'fde', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
+  role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
   links: {} as Record<string, Link & { shortlist: string; revoked: boolean }>, shortlists: {} as Record<string, { job_id: string; cv_ids: string[] }>,
   events: [] as InspectorEvent[], evSeq: 0, answered: 0,
@@ -324,6 +325,22 @@ const MANIFEST: Manifest = {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** What the jobs mock (./jobs.ts) may read and start here. */
+function jobsCtx(t: Tenant): JobsCtx {
+  return {
+    tenant: t, role: state.role, aiOn: !causeNow() && state.fault !== 'ai_timeout', ranked,
+    pool: () => { const n = state.events.length; const seq = state.evSeq; const rows = ranked(new URLSearchParams()).rows; state.events.length = n; state.evSeq = seq; return rows; },
+    startRun: (total) => { const id = `run-${++state.runSeq}`; state.runs[id] = { start: Date.now(), total }; return id; },
+    runDone: (id) => runOf(id).status === 'done',
+    live: () => {
+      const on = Object.values(state.links).filter((l) => !l.revoked && state.shortlists[l.shortlist]?.job_id === 'job-1');
+      const sent = new Set(on.flatMap((l) => state.shortlists[l.shortlist].cv_ids.filter((c) => !(state.removed[l.shortlist] ?? []).includes(c))));
+      return { sent: sent.size, answered: Math.min(state.answered, sent.size), reviewed: Object.keys(state.reviews) };
+    },
+    emit: ev,
+  };
+}
+
 export async function handle(method: string, path: string, body?: unknown, files?: File[]): Promise<unknown> {
   await sleep(40);
   const t = tenantId();
@@ -335,11 +352,10 @@ export async function handle(method: string, path: string, body?: unknown, files
   if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn, fault: state.fault, degraded: syncWindow() };
   if (pathname === '/api/session') {
     if (method === 'POST') state.role = String(b.role ?? state.role);
-    return { role: state.role, roles: CONFIG[t].roles, ops_roles: ['fde', 'admin', 'exec_hr'].filter((r) => CONFIG[t].roles.includes(r)), ops_configured: true };
+    return { role: state.role, roles: CONFIG[t].roles, ops_roles: [] }; // v2-api: first visit = recruiter, no ops code
   }
-  if (pathname === '/api/jobs') {
-    return [{ id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', cv_count: seedsOf(t).length, band_counts: { A: 2, B: 3, C: 2, D: 2 } }];
-  }
+  const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
+  if (jr !== undefined) return jr;
   if (pathname === '/api/jobs/job-1') {
     return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) } };
   }
@@ -488,6 +504,6 @@ export async function handle(method: string, path: string, body?: unknown, files
     };
   }
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
-  if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; return { ok: true }; }
+  if (pathname === '/api/admin/reset') { resetJobs(); state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
 }
