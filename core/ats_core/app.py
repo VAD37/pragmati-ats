@@ -1198,6 +1198,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     export.register(app)
     chase.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), shortlist_view=shortlist_view)
+    __import__("ats_core.pool", fromlist=["register"]).register(app, tenant, st=st, need=need, limited=limited, rate=security.RateLimit(60, 60))  # GET /api/pool
 
     # ---- inspector -------------------------------------------------------------------------
     @app.get("/api/inspector/events")
