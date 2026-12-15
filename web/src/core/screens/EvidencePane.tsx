@@ -8,6 +8,7 @@ import { BandChip, Button, Disclosure, Drawer, ErrorState, Facts, Flag, Icon, In
 import { guideDone } from '../components/Guide';
 import { useRailCollapse } from '../components/Shell';
 import { fmtTime, isKw, num1, shortModel, spanLabel } from '../util';
+import { yearsRe } from '../util.list';
 import { DS, S, SECOND, roleLabel } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { IntegrityReport } from './IntegrityReport';
@@ -192,8 +193,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
 
   const nums = (re: RegExp) => { const m = re.exec(ev.score.reason); return m ? m.slice(1).map(Number) : null; };
   const partLabel = (p: ScorePart): string => {
-    const y = nums(/(\d+)\s*years?\s*\((\d+)\s*asked\)/i), sk = nums(/(\d+)\s*\/\s*(\d+)\s*skills/i), ni = nums(/(\d+)\s*\/\s*(\d+)\s*nice/i);
-    if (p.part === 'years') return y ? S.yearsFact(y[0], y[1]) : S.partFact(S.partYears, num1(p.points), p.max);
+    const y = (yearsRe.exec(p.detail ?? '') ?? yearsRe.exec(ev.score.reason))?.slice(1).map(Number) ?? null, sk = nums(/(\d+)\s*\/\s*(\d+)\s*skills/i), ni = nums(/(\d+)\s*\/\s*(\d+)\s*nice/i);
+    if (p.part === 'years') return y ? S.yearsFact(Math.round(y[0] * 10) / 10, y[1]) : S.partFact(S.partYears, num1(p.points), p.max);
     if (p.part === 'skills') return sk ? S.skillsFact(sk[0], sk[1]) : S.partFact(S.partSkills, num1(p.points), p.max);
     return ni ? S.niceFact(ni[0], ni[1]) : S.partFact(S.partNice, num1(p.points), p.max);
   };
