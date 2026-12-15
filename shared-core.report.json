@@ -3,12 +3,12 @@
   "axes": [
     {
       "axis": "functional_modules",
-      "capabilities": 23,
-      "core_pct": 60.9,
-      "adapter_pct": 39.1,
+      "capabilities": 24,
+      "core_pct": 62.5,
+      "adapter_pct": 37.5,
       "config_pct": 0.0,
-      "carbon_pct": 17.4,
-      "silico_pct": 8.7
+      "carbon_pct": 16.7,
+      "silico_pct": 8.3
     },
     {
       "axis": "core_workflows",
@@ -47,55 +47,55 @@
       "silico_pct": 15.8
     }
   ],
-  "total_capabilities": 102,
-  "total_core_pct": 66.7,
-  "total_adapter_pct": 12.7,
-  "total_config_pct": 20.6,
-  "total_carbon_pct": 15.7,
-  "total_silico_pct": 14.7,
+  "total_capabilities": 103,
+  "total_core_pct": 67.0,
+  "total_adapter_pct": 12.6,
+  "total_config_pct": 20.4,
+  "total_carbon_pct": 15.5,
+  "total_silico_pct": 14.6,
   "loc_view": {
     "note": "secondary view; core is large because it is built once, adapters are thin mocks",
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1842,
-        "core_pct": 65.2,
-        "adapter_pct": 17.5,
-        "config_pct": 17.3
+        "loc": 1997,
+        "core_pct": 60.7,
+        "adapter_pct": 23.4,
+        "config_pct": 15.9
       },
       {
         "axis": "core_workflows",
-        "loc": 6317,
+        "loc": 6541,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3919,
+        "loc": 3921,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2521,
+        "loc": 2587,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4970,
+        "loc": 4985,
         "core_pct": 97.9,
         "adapter_pct": 0.0,
         "config_pct": 2.1
       }
     ],
-    "total_loc": 19569,
-    "total_core_pct": 96.2,
-    "total_adapter_pct": 1.7,
-    "total_config_pct": 2.2
+    "total_loc": 20031,
+    "total_core_pct": 95.6,
+    "total_adapter_pct": 2.3,
+    "total_config_pct": 2.1
   },
   "capabilities": [
     {
@@ -323,6 +323,18 @@
       "evidence": [
         "core/ats_core/imports.py",
         "db/migrations/120_job_source_ref.sql"
+      ]
+    },
+    {
+      "id": "F24",
+      "name": "hand-offs after placement (hire event with downstream refs, position bind, hand-off list, downstream lock, retry)",
+      "axis": "functional_modules",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/handoff.py",
+        "db/migrations/125_handoff.sql",
+        "web/src/core/screens/Handoffs.tsx"
       ]
     },
     {
@@ -1201,7 +1213,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 532
+      "loc": 534
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1236,14 +1248,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 233
+      "loc": 234
     },
     {
       "path": "core/ats_core/outbox.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "outbox",
-      "loc": 93
+      "loc": 103
+    },
+    {
+      "path": "core/ats_core/handoff.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "hire event, position bind, hand-off list, downstream lock",
+      "loc": 136
     },
     {
       "path": "core/ats_core/run_budget.py",
@@ -1278,7 +1297,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1273
+      "loc": 1299
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1313,7 +1332,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "ports and adapter loader",
-      "loc": 67
+      "loc": 72
     },
     {
       "path": "core/ats_core/db.py",
@@ -1362,7 +1381,7 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 81
+      "loc": 135
     },
     {
       "path": "adapters/matrix_approval/**",
@@ -1376,14 +1395,14 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 16
+      "loc": 63
     },
     {
       "path": "adapters/vn_paysync/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 21
+      "loc": 64
     },
     {
       "path": "adapters/support_mock/**",
@@ -1425,14 +1444,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 226
+      "loc": 235
     },
     {
       "path": "web/src/core/types*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 368
+      "loc": 399
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1530,14 +1549,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 64
+      "loc": 66
     },
     {
       "path": "web/src/core/state.tsx",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 112
+      "loc": 110
     },
     {
       "path": "web/src/core/tenantSlot.tsx",
@@ -1558,14 +1577,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "pure helpers (util.ts, util.list.ts)",
-      "loc": 187
+      "loc": 183
     },
     {
       "path": "web/src/core/styles/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1261
+      "loc": 1276
     },
     {
       "path": "web/src/main.tsx",
@@ -1593,7 +1612,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 387
+      "loc": 393
     },
     {
       "path": "adapters/__init__.py",
@@ -1642,28 +1661,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "keyword-only send confirm",
-      "loc": 17
-    },
-    {
-      "path": "web/src/core/tiles.ts",
-      "axis": "core_workflows",
-      "class": "core",
-      "note": "inspector KPI tile text",
-      "loc": 18
+      "loc": 14
     },
     {
       "path": "web/src/core/components/**",
       "axis": "base_ui_components",
       "class": "core",
-      "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 1058
+      "note": "kit (ui, primitives, overlays, criteria, Icon, banner), Shell + shellCtx, Guide, DegradedBanner",
+      "loc": 982
     },
     {
       "path": "web/src/core/strings/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1718
+      "loc": 1775
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1678,6 +1690,20 @@
       "class": "core",
       "note": "talent pool page: every person, where ranked, lock state",
       "loc": 194
+    },
+    {
+      "path": "web/src/core/screens/JobRoute.tsx",
+      "axis": "base_ui_components",
+      "class": "core",
+      "note": "unknown job id shows the not-found state",
+      "loc": 23
+    },
+    {
+      "path": "web/src/core/screens/Handoffs.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "hand-off list: placed people, what payroll or the ERP did with each, retry",
+      "loc": 100
     },
     {
       "path": "web/src/core/screens/Soon.tsx",
@@ -1761,7 +1787,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 291
+      "loc": 289
     },
     {
       "path": "core/ats_core/chase.py",

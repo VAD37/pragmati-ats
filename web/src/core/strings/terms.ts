@@ -2,7 +2,7 @@
 // (guest_strip, isolation, sync_pill, footer) are left out on purpose and stay English.
 export const TERMS_VI: Record<'with_hcm' | 'standalone', Record<string, string>> = {
   with_hcm: {
-    job: 'Yêu cầu tuyển dụng', job_plural: 'Yêu cầu tuyển dụng', nav_1: 'Yêu cầu tuyển dụng', nav_3: 'Danh sách rút gọn',
+    job: 'Yêu cầu tuyển dụng', job_plural: 'Yêu cầu tuyển dụng', nav_1: 'Yêu cầu tuyển dụng', nav_3: 'Danh sách rút gọn', nav_4: 'Bàn giao lương',
     unit: 'Chi nhánh', hiring_manager: 'Quản lý tuyển dụng chi nhánh', reviewer: 'Hội đồng rủi ro vận hành',
     approver_gate: 'Chi nhánh và Hội đồng rủi ro', internal: 'Điều chuyển nội bộ', downstream: 'Chuyển giao trước kỳ lương VN-PaySync',
     send_shortlist: 'Gửi Hội đồng', create_link: 'Tạo liên kết duyệt', shortlist_title: 'Gửi {n} cho Hội đồng',

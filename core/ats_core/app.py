@@ -24,6 +24,7 @@ from ats_core import (
     export,
     files,
     flow,
+    handoff,
     imports,
     integrity,
     linksec,
@@ -235,6 +236,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with contextlib.suppress(Exception), request.app.state.db.tx() as cur:  # must answer even if the DB is briefly away
             ai_on, fault = bool(setting(cur, "ai_on", True)), setting(cur, "fault")
             deg = degraded.sync(cur)
+        fault = fault or handoff.lock_on(request.app.state.ports)  # a downstream lock shows as the Inspector's fault, AI untouched
         return {"ok": True, "tenant_theme": tenant.theme, "commit": os.environ.get("GIT_COMMIT", "dev"), "ai_mode": ai_mode,
                 "ai_on": ai_on, "fault": fault, "degraded": deg}
 
@@ -483,7 +485,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def job(job_id: str, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
             j = job_or_404(cur, job_id)
-            pos = flow.position(st(request).ports, j["id"])  # only where a position-budget adapter is loaded
+            pos = flow.position(st(request).ports, j)  # only where a position-budget adapter is loaded
             return {"id": j["id"], "title": j["title"], "unit": j["unit"], "criteria": j["criteria"], "confirmed": j["confirmed"],
                     "confidentiality": j["confidentiality"], "source_ref": j.get("source_ref")} | ({"position": pos} if pos else {})
 
@@ -915,7 +917,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         """What the downstream systems say about this send, asked through their ports. Empty when no such adapter is loaded."""
         ports, out = st(request).ports, []
         if ports.budget is not None:
-            b = ports.budget.check(job_id)
+            with st(request).db.tx() as cur:
+                j = views.get_job(cur, job_id) or {"id": job_id}
+            b = ports.budget.check(handoff.position_ref(j))
             if b.get("blocked") or b.get("slots_free", 1) < 1:
                 out.append({"kind": "budget", "slots_free": b.get("slots_free"), "reason": b.get("reason")})
         held = ports.hire.held() if ports.hire is not None and hasattr(ports.hire, "held") else None
@@ -1097,11 +1101,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
                                               "from": s["status"], "to": status})
             key = flow.placement_key(s["candidate_id"], sid)
-            if status == "PLACED":  # a repeat of PLACED re-runs the cancel and the keyed enqueue: both no-ops the second time
+            if status == "PLACED":  # a repeat of PLACED re-runs the cancel, the bind and the keyed enqueue: all no-ops the second time
                 cur.execute("SELECT cancel_other_submittals(%s, %s)", (s["candidate_id"], sid))
-                outbox.enqueue(cur, "placement", "HireEventPort",
-                               {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
-                               key)
+                handoff.place(cur, st(request).ports, s)  # position bound, hire event with the downstream refs queued (handoff.py)
             # sync: what the downstream system did with the hire event (queued, or held while it is locked); null before PLACED
             sync = flow.sync_states(cur, st(request).ports, [key]).get(key) if status == "PLACED" else None
             now = locks.recompute(cur, s["candidate_id"])
@@ -1290,7 +1292,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx(role) as cur:
             m = metrics.compute(cur, tenant)
             m["ai_on"] = bool(setting(cur, "ai_on", True))
-            m["fault"] = setting(cur, "fault")
+            m["fault"] = setting(cur, "fault") or handoff.lock_on(st(request).ports)
             return m
 
     @app.post("/api/inspector/kill")
@@ -1310,15 +1312,41 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         ops_limited(request)
         body = await request.json()
         f = body.get("fault")
-        if f not in (None, "ai_timeout", "low_confidence", "provider_limit"):
+        s = st(request)
+        lock = handoff.lock_fault(s.ports)  # this deployment's downstream lock (payroll, ERP), named by its adapter
+        if f not in (None, "ai_timeout", "low_confidence", "provider_limit") and (f is None or f != lock):
             raise HTTPException(400, "unknown fault")
-        with st(request).db.tx(role) as cur:
-            set_setting(cur, "fault", f)
-            emit(cur, "fault.set", {"fault": f})
+        with s.db.tx(role) as cur:
+            # one fault at a time, as the Inspector shows it: a lock clears an AI fault, an AI fault or clear releases the lock
+            set_setting(cur, "fault", None if f == lock else f)
+            due = handoff.set_lock(cur, s.ports, f is not None and f == lock)
+            emit(cur, "fault.set", {"fault": f, **({"system": handoff.system_name(s.ports)} if f is not None and f == lock else {})})
             if f == "provider_limit":
                 degraded.open_provider(cur, actor=role, reason="injected fault")
             degraded.sync(cur)
+        await flow.deliver_now(s.outbox, due)  # released: the held hire events go now, not at their next backoff
         return {"fault": f}
+
+    # ---- hand-offs: what each downstream system did with a placed person ------------------------------
+    @app.get("/api/handoffs")
+    def handoffs(request: Request, role: str = Depends(need())):
+        with st(request).db.tx(role) as cur:
+            return handoff.rows(cur, tenant, st(request).ports)
+
+    @app.post("/api/handoffs/{oid}/retry")
+    async def handoff_retry(oid: int, request: Request, role: str = Depends(need(*tenant.permission("submittal_status")))):
+        """Send a failed hand-off again (the dead-letter retry, from the hand-off list). Same key: the receiver still dedupes."""
+        ops_limited(request)
+        s = st(request)
+        with s.db.tx(role) as cur:
+            row = handoff.visible(cur, oid)
+            if not row:
+                raise HTTPException(404, "hand-off not found")
+            if not outbox.retry_dead(cur, oid):
+                raise HTTPException(409, "not failed")
+        await flow.deliver_now(s.outbox, [row["idempotency_key"]])
+        with s.db.tx(role) as cur:
+            return next((i for i in handoff.rows(cur, tenant, s.ports)["items"] if i["id"] == oid), {"id": oid})
 
     @app.post("/api/events")
     async def post_event(request: Request, role: str = Depends(need())):

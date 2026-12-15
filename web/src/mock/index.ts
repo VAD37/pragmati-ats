@@ -2,6 +2,7 @@
 import { jobPod, jobsMock, mockPods, resetJobs, type JobsCtx } from './jobs';
 import { importsMock } from './imports';
 import { poolMock } from './pool';
+import { handoffMock, resetHandoffs, type Placed } from './handoff';
 import { mailMock, type MailCtx } from './mail';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
@@ -25,7 +26,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
       reviewers: [{ audience: 'Branch Manager', email: 'branch.manager@carbonbank.example' }, { audience: 'Risk Committee', email: 'risk.committee@carbonbank.example' }] }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       sibling: { name: 'Silico demo', url: '/?tenant=silico' }, shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
-      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk', create_link: 'Create review link', shortlist_title: 'Send {n} to Risk', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', guest_sender: 'HR, {unit}', new_job: 'New job', job_word: 'job', job_word_plural: 'jobs', person: 'Candidate', approver_gate: 'Branch + Risk Committee', internal: 'Internal Mobility Transfer', downstream: 'VN-PaySync Pre-Payroll Handoff', crumb_root: 'TalentFlow ATS', position_budget: 'Position Budget', guest_reason_hint: 'Reason, one line', guest_hold_hint: 'Returns to sender', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
+      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', nav_4: 'Payroll Handoff', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk', create_link: 'Create review link', shortlist_title: 'Send {n} to Risk', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', guest_sender: 'HR, {unit}', new_job: 'New job', job_word: 'job', job_word_plural: 'jobs', person: 'Candidate', approver_gate: 'Branch + Risk Committee', internal: 'Internal Mobility Transfer', downstream: 'VN-PaySync Pre-Payroll Handoff', crumb_root: 'TalentFlow ATS', position_budget: 'Position Budget', guest_reason_hint: 'Reason, one line', guest_hold_hint: 'Returns to sender', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
       brand: { productName: 'Pragmati TalentFlow', wordmark: 'pragmati' },
       guestActions: ['Approve Candidate', 'Request Changes / Hold', 'Decline'],
     },
@@ -427,10 +428,28 @@ const linkOut = (l: (typeof state.links)[string], once = false) => ({
   audience: l.audience ?? null, email: l.email ?? null, delivery: l.delivery ?? { status: 'none', at: null }, keyword_only_count: 0, rescored_note: null,
   sla: slaOf(l), ...secOut(l),
 });
+const lockOn = () => state.fault === 'payroll_lock' || state.fault === 'erp_lock';
+/** Placed people for the hand-off mock: a hold lasts while the lock fault is on, then the hire goes (as the real release does). */
+function placedNow(t: Tenant): Placed[] {
+  const rows = guestRowsAll();
+  return Object.entries(state.submittals).filter(([, s]) => s.status === 'PLACED').map(([k, s]) => {
+    const [job, cv] = k.split(':');
+    const r = rows.find((x) => x.cv_id === cv);
+    const who = r ? (CONFIG[t].guest.always_blind ? aliasOf(t, r.display_name, rows.indexOf(r)) : r.display_name) : `#${s.id}`;
+    return { id: s.id, who, job_id: job, job_title: JOB_TITLE[t][0], placed_at: s.placed_at ?? Date.now(), held: !!s.held };
+  });
+}
+function guestRowsAll(): Row[] {
+  const n = state.events.length; const seq = state.evSeq;
+  const rows = ranked(new URLSearchParams()).rows;
+  state.events.length = n; state.evSeq = seq;
+  return rows;
+}
 function submittalOf(job: string, cv: string) {
   const s = state.submittals[`${job}:${cv}`];
   if (!s) return { submittal_id: null, status: null, next_status: null, sync: null, exit_reason: null };
-  const sync = s.status !== 'PLACED' ? null : { state: s.held ? 'held' : Date.now() - (s.placed_at ?? 0) > 1000 ? 'sent' : 'queued', attempts: s.held ? 0 : 1, window_hours: 48 };
+  const held = !!s.held && lockOn();
+  const sync = s.status !== 'PLACED' ? null : { state: held ? 'held' : Date.now() - (s.placed_at ?? 0) > 1000 ? 'sent' : 'queued', attempts: held ? 1 : s.held ? 2 : 1, window_hours: 48 };
   return { submittal_id: s.id, status: s.status, next_status: NEXT[s.status] ?? null, sync, exit_reason: (s as { exit_reason?: string | null }).exit_reason ?? null };
 }
 function flowItems(sid: string) {
@@ -583,6 +602,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   }
   const lead = state.role === 'pod_lead' && t === 'silico'; // contract S1: a pod lead reads only its pod's demands and shortlists
   if (pathname === '/api/pool') return poolMock(t, q); // pool group: the shared talent pool
+  if (pathname === '/api/handoffs' || /^\/api\/handoffs\/\d+\/retry$/.test(pathname)) return handoffMock(t, method, pathname, state.fault, placedNow(t)); // contract U
   const mr = mailMock(method, pathname, b, state.role, mailCtx(t)); if (mr !== undefined) return mr; // review email: preview, sent copy
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
   if (jr !== undefined) return lead && pathname === '/api/jobs' && Array.isArray(jr) ? (jr as JobSummary[]).filter((j) => j.pod_id === state.pod) : jr;
@@ -819,6 +839,6 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   }
   if (pathname === '/api/core/manifest') return coreReport();
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
-  if (pathname === '/api/admin/reset') { resetJobs(); state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; resetGuestAnswers(); state.links = {}; state.shortlists = {}; state.decisions = {}; state.submittals = {}; state.flowSeeded = ''; return { ok: true }; }
+  if (pathname === '/api/admin/reset') { resetJobs(); state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; resetGuestAnswers(); state.links = {}; state.shortlists = {}; state.decisions = {}; state.submittals = {}; state.flowSeeded = ''; resetHandoffs(); return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
 }

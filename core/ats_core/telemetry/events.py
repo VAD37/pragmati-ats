@@ -158,6 +158,8 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "fault.set":
             if not x.get("fault"):
                 return f"{a} cleared the injected fault"
+            if x.get("system"):  # a downstream lock (handoff.py): the hire receiver holds events, AI is untouched
+                return f"{a} locked {x['system']}: hire events are held until it reopens"
             return f"{a} injected a fault: {FAULT.get(x['fault'], 'a fault')}. New CVs use keyword rules"
         if name == "budget.held":
             return f"AI budget used: {_usd2(x.get('spent_usd'))} of {_usd2(x.get('cap_usd'))}. New CVs use keyword rules"

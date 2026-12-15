@@ -8,6 +8,9 @@ from typing import Any, Protocol
 
 class PositionBudgetPort(Protocol):
     def check(self, requisition_id: str, amount: float | None = None) -> dict: ...
+    def bind(self, position_id: str, hire: dict) -> dict:
+        """Optional. Bind a placed hire to its position (one slot), idempotent on hire["event_id"] (handoff.py)."""
+        ...
 
 
 class HireEventPort(Protocol):
@@ -15,6 +18,8 @@ class HireEventPort(Protocol):
     def held(self) -> dict | None:
         """Optional. A dict while the downstream system holds hire events (for example a payroll lock), else None."""
         ...
+    # Optional, read by handoff.py: `name` (shown on the hand-off list), `wants` (key prefixes of optional facts it takes),
+    # `lock_fault` + `locked()` + `set_lock(on)` (the Inspector's demo lock), `clear()` (demo reset).
 
 
 class BenchSupplyPort(Protocol):

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from ats_core import guest as guestmod
-from ats_core import outbox, submittals
+from ats_core import handoff, outbox, submittals
 from ats_core.telemetry import emit
 
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(?:\.[^@\s.]+)+$")
@@ -54,7 +54,7 @@ def mail_key(link_id: int) -> str:
 
 
 def placement_key(candidate_id: int, submittal_id: int) -> str:
-    return f"placement-{candidate_id}-{submittal_id}"
+    return handoff.key(candidate_id, submittal_id)
 
 
 # ---- delivery ------------------------------------------------------------------------------------
@@ -232,17 +232,13 @@ def sync_states(cur, ports, keys: list[str]) -> dict[str, dict]:
         return {}
     hire = getattr(ports, "hire", None)
     held = hire.held() if hire is not None and hasattr(hire, "held") else None
-    cur.execute("SELECT idempotency_key, status, attempts FROM outbox WHERE idempotency_key = ANY(%s)", (keys,))
+    cur.execute("SELECT id, idempotency_key, status, attempts, receipt FROM outbox WHERE idempotency_key = ANY(%s)", (keys,))
     out = {}
     for r in cur.fetchall():
-        if r["status"] == "sent":
-            st = {"state": "sent", "attempts": r["attempts"]}
-        elif r["status"] == "dead":
-            st = {"state": "failed", "attempts": r["attempts"]}
-        elif r["attempts"] > 0 or held:
-            st = {"state": "held", "attempts": r["attempts"], **(held or {})}
-        else:
-            st = {"state": "queued", "attempts": 0}
+        state = handoff.state_of(r, bool(held))
+        st = {"state": state, "attempts": r["attempts"], "outbox_id": r["id"], **({"ref": r["receipt"]} if r["receipt"] else {})}
+        if state == "held":
+            st.update(held or {})
         out[r["idempotency_key"]] = st
     return out
 
@@ -336,10 +332,12 @@ def job_counts(cur, tenant, job_id: str) -> dict:
             "placed": sum(1 for r in subs if r["status"] == "PLACED"), "awaiting": awaiting, "waiting_shortlists": waiting}
 
 
-def position(ports, job_id: str) -> dict | None:
-    """The position behind a job, from the position-budget port. None when the deployment has no such adapter."""
+def position(ports, job: dict | str) -> dict | None:
+    """The position behind a job, from the position-budget port. None when the deployment has no such adapter.
+    `job` is the job row (its source ref is the position the HCM knows) or, from older callers, the job id."""
     budget = getattr(ports, "budget", None)
     if budget is None:
         return None
-    b = budget.check(job_id)
-    return {"id": b.get("requisition_id", job_id), "free": max(int(b.get("slots_free") or 0), 0), "slots": b.get("slots")}
+    ref = handoff.position_ref(job) if isinstance(job, dict) else job
+    b = budget.check(ref)
+    return {"id": b.get("requisition_id", ref), "free": max(int(b.get("slots_free") or 0), 0), "slots": b.get("slots")}

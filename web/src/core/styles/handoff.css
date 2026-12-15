@@ -1,0 +1,16 @@
+/* Hand-offs screen. Tokens only; kit classes come from base.css, the list card and meta line from list.css. */
+
+/* one grid for the head and every row: person, job, status, position, receipt, updated (+ retry) */
+.ho-list { display: flex; flex-direction: column; min-height: 0;
+  --ho-cols: minmax(120px, 180px) minmax(0, 1fr) 104px 140px 116px 172px 84px; }
+.ho-head, .ho-row { display: grid; grid-template-columns: var(--ho-cols); column-gap: var(--prg-space-3); align-items: center; }
+.ho-head { height: 34px; padding: 0 var(--prg-gutter); background: var(--prg-bg-muted); border-bottom: 1px solid var(--prg-border-default);
+  font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-secondary); white-space: nowrap; }
+.ho-row { cursor: default; border-bottom: 1px solid var(--prg-border-default); }
+.ho-row:last-child { border-bottom: 0; }
+.ho-row > * { min-width: 0; }
+.ho-row .row-title, .ho-job { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ho-job { color: var(--prg-text-secondary); }
+.ho-when { color: var(--prg-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ho-act { display: flex; justify-content: flex-end; }
+.ho-row[data-state='failed'] { box-shadow: inset 2px 0 0 var(--prg-band-d-solid); }

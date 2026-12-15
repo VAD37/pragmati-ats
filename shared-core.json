@@ -229,6 +229,18 @@
    ]
   },
   {
+   "id": "F24",
+   "name": "hand-offs after placement (hire event with downstream refs, position bind, hand-off list, downstream lock, retry)",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/handoff.py",
+    "db/migrations/125_handoff.sql",
+    "web/src/core/screens/Handoffs.tsx"
+   ]
+  },
+  {
    "id": "W1",
    "name": "upload to ranked",
    "axis": "core_workflows",
@@ -1139,6 +1151,12 @@
    "note": "outbox"
   },
   {
+   "path": "core/ats_core/handoff.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "hire event, position bind, hand-off list, downstream lock"
+  },
+  {
    "path": "core/ats_core/run_budget.py",
    "axis": "core_workflows",
    "class": "core",
@@ -1509,6 +1527,12 @@
    "axis": "base_ui_components",
    "class": "core",
    "note": "unknown job id shows the not-found state"
+  },
+  {
+   "path": "web/src/core/screens/Handoffs.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "hand-off list: placed people, what payroll or the ERP did with each, retry"
   },
   {
    "path": "web/src/core/screens/Soon.tsx",

@@ -195,7 +195,7 @@ export function ShortlistPage() {
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
           {it.withdrawn && <Flag tone="lock">{S.evWithdrawn}</Flag>}
           <span className="grow" />
-          {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
+          {it.sync && <Link to="/handoffs" className="sl-sync" data-testid="sync-link"><Tag icon={it.sync.state === 'sent' ? 'check' : it.sync.state === 'failed' ? 'x' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : it.sync.state === 'failed' ? S.syncFailed : S.syncQueued}</Tag></Link>}
           {it.status && <span className="ev-dots sl-stage" title={`${stageTip(it.status)} · ${statusWord('PLACED')} → ${downTerm}`} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
           {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{it.next_status === 'PLACED' ? <>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></> : nextWord(it.next_status)}</Button>}
           {it.next_status && it.submittal_id != null && canMove && rejecting?.id !== it.submittal_id && <Button size="sm" variant="ghost" onClick={() => setRejecting({ id: it.submittal_id as number, why: '' })}>{S.evReject}</Button>}
