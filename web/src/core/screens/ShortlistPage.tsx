@@ -1,7 +1,7 @@
 // Shortlists (contract C8 as amended by H5, H10, K2, K3, K5, Q1, Q4): who has answered, who decided what, and the one next step per person.
 import { Link, useSearchParams } from 'react-router-dom';
 import { poll } from '../poll';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { flow } from '../api.flow';
 import type { Decision, FlowItem, FlowLink, FlowShortlist, ShortlistSummary, SubmittalStatus } from '../types.flow';
 import { ApprovalGraph, Button, Card, EmptyState, ErrorState, Flag, Icon, Menu, PageHead, Skeleton, Tag, type ApprovalState } from '../components/ui';
@@ -102,12 +102,17 @@ export function ShortlistPage() {
   const [chasing, setChasing] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<{ id: number; why: string } | null>(null);
 
+  const seen = useRef<Record<string, string>>({}); // the summary each kept detail was read with
+  const openRef = useRef(open); openRef.current = open;
+  // details: the open shortlist every round; another one only the first time and when its summary changed (an answer, a link)
   const load = useCallback(() => flow.shortlists(true).then(async (all) => {
-    const ds = await Promise.all(all.filter((s) => !podFilter || s.pod_id === podFilter).slice(0, 12).map((s) => flow.shortlist(s.id).catch(() => null)));
+    const want = all.filter((s) => !podFilter || s.pod_id === podFilter).slice(0, 12).filter((s) => s.id === openRef.current || seen.current[s.id] !== JSON.stringify(s));
+    const ds = await Promise.all(want.map((s) => flow.shortlist(s.id).then((d) => { seen.current[s.id] = JSON.stringify(s); return d; }).catch(() => null)));
     setList(all); setErr(false);
-    setDetails(Object.fromEntries(ds.filter((d): d is FlowShortlist => !!d).map((d) => [d.id, d])));
+    setDetails((was) => ({ ...was, ...Object.fromEntries(ds.filter((d): d is FlowShortlist => !!d).map((d) => [d.id, d])) }));
     return all;
   }).catch(() => { setErr(true); return null; }), [podFilter]);
+  useEffect(() => { if (open) void flow.shortlist(open).then((d) => setDetails((was) => ({ ...was, [d.id]: d }))).catch(() => undefined); }, [open]);
   useEffect(() => {
     let first = true;
     return poll(() => load().then((all) => {

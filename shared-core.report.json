@@ -58,41 +58,41 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1997,
-        "core_pct": 60.7,
-        "adapter_pct": 23.4,
+        "loc": 2004,
+        "core_pct": 60.8,
+        "adapter_pct": 23.3,
         "config_pct": 15.9
       },
       {
         "axis": "core_workflows",
-        "loc": 6541,
+        "loc": 6590,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3921,
+        "loc": 3970,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2587,
+        "loc": 2665,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4985,
+        "loc": 4987,
         "core_pct": 97.9,
         "adapter_pct": 0.0,
         "config_pct": 2.1
       }
     ],
-    "total_loc": 20031,
+    "total_loc": 20216,
     "total_core_pct": 95.6,
     "total_adapter_pct": 2.3,
     "total_config_pct": 2.1
@@ -1227,7 +1227,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 259
+      "loc": 290
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -1297,7 +1297,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1299
+      "loc": 1298
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1311,7 +1311,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 258
+      "loc": 337
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1423,7 +1423,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "second check (stronger model, own score) and the shortlist integrity gate",
-      "loc": 293
+      "loc": 299
     },
     {
       "path": "adapters/jobboard_mock/**",
@@ -1535,7 +1535,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 297
+      "loc": 302
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1612,7 +1612,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 393
+      "loc": 397
     },
     {
       "path": "adapters/__init__.py",
@@ -1668,7 +1668,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "kit (ui, primitives, overlays, criteria, Icon, banner), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 982
+      "loc": 984
     },
     {
       "path": "web/src/core/strings/**",
@@ -1766,7 +1766,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "talent pool: every person, where ranked, lock state, per the caller's row-level access",
-      "loc": 152
+      "loc": 164
     },
     {
       "path": "web/src/core/poll.ts",
@@ -1781,6 +1781,13 @@
       "class": "core",
       "note": "short cache for the polled read routes: one compute per role and pod until a write",
       "loc": 70
+    },
+    {
+      "path": "core/ats_core/memo.py",
+      "axis": "backend_ai_services",
+      "class": "core",
+      "note": "content-keyed memo: a score, integrity report or blind profile computed once per distinct input",
+      "loc": 43
     },
     {
       "path": "core/ats_core/flow.py",
@@ -1801,7 +1808,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "link security: access log per review link, scope, reissue, CISO audit CSV, guest-route guard",
-      "loc": 298
+      "loc": 299
     },
     {
       "path": "adapters/mail_mock/**",
@@ -1815,7 +1822,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "review email: per-audience templates from tenant config, smart links, masked sent copy, preview",
-      "loc": 296
+      "loc": 299
     },
     {
       "path": "web/src/core/screens/mail/**",

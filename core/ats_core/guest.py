@@ -8,6 +8,7 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
+from ats_core import memo
 from ats_core.db import J
 from ats_core.engine import load_extraction
 from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile, residual_pii_scan
@@ -83,14 +84,6 @@ def find(cur, token: str) -> dict | None:
     return row if row is not None and hmac.compare_digest(str(row["token_hash"]), h) else None
 
 
-def _doc(cur, cv_id: int, d: dict) -> ParsedDoc:
-    cur.execute("SELECT line_id, page, n, zone, raw_text FROM cv_lines WHERE cv_id=%s ORDER BY page, n", (cv_id,))
-    ls = [build(Line, {"id": r["line_id"], "page": r["page"], "n": r["n"], "text": r["raw_text"], "zone": r["zone"]}) for r in cur.fetchall()]
-    pm = d["parsed_meta"] or {}
-    return ParsedDoc(lines=ls, pages=pm.get("pages", 1), needs_ocr=pm.get("needs_ocr", False),
-                     hidden_spans=pm.get("hidden_spans", []), meta=pm.get("meta", {}))
-
-
 HELD_TEXT = "Held back for a privacy check — the sender has been notified"
 ERASED_TEXT = "Removed at the candidate's request"
 HELD_REASON = "Privacy check failed: the blind profile still showed personal details, so it was not sent."
@@ -101,9 +94,49 @@ def _held(ref: str) -> dict:
             "flags": [], "evidence": {"parts": []}, "removed": {}, "residual_pii_scan": "FAIL"}
 
 
+def _lines_of(cur, cv_ids: list[int], col: str) -> dict[int, list[dict]]:
+    """{cv_id: [{line_id, page, n, zone, text}]} in page order: one read for every CV on the shortlist. `col`: raw_text or masked_text."""
+    out: dict[int, list[dict]] = {i: [] for i in cv_ids}
+    if cv_ids:
+        cur.execute(f"SELECT cv_id, line_id, page, n, zone, {col} AS text FROM cv_lines WHERE cv_id = ANY(%s) ORDER BY cv_id, page, n",
+                    (cv_ids,))
+        for r in cur.fetchall():
+            out[r["cv_id"]].append(r)
+    return out
+
+
+BLIND = memo.Memo(2048)  # one blind profile per distinct input (see _blind_one)
+
+
+def _blind_one(r: dict, lns: list[dict], sc: Score, p: dict, aliases: dict) -> tuple[dict, dict, int] | None:
+    """(payload, removed, masked count) for one person on a blind link, or None when the profile must be held back (it failed the
+    residual-PII scan or could not be checked). Computed once per distinct input: the stored CV lines, extraction and score detail,
+    the names, the employer aliases and the row fields `p` the payload is built on."""
+    pm = r["parsed_meta"] or {}
+    names = pm.get("names", [])
+    key = memo.digest([(x["line_id"], x["page"], x["n"], x["zone"], x["text"]) for x in lns], pm.get("pages", 1), pm.get("needs_ocr", False),
+                      pm.get("hidden_spans", []), pm.get("meta", {}), r["extraction"], r["detail"], names, r["display_name"], aliases, p)
+
+    def make():
+        doc = ParsedDoc(lines=[build(Line, {"id": x["line_id"], "page": x["page"], "n": x["n"], "text": x["text"], "zone": x["zone"]}) for x in lns],
+                        pages=pm.get("pages", 1), needs_ocr=pm.get("needs_ocr", False), hidden_spans=pm.get("hidden_spans", []), meta=pm.get("meta", {}))
+        try:
+            bp = blind_profile(doc, load_extraction(r["extraction"]), sc, aliases, names)
+            out = _blind_payload(p, bp, sc, doc, [r["display_name"], *names])
+        except Exception:  # noqa: BLE001  never serve what could not be checked
+            return None
+        if out["residual_pii_scan"] != "PASS":
+            return None
+        return json.dumps(out), dict(bp.removed), bp.pii_tokens_masked_count
+
+    got = BLIND.get(key, make)
+    return None if got is None else (json.loads(got[0]), dict(got[1]), got[2])  # a fresh payload per read: callers add keys
+
+
 def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, keyword_ids: list[int] | None = None,
-             link_id: int | None = None) -> tuple[list[dict], dict]:
-    """`link_id`: the reviewer's own link; each profile then carries the answer that link already holds (`answer`)."""
+             link_id: int | None = None, live: dict[int, dict] | None = None) -> tuple[list[dict], dict]:
+    """`link_id`: the reviewer's own link; each profile then carries the answer that link already holds (`answer`).
+    `live`: {cv_id: ranked row} the caller already has for these CVs (views.ranked with include_bench); read here when absent."""
     cur.execute(
         "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.detail, d.candidate_id, d.flags,"
         " d.ingest, d.pii_counts, d.source_type, c.global_lock_status"
@@ -119,9 +152,13 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
     refs = job_refs(cur, tenant, job_id) if job_id else {}
     from ats_core import views  # local: views imports the pipeline, guest stays importable on its own
 
-    job = views.get_job(cur, job_id) if job_id else None
-    live = {x["cv_id"]: x for x in views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"]} if job else {}
+    if live is None:
+        job = views.get_job(cur, job_id) if job_id else None
+        live = {x["cv_id"]: x for x in views.ranked(cur, tenant, job, emit_event=False, include_bench=True,
+                                                     cv_ids=[r["cv_id"] for r in rows])["rows"]} if job else {}
     ing = views.ingest_facts(cur, [{"id": r["cv_id"], "parsed_meta": r["parsed_meta"], "ingest": r["ingest"]} for r in rows])
+    todo = [r["cv_id"] for r in rows if "erased" not in (r["flags"] or [])]
+    text = _lines_of(cur, todo, "raw_text" if blind else "masked_text")  # one read for everyone, not one per person
     has_locks = bool(tenant.get("submittal_locks"))  # availability is a fact only where people are shared between units
     out, masked_fields, pii_total = [], set(), 0
     for r in rows:
@@ -138,27 +175,20 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         if lv and lv.get("override"):
             p["band_note"] = lv["override"]["note"]
         if blind:
-            doc = _doc(cur, r["cv_id"], r)
-            names = (r["parsed_meta"] or {}).get("names", [])
-            try:
-                bp = blind_profile(doc, load_extraction(r["extraction"]), sc, tenant.employer_aliases, names)
-                p = _blind_payload(p, bp, sc, doc, [r["display_name"], *names])
-                ok = p["residual_pii_scan"] == "PASS"
-            except Exception:  # noqa: BLE001  never serve what could not be checked
-                ok = False
-            if not ok:
+            got = _blind_one(r, text[r["cv_id"]], sc, p, tenant.employer_aliases)
+            if got is None:
                 out.append(_held(ref))
                 if notify:
                     emit(cur, "guardrail.shown", {"kind": "pii", "job_id": job_id, "cv_id": r["cv_id"], "held": True, "guest": True})
                 continue
-            masked_fields.update(k for k, v in bp.removed.items() if v)
-            pii_total += bp.pii_tokens_masked_count
-            p["masked_count"] = bp.pii_tokens_masked_count
+            p, removed, n_masked = got
+            masked_fields.update(k for k, v in removed.items() if v)
+            pii_total += n_masked
+            p["masked_count"] = n_masked
         else:
-            cur.execute("SELECT line_id AS id, masked_text AS text FROM cv_lines WHERE cv_id=%s ORDER BY page, n", (r["cv_id"],))
             p.update(display_name=r["display_name"], evidence=[x for x in r["detail"].get("parts", [])], removed={}, residual_pii_scan="PASS",
                      masked_count=sum(v for v in (r["pii_counts"] or {}).values() if isinstance(v, int)),
-                     **reviewer_extras(sc, cur.fetchall(), []))  # a named link: the lines the AI saw (PII placeholders), never the raw text
+                     **reviewer_extras(sc, [{"id": x["line_id"], "text": x["text"]} for x in text[r["cv_id"]]], []))  # a named link: the lines the AI saw (PII placeholders), never the raw text
         f = ing.get(r["cv_id"]) or {}
         p.update(ingest=r["ingest"], ingest_pages=f.get("pages_parsed"), ingest_pages_total=f.get("pages_total"), ingest_chars=f.get("chars"),
                  answer=own.get(ref))
@@ -274,9 +304,18 @@ class AnswerError(ValueError):
 def job_refs(cur, tenant, job_id: str) -> dict[int, str]:
     """{cv_id: "<ref_prefix> #NN"}: one number per CV of the job, in upload order. The same number on the ranked list (blind tenant),
     the send modal, Shortlists, the decision log and the guest page, whichever shortlist the person is on."""
+    return job_refs_many(cur, tenant, [job_id]).get(job_id, {})
+
+
+def job_refs_many(cur, tenant, job_ids: list[str]) -> dict[str, dict[int, str]]:
+    """{job_id: job_refs(job_id)} in one query."""
     prefix = tenant.guest.get("ref_prefix", "Candidate")
-    cur.execute("SELECT id FROM cv_documents WHERE job_id=%s ORDER BY id", (job_id,))
-    return {r["id"]: f"{prefix} #{n:02d}" for n, r in enumerate(cur.fetchall(), 1)}
+    cur.execute("SELECT id, job_id FROM cv_documents WHERE job_id = ANY(%s) ORDER BY id", (job_ids,))
+    out: dict[str, dict[int, str]] = {}
+    for r in cur.fetchall():
+        refs = out.setdefault(r["job_id"], {})
+        refs[r["id"]] = f"{prefix} #{len(refs) + 1:02d}"
+    return out
 
 
 def cv_refs(cur, tenant, shortlist_id: int) -> dict[int, str]:

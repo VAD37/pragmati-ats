@@ -54,8 +54,16 @@ def model_name(model: str | None) -> str:
 
 def latest(cur, job_id: str) -> dict[int, dict]:
     """The newest second_pass row per CV of the job (RLS: only jobs the caller sees)."""
-    cur.execute("SELECT DISTINCT ON (cv_id) * FROM second_pass WHERE job_id=%s ORDER BY cv_id, id DESC", (job_id,))
-    return {r["cv_id"]: r for r in cur.fetchall()}
+    return latest_many(cur, [job_id]).get(job_id, {})
+
+
+def latest_many(cur, job_ids: list[str]) -> dict[str, dict[int, dict]]:
+    """{job_id: latest(job_id)} in one query."""
+    cur.execute("SELECT DISTINCT ON (job_id, cv_id) * FROM second_pass WHERE job_id = ANY(%s) ORDER BY job_id, cv_id, id DESC", (job_ids,))
+    out: dict[str, dict[int, dict]] = {}
+    for r in cur.fetchall():
+        out.setdefault(r["job_id"], {})[r["cv_id"]] = r
+    return out
 
 
 def _stale(row: dict) -> bool:
@@ -103,9 +111,9 @@ def shape(row: dict | None, tenant, first_score, first_band, reviewed: dict | No
     return out
 
 
-def attach(cur, tenant, job_id: str, rows: list[dict]) -> None:
-    """Add `second_pass` to ranked rows. Read only: the rows' scores and order are already final."""
-    got = latest(cur, job_id)
+def attach(cur, tenant, job_id: str, rows: list[dict], got: dict[int, dict] | None = None) -> None:
+    """Add `second_pass` to ranked rows. Read only: the rows' scores and order are already final. `got`: latest(job_id), already read."""
+    got = latest(cur, job_id) if got is None else got
     for r in rows:
         r["second_pass"] = shape(got.get(r["cv_id"]), tenant, r.get("score"), r.get("original_band") or r.get("band"),
                                  (r.get("integrity") or {}).get("reviewed"))
@@ -161,7 +169,7 @@ def shortlist_check(cur, tenant, sid: int) -> dict | None:
         return None
     cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
     ids = [r["cv_id"] for r in cur.fetchall()]
-    by = {r["cv_id"]: r for r in views.ranked(cur, tenant, views.get_job(cur, sl["job_id"]), emit_event=False, include_bench=True)["rows"]}
+    by = {r["cv_id"]: r for r in views.ranked(cur, tenant, views.get_job(cur, sl["job_id"]), emit_event=False, include_bench=True, cv_ids=ids)["rows"]}
     return check([by[i] for i in ids if i in by], tenant)
 
 
@@ -326,7 +334,7 @@ def finish(engine, job: dict, run_id: int, trigger: str, shortlist_id: int | Non
         rows = cur.fetchall()
         cost = round(sum(float(r["cost_usd"] or 0) for r in rows), 6)
         ids = {r["cv_id"] for r in rows}
-        ranked = [r for r in views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"] if r["cv_id"] in ids]
+        ranked = [r for r in views.ranked(cur, tenant, job, emit_event=False, include_bench=True, cv_ids=sorted(ids))["rows"] if r["cv_id"] in ids]
         out = {"n": len(rows), "cached": sum(1 for r in rows if r["cached"]), "cost_usd": cost,
                "disagreements": sum(1 for r in ranked if r["second_pass"]["disagrees"]),
                "flagged": sum(1 for r in rows if r["status"] == "done" and r["findings"]),

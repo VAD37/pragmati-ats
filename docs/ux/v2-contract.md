@@ -696,3 +696,13 @@ Cold read of U (15 Dec, one fresh Haiku playing Carbon recruiter, Silico recruit
 **W3. One years figure.** The years in the role read the same on the row tag, the evidence line and the reviewer page: the scorer's relevant years (`{n} years {label} ({asked} asked)` in the score reason and the `years` part), shown with at most one decimal. The evidence line reads `{n} yrs · {asked} asked`; it no longer falls back to score points.
 
 **W4. Words.** `Send to Risk` replaces `Send to Risk Committee` on Carbon. `Rank pool` replaces `Rank the CV pool`. Toasts: `Locked elsewhere`, `Reminded already`. The keyword confirm shows one fact (`Keyword only · {k} of {n}`); the hard-coded reference rates are gone.
+
+## V. Speed (15 Dec night, after the live node hung on polled reads; `docs/perf.md`)
+
+No word, chip, button or layout changes. What the user sees is the same screen, sooner.
+
+**V1. Guide step links** (H8, `components/Guide.tsx`). Each step link has its target from the first paint: the first job id each role saw is kept in this browser with the rest of the guide state, and the jobs list only confirms it once per page load. A browser that never saw a job keeps today's `/` until the list answers.
+
+**V2. Shortlists** (C8, S4, `ShortlistPage`). Each poll round reads the list, the open shortlist's detail, and another shortlist's detail only the first time or when its row in the list changed (an answer, a link, a count). Opening a row reads its detail at once. Row tags, counts and the `Not sent` card are unchanged.
+
+**V3. Ranking the pool** (C4). The progress status stays `{done} / {n} ranked` (≤ 6 words) beside the CV count while the run moves; each round's list reload no longer re-scores the whole job, so the count moves at the scoring rate.
