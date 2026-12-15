@@ -193,7 +193,7 @@ export function jobsMock(method: string, pathname: string, q: URLSearchParams, b
     const text = String(b.text ?? '');
     if (text.trim().length < 30) throw fail(400, { detail: 'text is missing or shorter than 30 characters' });
     if (text.length > 20000) throw fail(413, { detail: 'text is longer than 20,000 characters' });
-    return draftFrom(text, c.aiOn);
+    return { ...draftFrom(text, c.aiOn), pool_size: c.pool().length };
   }
   if (pathname === '/api/jobs' && method === 'POST') {
     writer();

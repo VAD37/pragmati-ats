@@ -18,6 +18,8 @@ export interface Draft {
   cost_usd: number;
   masked: number;
   fallback_reason: string | null;
+  /** CVs `score-pool` would rank for a new job. Optional: the UI shows `{n} CVs in pool` only when the server sends it. */
+  pool_size?: number;
 }
 export interface SampleJd { title: string; unit: string; text: string }
 export interface NewJobBody { title: string; unit?: string | null; criteria: Criteria; jd_text?: string }

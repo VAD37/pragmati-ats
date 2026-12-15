@@ -5,7 +5,7 @@ import { api } from '../api';
 import { jobPath, jobsApi } from '../api.jobs';
 import { useApp } from '../state';
 import type { Band, JobSummary } from '../types';
-import { S } from '../strings';
+import { BAND_TEXT, S } from '../strings';
 import { jobWords } from '../strings/jobs';
 import { Button, Card, EmptyState, ErrorState, Icon, PageHead, Skeleton, StatRow, StatTile, Tag, type IconName } from '../components/ui';
 import '../styles/jobs.css';
@@ -23,7 +23,7 @@ export function needsYou(jobs: JobSummary[]): Need[] {
   for (const job of newestFirst(jobs)) {
     const flagged = n0(job.flagged_open); const answered = n0(job.answered); const sent = n0(job.sent);
     if (flagged > 0) out.push({ job, kind: 'review', n: flagged, order: 1 });
-    else if (n0(job.decided) > n0(job.placed)) out.push({ job, kind: 'next', n: n0(job.decided) - n0(job.placed), order: 2.5 });
+    else if (n0(job.decided) > 0) out.push({ job, kind: 'next', n: n0(job.decided), order: 2.5 }); // decided = answered by every reviewer, next step still due
     else if (answered > 0) out.push({ job, kind: 'answers', n: answered, order: 2 });
     else if (n0(job.band_counts?.A) > 0 && sent === 0) out.push({ job, kind: 'send', n: n0(job.band_counts?.A), order: 3 });
     else if (job.cv_count === 0) out.push({ job, kind: 'rank', n: 0, order: 4 });
@@ -45,8 +45,8 @@ const BANDS: Band[] = ['A', 'B', 'C', 'D'];
 function BandSplit({ counts }: { counts: Partial<Record<Band, number>> }) {
   const label = BANDS.map((b) => `${b} ${n0(counts[b])}`).join(' · ');
   return (
-    <span className="bandsplit num" role="img" aria-label={label} title={label}>
-      {BANDS.map((b) => n0(counts[b]) > 0 && <span key={b} className={`bandsplit-seg bandsplit-${b.toLowerCase()}`} style={{ flexGrow: n0(counts[b]) }} title={`${b} ${n0(counts[b])}`}>{n0(counts[b])}</span>)}
+    <span className="bandsplit num" role="img" aria-label={label}>
+      {BANDS.map((b) => n0(counts[b]) > 0 && <span key={b} className={`bandsplit-seg bandsplit-${b.toLowerCase()}`} style={{ flexGrow: n0(counts[b]) }} title={`${b} · ${BAND_TEXT[b]} · ${n0(counts[b])}`}>{n0(counts[b])}</span>)}
     </span>
   );
 }
@@ -99,7 +99,7 @@ export function Home() {
       </StatRow>
 
       <div data-testid="needs-you">
-        <Card flush title={S.homeNeeds} count={needs.length || undefined}>
+        <Card flush title={S.homeNeeds}>
           {needs.length === 0 ? <p className="home-quiet"><Icon name="check" />{S.homeNothing}</p> : (
             <ul className="list">
               {needs.map((n) => (
@@ -122,14 +122,14 @@ export function Home() {
               <span role="columnheader">{plural}</span>
               <span role="columnheader">{term('unit', 'Unit')}</span>
               <span role="columnheader" className="home-num">{S.homeColCvs}</span>
-              <span role="columnheader">{S.homeColBands}</span>
+              <span role="columnheader" title={S.homeBandsTitle}>{S.homeColBands}</span>
             </div>
             {newestFirst(jobs).map((j) => (
               <Link key={j.id} to={`/jobs/${encodeURIComponent(j.id)}`} className="list-row home-job" role="row" data-testid="row">
                 <strong className="row-title" role="cell" data-quote>{j.title}</strong>
                 <span className="home-unit" role="cell" data-quote>{j.unit}</span>
                 <span className="home-num num" role="cell">{j.cv_count}</span>
-                <span role="cell">{j.cv_count > 0 ? <BandSplit counts={j.band_counts ?? {}} /> : <Tag>{S.homeNotRanked}</Tag>}</span>
+                <span role="cell">{j.cv_count > 0 ? <BandSplit counts={j.band_counts ?? {}} /> : <Tag title={S.homeNotRankedTitle}>{S.homeNotRanked}</Tag>}</span>
               </Link>
             ))}
           </div>
