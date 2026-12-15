@@ -11,7 +11,7 @@ import { useRailCollapse } from '../components/Shell';
 import { guideDone } from '../components/Guide';
 import { fmtTime, isKw, isOutageKw, shortModel } from '../util';
 import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, lockBlocks, lockLabel, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
-import { BAND_TEXT, DEG, S } from '../strings';
+import { BAND_TEXT, S } from '../strings';
 import { LIST_DS } from '../strings/list';
 import { FlaggedPanel } from './FlaggedPanel';
 import { KeywordConfirm } from './KeywordConfirm';
@@ -179,7 +179,7 @@ export function RankedList() {
       const changed = r.rows.filter((x) => prev[x.cv_id] && !isKw(x) && prev[x.cv_id] !== (x.overridden_band ?? x.band));
       const wb = { ...wasBands, ...Object.fromEntries(changed.map((x) => [x.cv_id, prev[x.cv_id]])) };
       setWasBands(wb); localStorage.setItem('ats_was_bands', JSON.stringify(wb));
-      toast(DEG.rescored(Object.keys(prev).length));
+      toast(S.degRescored(Object.keys(prev).length));
       setData(r as ListRanked);
     }).catch(load);
   };

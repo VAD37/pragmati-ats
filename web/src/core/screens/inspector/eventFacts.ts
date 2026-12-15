@@ -1,6 +1,6 @@
 // One-line facts for an Inspector event: ≤ 4 words, built from props, never the server's sentence.
 import type { InspectorEvent } from '../../types';
-import { FAULT_WORD } from '../../strings/inspector';
+import { FACT as T, FAULT_WORD } from '../../strings/inspector';
 
 export type EventFilter = 'All' | 'Guards' | 'Cost' | 'Guest';
 
@@ -13,41 +13,41 @@ export function money(v: unknown): string {
   if (x < 1) return `$${x.toFixed(3)}`;
   return `$${x.toFixed(2)}`;
 }
-const GUARD_KIND: Record<string, string> = { injection: 'Injection blocked', pii: 'PII masked', unreadable: 'Unreadable scan held', ocr: 'Unreadable scan held' };
+const GUARD_KIND = (k: string): string | undefined => ({ injection: T.injection, pii: T.pii, unreadable: T.unreadable, ocr: T.unreadable } as Record<string, string>)[k];
 
 const FACTS: Record<string, (p: Record<string, unknown>, e: InspectorEvent) => string> = {
-  'run.started': (p) => `${n(p.n ?? p.total)} CVs`,
-  'run.finished': (p, e) => [p.cvs != null ? `${p.cvs} CVs` : '', money(p.cost_usd ?? e.cost_usd)].filter(Boolean).join(' · '),
-  'cvs.uploaded': (p) => `${n(p.n)} CVs`,
-  'intake.pulled': (p) => `${n(p.received)} new`,
-  'list.filtered': () => 'Cached · $0.00',
-  'guardrail.shown': (p) => GUARD_KIND[String(p.kind)] ?? `${n(p.kind)} caught`,
-  'cv.integrity_flagged': (p) => `${n(p.cv_id)} flagged`,
-  'cv.integrity_reviewed': (p) => `${n(p.cv_id)} ${p.decision === 'confirmed' ? 'excluded' : 'cleared'}`,
-  'band.overridden': (p) => `Band → ${n(p.band)}`,
-  'shortlist.added': (p) => `${n(p.n)} added`,
-  'shortlist.check_failed': (p) => `${n(p.n)} flagged · blocked`,
-  'shortlist.sent_unchecked': (p) => `${n(p.n)} unchecked`,
-  'second_pass.started': (p) => `${n(p.n)} CVs`,
-  'guest.link_sent': () => 'Link created',
-  'guest.opened': () => 'Link opened',
-  'guest.answered': (p) => n(p.action, 'Answered'),
-  'link.delivered': (p) => `To ${n(p.audience, 'reviewer')}`,
-  'link.revoked': () => 'Link revoked',
-  'job.created': (p) => n(p.job_id ?? p.id, 'New job'),
-  'decision.logged': (p) => `${n(p.decision, 'Decided')} · ${n(p.reviewers ?? p.n, '1')} of ${n(p.reviewers ?? p.n, '1')}`,
+  'run.started': (p) => T.cvs(n(p.n ?? p.total)),
+  'run.finished': (p, e) => [p.cvs != null ? T.cvs(String(p.cvs)) : '', money(p.cost_usd ?? e.cost_usd)].filter(Boolean).join(' · '),
+  'cvs.uploaded': (p) => T.cvs(n(p.n)),
+  'intake.pulled': (p) => T.newN(n(p.received)),
+  'list.filtered': () => T.cachedFree,
+  'guardrail.shown': (p) => GUARD_KIND(String(p.kind)) ?? T.caught(n(p.kind)),
+  'cv.integrity_flagged': (p) => T.flagged(n(p.cv_id)),
+  'cv.integrity_reviewed': (p) => `${n(p.cv_id)} ${p.decision === 'confirmed' ? T.excluded : T.cleared}`,
+  'band.overridden': (p) => T.band(n(p.band)),
+  'shortlist.added': (p) => T.added(n(p.n)),
+  'shortlist.check_failed': (p) => T.flaggedBlocked(n(p.n)),
+  'shortlist.sent_unchecked': (p) => T.unchecked(n(p.n)),
+  'second_pass.started': (p) => T.cvs(n(p.n)),
+  'guest.link_sent': () => T.linkCreated,
+  'guest.opened': () => T.linkOpened,
+  'guest.answered': (p) => n(p.action, T.answered),
+  'link.delivered': (p) => T.to(n(p.audience, T.reviewer)),
+  'link.revoked': () => T.linkRevoked,
+  'job.created': (p) => n(p.job_id ?? p.id, T.newJob),
+  'decision.logged': (p) => `${n(p.decision, T.decided)} · ${n(p.reviewers ?? p.n, '1')} ${T.ofN} ${n(p.reviewers ?? p.n, '1')}`,
   'submittal.moved': (p) => `→ ${n(p.status ?? p.to)}`,
-  'erp.placement_webhook': (p) => `${n(p.alias ?? p.engineer, 'Engineer')} placed`,
-  'ai.off': () => 'Keyword rules on',
-  'ai.on': () => 'AI scoring back',
-  'ai.fallback': (p) => `${n(p.cv_id, 'CV')} → keyword rules`,
-  'ai.quota': () => 'Provider limit hit',
-  'fault.set': (p) => (p.fault ? FAULT_WORD[String(p.fault)] ?? String(p.fault) : 'Cleared'),
+  'erp.placement_webhook': (p) => `${n(p.alias ?? p.engineer, T.engineer)} ${T.placed}`,
+  'ai.off': () => T.kwOn,
+  'ai.on': () => T.aiBack,
+  'ai.fallback': (p) => `${n(p.cv_id, T.cv)} → ${T.toKw}`,
+  'ai.quota': () => T.limit,
+  'fault.set': (p) => (p.fault ? FAULT_WORD[String(p.fault)] ?? String(p.fault) : T.faultCleared),
   'allowance.requested': (p) => money(p.amount_usd),
-  'allowance.approved': (p) => `${money(p.amount_usd)} approved`,
-  'allowance.declined': (p) => `${money(p.amount_usd)} declined`,
-  'incident.updated': () => 'Ticket updated',
-  'rescore.finished': (p) => `${n(p.n)} re-scored`,
+  'allowance.approved': (p) => `${money(p.amount_usd)} ${T.approved}`,
+  'allowance.declined': (p) => `${money(p.amount_usd)} ${T.declined}`,
+  'incident.updated': () => T.ticket,
+  'rescore.finished': (p) => T.rescored(n(p.n)),
 };
 
 /** The metric an event feeds, when the server did not tag it. */

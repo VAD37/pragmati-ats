@@ -123,7 +123,7 @@ describe('evidence group screens (mock)', () => {
     const pane = await screen.findByTestId('evidence');
     await within(pane).findByText('Codility: PASS');
     expect(within(pane).queryByText(/^English:/)).toBeNull();
-    expect(within(pane).getAllByTitle('Page 1, line 2 of the CV').length).toBeGreaterThan(0);
+    expect(within(pane).getAllByTitle('Page 1 · line 2').length).toBeGreaterThan(0);
     expect(within(pane).getByText(/^Agency: TalentBridge · Owned until 13 Jun 2027$/)).toBeTruthy();
     fireEvent.click(within(pane).getByLabelText('More'));
     fireEvent.click(await screen.findByText('Blind CV'));
@@ -137,8 +137,8 @@ describe('evidence group screens (mock)', () => {
   it('send: reviewers prefilled, Send link off while an email is empty, one sent line per reviewer', async () => {
     mount('/jobs/job-1');
     await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
-    fireEvent.click(screen.getByText('Send to Risk Committee (2)'));
-    const dlg = await screen.findByRole('dialog', { name: 'Send to Risk Committee · 2' });
+    fireEvent.click(screen.getByText('Send to Risk (2)'));
+    const dlg = await screen.findByRole('dialog', { name: 'Send to Risk · 2' });
     expect(within(dlg).getByText('branch.manager@carbonbank.example')).toBeTruthy();
     fireEvent.click(within(dlg).getByText('Edit'));
     const mail = within(dlg).getByLabelText('Email, Risk Committee') as HTMLInputElement;
@@ -304,7 +304,7 @@ describe('second check on the evidence group screens (mock)', () => {
   it('modal: a flagged CV blocks the send and names who to review', async () => {
     mount('/jobs/job-1');
     await pick(['Nguyen Thi Lan', 'Do Quoc Bao']);
-    fireEvent.click(screen.getByText('Send to Risk Committee (2)'));
+    fireEvent.click(screen.getByText('Send to Risk (2)'));
     const dlg = await screen.findByRole('dialog', { name: 'Review 1 flagged first' }, { timeout: 4000 });
     expect(within(dlg).getByText('Do Quoc Bao')).toBeTruthy();
     expect(within(dlg).getByText('Open flagged (1)')).toBeTruthy();
@@ -314,17 +314,17 @@ describe('second check on the evidence group screens (mock)', () => {
   it('modal: removing the flagged name unblocks Send', async () => {
     mount('/jobs/job-1');
     await pick(['Nguyen Thi Lan', 'Do Quoc Bao']);
-    fireEvent.click(screen.getByText('Send to Risk Committee (2)'));
+    fireEvent.click(screen.getByText('Send to Risk (2)'));
     const dlg = await screen.findByRole('dialog', { name: 'Review 1 flagged first' }, { timeout: 4000 });
     fireEvent.click(within(dlg).getByLabelText('Remove Do Quoc Bao'));
-    await screen.findByRole('dialog', { name: 'Send to Risk Committee · 1' }, { timeout: 4000 });
+    await screen.findByRole('dialog', { name: 'Send to Risk · 1' }, { timeout: 4000 });
     await waitFor(() => expect(sendBtn().disabled).toBe(false), { timeout: 4000 });
   }, 20000);
 
   it('modal: pending disables Send, then passes', async () => {
     mount('/jobs/job-1');
     await pick(['Le Hoang Nam']);
-    fireEvent.click(screen.getByText('Send to Risk Committee (1)'));
+    fireEvent.click(screen.getByText('Send to Risk (1)'));
     await screen.findByTestId('check-pending', {}, { timeout: 4000 });
     expect(sendBtn().disabled).toBe(true);
     await waitFor(() => expect(sendBtn().disabled).toBe(false), { timeout: 5000 });
@@ -334,7 +334,7 @@ describe('second check on the evidence group screens (mock)', () => {
   it('modal: unavailable shows how many were not checked, then sends to every reviewer', async () => {
     mount('/jobs/job-1');
     await pick(['Nguyen Thi Lan', 'Dang Kim Ngan']);
-    fireEvent.click(screen.getByText('Send to Risk Committee (2)'));
+    fireEvent.click(screen.getByText('Send to Risk (2)'));
     await screen.findByText('1 not second-checked', {}, { timeout: 4000 });
     await waitFor(() => expect(sendBtn().disabled).toBe(false), { timeout: 4000 });
     fireEvent.click(sendBtn());

@@ -54,10 +54,10 @@ export function DegradedBanner({ openControls }: { openHealth: () => void; openC
   const close = () => { sessionStorage.setItem('ats_back_dismissed', '1'); sessionStorage.removeItem('ats_kw_peak'); setDismissed(true); };
   return (
     <Banner kind="info">
-      <span className="num">{running || done > 0 ? DEG.progress(done, peak) : DEG.backLine(kw.count)}</span>
+      <span className="num">{running || done > 0 ? S.degProgress(done, peak) : S.degBack(kw.count)}</span>
       <span style={{ marginLeft: 'auto' }} className="row">
-        {isFde && kw.count > 0 && !running && <button className="btn btn-ghost btn-sm" onClick={() => { setRunning(true); void kw.rescore().finally(() => setRunning(false)); }}>{DEG.rescore}</button>}
-        <button className="btn btn-icon btn-sm" title={S.dismiss} aria-label="Dismiss" onClick={close}><Icon name="x" size={14} /></button>
+        {isFde && kw.count > 0 && !running && <button className="btn btn-ghost btn-sm" onClick={() => { setRunning(true); void kw.rescore().finally(() => setRunning(false)); }}>{S.degRescore}</button>}
+        <button className="btn btn-icon btn-sm" title={S.dismiss} aria-label={S.dismiss} onClick={close}><Icon name="x" size={14} /></button>
       </span>
     </Banner>
   );

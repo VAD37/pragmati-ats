@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
 import type { AiCall, InspectorEvent, InspectorRun } from '../../types';
 import { FilterChip, ErrorState, EmptyState } from '../../components/ui';
-import { INSPECTOR as I } from '../../strings/inspector';
+import { FACT as T, INSPECTOR as I } from '../../strings/inspector';
 import { S } from '../../strings';
 import { ictTime } from '../../util';
 import { eventFacts, eventMetric, matches, money, tone, type EventFilter } from './eventFacts';
@@ -17,7 +17,7 @@ function RunDetail({ runId, run }: { runId: string; run?: InspectorRun }) {
       {run && <div className="insp-facts num">{`${run.cvs} CVs · ${run.cache_hits} ${I.cached} · ${run.ai_calls} ${I.aiCalls} · ${money(run.cost_usd)} · ${Math.round(run.duration_s)} s`}</div>}
       {calls && calls.length > 0 && (
         <table className="insp-table num" aria-label={I.aiCalls}>
-          <thead><tr><th>CV</th><th>Model</th><th className="r">Tokens</th><th className="r">ms</th><th className="r">$</th></tr></thead>
+          <thead><tr><th>{T.colCv}</th><th>{T.colModel}</th><th className="r">{T.colTokens}</th><th className="r">ms</th><th className="r">$</th></tr></thead>
           <tbody>{calls.map((c, i) => (
             <tr key={i}><td className="mono">{c.cv_id ?? '—'}</td><td className="mono">{c.model}</td><td className="r">{c.tokens_in + c.tokens_out}</td><td className="r">{c.latency_ms}</td><td className="r">{c.cache_hit ? I.cached : money(c.cost_usd)}</td></tr>
           ))}</tbody>

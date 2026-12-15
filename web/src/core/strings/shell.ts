@@ -1,3 +1,4 @@
+import { byLang } from './lang';
 // Copy for the shell screen group. One owner per file. en and vi carry the same keys; ../strings.ts merges them into S.
 export const en = {
   back: 'Back',
@@ -35,6 +36,13 @@ export const en = {
   dismiss: 'Dismiss',
   more: 'More',
   newAnswers: (n: number) => `${n} new ${n === 1 ? 'answer' : 'answers'}`,
+  degBack: (k: number) => `AI is back · ${k} keyword-only`,
+  degProgress: (done: number, k: number) => `${done} / ${k} re-scored`,
+  degRescore: 'Re-score with AI',
+  degRescored: (n: number) => `${n} re-scored`,
+  stepsLabel: 'Steps',
+  crumbLabel: 'Breadcrumb',
+  bandsLabel: 'Bands',
 };
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, no uppercase words. */
 export const vi: typeof en = {
@@ -72,6 +80,13 @@ export const vi: typeof en = {
   dismiss: 'Bỏ qua',
   more: 'Thêm',
   newAnswers: (n: number) => `${n} câu trả lời mới`,
+  degBack: (k: number) => `AI đã chạy lại · ${k} chỉ từ khóa`,
+  degProgress: (done: number, k: number) => `${done} / ${k} đã chấm lại`,
+  degRescore: 'Chấm lại bằng AI',
+  degRescored: (n: number) => `Đã chấm lại ${n}`,
+  stepsLabel: 'Các bước',
+  crumbLabel: 'Đường dẫn',
+  bandsLabel: 'Nhóm điểm',
 };
 
 /** DS literal strings: English in both languages, each shown once with data-ds. */
@@ -103,17 +118,10 @@ export const BAND_TEXT: Record<'A' | 'B' | 'C' | 'D', string> = {
   D: 'Manual Review Required',
 };
 
-export const FALLBACK_WORD: Record<string, string> = {
-  ai_off: 'AI paused', ai_quota: 'AI paused', budget: 'AI paused', ai_timeout: 'AI timeout', ai_error: 'AI timeout', low_confidence: 'AI unsure', refusal: 'AI declined', no_text: 'No text',
-};
-
-export const FALLBACK_LINE: Record<string, string> = {
-  ai_off: 'AI is paused', budget: 'AI is paused', ai_timeout: 'the AI timed out', ai_error: 'the AI returned an error', ai_quota: 'AI is paused', low_confidence: 'the AI was unsure', refusal: 'the AI declined to assess this CV', no_text: 'there was no readable text',
-};
-
-export const ROLE_LABEL: Record<string, string> = {
-  recruiter: 'Recruiter', fde: 'FDE', admin: 'Admin',
-};
+export const ROLE_LABEL: Record<string, string> = byLang<Record<string, string>>(
+  { recruiter: 'Recruiter', fde: 'FDE', admin: 'Admin' },
+  { recruiter: 'Chuyên viên tuyển dụng', fde: 'FDE', admin: 'Quản trị' },
+);
 
 export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -121,10 +129,6 @@ export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').re
 export const DEG = {
   killLine: 'AI Scoring Paused — Deterministic Keyword Triage Active',
   budgetLine: 'AI budget reached — Keyword Triage Active',
-  backLine: (k: number) => `AI scoring is back · ${k} keyword-only`,
-  progress: (done: number, k: number) => `${done} / ${k} re-scored`,
   chip: 'Keyword Match',
-  rescore: 'Re-score with AI',
-  rescored: (n: number) => `${n} CVs re-scored`,
   perCv: 0.00052,
 } as const;

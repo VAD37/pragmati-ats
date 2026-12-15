@@ -11,7 +11,6 @@ export function KeywordConfirm({ k, n, onWait, onSend }: { k: number; n: number;
       footer={<><Button onClick={onSend}>{S.kwSend}</Button><Button variant="primary" data-primary onClick={wait}>{S.kwWait}</Button></>}>
       <ul className="facts-list num" data-testid="keyword-confirm">
         <li>{S.kwFact(k, n)}</li>
-        <li>{S.kwMatch}</li>
       </ul>
     </Modal>
   );

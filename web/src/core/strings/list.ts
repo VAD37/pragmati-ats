@@ -96,7 +96,7 @@ export const en = {
   tickAria: (name: string) => `Shortlist ${name}`,
   // states
   noCvs: 'No CVs ranked yet',
-  rankPool: 'Rank the CV pool',
+  rankPool: 'Rank pool',
   noMatch: 'No match',
   clearFilters: 'Clear',
   rankedErr: 'List did not load',
@@ -126,8 +126,7 @@ export const en = {
   costQuota: 'Quota left',
   // keyword confirm
   kwTitle: 'Keyword scores only',
-  kwFact: (k: number, n: number) => `${k} of ${n} ranked by keyword rules`,
-  kwMatch: 'Band match vs reference: 63% (AI 83%)',
+  kwFact: (k: number, n: number) => `Keyword only · ${k} of ${n}`,
   kwWait: 'Wait for AI',
   kwSend: 'Send anyway',
   // finding block (evidence pane)
@@ -256,7 +255,7 @@ export const vi: typeof en = {
   tipIngestFail: 'Không đọc được CV',
   tickAria: (name: string) => `Chọn ${name} vào danh sách rút gọn`,
   noCvs: 'Chưa có CV được xếp hạng',
-  rankPool: 'Xếp hạng kho CV',
+  rankPool: 'Xếp hạng kho',
   noMatch: 'Không có kết quả',
   clearFilters: 'Xóa lọc',
   rankedErr: 'Không tải được danh sách',
@@ -284,8 +283,7 @@ export const vi: typeof en = {
   costProjected: 'Dự kiến',
   costQuota: 'Hạn mức còn lại',
   kwTitle: 'Chỉ có điểm từ khóa',
-  kwFact: (k: number, n: number) => `${k} trên ${n} xếp hạng theo quy tắc từ khóa`,
-  kwMatch: 'Khớp nhóm so với chuẩn: 63% (AI 83%)',
+  kwFact: (k: number, n: number) => `Chỉ từ khóa · ${k} trên ${n}`,
   kwWait: 'Chờ AI',
   kwSend: 'Vẫn gửi',
   findTitle: 'Phát hiện dấu hiệu thao túng',

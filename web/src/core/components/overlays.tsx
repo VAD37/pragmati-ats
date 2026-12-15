@@ -63,7 +63,7 @@ export function Toast({ msg, kind = 'ok', onDismiss }: { msg: string; kind?: 'ok
     <div className={`toast ${kind === 'err' ? 'err' : ''}`} role={kind === 'err' ? 'alert' : 'status'}>
       <Icon name={kind === 'err' ? 'x' : 'check'} />
       <span className="grow">{msg}</span>
-      {onDismiss && <button type="button" className="btn btn-icon btn-sm" title={S.dismiss} aria-label="Dismiss" onClick={onDismiss}><Icon name="x" size={14} /></button>}
+      {onDismiss && <button type="button" className="btn btn-icon btn-sm" title={S.dismiss} aria-label={S.dismiss} onClick={onDismiss}><Icon name="x" size={14} /></button>}
     </div>
   );
 }
