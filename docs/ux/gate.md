@@ -33,6 +33,8 @@ On Windows, run the gate as `scripts/ci-docker.sh` from Git Bash (Python checks 
    - Risk Committee and client VP: answer every candidate on the guest page.
    - First-time visitor: get through the demo with the guide, no help.
    - Recruiter with a new role: create a job from pasted text and rank the pool.
+   - **Missing-work walk** (added 15 Dec after the owner found four absent features): the same walker gets the persona's whole working day as a task list (get the job from the HCM system, bring in CVs in bulk from outside, open the original file, compare both AI scores, send, chase, move to interview) and the screenshots, and answers for each task: done in the app / done outside the app / cannot tell. Any "outside the app" is a finding. The comprehension quiz alone cannot find a feature that is not there.
+   - **Deletion test** (owner's rule, 15 Dec): for every visible string and chip, the walker answers "if this were removed, would I lose a fact or an action?". Every "no" is deleted. A label the walker had to guess in two rounds is renamed or removed, never kept because a spec names it; a spec literal that readers cannot use lives once, in the audit disclosure or the Inspector.
 3. **Design critique** with the Impeccable rubric (`.agents/local/impeccable/.../reference/critique-rubric.md`) on both tenants: no axis below "good".
 4. **Spec check** against `sources/` (design system mandatory items, no Pragmati chrome on Silico, no $ for Silico recruiters).
 5. **Owner look**: screenshots of Home and the job page go to the owner before the merge.
