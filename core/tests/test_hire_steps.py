@@ -120,8 +120,17 @@ def test_salary_relock_and_masking(hcm):
     assert next(d for d in it["decisions"] if d["audience"] == "Branch Manager")["action"] == APPROVE  # only Risk reopens
     p = move(hcm, sub, "PLACED")
     assert p.status_code == 409 and p.json()["frozen"] and p.json()["waiting"] == ["Risk Committee"] and "offer changed" in p.json()["detail"]
-    # Risk approves again on the same link: the freeze lifts
-    answer(hcm, tok["Risk Committee"], ref, APPROVE, revise=True)
+    # the reviewer's page reads the same rule: the old approval is pending again, with the reason and no amount
+    g = hcm.get(f"/api/guest/{tok['Risk Committee']}").json()
+    mine = next(p for p in g["profiles"] if p["ref"] == ref)
+    assert mine["answer"] is None and mine["reopened"] == {"kind": "offer_changed"}
+    assert "44000000" not in json.dumps(g) and "44,000,000" not in json.dumps(g) and "44.000.000" not in json.dumps(g)
+    bm_view = next(p for p in hcm.get(f"/api/guest/{tok['Branch Manager']}").json()["profiles"] if p["ref"] == ref)
+    assert bm_view["answer"]["action"] == APPROVE and "reopened" not in bm_view  # only Risk reopens
+    # Risk approves again on the same link, no `revise` needed: the freeze lifts
+    r = hcm.post(f"/api/guest/{tok['Risk Committee']}/answer", json={"ref": ref, "action": APPROVE})
+    assert r.status_code == 200 and r.json() == {"ok": True, "revised": False}
+    assert next(p for p in hcm.get(f"/api/guest/{tok['Risk Committee']}").json()["profiles"] if p["ref"] == ref)["answer"]["action"] == APPROVE
     it = item(hcm, sid, ref)
     assert not it["frozen"] and it["waiting"] == []
     # masking: a role that may not see salary gets the fact, not the number
@@ -158,8 +167,11 @@ def test_ask_again_after_a_hold(hcm):
     assert len(mail) == 1 and mail[0]["audience"] == "Risk Committee" and "Loan book attached now" in mail[0]["body"]
     it = item(hcm, sid, ref)
     assert it["waiting"] == ["Risk Committee"] and not it["decided"]
-    # the reviewer answers again on the same link: counted
-    answer(hcm, tok["Risk Committee"], ref, APPROVE, revise=True)
+    # the reviewer's page: pending again, with the note (no name, no amount in it)
+    mine = next(p for p in hcm.get(f"/api/guest/{tok['Risk Committee']}").json()["profiles"] if p["ref"] == ref)
+    assert mine["answer"] is None and mine["reopened"] == {"kind": "ask_again", "note": "Loan book attached now"}
+    # the reviewer answers again on the same link, without `revise`: counted
+    answer(hcm, tok["Risk Committee"], ref, APPROVE)
     assert item(hcm, sid, ref)["waiting"] == [] and move(hcm, items[0]["submittal_id"], "INTERVIEW_FINAL", **IV).status_code == 200
     with hcm.app_.state.db.tx() as cur:
         cur.execute("SELECT props FROM events WHERE name='answer.reopened' ORDER BY id DESC LIMIT 1")
@@ -174,8 +186,9 @@ def test_ask_again_note_never_carries_name_or_amount(hcm):
     n_mail = len(hcm.app_.state.ports.mail.sent)
     note = f"{name} now at 45,000,000 VND, call 0912 345 678"
     assert hcm.post(f"/api/shortlists/{sid}/ask-again", json={"ref": ref, "audience": "Risk Committee", "note": note}).status_code == 200
+    mine = next(p for p in hcm.get(f"/api/guest/{tok['Risk Committee']}").json()["profiles"] if p["ref"] == ref)
     sent = hcm.app_.state.ports.mail.sent[n_mail:]
-    for text in (sent[0]["body"],):
+    for text in (mine["reopened"]["note"], sent[0]["body"]):
         low = text.lower()
         assert all(t.lower() not in low for t in name.split() if len(t) >= 3), text
         assert "45,000,000" not in text and "0912" not in text and "[NAME]" in text

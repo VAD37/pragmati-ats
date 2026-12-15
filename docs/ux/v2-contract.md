@@ -563,12 +563,12 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 |---|---|
 | `Home` | C2, E, H4, K5, K9, S1 |
 | `NewJob`, `newjob/StepText`, `newjob/StepCriteria`, `newjob/model` | C3, H7, H11, H12, K8 |
-| `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7, S2 |
+| `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7, S2, X4 |
 | `RankedList.test`, `ListParts.test` | tests of the row above |
-| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5, S1, S2, S4, T |
+| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5, S1, S2, S4, T, X2, X3, X5 |
 | `shortlist/LinkSecurity` | R1, R2 |
-| `shortlist/HireSteps` | T1–T3 |
-| `Guest`, `guest/parts` | C9, I2, I3, K2 |
+| `shortlist/HireSteps` | T1–T3, X2 |
+| `Guest`, `guest/parts` | C9, I2, I3, K2, X1, X5 |
 | `Inspector`, `inspector/EventsTab`, `inspector/ControlsTab`, `inspector/HealthTab`, `inspector/eventFacts`, `inspector/inspector.test` | C10, K11 |
 | `CorePanel` | C11 |
 | `Soon` | I4 (`Coming soon` for nav items not built) |
@@ -579,7 +579,7 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 | `newjob/ImportDrawer` | P3 |
 | `mail/EmailView`, `mail/EmailView.test` | Q |
 | `JobRoute` | W2 (unknown job: not-found state with a link to Jobs) |
-| `Handoffs`, `Handoffs.test` | U |
+| `Handoffs`, `Handoffs.test` | U, X6 |
 
 ## O. Talent pool (owner feedback, 15 Dec 16:10)
 
@@ -728,3 +728,31 @@ Teacher: "a full end to end workflow". Today `Interview`, `Offer accepted` and `
 
 Budgets: Shortlists unchanged above the list (≤ 15 words, ≤ 2 clickables): T adds nothing above the list. Per person: ≤ 1 step row, ≤ 3 clickables in it, status ≤ 6 words. Send modal sent state: +1 line, +1 link.
 Cold read, 15 Dec (fresh Haiku as Carbon recruiter, Silico recruiter, jury; element list only): all three named the part's job and the next click at each stage (`Set interview` → `Offer accepted` → `Mark placed`) and the hold path (`Ask again`, note, `Send`). Miss fixed before build: `Over budget` read as "whose budget?" → `Above position budget`. Guessed labels not from T: `VN-PaySync`, `Bench ERP`, `Locked elsewhere` (S4 and K5 words).
+
+## X. Walk fixes (cold walk 4, Carbon, 15 Dec night; overrules C4, C6, C8, C9, P, T and U where they differ)
+
+A cold walker drove Carbon end to end. Each part below is a defect the walker hit; the fix adds no screen and no primary. Personas as in the sections named.
+
+**X1. Guest page: a reopened answer** (C9, T3; persona Risk Committee, Branch Manager). Question: "What do I still owe?"
+- A person whose answer was reopened (offer changed after approval, or `Ask again` on a hold) counts as not answered: the bar reads `{k} of {n} answered`, the page opens on that person, the three answer buttons show.
+- One line above the evidence card, `data-testid="reopened"`, icon `refresh`: `Offer changed`, or `Asked again` with the recruiter's note under it (`data-quote`). Nothing else. Never an amount.
+- The stepper pip shows no answer tag for that person until the new answer.
+
+**X2. Shortlists, offer step** (T1, T3; persona P-CR). Question: "How high may I go?"
+- Beside the offer amount field (and the edit field): hint `Max {amount} {currency}` (≤ 6 words, `data-testid="offer-max"`), the number from the budget port. Roles that may not see amounts get nothing.
+- A refused amount: toast `Above position budget` (unchanged) and the hint turns to the error tone with `role="alert"`.
+- The step button reads `Record offer` (was `Offer accepted`; the stage word `Offer accepted` stays).
+- The edit control is a small button `Edit` (icon `edit`, `aria-label` and `title` `Edit offer`).
+
+**X3. Shortlists, list and link lines** (C8, R1; persona P-CR). Question: "Which link is live for each reviewer?"
+- Each row shows its sent date after the job title: `Sent {date}` (`<time>`), so two shortlists of one job differ.
+- Link lines: the newest link per reviewer only. Older links of that reviewer (revoked by a reissue, or expired) sit behind one disclosure under the list, `Older links ({n})`, closed by default.
+
+**X4. Ranked list and evidence pane, a failed AI check** (C4, C6, H3; persona P-CR). Question: "Is this CV gaming us, or did our check fail?"
+- When every open finding is about the check (`ai_unassessed`, `truncated`), the row's one flag reads `AI check failed` (`title` = the finding), not `Possible manipulation`; the evidence pane's finding block is titled `AI check failed`. A real finding (instruction, hidden text, forged answer, keyword block, copied job text, years) keeps `Possible manipulation`, and is listed first.
+
+**X5. CV lines, the money chip** (C6, C9). Wherever CV lines are drawn (evidence pane `CV text`, guest page CV and quotes), the masked token `[SALARY]` shows as `AMOUNT` (VI `SỐ TIỀN`). Display only: the stored masked text and the masking rules do not change.
+
+**X6. Hand-offs, Position** (U). The `Position` tag shows the requisition or demand ref the job was imported from (`REQ-…`, `DMD-…`). A job made in the ATS has none: the cell is empty, never the internal job id.
+
+Budgets: unchanged on every screen (X2 adds one hint inside the step row; X3 adds one fact per row and one disclosure inside the expanded row, below the list's top).

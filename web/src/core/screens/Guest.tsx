@@ -125,6 +125,14 @@ export function GuestPage() {
   // Who sent it, in the tenant's words ("HR, {unit}" or the firm's name); else the firm for an always-blind tenant, the unit otherwise.
   const sender = term('guest_sender', cfg.guest.always_blind ? brand.productName : g.unit || brand.productName).replace('{unit}', g.unit ?? '').replace(/[,\s]+$/, '');
   const mine = p ? answers[p.ref] : undefined;
+  // X1: the answer this link gave was reopened (offer changed, or asked again): one fact, the note as a quote; gone once answered again
+  const re = p?.reopened && !mine ? p.reopened : null;
+  const reopened = re && (
+    <div className="gp-card gp-reopened" data-testid="reopened" role="status">
+      <span className="gp-reopened-k"><Icon name="refresh" size={14} />{re.kind === 'offer_changed' ? S.gReOffer : S.gReAsked}</span>
+      {re.note && <span className="gp-reopened-note" data-quote>{re.note}</span>}
+    </div>
+  );
   const min = ask ? minFor(ask) : 0;
   const ready = why.trim().length >= min;
   const people = { people: g.profiles, cur, onPick: pick, answerOf };
@@ -164,13 +172,13 @@ export function GuestPage() {
             <PersonStepper {...people} />
             <div className="two-col">
               <CvCard p={p} v={v} cite={cite} title={S.gRedactedCv} />
-              <div className="gp-col"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={kw} />{feedback}</div>
+              <div className="gp-col"><PersonHead p={p} />{reopened}<EvidenceCard p={p} v={v} onCite={onCite} note={kw} />{feedback}</div>
             </div>
           </>
         ) : (
           <>
             <PersonList {...people} />
-            <div className="gp-col gp-canvas"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={kw} /><CvCard p={p} v={v} cite={cite} title={S.gBlindProfile} collapsible />{feedback}</div>
+            <div className="gp-col gp-canvas"><PersonHead p={p} />{reopened}<EvidenceCard p={p} v={v} onCite={onCite} note={kw} /><CvCard p={p} v={v} cite={cite} title={S.gBlindProfile} collapsible />{feedback}</div>
           </>
         )}
       </main>

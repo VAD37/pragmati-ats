@@ -114,6 +114,8 @@ const held = (ref: string): GuestProfile => ({
 export function buildGuest(a: {
   t: Tenant; token: string; cfg: TenantConfig; rows: Row[]; plan: Plan | null; blind: boolean; expiresAt: string;
   audience?: string | null; title: string; unit: string; kwIds: string[];
+  /** {cv_id: newest reset of this link's reviewer} (ask again, offer changed): an older answer is pending again (flow.decisions). */
+  resets?: Record<string, { kind: 'ask_again' | 'offer_changed'; note: string | null; at: string }>;
 }): Guest {
   const { t, cfg } = a;
   const prefix = (cfg.guest as { ref_prefix?: string }).ref_prefix ?? (t === 'silico' ? 'Engineer' : 'Candidate');
@@ -124,7 +126,10 @@ export function buildGuest(a: {
   const profiles = rows.map((r, i) => {
     const kw = a.plan ? a.plan.kw && i === 1 : a.kwIds.includes(r.cv_id);
     const ref = `${prefix} #${String(i + 1).padStart(2, '0')}`;
-    return profileOf(t, r, i, prefix, { fifteen: !!a.plan?.fifteen && i === 0, kw, signals: !!a.plan?.signals, dropped: !!a.plan?.held && i === 3, answer: saved[ref] });
+    const rs = a.resets?.[r.cv_id]; const ans = saved[ref];
+    const reopened = !!(ans && rs && (ans.at ?? '') <= rs.at);
+    const p = profileOf(t, r, i, prefix, { fifteen: !!a.plan?.fifteen && i === 0, kw, signals: !!a.plan?.signals, dropped: !!a.plan?.held && i === 3, answer: reopened ? undefined : ans });
+    return reopened && rs ? { ...p, reopened: { kind: rs.kind, ...(rs.kind === 'ask_again' && rs.note ? { note: rs.note } : {}) } } : p;
   });
   if (a.plan?.held) profiles.push(held(`${prefix} #${String(profiles.length + 1).padStart(2, '0')}`));
   const k = profiles.filter((p) => p.keyword_only).length;
@@ -136,13 +141,14 @@ export function buildGuest(a: {
   };
 }
 
-/** POST /api/guest/{token}/answer: 400 on a short reason, 409 on a second answer without `revise`. */
-export function answerGuest(token: string, b: Record<string, unknown>, cfg: TenantConfig): { ok: boolean; revised: boolean } {
+/** POST /api/guest/{token}/answer: 400 on a short reason, 409 on a second answer without `revise` (an answer reopened since `reopenedAt` is owed again). */
+export function answerGuest(token: string, b: Record<string, unknown>, cfg: TenantConfig, reopenedAt?: (ref: string) => string | undefined): { ok: boolean; revised: boolean } {
   const ref = String(b.ref ?? ''); const action = String(b.action ?? ''); const reason = String(b.reason ?? '').trim();
   if (!ref || !cfg.ui.guestActions.includes(action)) throw fail(400, 'Unknown answer');
   if (reason.length < (cfg.guest.reason_min[action] ?? 0)) throw fail(400, `Reason needs ${cfg.guest.reason_min[action]} characters`);
   const mine = (answers[token] ??= {});
-  const revised = !!mine[ref];
+  const at = reopenedAt?.(ref);
+  const revised = !!mine[ref] && !(at && (mine[ref].at ?? '') <= at);
   if (revised && !b.revise) throw fail(409, 'Already answered');
   mine[ref] = { action, reason: reason || null, at: new Date().toISOString() };
   return { ok: true, revised };

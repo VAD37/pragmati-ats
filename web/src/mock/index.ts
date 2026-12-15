@@ -465,6 +465,18 @@ function stepFacts(s: (typeof state.submittals)[string]) {
   return { interview: s.interview ?? null, offer };
 }
 const resetKey = (sid: string, aud: string | null | undefined, cv: string) => `${sid}|${String(aud ?? '').toLowerCase()}|${cv}`;
+type MockLink = { shortlist: string; audience?: string | null };
+/** {cv_id: reset} for one link's reviewer: the guest page reads answers with the decisions' rule (contract X1). */
+function guestResets(l: MockLink): Record<string, { kind: 'ask_again' | 'offer_changed'; note: string | null; at: string }> {
+  if (!l.audience) return {};
+  const sl = state.shortlists[l.shortlist];
+  return Object.fromEntries((sl?.cv_ids ?? []).map((cv) => [cv, state.resets[resetKey(l.shortlist, l.audience, cv)]]).filter(([, v]) => !!v));
+}
+/** The CV behind a guest ref on this link: the same order the guest payload numbers its people in. */
+function guestCvOf(l: MockLink, ref: string): string | undefined {
+  const n = /(\d+)\s*$/.exec(ref);  // as recordAnswer reads a ref
+  return n ? guestRows(l.shortlist)[Number(n[1]) - 1]?.cv_id : undefined;
+}
 function flowItems(sid: string) {
   const t = tenantId(); const sl = state.shortlists[sid]; const links = linksOf(sid);
   return guestRows(sid).map((r, i) => {
@@ -862,7 +874,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     if (l && linkStatus(l) !== 'active') logAccess(l, 'answer', l.revoked ? 'revoked' : 'expired');
     if (!m[1].startsWith('demo') && (!l || l.revoked)) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
     if (l) { recordAnswer(m[1], b); logAccess(l, 'answer', 'ok', String(b.ref ?? '')); }
-    const r = answerGuest(m[1], b, CONFIG[t]); state.answered++; ev('guest.answered', { action: b.action }); return r;
+    const r = answerGuest(m[1], b, CONFIG[t], (ref) => (l ? guestResets(l)[guestCvOf(l, ref) ?? ''] : undefined)?.at); state.answered++; ev('guest.answered', { action: b.action }); return r;
   }
   if ((m = /^\/api\/guest\/([^/]+)$/.exec(pathname))) {
     const plan = demoPlan(m[1], t); // fixed mock tokens: /g/demo, /g/demo15, /g/demo-mixed, /g/demo-kw, /g/demo-empty, /g/expired
@@ -876,7 +888,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
       t, token: m[1], cfg: CONFIG[t], plan, rows: plan ? all : all.filter((r) => sl?.cv_ids.includes(r.cv_id)), blind: l ? l.blind : t === 'silico',
       expiresAt: l?.expires_at ?? new Date(Date.now() + 71 * 3_600_000 + 42 * 60_000).toISOString(), audience: l ? l.audience : CONFIG[t].guest.reviewers?.slice(-1)[0]?.audience, // demo tokens stand for the last approver's link
       title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch',
-      kwIds: l ? state.shortlistKw[l.shortlist] ?? [] : [],
+      kwIds: l ? state.shortlistKw[l.shortlist] ?? [] : [], resets: l ? guestResets(l) : undefined,
     });
   }
   if (pathname === '/api/inspector/events') { const after = Number(q.get('after') ?? 0); return state.events.filter((e) => e.id > after); }

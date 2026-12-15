@@ -219,6 +219,8 @@ A changed amount after the `offer.relock` reviewer approved reopens that reviewe
 
 **Ask again.** `POST /api/shortlists/{sid}/ask-again {"ref": "Candidate #02", "audience": "Risk Committee", "note": "Loan book attached"}` (roles in `submittal_status`) -> `{"ref", "decisions": [...]}`. Only on a reviewer whose answer is the tenant `hold` (`409` otherwise) on a live link (`409 "reissue it first"`); note 1–200 characters (`400`). The answer counts as pending again; the reviewer gets one mail with the note. The decision entry carries `"reset": {"kind": "ask_again" | "offer_changed", "note", "at"}` while pending; `null` otherwise.
 
+**Reopened on the guest page.** `GET /api/guest/{token}` reads answers with the same rule as the decisions: an answer no newer than the newest reset of this link's reviewer for that person is pending. That profile has `"answer": null` and `"reopened": {"kind": "offer_changed"}` or `{"kind": "ask_again", "note": "…"}` (the note with names, contacts, ids and amounts masked; never the offer). `POST /api/guest/{token}/answer` takes the new answer without `revise` (`{"ok": true, "revised": false}`). The ask-again mail carries the same masked note.
+
 ### Position (Carbon) and ingest facts
 
 `GET /api/jobs/{id}` gains, only on a deployment with the position-budget adapter (Carbon; the key is absent on Silico):
