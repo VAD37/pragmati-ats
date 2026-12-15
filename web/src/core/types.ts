@@ -28,7 +28,7 @@ export interface TenantConfig {
   };
   roles: string[];
   role_labels?: Record<string, string>;
-  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number>; layout?: GuestLayout };
+  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number>; ref_prefix?: string; reviewers?: { audience: string; email: string }[]; layout?: GuestLayout };
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
   intake?: { enabled: boolean; source_label: string };
@@ -107,6 +107,12 @@ export interface Evidence {
   integrity?: Integrity; second_pass?: SecondPass;
   original_band: Band; overridden_band: Band | null; injection_span?: string | null;
   override?: { band: Band; reason: string | null; by_role: string; at: string } | null;
+  /** Parse state and its facts (v2-api "Position and ingest facts"). */
+  ingest?: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
+  ingest_facts?: { pages_parsed: number; pages_total: number; chars: number; status: string };
+  /** Standalone-tenant signals, when true. `codility` and `english` are not in the API doc yet (mock only). */
+  lock?: { status: string; message: string }; bench_rolloff_date?: string; agency?: string; owned_until?: string;
+  codility?: { score: number; pass: boolean; age_days?: number }; english?: string;
 }
 export interface ErasureReceipt { receipt: string; candidate_ref: string; erased_at: string; erased_by: string; record_sha256: string; n_docs: number }
 export interface GuestAnswer { action: string; reason: string | null; at: string }
@@ -131,7 +137,7 @@ export interface InspectorEvent {
 export interface InspectorRun { run_id: string; cvs: number; cache_hits: number; ai_calls: number; cost_usd: number; duration_s: number; status?: string }
 export interface AiCall { model: string; tokens_in: number; tokens_out: number; cost_usd: number; latency_ms: number; cache_hit: boolean; cv_id?: string | null }
 export interface Metrics {
-  time_to_shortlist_s: number | null; cache_hit_rate: number | null; cost_per_run_usd: number | null;
+  time_to_shortlist_s: number | null; time_to_decision_s?: number | null; cache_hit_rate: number | null; cost_per_run_usd: number | null;
   cost_per_eval_cached_usd?: number | null; cost_per_cv_cold_usd?: number | null; cost_per_eval_blended_usd?: number | null; cost_per_cv_measured_usd?: number | null; cold_calls?: number; shortlists_sent?: number; guardrail_catch_rate: number | null; guardrail_caught?: number; guardrail_seeded?: number; override_rate: number | null;
   budget: { spent_usd: number; cap_usd: number }; roi: { minutes_saved: number; usd_saved: number; assumption?: boolean; minutes_assumption?: boolean; rate_assumption?: boolean; rate_usd_per_hour?: number; build_vs_buy?: Record<string, number | string> };
   ai_on?: boolean; fault?: string | null;

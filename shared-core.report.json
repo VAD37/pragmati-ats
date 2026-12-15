@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 966,
-        "core_pct": 54.9,
-        "adapter_pct": 22.7,
-        "config_pct": 22.5
+        "loc": 968,
+        "core_pct": 54.8,
+        "adapter_pct": 22.6,
+        "config_pct": 22.6
       },
       {
         "axis": "core_workflows",
-        "loc": 4519,
+        "loc": 4603,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,21 +79,21 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 2125,
+        "loc": 2131,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 3722,
-        "core_pct": 97.2,
+        "loc": 3833,
+        "core_pct": 97.3,
         "adapter_pct": 0.0,
-        "config_pct": 2.8
+        "config_pct": 2.7
       }
     ],
-    "total_loc": 15112,
-    "total_core_pct": 96.4,
+    "total_loc": 15315,
+    "total_core_pct": 96.5,
     "total_adapter_pct": 1.4,
     "total_config_pct": 2.1
   },
@@ -1297,7 +1297,7 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 217
+      "loc": 219
     },
     {
       "path": "web/src/core/api*.ts",
@@ -1311,14 +1311,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 232
+      "loc": 238
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 91
+      "loc": 111
     },
     {
       "path": "web/src/core/screens/EvidencePane.tsx",
@@ -1353,7 +1353,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 181
+      "loc": 187
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1367,7 +1367,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 118
+      "loc": 126
     },
     {
       "path": "web/src/core/screens/RankedList.tsx",
@@ -1437,7 +1437,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 983
+      "loc": 1005
     },
     {
       "path": "web/src/main.tsx",
@@ -1528,14 +1528,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 1011
+      "loc": 1043
     },
     {
       "path": "web/src/core/strings/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1045
+      "loc": 1102
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1556,28 +1556,28 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "create a job from pasted text",
-      "loc": 83
+      "loc": 85
     },
     {
       "path": "web/src/core/screens/newjob/**",
       "axis": "core_workflows",
       "class": "core",
       "note": "new-job steps and model",
-      "loc": 230
+      "loc": 256
     },
     {
       "path": "web/src/core/screens/guest/**",
       "axis": "core_workflows",
       "class": "core",
       "note": "guest review parts",
-      "loc": 217
+      "loc": 234
     },
     {
       "path": "web/src/core/screens/inspector/**",
       "axis": "core_workflows",
       "class": "core",
       "note": "inspector tabs",
-      "loc": 294
+      "loc": 299
     },
     {
       "path": "core/ats_core/flow.py",

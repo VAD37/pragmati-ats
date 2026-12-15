@@ -1,7 +1,8 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
 import { jobsMock, resetJobs, type JobsCtx } from './jobs';
+import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
-import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
+import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
 function tenantId(): Tenant {
@@ -15,7 +16,8 @@ function tenantId(): Tenant {
 const CONFIG: Record<Tenant, TenantConfig> = {
   default: {
     theme: null, tenant_mode: 'with_hcm', roles: ['recruiter', 'branch_manager', 'admin', 'fde'], role_labels: { branch_manager: 'Branch manager' },
-    guest: { always_blind: false, wordmark_header: false, layout: 'packet', reason_min: { Decline: 20, 'Request Changes / Hold': 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
+    guest: { default_hours: 72, always_blind: false, wordmark_header: false, ref_prefix: 'Candidate', layout: 'packet', reason_min: { Decline: 20, 'Request Changes / Hold': 1 },
+      reviewers: [{ audience: 'Branch Manager', email: 'branch.manager@carbonbank.example' }, { audience: 'Risk Committee', email: 'risk.committee@carbonbank.example' }] }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       sibling: { name: 'Silico demo', url: '/?tenant=silico' }, shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
       terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', guest_sender: 'HR, {unit}', new_job: 'New job', job_word: 'job', job_word_plural: 'jobs', person: 'Candidate', approver_gate: 'Branch + Risk Committee', internal: 'Internal Mobility Transfer', downstream: 'VN-PaySync Pre-Payroll Handoff', crumb_root: 'TalentFlow ATS', guest_reason_hint: 'Reason, one line', guest_hold_hint: 'Returns to sender', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
@@ -28,7 +30,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
   },
   silico: {
     theme: 'silico', tenant_mode: 'standalone', roles: ['recruiter', 'pod_lead', 'admin', 'fde'], role_labels: { pod_lead: 'Pod lead' },
-    guest: { always_blind: true, wordmark_header: true, layout: 'split', reason_min: { Pass: 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['bench_erp'],
+    guest: { default_hours: 72, always_blind: true, wordmark_header: true, ref_prefix: 'Engineer', layout: 'split', reason_min: { Pass: 1 }, reviewers: [{ audience: 'Client lead', email: 'client.lead@client-pod.example' }] }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['bench_erp'],
     ui: {
       sibling: { name: 'Carbon Bank demo', url: '/?tenant=default' }, shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false, benchStaffing: true,
       terminology: {
@@ -104,7 +106,11 @@ const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 const state = {
   role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
-  links: {} as Record<string, Link & { shortlist: string; revoked: boolean }>, shortlists: {} as Record<string, { job_id: string; cv_ids: string[] }>,
+  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string }>,
+  shortlists: {} as Record<string, { job_id: string; cv_ids: string[]; created_at?: string; job_title?: string; unit?: string }>,
+  /** ux2-flow: answers per link id, then per cv id; submittals per `${job}:${cv}`. */
+  decisions: {} as Record<string, Record<string, { action: string; reason: string; at: string }>>,
+  submittals: {} as Record<string, { id: number; status: string; placed_at?: number; held?: boolean }>, subSeq: 0, flowSeeded: '' as string,
   events: [] as InspectorEvent[], evSeq: 0, answered: 0,
   kw: new Set<string>(), capUsd: 25, spentUsd: 4.2, requests: [] as { id: number; amount_usd: number; reason: string; status: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null }[], reqSeq: 412,
   window: null as null | { cause: string; since: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null },
@@ -115,6 +121,10 @@ const state = {
 };
 /** How long a mock second check shows as running. */
 const SP_MS = 500;
+/** Test hook: how many must-haves the evidence payload carries (the 15-criteria pane). 0 = the seed's own. */
+let mustCount = 0;
+export function mockSetMustCount(n: number) { mustCount = n; }
+const MUST_MORE = ['IFRS 9 provisioning', 'Managed a team of 5 or more', 'Stress testing', 'Collateral valuation review', 'Early-warning indicators', 'Credit policy drafting', 'SQL for portfolio analysis', 'Audit findings closed on time', 'Stakeholder reporting to a risk committee', 'CFA or FRM'];
 /** Test hook: set the monthly cap (D-11 "set cap below spend"). */
 export function mockSetCap(cap: number) { state.capUsd = cap; }
 function causeNow(): string | null {
@@ -168,7 +178,7 @@ ev('job.created', { job_id: 'job-1' }, 'time_to_shortlist');
 ev('run.finished', { run_id: 'r-seed', cvs: 120, cost_usd: 0.031 }, 'cost_per_run');
 ev('guardrail.shown', { kind: 'injection' }, 'guardrail_catch_rate');
 ev('link.delivered', { audience: tenantId() === 'silico' ? 'Client lead' : 'Risk Committee' }, 'time_to_shortlist');
-ev('decision.logged', { decision: 'Approved', reviewers: tenantId() === 'silico' ? 1 : 2 }, 'time_to_shortlist');
+ev('decision.logged', { decision: 'Approved', reviewers: tenantId() === 'silico' ? 1 : 2 }, 'time_to_decision');
 ev('submittal.moved', { status: 'Interview' }, 'time_to_placement');
 if (tenantId() === 'silico') ev('erp.placement_webhook', { alias: 'Engineer #04', status: 'Placed' }, 'time_to_placement');
 
@@ -177,7 +187,21 @@ function scoreOf(s: Seed, w: Weights): number {
   const sum = s.fr[0] * w.must_haves + s.fr[1] * w.years + s.fr[2] * w.skills + s.fr[3] * w.nice;
   return Math.round((sum / tot) * 100);
 }
-const seedsOf = (t: Tenant): Seed[] => (t === 'default' && state.pulled ? [...SEEDS[t], ...FEED] : SEEDS[t]);
+/** Demo batch (list group): the six people an Add CVs run brings in, so the facts line and the band counts move when the run ends. */
+const DEMO_FR: Seed['fr'][] = [[0.95, 0.9, 0.8, 0.6], [0.85, 0.8, 0.7, 0.5], [0.7, 0.7, 0.6, 0.4], [0.6, 0.5, 0.6, 0.3], [0.45, 0.5, 0.4, 0.2], [0.3, 0.3, 0.3, 0.1]];
+const DEMO_NAMES = ['Dang Quoc Viet', 'Bui Thi Mai', 'Vo Anh Tuan', 'Ngo Phuong Linh', 'Do Hai Yen', 'Trinh Van Khoa'];
+const demoSeeds = (t: Tenant): Seed[] => DEMO_FR.map((fr, i) => ({
+  id: `demo-${i + 1}`, name: t === 'silico' ? `Engineer #${String(i + 8).padStart(2, '0')}` : DEMO_NAMES[i], fr,
+  must: MUST[t].map((_, k) => (fr[0] >= 0.9 - k * 0.1 ? 'met' : fr[0] >= 0.6 - k * 0.1 ? 'partial' : 'not_found')),
+  ...(t === 'default' && i === 2 ? { src: 'agency' } : {}),
+}));
+/** How many demo people have landed: the largest Add CVs run that has finished. */
+function landed(): number {
+  if (!state.uploaded) return 0;
+  const done = Object.values(state.runs).filter((r) => (r as { adds?: boolean }).adds && Date.now() - r.start >= r.total * 450);
+  return Math.min(DEMO_FR.length, Math.max(0, ...done.map((r) => r.total)));
+}
+const seedsOf = (t: Tenant): Seed[] => [...SEEDS[t], ...(t === 'default' && state.pulled ? FEED : []), ...demoSeeds(t).slice(0, landed())];
 /** Seeded findings (list group): one flagged CV per tenant, so the `Flagged` tab and the finding block show without a pull. */
 const SEED_INTEG: Record<string, Finding[]> = {
   'cv-05': [F('prompt_injection', 'Hidden instruction to the screening AI', ['p2 L13'], 'Held back from the AI')],
@@ -293,11 +317,17 @@ function evidenceOf(cv: string): Evidence {
     cv_id: cv, job_id: 'job-1', display_name: s.name,
     score: {
       score: r.score, band: r.band, bucket: r.bucket, reason: r.reason, rule_version: 'r1', parts, screened_by: r.screened_by,
-      must_haves: s.must.map((v, i) => ({ id: `m${i}`, text: MUST[t][i], verdict: v, line_ids: v === 'not_found' ? [] : [lines[(i + 1) % 6].id] })),
+      must_haves: (mustCount > s.must.length ? [...s.must, ...Array.from({ length: mustCount - s.must.length }, (_, i) => (i % 5 === 1 ? 'not_found' : i % 5 === 3 ? 'partial' : 'met'))] : s.must)
+        .map((v, i) => ({ id: `m${i}`, text: MUST[t][i] ?? MUST_MORE[(i - 5) % MUST_MORE.length], verdict: v, line_ids: v === 'not_found' ? [] : [lines[(i + 1) % 6].id] })),
     },
     extraction: { screened_by: r.screened_by, model: r.screened_by === 'ai' ? 'mock-extractor-1' : null, cache_hit: true, cost_usd: 0, fallback_reason: r.screened_by === 'rules_only' ? 'ai_off' : null },
     lines: raw, masked_lines: masked, pii_counts: { EMAIL: 1, PHONE: 1, NAME: 2, ADDRESS: 1 }, flags: r.flags,
     integrity: integOf(s), second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
+    ingest: r.ingest, ingest_facts: r.ingest === 'partial' ? { pages_parsed: 1, pages_total: 4, chars: 4096, status: 'partial' } : r.ingest === 'complete' ? { pages_parsed: 2, pages_total: 2, chars: 4180 + s.name.length * 37, status: 'complete' } : { pages_parsed: 0, pages_total: 3, chars: 0, status: r.ingest },
+    ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock } } : {}),
+    ...(s.flags?.includes('bench') ? { bench_rolloff_date: '2026-12-29' } : {}),
+    ...(s.src === 'agency' ? { agency: 'TalentBridge', owned_until: '2027-06-13' } : {}),
+    ...(t === 'silico' ? { codility: s.flags?.includes('assessment_failed') ? { score: 41, pass: false, age_days: 4 } : { score: 92, pass: true }, english: 'C1 Client-Ready' } : {}),
   };
 }
 
@@ -323,54 +353,98 @@ function runOf(id: string): Run {
   const r = state.runs[id] ?? { start: Date.now() - 99999, total: 12 };
   const intake = !!(r as { intake?: boolean }).intake;
   const done = Math.min(r.total, Math.floor((Date.now() - r.start) / 450));
+  const adds = !!(r as { adds?: boolean }).adds;
+  const over = done >= r.total; // a finished run leaves no item mid-stage
   const items = Array.from({ length: Math.min(done + 2, r.total) }, (_, i) => ({
     cv_id: `cv-${i + 1}`, filename: `cv_${String(i + 1).padStart(3, '0')}.pdf`,
-    stage: (i < done - 2 ? 'scored' : i < done ? 'redacted' : 'parsed') as 'scored' | 'redacted' | 'parsed',
+    stage: (over || i < done - 2 ? 'scored' : i < done ? 'redacted' : 'parsed') as 'scored' | 'redacted' | 'parsed',
     ingest: i === 7 ? 'needs_ocr' : 'complete',
+    ...(adds && tenantId() === 'silico' && i === 2 ? { owned_until: '2027-06-13' } : {}), // agency-owned duplicate (SIL 4.5)
   }));
   return { id, status: done >= r.total ? 'done' : done > 0 ? 'running' : 'queued', total: r.total, done, cost_usd: intake ? 0 : Math.round(done * 0.031 * 100) / 100, items, ...(intake ? { flagged: done >= r.total ? FEED_FLAGGED : 0 } : {}) };
 }
 
-const MANIFEST: Manifest = {
-  axes: [
-    { axis: 'Functional modules', core_pct: 70, adapter_pct: 15, config_pct: 15 }, { axis: 'Core workflows', core_pct: 72, adapter_pct: 14, config_pct: 14 },
-    { axis: 'Backend and AI services', core_pct: 68, adapter_pct: 16, config_pct: 16 }, { axis: 'API contracts', core_pct: 66, adapter_pct: 17, config_pct: 17 },
-    { axis: 'Base UI components', core_pct: 65, adapter_pct: 17, config_pct: 18 },
-  ],
-  total_core_pct: 68.2,
-  units: [
-    { path: 'core/ats_core/pipeline/parse.py', axis: 'Backend and AI services', class: 'core' },
-    { path: 'core/ats_core/pipeline/scorer.py', axis: 'Backend and AI services', class: 'core' },
-    { path: 'adapters/peoplecore.py', axis: 'Functional modules', class: 'adapter' },
-    { path: 'adapters/bench_erp.py', axis: 'Functional modules', class: 'adapter' },
-    { path: 'tenants/default.yaml', axis: 'Core workflows', class: 'config' },
-    { path: 'web/src/core/screens/RankedList.tsx', axis: 'Base UI components', class: 'core' },
-  ],
-};
 
-/** Shared-core report in the shape of scripts/shared_core.py: capability units per axis, shared vs tenant-only. */
-function coreReport() {
-  const plan: [string, number, number, number, number][] = [
-    // axis, shared, carbon-only, silico-only, other (config)
-    ['functional_modules', 11, 3, 2, 0], ['core_workflows', 13, 3, 3, 1], ['backend_ai_services', 16, 2, 2, 1], ['api_contracts', 12, 2, 2, 1], ['base_ui_components', 9, 3, 3, 1],
-  ];
-  const capabilities: { id: string; name: string; axis: string; class: 'core' | 'adapter' | 'config'; tenant: string | null; evidence: string[] }[] = [];
-  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 1000) / 10;
-  const axes = plan.map(([axis, sh, ca, si, ot], k) => {
-    const add = (n: number, cls: 'core' | 'adapter' | 'config', tenant: string | null) => { for (let i = 0; i < n; i++) capabilities.push({ id: `${axis[0].toUpperCase()}${k}${capabilities.length}`, name: `${axis.split('_')[0]}-${capabilities.length}`, axis, class: cls, tenant, evidence: [`core/${axis}/${capabilities.length}.py`] }); };
-    add(sh, 'core', null); add(ca, 'adapter', 'carbon'); add(si, 'adapter', 'silico'); add(ot, 'config', null);
-    const n = sh + ca + si + ot;
-    return { axis, capabilities: n, core_pct: pct(sh, n), adapter_pct: pct(ca + si, n), config_pct: pct(ot, n), carbon_pct: pct(ca, n), silico_pct: pct(si, n) };
+function coreReport() { return JSON.parse(JSON.stringify(CORE_REPORT)) as unknown; }
+/* ---------- ux2-flow: reviewers, decisions, next step (docs/ux/v2-api.md) ---------- */
+const JOB_TITLE: Record<Tenant, [string, string]> = { default: ['Credit Director', 'Hanoi Central Branch'], silico: ['Senior Go/K8s Engineers', 'US FinTech Pod'] };
+const NEXT: Record<string, string | null> = { SUBMITTED: 'INTERVIEW_FINAL', INTERVIEW_FINAL: 'OFFER_ACCEPTED', OFFER_ACCEPTED: 'PLACED', PLACED: null };
+const fail = (status: number, detail: string) => Object.assign(new Error(JSON.stringify({ detail })), { status });
+/** The shortlist's rows in the order the guest page lists them (no Inspector event for this read). */
+function guestRows(sid: string): Row[] {
+  const n = state.events.length; const seq = state.evSeq;
+  const rows = ranked(new URLSearchParams()).rows.filter((r) => state.shortlists[sid]?.cv_ids.includes(r.cv_id) && !(state.removed[sid] ?? []).includes(r.cv_id));
+  state.events.length = n; state.evSeq = seq;
+  return rows;
+}
+const aliasOf = (t: Tenant, name: string, i: number) => (/#\d+/.test(name) ? name : `${CONFIG[t].guest.ref_prefix ?? 'Candidate'} #${String(i + 1).padStart(2, '0')}`);
+const linksOf = (sid: string) => Object.values(state.links).filter((l) => l.shortlist === sid);
+const linkStatus = (l: { revoked: boolean; expires_at: string }) => (l.revoked ? 'revoked' : new Date(l.expires_at).getTime() < Date.now() ? 'expired' : 'active');
+const linkOut = (l: (typeof state.links)[string], once = false) => ({
+  id: l.id, url: once ? l.url : null, token: once ? l.token : null, expires_at: l.expires_at, blind: l.blind, status: linkStatus(l),
+  audience: l.audience ?? null, email: l.email ?? null, delivery: l.delivery ?? { status: 'none', at: null }, keyword_only_count: 0, rescored_note: null,
+});
+function submittalOf(job: string, cv: string) {
+  const s = state.submittals[`${job}:${cv}`];
+  if (!s) return { submittal_id: null, status: null, next_status: null, sync: null };
+  const sync = s.status !== 'PLACED' ? null : { state: s.held ? 'held' : Date.now() - (s.placed_at ?? 0) > 1000 ? 'sent' : 'queued', attempts: s.held ? 0 : 1, window_hours: 48 };
+  return { submittal_id: s.id, status: s.status, next_status: NEXT[s.status] ?? null, sync };
+}
+function flowItems(sid: string) {
+  const t = tenantId(); const sl = state.shortlists[sid]; const links = linksOf(sid);
+  return guestRows(sid).map((r, i) => {
+    const decisions = links.filter((l) => linkStatus(l) === 'active' || state.decisions[l.id]?.[r.cv_id]).map((l) => {
+      const a = state.decisions[l.id]?.[r.cv_id];
+      return { audience: l.audience ?? null, link_id: l.id, link_status: linkStatus(l), action: a?.action ?? null, reason: a?.reason ?? null, at: a?.at ?? null };
+    });
+    const answered = decisions.filter((d) => d.action).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const alias = aliasOf(t, r.display_name, i);
+    return { ...r, ref: alias, alias, held: false, held_reason: null, answer: answered[0] ? { action: answered[0].action as string, reason: answered[0].reason, at: answered[0].at as string } : null,
+      decisions, decided: decisions.length > 0 && decisions.every((d) => d.action), ...submittalOf(sl?.job_id ?? 'job-1', r.cv_id) };
   });
-  const n = capabilities.length; const cnt = (f: (c: typeof capabilities[number]) => boolean) => capabilities.filter(f).length;
+}
+function flowSummary(sid: string) {
+  const t = tenantId(); const sl = state.shortlists[sid]; const links = linksOf(sid); const items = flowItems(sid);
+  const sent = links.map((l) => l.made_at ?? '').filter(Boolean).sort()[0] ?? null;
   return {
-    method: 'capability', axes, total_capabilities: n,
-    total_core_pct: pct(cnt((c) => c.class === 'core'), n), total_adapter_pct: pct(cnt((c) => c.class === 'adapter'), n), total_config_pct: pct(cnt((c) => c.class === 'config'), n),
-    total_carbon_pct: pct(cnt((c) => c.tenant === 'carbon'), n), total_silico_pct: pct(cnt((c) => c.tenant === 'silico'), n),
-    capabilities, units: MANIFEST.units,
-    loc_view: { axes: axes.map((a) => ({ axis: a.axis, loc: 900 + a.capabilities * 40, core_pct: 57, adapter_pct: 20, config_pct: 23 })), total_loc: 6200, total_core_pct: 57.4 },
-    target: { low: 60, high: 75, in_range: true },
+    id: sid, job_id: sl.job_id, job_title: sl.job_title ?? JOB_TITLE[t][0], unit: sl.unit ?? JOB_TITLE[t][1], created_at: sl.created_at ?? new Date().toISOString(), sent_at: sent,
+    n_items: items.length, answered: items.filter((i) => i.decisions.some((d) => d.action)).length, decided: items.filter((i) => i.decided).length, placed: items.filter((i) => i.status === 'PLACED').length,
+    reviewers: links.map((l) => ({ audience: l.audience ?? null, link_id: l.id, status: linkStatus(l), delivery: l.delivery?.status ?? 'none', answered: Object.keys(state.decisions[l.id] ?? {}).length })),
+    links: links.map((l) => linkOut(l)),
   };
+}
+/** A guest answer lands on its link: `ref` is the guest page's label (alias or name). */
+function recordAnswer(token: string, b: Record<string, unknown>) {
+  const l = state.links[token]; if (!l) return;
+  const rows = guestRows(l.shortlist); const ref = String(b.ref ?? '');
+  const n = /(\d+)\s*$/.exec(ref);
+  const row = rows.find((r) => r.display_name === ref) ?? (n ? rows[Number(n[1]) - 1] : undefined);
+  if (!row) return;
+  const before = flowItems(l.shortlist).find((i) => i.cv_id === row.cv_id);
+  (state.decisions[l.id] ??= {})[row.cv_id] = { action: String(b.action ?? ''), reason: String(b.reason ?? ''), at: new Date().toISOString() };
+  const after = flowItems(l.shortlist).find((i) => i.cv_id === row.cv_id);
+  if (after?.decided && !before?.decided) ev('decision.logged', { shortlist_id: l.shortlist, job_id: state.shortlists[l.shortlist]?.job_id, ref: after.alias, reviewers: after.decisions.length });
+}
+/** One sent shortlist with answers per tenant, so Shortlists and the decision log are not empty on a first visit. */
+function seedFlow(t: Tenant) {
+  if (state.flowSeeded === t) return;
+  state.flowSeeded = t;
+  const hrs = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const [title, unit, cvs] = t === 'silico' ? ['Platform SRE', 'EU Retail Pod', ['cv-14', 'cv-16']] as const : ['Branch Credit Analyst', 'Da Nang Branch', ['cv-03', 'cv-04']] as const;
+  state.shortlists['sl-seed'] = { job_id: 'job-seed', cv_ids: [...cvs], created_at: hrs(21), job_title: title, unit };
+  (CONFIG[t].guest.reviewers ?? []).forEach((r, i) => {
+    const token = `seed${i}`;
+    state.links[token] = { id: `ln-seed-${i + 1}`, url: `/g/${token}`, token, expires_at: new Date(Date.now() + 52 * 3_600_000).toISOString(), blind: t === 'silico', status: 'active', shortlist: 'sl-seed', revoked: false,
+      audience: r.audience, email: r.email, delivery: { status: 'sent', at: hrs(20) }, made_at: hrs(20) };
+  });
+  cvs.forEach((cv) => { state.submittals[`job-seed:${cv}`] = { id: ++state.subSeq, status: 'SUBMITTED' }; });
+  const A = CONFIG[t].ui.guestActions;
+  if (t === 'silico') state.decisions['ln-seed-1'] = { 'cv-14': { action: A[0], reason: '', at: hrs(3) } };
+  else {
+    state.decisions['ln-seed-1'] = { 'cv-03': { action: A[0], reason: '', at: hrs(6) }, 'cv-04': { action: A[0], reason: '', at: hrs(6) } };
+    state.decisions['ln-seed-2'] = { 'cv-03': { action: A[0], reason: '', at: hrs(2) }, 'cv-04': { action: A[1], reason: 'Portfolio size is not evidenced. Ask for the 2024 loan book.', at: hrs(2) } };
+  }
+  state.answered = 2;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -398,6 +472,7 @@ export async function handle(method: string, path: string, body?: unknown, files
   const q = new URLSearchParams(search);
   const b = (body ?? {}) as Record<string, unknown>;
   let m: RegExpExecArray | null;
+  seedFlow(t);
   if (pathname === '/api/tenant') return CONFIG[t];
   if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn, fault: state.fault, degraded: syncWindow() };
   if (pathname === '/api/session') {
@@ -407,7 +482,8 @@ export async function handle(method: string, path: string, body?: unknown, files
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
   if (jr !== undefined) return jr;
   if (pathname === '/api/jobs/job-1') {
-    return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) } };
+    return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) }, ...(t === 'default' ? { position: { id: 'cb-cd', free: 1, slots: 1 } } : {}) };
+    return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) }, ...(t === 'default' ? { position: { id: 'job-1', free: 1, slots: 1 } } : {}) };
   }
   if (pathname === '/api/jobs/job-1/ranked') return ranked(q);
   if (pathname === '/api/jobs/job-1/intake/pull') {
@@ -435,7 +511,7 @@ export async function handle(method: string, path: string, body?: unknown, files
   if (pathname === '/api/jobs/job-1/estimate') { const n = Number(b.n_files ?? 0); const est = Math.round(n * 0.0032 * 100) / 100; return { est_cost_usd: est, cold: !state.uploaded, ceiling_usd: CONFIG[t].cost.cold_batch_modal_usd, n_files: n, cold_files: n, modal: CONFIG[t].cost.cold_batch_modal_usd != null && est > (CONFIG[t].cost.cold_batch_modal_usd as number) }; }
   if (pathname === '/api/jobs/job-1/cvs' || pathname === '/api/jobs/job-1/demo-batch') {
     const id = `run-${++state.runSeq}`;
-    state.runs[id] = { start: Date.now(), total: files?.length ? Math.max(files.length, 3) : 12 };
+    state.runs[id] = Object.assign({ start: Date.now(), total: files?.length ? Math.max(files.length, 3) : DEMO_FR.length }, { adds: true });
     state.uploaded = true;
     ev('cvs.uploaded', { run_id: id, n: state.runs[id].total });
     ev('run.started', { run_id: id });
@@ -445,9 +521,13 @@ export async function handle(method: string, path: string, body?: unknown, files
   if ((m = /^\/api\/candidates\/(\d+)\/erase$/.exec(pathname))) return { receipt: 'ER-0001', candidate_ref: `cand-${m[1]}`, erased_at: new Date().toISOString(), erased_by: 'fde', record_sha256: 'a'.repeat(64), n_docs: 1 };
   if ((m = /^\/api\/cvs\/([^/]+)\/override$/.exec(pathname))) { state.overrides[m[1]] = b.band as Band; ev('band.overridden', { cv_id: m[1], band: b.band }, 'override_rate'); return { ok: true }; }
   if ((m = /^\/api\/cvs\/([^/]+)$/.exec(pathname))) return evidenceOf(m[1]);
+  if (pathname === '/api/shortlists' && method === 'GET') {
+    return Object.keys(state.shortlists).map(flowSummary).filter((x) => x.sent_at || q.get('all') === '1')
+      .sort((a, c) => String(c.sent_at ?? c.created_at).localeCompare(String(a.sent_at ?? a.created_at)));
+  }
   if (pathname === '/api/shortlists') {
     const id = `sl-${Object.keys(state.shortlists).length + 1}`; const cvIds = b.cv_ids as string[];
-    state.shortlists[id] = { job_id: String(b.job_id), cv_ids: cvIds }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => cvIds.includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id);
+    state.shortlists[id] = { job_id: String(b.job_id), cv_ids: cvIds, created_at: new Date().toISOString() }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => cvIds.includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id);
     ev('shortlist.added', { n: cvIds.length });
     const todo = seedsOf(t).filter((x) => cvIds.includes(x.id) && spOf(x, 0).status === 'none' && CONFIG[t].second_pass?.enabled);
     todo.forEach((x) => { state.spStart[x.id] = Date.now(); });
@@ -485,14 +565,51 @@ export async function handle(method: string, path: string, body?: unknown, files
     if (kn > 0) ev('shortlist.keyword_confirm', { choice: 'Send anyway', k: kn });
     const id = `ln-${Object.keys(state.links).length + 1}`; const token = `tok${Math.random().toString(36).slice(2, 10)}`;
     const blind = t === 'silico' ? true : !!b.blind;
-    const link = { id, url: `/g/${token}`, token, expires_at: new Date(Date.now() + Number(b.expiry_hours) * 3_600_000).toISOString(), blind, status: 'active', shortlist: m[1], revoked: false };
-    state.links[token] = link; ev('guest.link_sent', { link_id: id }, 'time_to_shortlist'); return link;
+    const now = new Date().toISOString(); const expires_at = new Date(Date.now() + Number(b.expiry_hours ?? 72) * 3_600_000).toISOString();
+    const job = state.shortlists[m[1]]?.job_id ?? 'job-1';
+    const notices = t === 'default' && state.fault === 'payroll_lock' ? [{ kind: 'sync_locked', window_hours: 48 }] : [];
+    const submittals = gate.items.map((r) => {
+      const k = `${job}:${r.cv_id}`;
+      if (!state.submittals[k]) { state.submittals[k] = { id: ++state.subSeq, status: 'SUBMITTED' }; ev('submittal.moved', { submittal_id: state.subSeq, candidate_id: r.candidate_id, job_id: job, from: null, to: 'SUBMITTED' }); }
+      return { cv_id: r.cv_id, candidate_id: r.candidate_id, submittal_id: state.submittals[k].id, status: state.submittals[k].status };
+    });
+    const rc = b.recipients as { audience?: string; email?: string }[] | undefined;
+    if (rc) {
+      if (!rc.length || rc.length > 6) throw fail(400, 'recipients: 1 to 6');
+      if (rc.some((r) => !r.audience || r.audience.length > 60 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email ?? '')) || new Set(rc.map((r) => r.audience)).size !== rc.length) throw fail(400, 'recipients: audience and email');
+      const made = rc.map((r, i) => {
+        const lid = `ln-${Object.keys(state.links).length + 1}`; const tk = `tok${Math.random().toString(36).slice(2, 10)}${i}`;
+        state.links[tk] = { id: lid, url: `/g/${tk}`, token: tk, expires_at, blind, status: 'active', shortlist: m![1], revoked: false, audience: r.audience, email: r.email, delivery: { status: 'sent', at: now }, made_at: now };
+        ev('link.delivered', { link_id: lid, shortlist_id: m![1], job_id: job, audience: r.audience });
+        return linkOut(state.links[tk], true);
+      });
+      ev('guest.link_sent', { link_id: made[0].id }, 'time_to_shortlist');
+      return { links: made, keyword_only_count: kn, unchecked_count: nUnchecked, check: gate.check, notices, submittals };
+    }
+    const link = { id, url: `/g/${token}`, token, expires_at, blind, status: 'active', shortlist: m[1], revoked: false, audience: null, email: null, delivery: { status: 'none', at: null }, made_at: now };
+    state.links[token] = link; ev('guest.link_sent', { link_id: id }, 'time_to_shortlist'); return { ...link, notices, submittals };
   }
-  if ((m = /^\/api\/shortlists\/([^/]+)$/.exec(pathname))) { const sl = state.shortlists[m[1]]; const c = checkOf(m[1]); return { id: m[1], job_id: sl?.job_id ?? 'job-1', items: c.items, check: c.check, links: Object.values(state.links).filter((l) => l.shortlist === m![1]) }; }
-  if ((m = /^\/api\/links\/([^/]+)\/revoke$/.exec(pathname))) { const l = Object.values(state.links).find((x) => x.id === m![1]); if (l) { l.revoked = true; l.status = 'revoked'; } ev('link.revoked', { link_id: m[1] }); return l; }
+  if ((m = /^\/api\/shortlists\/([^/]+)$/.exec(pathname))) {
+    if (!state.shortlists[m[1]]) throw fail(404, 'not found');
+    const c = checkOf(m[1]); const sum = flowSummary(m[1]); const items = flowItems(m[1]);
+    return { id: m[1], job_id: sum.job_id, job_title: sum.job_title, unit: sum.unit, created_at: sum.created_at, sent_at: sum.sent_at, decided_count: sum.decided, links: sum.links, items,
+      answers: items.filter((i) => i.answer).map((i) => ({ ref: i.alias, ...i.answer })), check: c.check };
+  }
+  if ((m = /^\/api\/submittals\/(\d+)\/status$/.exec(pathname))) {
+    const s = Object.values(state.submittals).find((x) => x.id === Number(m![1])); if (!s) throw fail(404, 'not found');
+    const to = String(b.status ?? ''); if (!(to in NEXT)) throw fail(400, 'unknown status');
+    if (NEXT[s.status] !== to) throw fail(409, `${s.status} to ${to} is not a legal move`);
+    ev('submittal.moved', { submittal_id: s.id, from: s.status, to });
+    s.status = to; if (to === 'PLACED') { s.placed_at = Date.now(); s.held = state.fault === 'payroll_lock' || state.fault === 'erp_lock'; }
+    const key = Object.keys(state.submittals).find((k) => state.submittals[k] === s) as string; const [job, cv] = key.split(':');
+    const out = submittalOf(job, cv);
+    return { id: s.id, status: s.status, global_lock_status: s.status === 'PLACED' ? 'PLACED' : s.status === 'OFFER_ACCEPTED' ? 'HARD_LOCKED' : 'SOFT_LOCKED', next_status: out.next_status, moved: true, sync: out.sync };
+  }
+  if ((m = /^\/api\/links\/([^/]+)\/revoke$/.exec(pathname))) { const l = Object.values(state.links).find((x) => x.id === m![1]); if (l) { l.revoked = true; l.status = 'revoked'; } ev('link.revoked', { link_id: m[1] }); return l ? linkOut(l) : l; }
   if ((m = /^\/api\/guest\/([^/]+)\/answer$/.exec(pathname))) {
     const l = state.links[m[1]];
     if (!m[1].startsWith('demo') && (!l || l.revoked)) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
+    if (l) recordAnswer(m[1], b);
     const r = answerGuest(m[1], b, CONFIG[t]); state.answered++; ev('guest.answered', { action: b.action }); return r;
   }
   if ((m = /^\/api\/guest\/([^/]+)$/.exec(pathname))) {
@@ -504,7 +621,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     const all = ranked(new URLSearchParams('include_bench=true')).rows;
     return buildGuest({
       t, token: m[1], cfg: CONFIG[t], plan, rows: plan ? all : all.filter((r) => sl?.cv_ids.includes(r.cv_id)), blind: l ? l.blind : t === 'silico',
-      expiresAt: l?.expires_at ?? new Date(Date.now() + 71 * 3_600_000 + 42 * 60_000).toISOString(), audience: (l as { audience?: string | null } | undefined)?.audience,
+      expiresAt: l?.expires_at ?? new Date(Date.now() + 71 * 3_600_000 + 42 * 60_000).toISOString(), audience: l ? l.audience : CONFIG[t].guest.reviewers?.slice(-1)[0]?.audience, // demo tokens stand for the last approver's link
       title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch',
       kwIds: l ? state.shortlistKw[l.shortlist] ?? [] : [],
     });
@@ -518,7 +635,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     return Array.from({ length: n }, (_, i) => ({ model: 'mock-extractor-1', tokens_in: 1800 + i * 210, tokens_out: 240 + i * 17, cost_usd: i % 3 === 2 ? 0 : 0.0041, latency_ms: 620 + i * 85, cache_hit: i % 3 === 2, cv_id: `cv-${i + 1}` }));
   }
   if (pathname === '/api/inspector/metrics') {
-    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.031, cost_per_eval_cached_usd: 0.0005, cost_per_eval_blended_usd: 0.0005, cost_per_cv_cold_usd: 0.0041, guardrail_caught: 3, guardrail_seeded: 3, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
+    const mt: Metrics = { time_to_shortlist_s: 412, time_to_decision_s: 5280, cache_hit_rate: 0.92, cost_per_run_usd: 0.031, cost_per_eval_cached_usd: 0.0005, cost_per_eval_blended_usd: 0.0005, cost_per_cv_cold_usd: 0.0041, guardrail_caught: 3, guardrail_seeded: 3, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
     return mt;
   }
   if (pathname === '/api/inspector/kill') {
@@ -550,6 +667,6 @@ export async function handle(method: string, path: string, body?: unknown, files
   }
   if (pathname === '/api/core/manifest') return coreReport();
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
-  if (pathname === '/api/admin/reset') { resetJobs(); state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; resetGuestAnswers(); return { ok: true }; }
+  if (pathname === '/api/admin/reset') { resetJobs(); state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; resetGuestAnswers(); state.links = {}; state.shortlists = {}; state.decisions = {}; state.submittals = {}; state.flowSeeded = ''; return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
 }

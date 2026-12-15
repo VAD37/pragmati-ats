@@ -8,7 +8,7 @@ import { useApp } from '../state';
 import { BandChip, Button, CachedDot, Card, EmptyState, ErrorState, FilterChip, Flag, Icon, Menu, PageHead, Skeleton, Tag, type MenuItem } from '../components/ui';
 import { useRailCollapse } from '../components/Shell';
 import { guideDone } from '../components/Guide';
-import { isKw, isOutageKw, shortModel } from '../util';
+import { fmtTime, isKw, isOutageKw, shortModel } from '../util';
 import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
 import { BAND_TEXT, DEG, DS, S } from '../strings';
 import { LIST_DS } from '../strings/list';
@@ -131,14 +131,16 @@ export function RankedList() {
   useEffect(() => {
     if (!poolRun) return;
     let live = true;
-    const t = setInterval(() => {
+    const poll = () => {
       api.run(poolRun).then((r) => {
         if (!live) return;
         setPool({ runId: poolRun, done: r.done, n: r.total });
         if (r.status === 'done' || r.status === 'partial') { clearInterval(t); setPool(null); afterRun.current(); }
         else if (r.done > 0) load();
       }).catch(() => { if (live) { clearInterval(t); setPool(null); setPoolErr(true); } });
-    }, 1000);
+    };
+    const t = setInterval(poll, 1000);
+    poll();
     return () => { live = false; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poolRun]);
@@ -236,7 +238,7 @@ export function RankedList() {
       {unit && <span data-quote>{unit}</span>}
       {nCvs != null && <span>{S.cvCount(nCvs)}</span>}
       {job?.position && <span>{S.positionFree(job.position.free)}</span>}
-      {pool && <span className="jl-meta-run" role="status" data-testid="rank-progress"><i className="spin" />{S.rankedProgress(pool.done, pool.n)}</span>}
+      {pool && <span className="jl-meta-run" role="status" data-testid="rank-progress"><i className="spin" />{pool.n > 0 && S.rankedProgress(pool.done, pool.n)}</span>}
     </span>
   );
 
@@ -271,11 +273,11 @@ export function RankedList() {
           <div className={cx('toolbar', aiOff && 'jl-muted')} data-testid="filters" role="group" aria-label={S.bandLabel}>
             <span className="jl-band-label">{S.bandLabel}</span>
             {BANDS.map((b) => <FilterChip key={b} active={bands.includes(b)} count={counts[b]} title={`Band ${b} · ${BAND_TEXT[b]}`} onClick={() => toggleBand(b)}>{b}</FilterChip>)}
-            {(flaggedN > 0 || view === 'flagged') && <FilterChip active={view === 'flagged'} count={flaggedN} onClick={() => setView(view === 'flagged' ? 'all' : 'flagged')}>{S.flaggedTab}</FilterChip>}
-            {benchN > 0 && <FilterChip active={view === 'bench'} count={benchN} title={LIST_DS.benchFilter(benchN)} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}>{S.benchTab}</FilterChip>}
+            {(flaggedN > 0 || view === 'flagged') && <FilterChip active={view === 'flagged'} count={flaggedN} title={S.tipFlagged} onClick={() => setView(view === 'flagged' ? 'all' : 'flagged')}>{S.flaggedTab}</FilterChip>}
+            {benchN > 0 && <FilterChip active={view === 'bench'} count={benchN} title={`${LIST_DS.benchFilter(benchN)} · ${S.tipBenchTab}`} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}>{S.benchTab}</FilterChip>}
             <label className="search"><Icon name="search" /><input className="input" placeholder={S.searchPh} aria-label={S.searchPh} value={q} onChange={(e) => setQ(e.target.value)} /></label>
             <span className="grow" />
-            <CachedDot label={finops ? DS.cachedFree : DS.cachedInstant} />
+            <span className="jl-cached" title={finops ? S.tipCachedFree : S.tipCached}><CachedDot label={finops ? DS.cachedFree : DS.cachedInstant} /></span>
           </div>
 
           {codilityRow && (
@@ -292,7 +294,7 @@ export function RankedList() {
                 <span className="jl-c-tick num" role="columnheader">{S.colShortlist(sel.size)}</span>
                 <span className="jl-c-name" role="columnheader">{term('person', bench ? S.colEngineer : S.colCandidate)}</span>
                 <span className="jl-c-score" role="columnheader" aria-sort="descending" title={S.sortedHigh}>{S.colScore}<Icon name="chevron-down" size={12} /></span>
-                <span className="grow" role="columnheader">{S.colTags}</span>
+                <span role="columnheader">{S.colTags}</span>
               </div>
               <div className="jl-body" onScroll={win.onScroll}>
                 {err && <ErrorState title={S.rankedErr} onRetry={load} />}
@@ -321,7 +323,7 @@ export function RankedList() {
       </div>
 
       {drag && <div className="jl-drop" data-testid="drop-overlay"><Icon name="upload" size={20} />{S.dropOverlay}</div>}
-      {add && <UploadDrawer jobId={id} start={add} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
+      {add && <UploadDrawer jobId={id} start={add} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onLeave={watch} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
       {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
       {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => setConfirmAsk(false)} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
       {shortlisting && (
@@ -333,30 +335,43 @@ export function RankedList() {
   );
 }
 
+const day = (iso?: string) => (iso ? fmtTime(iso).text.split(',')[0] : '');
 const TAG_TEXT = (t: RowTag): string => ({
   years: S.yrs(t.n ?? 0), missing: S.missing(t.n ?? 0), agency: S.tagAgency, internal: S.tagInternal, bench: S.tagBench, locked: S.tagLocked, codility: S.tagCodility,
+})[t.kind];
+/** What the tag means, in the recruiter's words (six words at most). */
+const TAG_TIP = (t: RowTag, r: ListRow): string => ({
+  years: S.tipYears, missing: S.tipMissing, agency: r.owned_until ? S.tipAgencyUntil(day(r.owned_until)) : S.tipAgency, internal: S.tipInternal,
+  bench: r.bench_rolloff_date ? S.tipBenchFrom(day(r.bench_rolloff_date)) : S.tipBench, locked: S.tipLocked, codility: S.tipCodility,
 })[t.kind];
 const FLAG_TEXT = (f: RowFlag): string => ({
   manipulation: S.flagManip, partial: LIST_DS.partial, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
   declined: S.ansDeclined, interview: S.ansInterview, pass: S.ansPass, sent: S.ansSent,
 })[f.kind];
+const FLAG_TIP = (f: RowFlag): string => ({
+  manipulation: S.tipManip, partial: S.tipPartial, duplicate: S.tipDuplicate, band_changed: S.tipBandChanged, approved: S.tipApproved, hold: S.tipHold,
+  declined: S.tipDeclined, interview: S.tipInterview, pass: S.tipPass, sent: S.tipSent,
+})[f.kind];
 
 /** One score chip per row: the percent in the band colour; `Keyword Match (BM25)` when rules scored it; `No text`, never 0%. */
 function ScoreChip({ r }: { r: ListRow }) {
   const band = bandOf(r);
-  if (noText(r)) { const l = `Band D · ${BAND_TEXT.D}`; return <span className="score score-d" data-testid="band-chip" data-band="D" title={l} aria-label={l}>{S.noText}</span>; }
-  if (isKw(r)) { const l = `Band ${band} · ${BAND_TEXT[band]} · ${Math.round(r.score)}`; return <span className="score score-kw" data-testid="band-chip" data-band={band} data-ds="keyword" title={l} aria-label={l}>{LIST_DS.keywordChip}</span>; }
+  if (noText(r)) return <span className="score score-d" data-testid="band-chip" data-band="D" title={S.tipNoText} aria-label={`Band D · ${BAND_TEXT.D}`}>{S.noText}</span>;
+  if (isKw(r)) return <span className="score score-kw" data-testid="band-chip" data-band={band} data-ds="keyword" title={S.tipKeyword} aria-label={`Band ${band} · ${BAND_TEXT[band]} · ${Math.round(r.score)}`}>{LIST_DS.keywordChip}</span>;
   return <BandChip band={band} score={r.score} />;
 }
 
-/** Parse state of the CV as a quiet glyph (DS 6.3: a badge on every row; owner: no extra words). The DS literal is the label. */
+/** Parse state of the CV in a fixed last column (DS 6.3: a state on every row). Quiet when the CV was read in full, marked when it was not. */
 function IngestGlyph({ r }: { r: ListRow }) {
   const st = r.ingest_facts?.status ?? r.ingest ?? 'complete';
   const f = r.ingest_facts;
+  const bad = st === 'failed' || st === 'needs_ocr';
   const label = st === 'complete' && f ? LIST_DS.ingestPages(f.pages_parsed, f.pages_total, f.chars) : st === 'partial' && f ? `${LIST_DS.partial}: ${f.pages_parsed}/${f.pages_total} pages` : LIST_DS.ingest[st] ?? LIST_DS.ingest.complete;
-  return <span className={cx('jl-ingest', st === 'partial' && 'warn', (st === 'failed' || st === 'needs_ocr') && 'lock')} role="img" aria-label={label} title={label} data-ingest={st}><Icon name="file" size={14} /></span>;
+  const tip = bad ? S.tipIngestFail : st === 'partial' ? S.tipPartial : S.tipIngestOk;
+  return <span className={cx('jl-ingest', st === 'partial' && 'warn', bad && 'lock')} role="img" aria-label={label} title={tip} data-ingest={st}><Icon name="file" size={14} /></span>;
 }
 
+/** Every row has the same five columns: tick, name, score, tags (the flag is its last chip), parse state. */
 function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; bench: boolean; was?: string; ticked: boolean; open: boolean; onOpen: () => void; onTick: (on: boolean) => void }) {
   const tags = rowTags(r, bench);
   const flag = rowFlag(r, was);
@@ -368,9 +383,11 @@ function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; 
       </span>
       <strong className="row-title jl-c-name" data-quote>{r.display_name}</strong>
       <span className="jl-c-score"><ScoreChip r={r} /></span>
-      <span className="row-tags grow">{tags.map((t) => <Tag key={t.kind} title={t.title}>{TAG_TEXT(t)}</Tag>)}</span>
+      <span className="jl-c-tags">
+        <span className="row-tags">{tags.map((t) => <Tag key={t.kind} title={TAG_TIP(t, r)}>{TAG_TEXT(t)}</Tag>)}</span>
+        {flag && <Flag tone={flag.tone} title={flag.title && flag.kind === 'band_changed' ? `${FLAG_TIP(flag)} · ${flag.title}` : FLAG_TIP(flag)}>{flag.kind === 'partial' ? <span data-ds="ingest">{FLAG_TEXT(flag)}</span> : FLAG_TEXT(flag)}</Flag>}
+      </span>
       <IngestGlyph r={r} />
-      {flag && <Flag tone={flag.tone} title={flag.title}>{flag.kind === 'partial' ? <span data-ds="ingest">{FLAG_TEXT(flag)}</span> : FLAG_TEXT(flag)}</Flag>}
     </div>
   );
 }

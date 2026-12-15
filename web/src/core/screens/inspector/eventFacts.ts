@@ -55,7 +55,7 @@ const METRIC: Record<string, string> = {
   'run.finished': 'cost_per_run', 'run.started': 'cost_per_run', 'list.filtered': 'cache_hit_rate', 'guardrail.shown': 'guardrail_catch_rate',
   'cv.integrity_flagged': 'guardrail_catch_rate', 'shortlist.check_failed': 'guardrail_catch_rate', 'band.overridden': 'override_rate',
   'job.created': 'time_to_shortlist', 'guest.link_sent': 'time_to_shortlist', 'link.delivered': 'time_to_shortlist', 'guest.answered': 'time_to_shortlist',
-  'decision.logged': 'time_to_shortlist', 'submittal.moved': 'time_to_placement', 'ai.off': 'fallback_share', 'ai.fallback': 'fallback_share', 'ai.quota': 'fallback_share',
+  'decision.logged': 'time_to_decision', 'submittal.moved': 'time_to_placement', 'ai.off': 'fallback_share', 'ai.fallback': 'fallback_share', 'ai.quota': 'fallback_share',
   'erp.placement_webhook': 'time_to_placement',
 };
 

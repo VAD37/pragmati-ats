@@ -163,7 +163,8 @@
     "row_tags": null
    },
    "shape_exempt": [
-    "[data-testid=\"list\"]"
+    "[data-testid=\"list\"]",
+    "[data-testid=\"second-section\"]"
    ]
   },
   {
@@ -229,14 +230,14 @@
      "wait": 1200
     },
     {
-     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+     "click": "button:has-text(\"Send link\")"
     },
     {
      "wait": 800
     }
    ],
    "require": [
-    "text=Copy link"
+    "[data-testid=\"sent-line\"]"
    ],
    "scope": [
     "[role=\"dialog\"]"
@@ -290,7 +291,7 @@
      "wait": 1200
     },
     {
-     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+     "click": "button:has-text(\"Send link\")"
     },
     {
      "wait": 800
@@ -320,48 +321,7 @@
   },
   {
    "name": "guest",
-   "path": "/jobs/{first_job}",
-   "steps": [
-    {
-     "check": [
-      "[data-testid=\"row\"] input[type=\"checkbox\"]",
-      "table.grid tbody tr input[type=\"checkbox\"]"
-     ],
-     "optional": true,
-     "limit": 3
-    },
-    {
-     "click": [
-      "[data-testid=\"primary-action\"]",
-      "[data-primary]",
-      "button.btn-primary:has-text(\"Send\")"
-     ]
-    },
-    {
-     "wait": 1200
-    },
-    {
-     "click": "button:has-text(\"Create\"):has-text(\"link\")"
-    },
-    {
-     "wait": 800
-    },
-    {
-     "click": "text=Copy link"
-    },
-    {
-     "copy_to": "link"
-    },
-    {
-     "click": "text=Done"
-    },
-    {
-     "nav": "{link}"
-    },
-    {
-     "wait": 1000
-    }
-   ],
+   "path": "/g/demo",
    "expect_path": "*",
    "shape_exempt": [
     "[data-testid=\"guest-body\"]"
