@@ -162,7 +162,8 @@ def reserve(est_usd: float, tool: str = "unknown", model: str = "", purpose: str
     p = path()
     with _lock:
         p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "a+", encoding="utf-8") as lockf:  # cross-process: hold the file lock over check + append
+        lp = p if fcntl is not None else p.with_name(p.name + ".lock")  # Windows locks are mandatory: lock a side file, not the ledger
+        with open(lp, "a+", encoding="utf-8") as lockf:  # cross-process: hold the file lock over check + append
             _flock(lockf, True)
             try:
                 spent, cap = total_usd(), cap_usd()

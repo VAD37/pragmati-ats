@@ -170,6 +170,8 @@ def test_monthly_allowance_request_flow(env):
         c.post("/api/session", json={"role": "fde", })
         a = c.post(f"/api/allowance/requests/{rid}/approve").json()
         assert a["status"] == "approved"
+        assert c.get("/api/allowance").json()["cap_usd"] == 0  # open role switching: an approval never lifts spend above AI_BUDGET_USD
+        os.environ["AI_HARD_CAP_USD"] = "100"  # an operator-set ceiling lets approvals count again
         al = c.get("/api/allowance").json()
         assert al["cap_usd"] == 5.0 and al["requests"][0]["status"] == "approved"
         assert c.post(f"/api/allowance/requests/{rid}/approve").status_code == 409
@@ -184,6 +186,7 @@ def test_monthly_allowance_request_flow(env):
         assert {"allowance.requested", "allowance.approved", "allowance.declined"} <= set(names)
     finally:
         os.environ["AI_BUDGET_USD"] = "100"
+        os.environ.pop("AI_HARD_CAP_USD", None)
 
 
 def test_month_spend_excludes_old_months(env):
