@@ -174,6 +174,7 @@ export function ShortlistPage() {
         <div className="sl-person-head">
           <strong data-quote>{alias && cfg.guest.always_blind ? alias : alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
+          {it.withdrawn && <Flag tone="lock">{S.evWithdrawn}</Flag>}
           <span className="grow" />
           {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
           {it.status && <span className="ev-dots sl-stage" title={`${stageTip(it.status)} · ${statusWord('PLACED')} → ${downTerm}`} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}

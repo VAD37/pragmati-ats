@@ -41,7 +41,8 @@ export function GuestPage() {
 
   const load = useCallback(() => {
     setGone(null);
-    api.guest(token).then((d) => {
+    api.guest(token).then((raw) => {
+      const d = { ...raw, profiles: raw.profiles.map((p) => (p.withdrawn ? { ...p, held: true } : p)) };  // withdrawn: no data, no answer
       setG(d);
       setAnswers(Object.fromEntries(d.profiles.filter((p) => p.answer).map((p) => [p.ref, p.answer as Saved])));
       const first = d.profiles.findIndex((p) => !p.held && !p.answer);

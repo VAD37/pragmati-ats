@@ -208,7 +208,7 @@ export function PersonStepper({ people, cur, onPick, answerOf }: PeopleProps) {
         {people.map((p, i) => (
           <button key={p.ref} type="button" className="gp-pip" aria-pressed={i === cur} aria-label={p.ref} disabled={!!p.held} onClick={() => onPick(i)}>
             <span className="num">{i + 1}</span>
-            {p.held ? <Tag icon="lock">{S.gHeld}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} size="sm" keyword={!!p.keyword_only} />}
+            {p.held ? <Tag icon="lock">{p.withdrawn ? S.evWithdrawn : S.gHeld}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} size="sm" keyword={!!p.keyword_only} />}
             {answerOf(p.ref)}
           </button>
         ))}
@@ -227,7 +227,7 @@ export function PersonList({ people, cur, onPick, answerOf }: PeopleProps) {
             <button type="button" className="gp-item" data-testid="row" aria-pressed={i === cur} disabled={!!p.held} onClick={() => onPick(i)}>
               <span className="gp-item-top">
                 <span className="gp-item-name" data-quote><strong>{p.ref}</strong>{p.role ? ` — ${p.role}` : ''}</span>
-                {p.held ? <Tag icon="lock">{S.gHeld}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} keyword={!!p.keyword_only} />}
+                {p.held ? <Tag icon="lock">{p.withdrawn ? S.evWithdrawn : S.gHeld}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} keyword={!!p.keyword_only} />}
               </span>
               {!p.held && <span className="gp-item-sub"><Signals p={p} short /><span className="gp-grow" />{answerOf(p.ref)}</span>}
             </button>
