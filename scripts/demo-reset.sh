@@ -1,6 +1,6 @@
 #!/bin/sh
 # Reset demo data, check every seeded CV made it in, and prove the reset cost $0.00 of AI spend.
-# Usage: scripts/demo-reset.sh <carbon|silico|all>   (runs from the Mac via the jump host)
+# Usage: scripts/demo-reset.sh <carbon|silico|all>   (needs NODE=user@host, optional JUMP; both can sit in .env.ops)
 set -eu
 T="${1:?usage: demo-reset.sh carbon|silico|all}"
 [ "$T" = all ] && T="carbon silico"
@@ -10,7 +10,7 @@ RC=0
 for t in $T; do
   case "$t" in carbon|silico) ;; *) echo "bad tenant $t" >&2; exit 2;; esac
   run() {
-    ssh -o BatchMode=yes -J "${JUMP:-vadpc}" "${NODE:-vad@rpi5.local}" \
+    ssh -o BatchMode=yes ${JUMP:+-J "$JUMP"} "${NODE:?set NODE=user@host, here or in .env.ops}" \
       "cd ~/pragmati-ats && docker compose -p ats -f deploy/compose.node.yml --env-file .env exec -T api-$t python -m ats_core.reset ${1:-}"
   }
   before=$(run --spend | tail -1 | sed 's/.*"spent_usd": *\([0-9.eE+-]*\).*/\1/')

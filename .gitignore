@@ -12,3 +12,6 @@ __pycache__/
 .DS_Store
 fixtures/out/
 coverage/
+
+# course material: kept on this machine only
+/sources/
