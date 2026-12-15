@@ -418,3 +418,34 @@ Three cold readers (Carbon recruiter, Silico recruiter, jury visitor) read secti
 **H13. Home `Needs you` rule 3** opens `/jobs/:id?send=1`.
 
 Known and left: the guest `Pass` button beside the DS pill `Codility: 92/100 (PASS)`; both strings are DS literals.
+
+## I. Owner decision, 15 Dec 15:00: everything in the design system specs exists (binding; overrules C, F and the "accepted gaps")
+
+The specs' items are all on screen. The voice rules still hold: a DS item appears as its DS literal string (`data-ds`), once, with no sentence around it.
+
+**I1. Language toggle `EN | VI`** (DS §3.1, SIL §3.1), top bar, both tenants, kept in localStorage.
+- Every strings file exports `en` and `vi` with the same keys. Builders write both for their own strings. Vietnamese uses full diacritics, sentence case, no uppercase words (DS §2.3), and may be 1.5× the English word budget.
+- Tenant term words (`{jobs}`, `{unit}`, `{send}` …) have `vi` values in `strings/terms.ts`.
+- CV text, criteria, names and server-written labels stay in their source language. DS literal strings stay in English in both languages.
+- Budgets and metrics are measured in `EN`.
+
+**I2. Guest page body follows each spec; everything else on it is shared.** Shared: strip, header, score badge, evidence card, must-haves list, action bar, states. The body layout comes from tenant config (`packet` or `split`), not from a second component.
+- Carbon, DS §3.2 "Centered 2-Column Packet Body (max-width 1200px)": left column = redacted CV viewer + ingest badge; right column = evidence card + must-haves. One candidate at a time; a stepper above the columns: `Candidate 1 of 3`, previous and next icons, answer tag per candidate.
+- Silico, SIL §3.2 "Split-Pane Client Evaluation Layout (max-width 1280px)": left rail 320 px = anonymised list with band badge, `Codility` pill, `English` tag, `Available` / `Bench`; right canvas = blind profile + evidence card + collapsible feedback card.
+- The DOM-shape check exempts the guest body; the shared parts must still match.
+
+**I3. Trust and context chips are visible, not hover text.**
+- Evidence card header: `PII Redacted Pre-Inference` and `RLS Context Verified` (DS §5.3.3).
+- Carbon top bar: security chip (DS literal `Vietnam Sovereign VPC · RLS Active`; the demo host is not a sovereign VPC, so the chip reads `Demo host · RLS Active` and the DS literal is its `title`), `EN | VI`, avatar with the role menu (`Viewing as`).
+- Silico top bar: pod switcher `{pod} · Isolated RLS`, `Bench ERP · 142ms` pill (`title="demo data"`), `Pod Isolation Active` lock indicator, `EN | VI`, avatar with the role menu.
+- Carbon list: `Cached ($0.00)` indicator in the filter row. Silico: `Instant Cached` dot with its label.
+- Shell: breadcrumb in the top bar (Carbon), rail 220 px collapsing to 56 px icon-only when the pane opens under 1440 px wide, banner slot under the top bar.
+
+**I4. Nav shows every item the specs name.** Not-built items stay in the nav and open one page: title = the item's name, one tag `Coming soon`. No other text.
+- Carbon rail: `TalentFlow` group (`{jobs}`, `{links}`), then modules `PeopleCore`, `VN-PaySync`, `TimeGrid`, `PerfCycle 360` with icon and label.
+- Silico top nav, 4 links: `Active Demands`, `Unified Talent Pool`, `Shortlists & Guest Links`, `ERP Webhooks`.
+- Route: `/soon/:key`. This overrules 0.4 and 0.5 for nav only; there is still no login or settings surface.
+
+**I5. Send modal has the scope selector** of DS §5.3.6, and every other part of that component's anatomy.
+
+**I6. Still minimal by the owner's earlier decision:** the row shows the percent chip with the band label in `title` and `aria-label`; the label is spelled out in the pane and guest badge, and on the band tabs' `title`. Section J lists every remaining DS item and where it lives.
