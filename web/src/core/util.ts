@@ -62,15 +62,6 @@ export const isOutageKw = (r: { keyword_only?: boolean; screened_by?: string; fa
 /** Evidence pane only: keyword points rounded to the nearest 5. */
 export const round5 = (n: number): number => Math.round(n / 5) * 5;
 
-/** Plain-words summary of what a blind profile hid, for the person who receives the link. */
-export function hiddenSummary(removed: Record<string, number>): string {
-  const out = ['Names, contact details and pay are hidden.'];
-  if ((removed.employers ?? 0) > 0) out.push('Past employers are shown under a generic name.');
-  if ((removed.injection_lines ?? 0) > 0) out.push('Text in the CV that tried to instruct the screening AI was removed.');
-  if ((removed.header_footer_lines ?? 0) > 0 || (removed.pdf_meta_fields ?? 0) > 0) out.push('Page headers, footers and file properties were removed.');
-  return out.join(' ');
-}
-
 /** Finding line ref "p1 L12" (or "p1.L12") -> CV line id "p1.L12". */
 export function refToLineId(ref: string): string {
   const m = /^p(\d+)[\s.]*L(\d+)$/i.exec(ref.trim());

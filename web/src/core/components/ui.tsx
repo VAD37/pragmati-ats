@@ -6,5 +6,4 @@ export {
 } from './primitives';
 export { SlideOver, Drawer, Modal, Toast, Toasts } from './overlays';
 export { CriteriaList, EditableList, type Criterion } from './criteria';
-// Pre-v2, for screens not rewritten yet. Delete with the last caller.
-export { BandBadge, MustStrip, IngestBadge as LegacyIngestBadge, IntegrityBadge, RowFlags, HiddenChips, Banner, Tabs } from './legacy';
+export { Banner } from './legacy';

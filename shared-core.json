@@ -1481,16 +1481,10 @@
    "note": "keyword-only send confirm"
   },
   {
-   "path": "web/src/core/tiles.ts",
-   "axis": "core_workflows",
-   "class": "core",
-   "note": "inspector KPI tile text"
-  },
-  {
    "path": "web/src/core/components/**",
    "axis": "base_ui_components",
    "class": "core",
-   "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner"
+   "note": "kit (ui, primitives, overlays, criteria, Icon, banner), Shell + shellCtx, Guide, DegradedBanner"
   },
   {
    "path": "web/src/core/strings/**",
