@@ -329,6 +329,7 @@ def test_guest_extras_are_masked_and_job_counts(sa):
 
     as_role(sa, "recruiter")
     rows = sa.get("/api/jobs/si-java/ranked?include_bench=1").json()["rows"]
+    rows = [r for r in rows if (r.get("lock") or {}).get("status") not in ("HARD_LOCKED", "PLACED")]  # a send with a person locked elsewhere is refused
     pick = list({r["cv_id"]: r for r in rows[:4] + [r for r in rows if r["source_type"] == "internal_bench"][:1]}.values())
     sl = sa.post("/api/shortlists", json={"job_id": "si-java", "cv_ids": [r["cv_id"] for r in pick]}).json()
     for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:
