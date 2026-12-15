@@ -49,13 +49,14 @@ Deterministic demo path: "Use sample" -> `POST /api/jobs/draft {text}` -> confir
               "must_haves": [{"id": "m1", "text": "Java and Spring Boot services", "keywords": ["java", "spring boot|spring"]}],
               "skills": ["java", "kafka", "postgresql"],
               "nice_to_haves": [{"id": "n1", "text": "Kubernetes", "keywords": ["kubernetes|k8s"]}]},
- "source": "ai", "similar_job_id": null, "cost_usd": 0.0021, "masked": 2, "fallback_reason": null}
+ "source": "ai", "similar_job_id": null, "cost_usd": 0.0021, "masked": 2, "fallback_reason": null, "pool_size": 24}
 ```
 - `criteria` is the exact `Criteria` shape the scorer reads (`core/ats_core/pipeline/score.py`); it also carries `title` and `role_family` (required by the scorer). `role_family` is one of backend, frontend, fullstack, data, devops, security, credit, teller, management, mobile, qa, other.
 - `keywords`: every entry is required; `"a|b"` inside one entry means either word.
 - `source`: `ai` (one Haiku call on the masked text, or its recorded reply at $0; `cost_usd` is then 0), `keywords` (no AI: deterministic extraction from the text), `similar` (too little in the text: criteria cloned from `similar_job_id`, a job the caller can see).
 - `fallback_reason` when not `ai`: `ai_off` | `budget` | `ai_quota` | `ai_error` | `ai_timeout` | `fault` | `no_ai` | `ai_thin` (the AI draft had too little). Never an error to the user.
 - `masked`: lines dropped or masked before the AI saw the text (pay, email, phone, link, contact lines).
+- `pool_size`: CVs `POST /api/jobs/{id}/score-pool` would copy into a brand-new job for this caller (the latest scored CV per candidate across the jobs the role can see). Shown as `{n} CVs in pool` beside `Create and rank`.
 - `400` text missing or shorter than 30 characters; `413` text longer than 20,000 characters; `403` viewer; `429` more than 10 drafts in 10 minutes from one IP.
 
 ## Create a job

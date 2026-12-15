@@ -56,6 +56,9 @@ export function stripReason(r: string): string {
 
 /** Scored by keyword rules (any cause): the band shows, the number never does. */
 export const isKw = (r: { keyword_only?: boolean; screened_by?: string }): boolean => r.keyword_only ?? r.screened_by === 'rules_only';
+/** Keyword-only because AI was off or failing (rescore helps), not because the AI was unsure of this CV (low_confidence, refusal): the shell's "AI scoring is back" count. */
+export const isOutageKw = (r: { keyword_only?: boolean; screened_by?: string; fallback_reason?: string | null }): boolean =>
+  isKw(r) && ['ai_off', 'ai_timeout', 'ai_error', 'ai_quota', 'budget'].includes(r.fallback_reason ?? '');
 /** Evidence pane only: keyword points rounded to the nearest 5. */
 export const round5 = (n: number): number => Math.round(n / 5) * 5;
 

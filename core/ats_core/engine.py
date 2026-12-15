@@ -572,10 +572,15 @@ class Engine:
         """(source CVs to copy, candidates already in this job). Source = the latest scored CV per candidate in the jobs the caller sees."""
         cur.execute("SELECT candidate_id FROM cv_documents WHERE job_id=%s AND candidate_id IS NOT NULL", (job["id"],))
         have = {r["candidate_id"] for r in cur.fetchall()}
-        cur.execute("SELECT DISTINCT ON (candidate_id) id, candidate_id FROM cv_documents WHERE job_id<>%s AND candidate_id IS NOT NULL"
-                    " AND extraction IS NOT NULL AND NOT flags ? 'erased' ORDER BY candidate_id, created_at DESC, id DESC", (job["id"],))
-        src = [r for r in cur.fetchall() if r["candidate_id"] not in have]
+        src = [r for r in self.pool_sources(cur, job["id"]) if r["candidate_id"] not in have]
         return src, len(have)
+
+    @staticmethod
+    def pool_sources(cur, job_id: str | None = None) -> list[dict]:
+        """The latest scored CV per candidate in the jobs this cursor's role sees, other than job_id. No job_id: what a brand-new job would copy."""
+        cur.execute("SELECT DISTINCT ON (candidate_id) id, candidate_id FROM cv_documents WHERE job_id IS DISTINCT FROM %s AND candidate_id IS NOT NULL"
+                    " AND extraction IS NOT NULL AND NOT flags ? 'erased' ORDER BY candidate_id, created_at DESC, id DESC", (job_id,))
+        return cur.fetchall()
 
     def pool_copy(self, cur, job: dict, src_ids: list[int], run_id: int) -> list[int]:
         """Copy CVs (document + lines, no score) into the job. The unique pool index makes a second copy of one candidate a no-op."""

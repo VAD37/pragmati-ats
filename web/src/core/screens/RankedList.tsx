@@ -8,7 +8,7 @@ import { useApp } from '../state';
 import { BandChip, Button, CachedDot, Card, EmptyState, ErrorState, FilterChip, Flag, Icon, Menu, PageHead, Skeleton, Tag, type MenuItem } from '../components/ui';
 import { useRailCollapse } from '../components/Shell';
 import { guideDone } from '../components/Guide';
-import { fmtTime, isKw, shortModel } from '../util';
+import { fmtTime, isKw, isOutageKw, shortModel } from '../util';
 import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
 import { BAND_TEXT, DEG, DS, S } from '../strings';
 import { LIST_DS } from '../strings/list';
@@ -91,6 +91,7 @@ export function RankedList() {
   const flaggedN = all.filter(isFlagged).length;
   const benchN = data?.bench_count ?? all.filter(isBench).length;
   const kwCount = all.filter(isKw).length;
+  const outageKw = all.filter(isOutageKw).length; // a low-confidence keyword row on a healthy day is no outage: no "AI scoring is back" banner
   const rows = useMemo(() => {
     let r = all;
     if (view === 'flagged') r = r.filter(hasFinding);
@@ -185,7 +186,7 @@ export function RankedList() {
   }, [id, all, toast, watch]);
   const rescoreRef = useRef(rescore);
   rescoreRef.current = rescore;
-  useEffect(() => { setKw(data ? { jobId: id, count: kwCount, rescore: () => rescoreRef.current() } : null); }, [data, kwCount, id, setKw]);
+  useEffect(() => { setKw(data ? { jobId: id, count: outageKw, rescore: () => rescoreRef.current() } : null); }, [data, outageKw, id, setKw]);
   useEffect(() => () => setKw(null), [setKw]);
 
   // Weights popover closes on a click outside or Escape.

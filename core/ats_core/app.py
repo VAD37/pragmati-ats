@@ -336,6 +336,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if best is not None:
                 crit = {**jobdraft.normalize(best["criteria"]), "title": d["title"]}
                 out.update(criteria=crit, source="similar", similar_job_id=best["id"], unit=best["unit"])
+        with s.db.tx(role) as cur:  # what `Create and rank` would copy for a new job: the caller's visible pool
+            out["pool_size"] = len(s.engine.pool_sources(cur))
         return out
 
     def slug(title: str) -> str:

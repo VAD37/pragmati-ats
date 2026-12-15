@@ -73,6 +73,7 @@ def test_create_job_validates_and_lists(hcm):
 
 def test_score_pool_ranks_existing_cvs_once(hcm):
     c = fresh(hcm.app, "recruiter", "198.51.100.6")
+    pool_size = c.post("/api/jobs/draft", json={"text": "Branch credit analyst: credit appraisal, financial statements, SME lending, 3 years."}).json()["pool_size"]
     jid = c.post("/api/jobs", json={"title": "Branch Credit Analyst", "criteria": {**CRIT, "title": "Branch Credit Analyst", "role_family": "credit",
                  "must_haves": [{"text": "Credit appraisal", "keywords": ["credit"]}, {"text": "Financial statements", "keywords": ["financial"]}]}}).json()["id"]
     r = c.post(f"/api/jobs/{jid}/score-pool")
@@ -83,6 +84,7 @@ def test_score_pool_ranks_existing_cvs_once(hcm):
     assert run["done"] == b["n"] and run["status"] == "done"
     rows = c.get(f"/api/jobs/{jid}/ranked?include_bench=1").json()["rows"]
     assert len(rows) == b["n"] and rows[0]["score"] >= rows[-1]["score"]
+    assert pool_size == b["n"]  # the draft's `{n} CVs in pool` fact is what score-pool copied
     with hcm.app_.state.db.tx(None) as cur:
         cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s", (jid,))
         n = cur.fetchone()["n"]
