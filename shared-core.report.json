@@ -58,41 +58,41 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1427,
-        "core_pct": 60.9,
-        "adapter_pct": 21.1,
-        "config_pct": 18.0
+        "loc": 1432,
+        "core_pct": 61.0,
+        "adapter_pct": 21.0,
+        "config_pct": 17.9
       },
       {
         "axis": "core_workflows",
-        "loc": 5739,
+        "loc": 5757,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3830,
+        "loc": 3832,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2407,
+        "loc": 2410,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4791,
+        "loc": 4800,
         "core_pct": 97.9,
         "adapter_pct": 0.0,
         "config_pct": 2.1
       }
     ],
-    "total_loc": 18194,
+    "total_loc": 18231,
     "total_core_pct": 96.4,
     "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
@@ -1159,7 +1159,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 515
+      "loc": 517
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1236,7 +1236,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1228
+      "loc": 1231
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1313,7 +1313,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "job import and bulk CV import: sources, zip upload, batches",
-      "loc": 248
+      "loc": 253
     },
     {
       "path": "adapters/bench_erp/**",
@@ -1460,7 +1460,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 359
+      "loc": 367
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
@@ -1474,14 +1474,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 278
+      "loc": 282
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 253
+      "loc": 254
     },
     {
       "path": "web/src/core/App.tsx",
@@ -1523,7 +1523,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1237
+      "loc": 1240
     },
     {
       "path": "web/src/main.tsx",
@@ -1621,7 +1621,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1635
+      "loc": 1641
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1656,7 +1656,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "new-job steps and model",
-      "loc": 317
+      "loc": 319
     },
     {
       "path": "web/src/core/screens/guest/**",
@@ -1705,7 +1705,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV",
-      "loc": 114
+      "loc": 117
     },
     {
       "path": "adapters/mail_mock/**",
