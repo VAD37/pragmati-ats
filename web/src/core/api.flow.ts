@@ -1,5 +1,5 @@
 // Calls for the send → review → decide → next-step flow. Shapes: docs/ux/v2-api.md.
-import { get, post } from './api';
+import { MOCK, get, post } from './api';
 import type { FlowJob, FlowLink, FlowShortlist, MoveReply, SendBody, SendReply, ShortlistSummary, SubmittalStatus } from './types.flow';
 
 export const flow = {
@@ -11,4 +11,14 @@ export const flow = {
   revoke: (id: string | number) => post<FlowLink>(`/api/links/${id}/revoke`),
   move: (submittalId: number, status: SubmittalStatus) => post<MoveReply>(`/api/submittals/${submittalId}/status`, { status }),
   job: (id: string) => get<FlowJob>(`/api/jobs/${id}`),
+  /** One more message to a reviewer who still owes an answer. 409 inside the hour after the last one. */
+  remind: (sid: string, linkId: string | number) => post<FlowLink>(`/api/shortlists/${sid}/links/${linkId}/remind`),
+  /** The decision trail as CSV text: one line per person and reviewer. */
+  exportCsv: async (sid: string): Promise<string> => {
+    const path = `/api/shortlists/${sid}/export?format=csv`;
+    if (MOCK) return String(await (await import('../mock')).handle('GET', path));
+    const r = await fetch(path, { credentials: 'same-origin' });
+    if (!r.ok) throw Object.assign(new Error(`export failed (${r.status})`), { status: r.status });
+    return r.text();
+  },
 };

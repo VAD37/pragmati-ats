@@ -107,7 +107,7 @@ const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 const state = {
   role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
-  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string; sla?: 'reminder_sent' | 'escalated' }>,
+  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string; reminded_at?: string; reminders?: number }>,
   shortlists: {} as Record<string, { job_id: string; cv_ids: string[]; created_at?: string; job_title?: string; unit?: string }>,
   /** ux2-flow: answers per link id, then per cv id; submittals per `${job}:${cv}`. */
   decisions: {} as Record<string, Record<string, { action: string; reason: string; at: string; decision_hash?: string }>>,
@@ -381,10 +381,17 @@ function guestRows(sid: string): Row[] {
 const aliasOf = (t: Tenant, name: string, i: number) => (/#\d+/.test(name) ? name : `${CONFIG[t].guest.ref_prefix ?? 'Candidate'} #${String(i + 1).padStart(2, '0')}`);
 const linksOf = (sid: string) => Object.values(state.links).filter((l) => l.shortlist === sid);
 const linkStatus = (l: { revoked: boolean; expires_at: string }) => (l.revoked ? 'revoked' : new Date(l.expires_at).getTime() < Date.now() ? 'expired' : 'active');
+/** Reviewer SLA facts as core/ats_core/chase.py gives them: reminded, or escalated 48 h after the send, while an answer is still owed. */
+function slaOf(l: (typeof state.links)[string]) {
+  const owes = linkStatus(l) === 'active' && guestRows(l.shortlist).some((r) => !state.decisions[l.id]?.[r.cv_id]);
+  const old = !!l.made_at && Date.now() - new Date(l.made_at).getTime() >= 48 * 3_600_000;
+  return { state: !owes ? null : old ? 'SLA Escalated' : l.reminders ? 'Auto-Reminder Sent' : null, reminded_at: l.reminded_at ?? null, reminders: l.reminders ?? 0 };
+}
+const csvCell = (v: unknown) => { const x = String(v ?? '').replace(/[\r\n]+/g, ' '); const safe = /^[=+\-@\t]/.test(x) ? `'${x}` : x; return /[",]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
 const linkOut = (l: (typeof state.links)[string], once = false) => ({
   id: l.id, url: once ? l.url : null, token: once ? l.token : null, expires_at: l.expires_at, blind: l.blind, status: linkStatus(l),
   audience: l.audience ?? null, email: l.email ?? null, delivery: l.delivery ?? { status: 'none', at: null }, keyword_only_count: 0, rescored_note: null,
-  ...(l.sla ? { sla: l.sla } : {}), // mock only: the API has no reviewer-SLA field yet
+  sla: slaOf(l),
 });
 function submittalOf(job: string, cv: string) {
   const s = state.submittals[`${job}:${cv}`];
@@ -465,7 +472,7 @@ function seedFlow(t: Tenant) {
   cvs.forEach((cv) => { state.submittals[`job-seed:${cv}`] = { id: ++state.subSeq, status: 'SUBMITTED' }; });
   const A = CONFIG[t].ui.guestActions;
   // Mock-only shapes (no API field yet): the waiting reviewer has been reminded once; one logged decision carries a hash-shaped id.
-  if (t === 'silico') { state.decisions['ln-seed-1'] = { 'cv-14': { action: A[0], reason: '', at: hrs(3), decision_hash: 'mock-7c1e04a9' } }; state.links.seed0.sla = 'reminder_sent'; }
+  if (t === 'silico') { state.decisions['ln-seed-1'] = { 'cv-14': { action: A[0], reason: '', at: hrs(3), decision_hash: 'mock-7c1e04a9' } }; state.links.seed0.reminders = 1; state.links.seed0.reminded_at = hrs(2); }
   else {
     state.decisions['ln-seed-1'] = { 'cv-03': { action: A[0], reason: '', at: hrs(6) }, 'cv-04': { action: A[0], reason: '', at: hrs(6) } };
     state.decisions['ln-seed-2'] = { 'cv-03': { action: A[0], reason: '', at: hrs(2) }, 'cv-04': { action: A[1], reason: 'Portfolio size is not evidenced. Ask for the 2024 loan book.', at: hrs(2) } };
@@ -624,6 +631,25 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const c = checkOf(m[1]); const sum = flowSummary(m[1]); const items = flowItems(m[1]);
     return { id: m[1], job_id: sum.job_id, job_title: sum.job_title, unit: sum.unit, created_at: sum.created_at, sent_at: sum.sent_at, decided_count: sum.decided, links: sum.links, items,
       answers: items.filter((i) => i.answer).map((i) => ({ ref: i.alias, ...i.answer })), check: c.check };
+  }
+  if ((m = /^\/api\/shortlists\/([^/]+)\/links\/([^/]+)\/remind$/.exec(pathname))) {
+    const l = Object.values(state.links).find((x) => String(x.id) === m![2] && x.shortlist === m![1]); if (!l) throw fail(404, 'link not found');
+    if (state.role === 'viewer') throw fail(403, 'viewer is read-only: pick a role to make changes');
+    if (linkStatus(l) !== 'active') throw fail(409, 'the link is no longer active');
+    if (!guestRows(l.shortlist).some((r) => !state.decisions[l.id]?.[r.cv_id])) throw fail(409, 'this reviewer has answered for everyone');
+    if (l.reminded_at && Date.now() - new Date(l.reminded_at).getTime() < 3_600_000) throw Object.assign(new Error(JSON.stringify({ detail: 'one reminder per link per hour', next_allowed_at: new Date(new Date(l.reminded_at).getTime() + 3_600_000).toISOString() })), { status: 409 });
+    l.reminded_at = new Date().toISOString(); l.reminders = (l.reminders ?? 0) + 1;
+    ev('link.reminded', { link_id: l.id, shortlist_id: m[1], audience: l.audience, reminders: l.reminders });
+    return linkOut(l);
+  }
+  if ((m = /^\/api\/shortlists\/([^/]+)\/export$/.exec(pathname))) {
+    if (!state.shortlists[m[1]]) throw fail(404, 'shortlist not found');
+    if ((q.get('format') ?? 'csv') !== 'csv') throw fail(400, 'format must be csv');
+    const sum = flowSummary(m[1]); const named = state.role !== 'viewer' && !CONFIG[t].guest.always_blind;
+    const lines = [['job', 'unit', 'person', 'name', 'reviewer', 'decision', 'reason', 'answered_at', 'stage']];
+    flowItems(m[1]).forEach((it) => (it.decisions.length ? it.decisions : [null]).forEach((d) => lines.push([sum.job_title ?? '', sum.unit ?? '', it.alias, named ? it.display_name : '',
+      d?.audience ?? '', d ? d.action ?? 'Pending' : '', d?.reason ?? '', d?.at ?? '', String((it as { status?: string | null }).status ?? '')])));
+    return lines.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
   }
   if ((m = /^\/api\/submittals\/(\d+)\/status$/.exec(pathname))) {
     const s = Object.values(state.submittals).find((x) => x.id === Number(m![1])); if (!s) throw fail(404, 'not found');

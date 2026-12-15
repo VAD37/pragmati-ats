@@ -66,7 +66,7 @@
 .sl-row-wrap + .sl-row-wrap { border-top: 1px solid var(--prg-border-default); }
 .sl-detail { display: flex; flex-direction: column; gap: var(--prg-space-4); padding: var(--prg-space-3) var(--prg-gutter) var(--prg-space-4) calc(var(--prg-gutter) + 26px); background: var(--prg-bg-canvas); border-top: 1px solid var(--prg-border-default); }
 .sl-top { display: flex; align-items: flex-start; gap: var(--prg-space-5); flex-wrap: wrap; }
-.sl-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; flex: 1 1 280px; }
+.sl-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; flex: 1 1 100%; }
 .sl-links li { display: flex; align-items: center; gap: var(--prg-space-2); min-height: 30px; color: var(--prg-text-secondary); }
 .sl-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-md); background: var(--prg-bg-surface); }
 .sl-person { display: flex; flex-direction: column; gap: 4px; padding: var(--prg-space-3); }
@@ -124,3 +124,15 @@
 .sl-stage strong { color: var(--prg-text-secondary); font-weight: 600; }
 
 .sl-hash { font-size: var(--prg-text-label); }
+
+/* Expanded shortlist: one line for the shared expiry and the export menu. */
+.sl-detail-head { display: flex; align-items: center; gap: var(--prg-space-3); }
+/* Print (Export > Print): the open shortlist only, no shell, no controls. */
+@media print {
+  .sl-print aside, .sl-print nav, .sl-print header, .sl-print footer, .sl-print .btn, .sl-print .menu, .sl-print [role="status"], .sl-print .sl-unsent { display: none !important; }
+  .sl-print .sl-row-wrap:not(.sl-open) { display: none !important; }
+  .sl-print .sl-mail { display: none !important; } /* the trail that leaves the app names reviewers by audience only */
+  .sl-print .page, .sl-print main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .sl-print .sl-detail { break-inside: auto; }
+  .sl-print .sl-person { break-inside: avoid; }
+}
