@@ -15,8 +15,10 @@ const FILE_H = 34;
 const failed = (it: ListRunItem) => it.stage === 'failed' || it.ingest === 'needs_ocr' || it.ingest === 'failed';
 
 /** DS ATS-AsyncBatchDrawer (480): pick files, watch the batch, end on `View ranked list` (contract C5, H6). */
-export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged }: {
+export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onLeave }: {
   jobId: string; start: AddStart; onClose: () => void; onDone: (r: Run) => void; onShowFlagged?: () => void;
+  /** Closed while the batch still runs: the page keeps watching it. */
+  onLeave?: (runId: string, total: number) => void;
 }) {
   const { cfg, metrics, term } = useApp();
   const finops = cfg.ui.showRecruiterFinOpsPopups;
@@ -99,27 +101,22 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged }: {
   const picking = !runId && start.kind === 'upload';
   const statusTone = run?.status === 'done' ? 'ok' : run?.status === 'partial' ? 'warn' : '';
   const time = fmtTime(startedAt.current);
+  const close = () => { if (runId && !finished && !err) onLeave?.(runId, run?.total ?? 0); onClose(); };
 
   const footer = picking
     ? <Button variant="primary" data-primary icon="upload" busy={busy} disabled={source === 'external_agency' && !agency.trim()} onClick={() => fileRef.current?.click()}>{S.chooseFiles}</Button>
     : <>
         <span className="jl-foot-note" data-ds="drawer-foot">{LIST_DS.drawerFoot}</span>
-        <Button variant="primary" data-primary icon="list" disabled={!finished} onClick={onClose}>{S.viewList}</Button>
+        <Button variant="primary" data-primary icon="list" disabled={!finished} onClick={close}>{S.viewList}</Button>
       </>;
 
   return (
-    <Drawer title={S.addCvs} width={480} onClose={onClose} testId="drawer" footer={footer}
-      meta={runId ? <span data-testid="run-meta"><span data-quote>{runId}</span> · <time dateTime={time.dateTime} title={time.title}>{time.text}</time></span> : undefined}>
+    <Drawer title={S.addCvs} width={480} onClose={close} testId="drawer" footer={footer}
+      meta={runId ? <time data-testid="run-meta" dateTime={time.dateTime} title={time.title}>{time.text}</time> : undefined}>
       <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label={S.chooseFiles} />
       {err && <ErrorState title={S.uploadErr} onRetry={last.current ?? undefined} />}
       {picking && !err && (
         <>
-          <div className={`jl-dropzone ${over ? 'over' : ''}`} data-testid="dropzone"
-            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onFiles(e.dataTransfer.files); }}>
-            <Icon name="upload" size={20} />
-            <span>{S.dropHint}</span>
-          </div>
           <label className="field">
             <span className="field-label">{S.sourceLabel}</span>
             <select className="select" value={source} onChange={(e) => setSource(e.target.value as UploadSource)}>
@@ -134,6 +131,12 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged }: {
               <input className="input" maxLength={80} value={agency} onChange={(e) => setAgency(e.target.value)} />
             </label>
           )}
+          <div className={`jl-dropzone ${over ? 'over' : ''}`} data-testid="dropzone"
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onFiles(e.dataTransfer.files); }}>
+            <Icon name="upload" size={20} />
+            <span>{S.dropHint}</span>
+          </div>
         </>
       )}
       {!picking && !err && (
