@@ -1517,6 +1517,12 @@
    "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step"
   },
   {
+   "path": "core/ats_core/chase.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV"
+  },
+  {
    "path": "adapters/mail_mock/**",
    "axis": "functional_modules",
    "class": "adapter",

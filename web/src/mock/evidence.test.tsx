@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '../core/App';
 import { api } from '../core/api';
 import { flow } from '../core/api.flow';
+import { decisionTrail } from '../core/screens/ShortlistPage';
+import type { FlowShortlist } from '../core/types.flow';
 import * as evidence from '../core/strings/evidence';
 import { mockSetMustCount } from './index';
 
@@ -172,6 +174,68 @@ describe('evidence group screens (mock)', () => {
     expect(screen.queryByTitle('decision_hash')).toBeNull();
   }, 15000);
 
+  it('shortlists: row chips, graph and decision lines come from one function and cannot disagree', async () => {
+    const d = await flow.shortlist('sl-seed');
+    const [bm, rc] = d.links;
+    // Risk Committee declines the first person and approves the second; Branch Manager approves both
+    const items = d.items.map((it, i) => ({ ...it, decisions: [
+      { audience: 'Branch Manager', link_id: bm.id, link_status: 'active', action: 'Approve Candidate', reason: '', at: '2026-12-15T02:00:00Z' },
+      { audience: 'Risk Committee', link_id: rc.id, link_status: 'active', action: i === 0 ? 'Decline' : 'Approve Candidate', reason: i === 0 ? 'Exposure limit breached' : '', at: '2026-12-15T03:00:00Z' }] }));
+    const t = decisionTrail({ items, links: d.links } as Pick<FlowShortlist, 'items' | 'links'>);
+    expect(t.tags.map((x) => `${x.n} ${x.word}`)).toEqual(['1 Approved', '1 Declined']);
+    expect(t.nodes.map((n) => [n.label, n.state])).toEqual([['Branch Manager', 'Approved'], ['Risk Committee', 'Declined']]);
+    expect(t.people[0].lines.map((l) => l.word)).toEqual(['Approved', 'Declined']);
+    expect(t.people[0].worst?.word).toBe('Declined');
+    // one hold and nothing declined: the node reads Hold, and so does that person's chip
+    const held = decisionTrail({ items: items.map((it, i) => ({ ...it, decisions: it.decisions.map((x, k) => (i === 0 && k === 1 ? { ...x, action: 'Request Changes / Hold' } : x)) })), links: d.links } as Pick<FlowShortlist, 'items' | 'links'>);
+    expect([held.nodes[1].state, held.tags.map((x) => x.word)]).toEqual(['Hold', ['Approved', 'Hold']]);
+    // a reviewer who has answered nobody is Pending and still owes
+    const none = decisionTrail({ items: items.map((it) => ({ ...it, decisions: it.decisions.map((x, k) => (k === 1 ? { ...x, action: null, at: null } : x)) })), links: d.links } as Pick<FlowShortlist, 'items' | 'links'>);
+    expect([none.nodes[1].state, none.nodes[1].owes, none.nodes[0].owes]).toEqual(['Pending', true, false]);
+  });
+
+  it('shortlists: Remind chases a waiting reviewer once an hour; the trail leaves as CSV without an address', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01', 'cv-02']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: cfg.guest.reviewers ?? [] });
+    const rc = sent.links[1];
+    await api.guestAnswer(String(sent.links[0].token), 'Nguyen Thi Lan', 'Approve Candidate', '');
+    mount('/shortlist?job=job-1');
+    const lines = await screen.findAllByTestId('link-line', {}, { timeout: 3000 });
+    expect(lines.length).toBe(2);
+    fireEvent.click(within(lines[1]).getByText('Remind'));
+    await waitFor(() => expect(within(screen.getAllByTestId('link-line')[1]).getByTestId('reminded').textContent).toMatch(/^Reminded /), { timeout: 4000 });
+    expect(screen.getAllByText('Auto-Reminder Sent').length).toBe(1); // on the reviewer's graph node, not repeated on the line
+    expect(within(screen.getAllByTestId('link-line')[1]).queryByText('Remind')).toBeNull(); // one reminder an hour
+    expect(within(screen.getAllByTestId('link-line')[0]).getByText('Remind')).toBeTruthy();
+    expect((await flow.shortlist(sl.id)).links.map((l) => l.sla?.state)).toEqual([null, 'Auto-Reminder Sent']);
+    await expect(flow.remind(sl.id, rc.id)).rejects.toMatchObject({ status: 409 });
+    const csv = await flow.exportCsv(sl.id);
+    const rows = csv.trim().split('\n');
+    expect(rows[0]).toBe('job,unit,person,name,reviewer,decision,reason,answered_at,stage,stage_reason');
+    expect(rows.length).toBe(5);
+    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,SUBMITTED,$/);
+    expect(rows[2]).toContain(',Risk Committee,Pending,');
+    expect(csv).not.toContain('@');
+    expect(csv).not.toContain(String(rc.token));
+    // Reject… asks for one line and will not go without it; the stage, the reason and the CSV then agree
+    const first = screen.getAllByTestId('person')[0];
+    fireEvent.click(within(first).getByText('Reject…'));
+    const form = within(first).getByTestId('reject');
+    expect((within(form).getByText('Reject').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(form).getByLabelText('Reason, one line'), { target: { value: 'Failed the committee interview' } });
+    fireEvent.click(within(form).getByText('Reject'));
+    await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('exit-line').textContent).toBe('RejectedFailed the committee interview'), { timeout: 4000 });
+    expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageRejected');
+    expect(within(screen.getAllByTestId('person')[0]).queryByText('Reject…')).toBeNull();
+    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/,REJECTED,Failed the committee interview$/);
+    await api.setRole('viewer');
+    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,,Branch Manager,/);
+    await expect(flow.remind(sl.id, sent.links[1].id)).rejects.toMatchObject({ status: 403 });
+    await api.setRole('recruiter');
+    expect(screen.getByText('Export')).toBeTruthy();
+  }, 20000);
+
   it('shortlists: answers on the row, decision log per reviewer, one next step', async () => {
     mount('/shortlist?job=job-seed');
     const row = await screen.findByTestId('row', {}, { timeout: 3000 });
@@ -181,11 +245,12 @@ describe('evidence group screens (mock)', () => {
     const people = await screen.findAllByTestId('person');
     expect(people[0].textContent).toContain('Candidate #01 · Le Hoang Nam');
     expect(within(people[0]).getAllByTestId('decision').map((d) => d.textContent)).toEqual([expect.stringMatching(/^Branch ManagerApproved/), expect.stringMatching(/^Risk CommitteeApproved/)]);
-    expect(within(people[0]).getByText('Decided')).toBeTruthy();
+    expect(within(people[0]).queryByText('Decided')).toBeNull(); // the two answered lines already say it
+    expect(screen.getAllByTestId('expiry').length).toBe(1); // expiry once per shortlist, not once per link
     expect(within(people[1]).queryByText('Set interview')).toBeNull();
     expect(people[1].textContent).toContain('Ask for the 2024 loan book');
     expect(within(people[0]).getByTestId('stage').textContent).toBe('StageSubmitted');
-    expect(within(people[0]).getByTestId('stage').getAttribute('title')).toBe('Sent to the reviewers');
+    expect(within(people[0]).getByTestId('stage').getAttribute('title')).toBe('Sent to the reviewers · Placed → VN-PaySync Pre-Payroll Handoff');
     expect(within(people[0]).getByText('Set interview').closest('button')?.getAttribute('title')).toBe('Moves to final interview');
     fireEvent.click(within(people[0]).getByText('Set interview'));
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy(), { timeout: 3000 });

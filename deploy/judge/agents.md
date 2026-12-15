@@ -174,6 +174,8 @@ Format: event · level · metric it feeds · what it means.
 - `guest.answered` · info · - · Guest answered.
 - `link.revoked` · info · - · Guest link revoked.
 - `link.delivered` · info · time_to_shortlist · The outbox handed a review link to the mail port for one named reviewer; the shortlist is now in the reviewer's hands.
+- `link.reminded` · info · - · A person sent one more message to a reviewer who still owes an answer (at most one per link per hour).
+- `shortlist.exported` · info · - · A person downloaded a shortlist's decision trail as CSV (aliases, reviewer audiences, decisions; no address, no link).
 - `decision.logged` · info · time_to_decision · Every live reviewer has answered for one person on a shortlist; stops the time-to-decision clock (emitted once per person).
 - `submittal.moved` · info · - · A submittal was created at send (Submitted) or a person moved it to the next step (Interview, Offer accepted, Placed).
 - `inspector.toggled` · info · - · 

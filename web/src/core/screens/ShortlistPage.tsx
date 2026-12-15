@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { flow } from '../api.flow';
 import type { Decision, FlowItem, FlowLink, FlowShortlist, ShortlistSummary, SubmittalStatus } from '../types.flow';
-import { ApprovalGraph, Button, Card, EmptyState, ErrorState, Flag, Icon, PageHead, Skeleton, Tag, type ApprovalState } from '../components/ui';
+import { ApprovalGraph, Button, Card, EmptyState, ErrorState, Flag, Icon, Menu, PageHead, Skeleton, Tag, type ApprovalState } from '../components/ui';
 import { absUrl, fmtTime } from '../util';
 import { useApp } from '../state';
 import { S } from '../strings';
@@ -23,19 +23,40 @@ const outcomeOf = (action: string): Outcome => (/declin|\bpass\b/i.test(action) 
 const answerWord = (action: string): string => (/approve/i.test(action) ? S.evAnsApproved : /interview/i.test(action) ? S.evAnsInterview : /hold|change/i.test(action) ? S.evAnsHold : /declin/i.test(action) ? S.evAnsDeclined : /\bpass\b/i.test(action) ? S.evAnsPass : action);
 const RANK: Record<Outcome, number> = { ok: 0, hold: 1, no: 2 };
 const CLS: Record<Outcome, string> = { ok: 'sl-ok', hold: 'sl-hold', no: 'sl-no' };
-const answered = (it: FlowItem): Decision[] => (it.decisions ?? []).filter((d) => d.action);
-/** A person's standing so far: the least favourable answer any reviewer gave. */
-const worst = (it: FlowItem): Decision | null => answered(it).sort((a, b) => RANK[outcomeOf(b.action as string)] - RANK[outcomeOf(a.action as string)])[0] ?? null;
 
-const statusWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.stInterview : s === 'OFFER_ACCEPTED' ? S.stOffer : s === 'PLACED' ? S.stPlaced : S.stSubmitted);
+/** The API takes one reminder per link per hour: the button stays away for that hour. */
+const remindedLately = (l: FlowLink): boolean => !!l.sla?.reminded_at && Date.now() - new Date(l.sla.reminded_at).getTime() < 3_600_000;
+
+export interface TrailLine extends Decision { out: Outcome | null; word: string }
+/** Everything the screen says about answers comes from here: the decision lines per person, the row's summary chips (each
+ *  person's least favourable answer) and the graph node per reviewer (all approved, any decline, any hold, else pending). */
+export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
+  const people = d.items.map((it) => {
+    const lines: TrailLine[] = (it.decisions ?? []).map((x) => ({ ...x, out: x.action ? outcomeOf(x.action) : null, word: x.action ? answerWord(x.action) : S.ansPending }));
+    const worst = lines.filter((l) => l.out).sort((a, b) => RANK[b.out as Outcome] - RANK[a.out as Outcome])[0] ?? null;
+    return { it, lines, worst };
+  });
+  const counts = new Map<string, { n: number; out: Outcome }>();
+  people.forEach((p) => { if (p.worst) counts.set(p.worst.word, { n: (counts.get(p.worst.word)?.n ?? 0) + 1, out: p.worst.out as Outcome }); });
+  const tags = [...counts.entries()].sort((a, b) => RANK[a[1].out] - RANK[b[1].out]).map(([word, v]) => ({ word, n: v.n, out: v.out }));
+  const nodes = d.links.filter((l) => l.audience).map((l) => {
+    const outs = people.flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
+    const state: ApprovalState = outs.length > 0 && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
+    const owes = outs.includes(null);
+    // A waiting reviewer the system has chased shows the DS state instead of Pending (the kit's state type has no member for these two yet).
+    return { label: l.audience as string, link_id: l.id, owes, state: state === 'Pending' && l.sla?.state ? l.sla.state as ApprovalState : state, by: l.email ?? undefined };
+  });
+  return { people, tags, nodes };
+}
+
+const OUT_WORD: Partial<Record<SubmittalStatus, () => string>> = { REJECTED: () => S.evRejected, WITHDRAWN: () => S.evWithdrawn, CANCELLED: () => S.evCancelled };
+const statusWord = (s: SubmittalStatus): string => OUT_WORD[s]?.() ?? (s === 'INTERVIEW_FINAL' ? S.stInterview : s === 'OFFER_ACCEPTED' ? S.stOffer : s === 'PLACED' ? S.stPlaced : S.stSubmitted);
 const nextWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.nextInterview : s === 'OFFER_ACCEPTED' ? S.nextOffer : S.nextPlaced);
 const hoursLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 3_600_000));
 const linkState = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.status !== 'active' || hoursLeft(l.expires_at) === 0 ? S.expired : S.expiresIn(hoursLeft(l.expires_at)));
 
-const stageTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
+const stageTip = (s: SubmittalStatus): string => (OUT_WORD[s] ? S.evTipOut : s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
 const nextTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evNextTipInterview : s === 'OFFER_ACCEPTED' ? S.evNextTipOffer : S.evNextTipPlaced);
-const slaWord = (s: string): string => (s === 'escalated' ? EV_DS.slaEscalated : EV_DS.slaReminder);
-const slaState = (s: string): ApprovalState => (s === 'escalated' ? 'SLA Escalated' : 'Auto-Reminder Sent');
 /** What happened to the mail for this link, from `delivery.status`. */
 export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.delivery?.status === 'queued' ? S.evQueued : l.delivery?.status === 'failed' ? S.evFailed : S.sent);
 
@@ -53,19 +74,6 @@ export function LinkActions({ url, onCopy, onRevoke }: { url: string | null; onC
   );
 }
 
-/** One node per reviewer (K3), from the same decisions the lines below show: all approved, any decline, any hold, else pending. */
-function reviewerNodes(d: FlowShortlist): { label: string; state: ApprovalState; by?: string }[] {
-  return d.links.filter((l) => l.audience).map((l) => {
-    const mine = d.items.map((it) => (it.decisions ?? []).find((x) => String(x.link_id) === String(l.id))).filter((x): x is Decision => !!x);
-    const done = mine.filter((x) => x.action);
-    const outs = done.map((x) => outcomeOf(x.action as string));
-    const state: ApprovalState = mine.length > 0 && done.length === mine.length && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
-    // A waiting reviewer the system has chased shows the DS state instead of Pending.
-    const chased: ApprovalState = state === 'Pending' && l.sla ? slaState(l.sla) : state;
-    return { label: l.audience as string, state: chased, by: l.email ?? undefined };
-  });
-}
-
 export function ShortlistPage() {
   const { toast, term, session, cfg } = useApp();
   const [sp] = useSearchParams();
@@ -79,6 +87,9 @@ export function ShortlistPage() {
   const viewer = session.role === 'viewer';
   const canMove = !viewer && (!cfg.permissions.submittal_status || cfg.permissions.submittal_status.includes(session.role));
   const downstream = cfg.adapters.includes('bench_erp') ? 'Bench ERP' : 'VN-PaySync';
+  const downTerm = term('downstream', downstream);
+  const [chasing, setChasing] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState<{ id: number; why: string } | null>(null);
 
   const load = useCallback(() => flow.shortlists(true).then(async (all) => {
     const ds = await Promise.all(all.slice(0, 12).map((s) => flow.shortlist(s.id).catch(() => null)));
@@ -104,6 +115,32 @@ export function ShortlistPage() {
 
   const copy = (url: string) => { void navigator.clipboard?.writeText(absUrl(url)); toast(S.linkCopied); };
   const revoke = async (l: FlowLink) => { try { await flow.revoke(l.id); toast(S.linkRevoked); void load(); } catch { toast(S.saveFailed, 'err'); } };
+  const remind = async (sid: string, l: FlowLink) => {
+    setChasing(String(l.id));
+    try { await flow.remind(sid, l.id); toast(S.evReminded); await load(); }
+    catch (e) { toast((e as { status?: number } | null)?.status === 409 ? S.evRemindSoon : S.saveFailed, 'err'); }
+    setChasing(null);
+  };
+  const exportCsv = async (d: FlowShortlist) => {
+    try {
+      const url = URL.createObjectURL(new Blob([await flow.exportCsv(d.id)], { type: 'text/csv;charset=utf-8' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: `shortlist-${d.id}.csv` });
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    } catch { toast(S.evExportFailed, 'err'); }
+  };
+  /** Print the open shortlist only: the print stylesheet hides the shell and every closed row while this class is on. */
+  const print = () => {
+    const root = document.documentElement; root.classList.add('sl-print');
+    const done = () => { root.classList.remove('sl-print'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); window.print();
+  };
+  const reject = async () => {
+    if (!rejecting || !rejecting.why.trim()) return;
+    setBusy(rejecting.id);
+    try { await flow.move(rejecting.id, 'REJECTED', rejecting.why.trim()); toast(S.stepSaved); setRejecting(null); await load(); }
+    catch { toast(S.stepFailed, 'err'); }
+    setBusy(null);
+  };
   const move = async (it: FlowItem) => {
     if (it.submittal_id == null || !it.next_status) return;
     setBusy(it.submittal_id);
@@ -128,36 +165,43 @@ export function ShortlistPage() {
     );
   }
 
-  const rowTags = (d: FlowShortlist | undefined) => {
-    const counts = new Map<string, { n: number; out: Outcome }>();
-    (d?.items ?? []).forEach((it) => { const w = worst(it); if (!w) return; const k = answerWord(w.action as string); counts.set(k, { n: (counts.get(k)?.n ?? 0) + 1, out: outcomeOf(w.action as string) }); });
-    return [...counts.entries()].sort((a, b) => RANK[a[1].out] - RANK[b[1].out]).map(([k, v]) => <span key={k} className={`tag ${CLS[v.out]} num`} data-testid="tag">{v.n} {k}</span>);
-  };
-
-  const person = (it: FlowItem) => {
+  const person = ({ it, lines }: ReturnType<typeof decisionTrail>['people'][number]) => {
     const alias = it.alias ?? it.ref ?? '';
-    const ds = it.decisions ?? [];
-    const go = !!it.decided && ds.every((x) => x.action && outcomeOf(x.action) === 'ok');
+    const go = !!it.decided && lines.every((x) => x.out === 'ok');
     const moved = !!it.status && it.status !== 'SUBMITTED';
     return (
       <li key={it.cv_id} className="sl-person" data-testid="person">
         <div className="sl-person-head">
           <strong data-quote>{alias && cfg.guest.always_blind ? alias : alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
-          {it.decided && <span title={S.evDecidedTip}><Tag icon="check">{S.decided}</Tag></span>}
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
           <span className="grow" />
           {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
-          {it.status && <span className="ev-dots sl-stage" title={stageTip(it.status)} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
-          {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)}</Button>}
+          {it.status && <span className="ev-dots sl-stage" title={`${stageTip(it.status)} · ${statusWord('PLACED')} → ${downTerm}`} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
+          {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{it.next_status === 'PLACED' ? <>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></> : nextWord(it.next_status)}</Button>}
+          {it.next_status && it.submittal_id != null && canMove && rejecting?.id !== it.submittal_id && <Button size="sm" variant="ghost" onClick={() => setRejecting({ id: it.submittal_id as number, why: '' })}>{S.evReject}</Button>}
         </div>
+        {rejecting && rejecting.id === it.submittal_id && (
+          <form className="sl-reject" data-testid="reject" onSubmit={(e) => { e.preventDefault(); void reject(); }}>
+            <input className="input" autoFocus required maxLength={200} aria-label={S.evRejectWhy} placeholder={S.evRejectWhy} value={rejecting.why} onChange={(e) => setRejecting({ id: rejecting.id, why: e.target.value })} />
+            <Button size="sm" variant="danger" type="submit" disabled={!rejecting.why.trim()} busy={busy === it.submittal_id}>{S.evRejectDo}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setRejecting(null)}>{S.cancel}</Button>
+          </form>
+        )}
         <ul className="sl-decisions">
-          {ds.map((x) => {
-            const out = x.action ? outcomeOf(x.action) : null;
+          {it.status && OUT_WORD[it.status] && (
+            <li data-testid="exit-line">
+              <i className="sl-dot no" />
+              <span className="tag sl-no">{statusWord(it.status)}</span>
+              {it.exit_reason && <div className="sl-reason" data-quote>{it.exit_reason}</div>}
+            </li>
+          )}
+          {lines.map((x) => {
+            const out = x.out;
             return (
               <li key={String(x.link_id)} data-testid="decision">
                 <i className={`sl-dot ${out ?? ''}`} />
                 <span data-quote>{x.audience ?? S.openGuest}</span>
-                <span className={`tag ${out ? CLS[out] : ''}`}>{x.action ? answerWord(x.action) : S.ansPending}</span>
+                <span className={`tag ${out ? CLS[out] : ''}`}>{x.word}</span>
                 {x.at && <time data-quote className="num muted" {...fmtTime(x.at)} />}
                 {x.decision_hash && <span className="mono muted sl-hash" data-ds="decision-hash" title="decision_hash">{x.decision_hash}</span>}
                 {x.reason && <div className="sl-reason" data-quote>{x.reason}</div>}
@@ -184,26 +228,32 @@ export function ShortlistPage() {
         </Card>
       )}
       {sent.length > 0 && (
-        <Card title={S.sent} count={sent.length} flush>
+        <Card title={S.sent} flush>
           <ul className="list" data-testid="list">
             {sent.map((s) => {
               const d = details[s.id]; const isOpen = open === s.id;
-              const nodes = d ? reviewerNodes(d) : [];
+              const trail = d ? decisionTrail(d) : null; const nodes = trail?.nodes ?? [];
+              const liveLink = d?.links.find((l) => l.status === 'active' && hoursLeft(l.expires_at) > 0);
               const live = s.links.some((l) => l.status === 'active' && hoursLeft(l.expires_at) > 0);
               return (
-                <li key={s.id} className="sl-row-wrap">
+                <li key={s.id} className={`sl-row-wrap ${isOpen ? 'sl-open' : ''}`}>
                   <div className={`list-row ${isOpen ? 'sel' : ''}`} data-testid="row" role="button" tabIndex={0} aria-expanded={isOpen} title={S.showAnswers}
                     onClick={() => setOpen(isOpen ? null : s.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(isOpen ? null : s.id); } }}>
                     <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
                     <strong className="row-title sl-title" data-quote>{s.job_title}</strong>
                     <span className="num">{S.answeredOf(s.answered, s.n_items)}</span>
-                    <span className="row-tags grow">{rowTags(d)}</span>
+                    <span className="row-tags grow">{(trail?.tags ?? []).map((t) => <span key={t.word} className={`tag ${CLS[t.out]} num`} data-testid="tag">{t.n} {t.word}</span>)}</span>
                     {!live && s.links[0] && <Flag tone="lock">{linkState(s.links[0])}</Flag>}
                   </div>
-                  {isOpen && d && (
+                  {isOpen && d && trail && (
                     <div className="sl-detail">
+                      <div className="sl-detail-head">
+                        {liveLink && <span className="muted num" data-testid="expiry">{linkState(liveLink)}</span>}
+                        <span className="grow" />
+                        <Menu label={S.evExport} icon="download" items={[{ id: 'csv', label: 'CSV', icon: 'file', onSelect: () => void exportCsv(d) }, { id: 'print', label: S.evPrint, icon: 'list', onSelect: print }]} />
+                      </div>
                       <div className="sl-top">
-                        {nodes.length > 1 && <ApprovalGraph nodes={nodes} />}
+                        {nodes.length > 1 && <ApprovalGraph nodes={nodes.map((n) => ({ label: n.label, state: n.state, by: n.by }))} />}
                         <ul className="sl-links">
                           {d.links.map((l) => {
                             const url = l.url || knownLink(l.id); const on = l.status === 'active' && hoursLeft(l.expires_at) > 0;
@@ -212,19 +262,21 @@ export function ShortlistPage() {
                                 <Icon name="link" size={14} />
                                 <span className="ev-dots">
                                   <strong data-quote>{l.audience ?? S.openGuest}</strong>
-                                  {l.email && <span data-quote>{l.email}</span>}
+                                  {l.email && <span className="sl-mail" data-quote>{l.email}</span>}
                                   <span>{deliveryWord(l)}</span>
-                                  {l.status !== 'revoked' && <span className="muted num">{linkState(l)}</span>}
+                                  {l.status !== 'revoked' && !on && <span className="muted">{S.expired}</span>}
+                                  {l.sla?.reminded_at && <span data-testid="reminded">{S.evReminded} <time data-quote className="num" {...fmtTime(l.sla.reminded_at)} /></span>}
                                 </span>
-                                {l.sla && <span className={`tag ${l.sla === 'escalated' ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{slaWord(l.sla)}</span>}
+                                {l.sla?.state && nodes.length < 2 && <span className={`tag ${l.sla.state === EV_DS.slaEscalated ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{l.sla.state}</span>}
                                 <span className="grow" />
+                                {on && !viewer && !remindedLately(l) && nodes.find((n) => String(n.link_id) === String(l.id))?.owes && <Button size="sm" icon="send" title={S.evRemindTip} busy={chasing === String(l.id)} onClick={() => void remind(d.id, l)}>{S.evRemind}</Button>}
                                 {on && <LinkActions url={url} onCopy={() => url && copy(url)} onRevoke={viewer ? undefined : () => void revoke(l)} />}
                               </li>
                             );
                           })}
                         </ul>
                       </div>
-                      <ul className="sl-people">{d.items.map(person)}</ul>
+                      <ul className="sl-people">{trail.people.map(person)}</ul>
                     </div>
                   )}
                 </li>

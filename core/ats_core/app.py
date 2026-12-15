@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from ats_core import (
     allowance,
+    chase,
     criteria_lint,
     degraded,
     erasure,
@@ -752,7 +753,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         ids = [r["cv_id"] for r in cur.fetchall()]
         by = {r["cv_id"]: r for r in rk}
         link_rows = flow.link_rows(cur, sid)
-        links = flow.public_links(cur, link_rows)
+        links = chase.with_sla(cur, tenant, sid, link_rows, flow.public_links(cur, link_rows))  # reviewer SLA facts per link
         # guest answers by ref ("<prefix> #NN", one number per CV of the job: guest.job_refs); latest wins
         cur.execute("SELECT a.ref, a.action, a.reason, a.created_at FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
@@ -1037,7 +1038,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 if cur.fetchone():
                     raise HTTPException(409, "already placed with another pod")
             if why == "ok":
-                cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (status, sid))
+                why_out = str(body.get("reason") or "").strip()[:200] if status in submittals.EXITS else ""  # the one-line reason for leaving the flow
+                cur.execute("UPDATE submittals SET status=%s, exit_reason=%s WHERE id=%s", (status, why_out or None, sid))
                 emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
                                               "from": s["status"], "to": status})
             key = flow.placement_key(s["candidate_id"], sid)
@@ -1195,6 +1197,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return {"ok": True, "cap_usd": v}
 
     export.register(app)
+    chase.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), shortlist_view=shortlist_view)
 
     # ---- inspector -------------------------------------------------------------------------
     @app.get("/api/inspector/events")

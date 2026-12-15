@@ -17,12 +17,14 @@ export interface SendReply {
 /** One reviewer's latest answer for one person. `action: null` = pending. */
 /** `decision_hash` is not in the API yet: shown only when a payload carries it. */
 export interface Decision { audience: string | null; link_id: string | number; link_status: string; action: string | null; reason: string | null; at: string | null; decision_hash?: string | null }
-/** Reviewer SLA state on a link (DS approval graph). Not in the API yet: shown only when a payload carries it. */
-export type LinkSla = 'reminder_sent' | 'escalated';
+/** Reviewer SLA facts on a link (DS approval graph): reminded, or escalated once past the tenant's threshold without an answer. */
+export interface LinkSla { state: 'Auto-Reminder Sent' | 'SLA Escalated' | null; reminded_at: string | null; reminders: number }
 export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; attempts?: number; window_hours?: number }
 export interface FlowItem extends Row {
   alias?: string; decisions?: Decision[]; decided?: boolean;
   submittal_id?: number | null; status?: SubmittalStatus | null; next_status?: SubmittalStatus | null; sync?: Sync | null;
+  /** The one-line reason typed when the submittal was rejected or withdrawn. */
+  exit_reason?: string | null;
 }
 export interface FlowShortlist {
   id: string; job_id: string; job_title?: string; unit?: string; created_at?: string; sent_at?: string | null; decided_count?: number;
