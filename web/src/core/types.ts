@@ -1,3 +1,5 @@
+import type { GuestExtra, GuestLayout, GuestProfileExtra } from './types.guest';
+
 export type Band = 'A' | 'B' | 'C' | 'D';
 export type Verdict = 'met' | 'partial' | 'not_found' | string;
 
@@ -10,6 +12,10 @@ export interface TenantUIConfig {
   brand: { productName: string; wordmark?: string };
   guestActions: string[];
   hcmModules?: string[];
+  /** Capability flag: the people are engineers staffed from a bench (Engineer column, Bench tag). Absent means candidates and an Internal tag. */
+  benchStaffing?: boolean;
+  /** The other demo tenant, shown as a guide link when set. */
+  sibling?: { name: string; url: string };
 }
 export interface TenantConfig {
   theme: string | null;
@@ -22,7 +28,7 @@ export interface TenantConfig {
   };
   roles: string[];
   role_labels?: Record<string, string>;
-  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number>; ref_prefix?: string; reviewers?: { audience: string; email: string }[] };
+  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number>; ref_prefix?: string; reviewers?: { audience: string; email: string }[]; layout?: GuestLayout };
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
   intake?: { enabled: boolean; source_label: string };
@@ -45,7 +51,11 @@ export interface InspectorHealth {
 export interface Session { role: string; roles: string[]; ops_roles?: string[]; ops_configured?: boolean; pod?: string | null; pod_roles?: string[]; pods?: { id: string; name: string }[] }
 export type UploadSource = 'external_direct' | 'external_agency' | 'internal_bench';
 export interface DeadLetter { id: number; kind: string; port: string; attempts: number; last_error: string | null; created_at: string; candidate_id: string | null }
-export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
+/** GET /api/jobs (docs/ux/v2-api.md). A missing optional field counts as 0. `decided` and `placed` are not in the API yet (Home rule 2b reads them when present). */
+export interface JobSummary {
+  id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number>;
+  created_at?: string; created_by?: string | null; flagged_open?: number; sent?: number; answered?: number; pool_ranked?: boolean; decided?: number; placed?: number;
+}
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
 export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply' | 'ai_unassessed' | 'truncated';
@@ -110,12 +120,12 @@ export interface Shortlist { id: string; job_id: string; items: Row[]; check?: S
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }
 export interface NeedsConfirm { needs_confirm: true; keyword_only_count: number }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
-export interface GuestProfile {
+export interface GuestProfile extends GuestProfileExtra {
   held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean; band_note?: string;
-  ref: string; score: number; band: Band; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
+  ref: string; score: number | null; band: Band | null; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
 }
-export interface Guest {
+export interface Guest extends GuestExtra {
   job_title: string; unit?: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
   compliance: { masked_fields: string[]; pii_tokens_masked_count: number };
   disclosure?: { keyword_only_count: number; text_key: string } | null;

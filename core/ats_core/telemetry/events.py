@@ -29,6 +29,8 @@ FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence", "provid
 CAUSE = {"ai_off": "AI paused", "ai_quota": "AI provider limit", "budget": "AI allowance used", "ai_timeout": "AI timeout", "ai_error": "AI error",
          "low_confidence": "AI unsure", "refusal": "AI declined", "mixed": "AI unavailable"}
 KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget", "cost_modal": "Cold-batch cost", "ai_off": "AI-paused"}
+SUBMITTAL = {"SUBMITTED": "Submitted", "INTERVIEW_FINAL": "Interview", "OFFER_ACCEPTED": "Offer accepted", "PLACED": "Placed",
+             "WITHDRAWN": "Withdrawn", "REJECTED": "Rejected", "CANCELLED": "Cancelled"}
 WHERE = {"ingest": "Reading", "parse": "Reading", "score": "Scoring", "export": "Export", "save": "Saving"}
 
 
@@ -77,6 +79,8 @@ def plain_cause(err) -> str:
 
 
 def port_label(p) -> str:
+    if p.get("kind") == "review_link":
+        return "Mail"
     return "HCM hire sync" if TENANT.get("hcm", True) else "ERP sync"
 
 
@@ -188,8 +192,20 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"Guest {'revised the answer to' if x.get('revised') else 'chose'} {x.get('action')} for profile {x.get('ref')}"
         if name == "link.revoked":
             return f"{a} revoked the guest link for {job()}"
+        if name == "link.delivered":
+            return f"Review link for {job()} delivered to {str(x.get('audience') or 'the reviewer')[:30]}"
+        if name == "decision.logged":
+            k = int(x.get("reviewers") or 1)
+            return f"{x.get('ref') or 'A profile'} decided for {job()}: {k} of {k} reviewer{'s' if k != 1 else ''} answered"
+        if name == "submittal.moved":
+            to = SUBMITTAL.get(x.get("to"), str(x.get("to") or "").replace("_", " ").capitalize())
+            if not x.get("from") or x.get("from") not in SUBMITTAL:
+                return f"cand-{x.get('candidate_id')} {to.lower()} for {job()}" if x.get("to") == "SUBMITTED" else f"{a} moved cand-{x.get('candidate_id')} to {to} for {job()}"
+            return f"{a} moved cand-{x.get('candidate_id')} from {SUBMITTAL[x['from']]} to {to} for {job()}"
         if name == "outbox.sent":
             what = f"cand-{x['candidate_id']} placed" if x.get("candidate_id") is not None else "message sent"
+            if x.get("kind") == "review_link":
+                what = "review link sent"
             return f"{port_label(x)} delivered: {what}" + (" (already had it, ignored)" if x.get("duplicate") else "")
         if name == "outbox.retry":
             cause = x.get("cause") or x.get("error") or "unknown cause"
@@ -267,6 +283,13 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} sent shortlist {x.get('shortlist_id')} with {x.get('n', 0)} CVs the second check could not read"
         if name == "rating.given":
             return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
+        if name == "job.drafted":
+            how = {"ai": "AI", "keywords": "keyword rules", "similar": "a similar job"}.get(x.get("source"), "keyword rules")
+            return f"{a} drafted job criteria from pasted text ({how}{', cached' if x.get('cached') else ''}), {_usd(x.get('cost_usd'))}"
+        if name == "job.created":
+            return f"{a} created {job()} with {x.get('n_must', 0)} must-haves"
+        if name == "job.pool_scored":
+            return f"{a} ranked the existing pool for {job()}: {x.get('n', 0)} CVs, about {_usd2(x.get('estimate_usd'))}"
         return name
 
     try:
@@ -324,7 +347,7 @@ def _lookup(cur, name: str, p: dict) -> tuple[str | None, dict]:
         if name == "run.started":
             extra["cached"] = 0
     if name == "guest.link_sent" and jid:
-        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name IN ('cvs.uploaded', 'intake.pulled') AND props->>'job_id'=%s", (jid,))
+        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name IN ('job.created', 'cvs.uploaded', 'intake.pulled') AND props->>'job_id'=%s", (jid,))
         r = cur.fetchone()
         if r and r["s"] is not None:
             extra["after_s"] = float(r["s"])

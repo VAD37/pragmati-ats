@@ -1,163 +1,190 @@
-import { useEffect, useMemo, useState } from 'react';
+// Guest review page /g/:token (contract C9 as amended by I2, I3, J [G], K2). No rail, no nav, no link into the app.
+// One component for both tenants: strip, header, evidence card, must-haves, action bar and states are shared;
+// only the body arrangement (packet | split) differs, and it comes from tenant config.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import '../styles/guest.css';
 import { api, ApiError } from '../api';
-import type { Guest, GuestProfile, ScorePart } from '../types';
+import type { Guest, GuestProfile } from '../types';
+import type { GuestGone, GuestLayout } from '../types.guest';
 import { useApp } from '../state';
-import { hiddenSummary } from '../util';
-import { BandBadge, HiddenChips } from '../components/ui';
-import { countdown, num1, partLabel, spanLabel } from '../util';
-import { Wordmark } from '../tenantSlot';
-import { DEG, S } from '../strings';
+import { Button, Disclosure, EmptyState, ErrorState, Icon, Skeleton, WhyBox } from '../components/ui';
+import { guideDone } from '../components/Guide';
+import { countdown, fmtTime } from '../util';
+import { S } from '../strings';
+import { AnswerTag, CvCard, EvidenceCard, PersonHead, PersonList, PersonStepper, viewOf } from './guest/parts';
 
-const partsOf = (p: GuestProfile): ScorePart[] => (Array.isArray(p.evidence) ? p.evidence : p.evidence?.parts ?? []);
+interface Saved { action: string; reason: string | null; at?: string }
+const WHY_MIN = 20;
+
+function goneOf(e: unknown): GuestGone | 'error' {
+  const status = (e as { status?: number }).status ?? (e instanceof ApiError ? e.status : 0);
+  if (status !== 410 && status !== 404) return 'error';
+  try { return ((JSON.parse(String((e as Error).message)) as { detail?: GuestGone }).detail ?? {}) as GuestGone; } catch { return {}; }
+}
 
 export function GuestPage() {
   const { token = '' } = useParams();
   const { cfg, term } = useApp();
   const [g, setG] = useState<Guest | null>(null);
-  const [gone, setGone] = useState<{ status?: string; at?: string; unit?: string | null; role?: string | null } | 'other' | null>(null);
+  const [gone, setGone] = useState<GuestGone | 'error' | null>(null);
   const [cur, setCur] = useState(0);
-  const [answered, setAnswered] = useState<Record<string, string>>({});
+  const [answers, setAnswers] = useState<Record<string, Saved>>({});
   const [ask, setAsk] = useState<string | null>(null);
-  const [change, setChange] = useState<string | null>(null); // an answer that needs "Change your answer?" first
-  const [reason, setReason] = useState('');
+  const [why, setWhy] = useState('');
+  const [changing, setChanging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<{ action: string; reason: string } | null>(null);
+  const [cite, setCite] = useState<{ id: string; n: number } | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [err, setErr] = useState<string | null>(null);
+  const askBox = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    api.guest(token).then(setG).catch((e: unknown) => {
-      const s = (e as { status?: number }).status ?? (e instanceof ApiError ? e.status : 0);
-      let d: Record<string, string | null> = {};
-      try { d = (JSON.parse(String((e as Error).message)) as { detail?: Record<string, string | null> }).detail ?? {}; } catch { /* plain text body */ }
-      setGone(s === 410 || s === 404 ? { status: d.status ?? undefined, at: d.at ?? undefined, unit: d.sender_unit, role: d.sender_role } : 'other');
-    });
+  const load = useCallback(() => {
+    setGone(null);
+    api.guest(token).then((d) => {
+      setG(d);
+      setAnswers(Object.fromEntries(d.profiles.filter((p) => p.answer).map((p) => [p.ref, p.answer as Saved])));
+      const first = d.profiles.findIndex((p) => !p.held && !p.answer);
+      setCur(first >= 0 ? first : Math.max(0, d.profiles.findIndex((p) => !p.held)));
+    }).catch((e: unknown) => setGone(goneOf(e)));
   }, [token]);
+  useEffect(load, [load]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (ask) askBox.current?.querySelector<HTMLElement>('textarea, input')?.focus(); }, [ask]);
 
-  const p = g?.profiles[cur];
-  const parts = useMemo(() => (p ? partsOf(p) : []), [p]);
-  const actions = g?.actions?.length ? g.actions : cfg.ui.guestActions;
-  const reasonMin = (a: string): number => cfg.guest.reason_min[a] ?? 0;
-  const minReason = ask ? reasonMin(ask) : 0;
-  const doneCount = Object.keys(answered).length;
-
-  const send = async (action: string, why: string, revise = !!(p && answered[p.ref])) => {
-    if (!p) return;
-    setErr(null);
-    try { await api.guestAnswer(token, p.ref, action, why, revise); const next = { ...answered, [p.ref]: action }; setAnswered(next); setAsk(null); setReason('');
-      const nx = g?.profiles.findIndex((x, i) => i !== cur && !next[x.ref]) ?? -1;
-      const after = g?.profiles.findIndex((x, i) => i > cur && !next[x.ref]) ?? -1;
-      setCur(after >= 0 ? after : nx >= 0 ? nx : cur); setChange(null); }
-    catch (e) {
-      const st = (e as { status?: number }).status;
-      let d = ''; try { d = String((JSON.parse(String((e as Error).message)) as { detail?: string }).detail ?? ''); } catch { d = ''; }
-      setChange(null);
-      setErr(st === 409 ? 'This was already answered. Use Change your answer to update it.' : st === 400 || st === 422 ? (d || 'That answer was not accepted. Check it and send again.') : S.guestNotSaved);
-    }
-  };
-
-  const unit = g?.unit ?? term('unit', '');
-  const Head = (
-    <div className="guest-head">
-      {cfg.guest.wordmark_header
-        ? <div style={{ marginBottom: 4 }}><Wordmark id={cfg.ui.brand.wordmark} name={cfg.ui.brand.productName} /></div>
-        : <div className="muted" style={{ marginBottom: 4 }}>{cfg.ui.brand.productName}</div>}
-      <h1 className="prg-display-title">{g?.job_title ?? ''}</h1>
-      {g && <div className="muted">{term('guest_prepared', 'Prepared for you · {n}').replace('{unit}', unit).replace('{n}', String(g.profiles.length))}</div>}
-    </div>
-  );
+  const layout: GuestLayout = cfg.guest.layout ?? 'packet';
+  const actions = (g?.actions?.length ? g.actions : cfg.ui.guestActions).slice(0, 3);
+  const [yes, hold, no] = actions;
+  const tone = (a: string) => (a === yes ? 'yes' : a === no ? 'no' : 'hold');
+  const p: GuestProfile | undefined = g?.profiles[cur];
+  const v = useMemo(() => (p && !p.held ? viewOf(p) : null), [p]);
+  const open = g?.profiles.filter((x) => !x.held) ?? [];
+  const k = open.filter((x) => answers[x.ref]).length;
+  const brand = cfg.ui.brand;
+  const [markA, markB] = brand.wordmark?.includes('|') ? brand.wordmark.split('|') : [brand.productName.split(' ')[0], brand.productName.split(' ').slice(1).join(' ')];
   const footer = term('footer', '');
 
+  /** DS 5.3.3: a written reason before a low-band approval or any refusal; the tenant's own minimum otherwise. */
+  const minFor = (a: string): number => Math.max(cfg.guest.reason_min[a] ?? 0, a === no ? WHY_MIN : 0, a === yes && (p?.band === 'C' || p?.band === 'D') ? WHY_MIN : 0);
+
+  const save = async (action: string, reason: string) => {
+    if (!p || !g) return;
+    setBusy(true); setFailed(null);
+    try {
+      try { await api.guestAnswer(token, p.ref, action, reason, !!answers[p.ref]); }
+      catch (e) { if ((e as { status?: number }).status !== 409) throw e; await api.guestAnswer(token, p.ref, action, reason, true); }
+    } catch { setFailed({ action, reason }); setBusy(false); return; }
+    const next = { ...answers, [p.ref]: { action, reason: reason || null, at: new Date().toISOString() } };
+    setAnswers(next); setAsk(null); setWhy(''); setChanging(false); setBusy(false); setCite(null);
+    guideDone('answer');
+    const todo = (i: number) => !g.profiles[i].held && !next[g.profiles[i].ref];
+    const idx = g.profiles.map((_, i) => i);
+    const to = idx.find((i) => i > cur && todo(i)) ?? idx.find(todo);
+    if (to !== undefined) setCur(to);
+  };
+  const choose = (a: string) => { if (minFor(a) > 0) { setAsk(a); setWhy(''); } else void save(a, ''); };
+  const pick = (i: number) => { setCur(i); setAsk(null); setWhy(''); setChanging(false); setFailed(null); setCite(null); };
+
+  const Mark = <span className="gp-mark" data-ds="brand" aria-label={brand.productName}><b>{markA}</b><span>{markB}</span></span>;
+  const Foot = footer ? <footer className="gp-foot" data-ds="footer-brand">{footer}</footer> : null;
+
   if (gone) {
-    const info = gone === 'other' ? null : gone;
-    const when = info?.at ? new Date(info.at).toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    const sender = [info?.unit, info?.role].filter(Boolean).join(' · ');
+    const info = gone === 'error' ? null : gone;
+    const sender = [info?.sender_unit, info?.sender_role].filter(Boolean).join(' · ');
     return (
-      <div className="guest"><div className="guest-strip">{S.guestUnavailable}</div>{Head}
-        <div className="empty" role="alert">
-          <strong>{info?.status === 'revoked' ? `This link was revoked${when ? ` on ${when}` : ''}.` : info?.status === 'expired' ? `This link expired${when ? ` on ${when}` : ''}.` : S.guestGone}</strong>
-          {sender && <div className="muted">Sent by {sender}</div>}
-          <div>Ask them for a new link.</div>
-        </div>
+      <div className="gp" data-layout={layout}>
+        <header className="gp-head"><div className="gp-in">{Mark}</div></header>
+        <main className="gp-state">
+          {info
+            ? <EmptyState icon="clock" title={info.status === 'revoked' ? S.gRevoked : S.gExpired}
+                action={(sender || info.at) ? <span className="gp-state-facts">{sender && <span>{S.gSentBy} <span data-quote>{sender}</span></span>}{info.at && <time className="num" {...fmtTime(info.at)} />}</span> : undefined} />
+            : <ErrorState title={S.gLoadErr} onRetry={load} />}
+        </main>
+        {Foot}
       </div>
     );
   }
-  if (!g || !p) return <div className="guest"><div className="guest-strip">{S.guestLoading}</div><div className="empty muted">{S.guestLoading}</div></div>;
+  if (!g) return <div className="gp" data-layout={layout}><main className="gp-state"><Skeleton rows={6} /></main></div>;
 
-  const expiry = countdown(g.expires_at, now);
-  return (
-    <div className="guest">
-      <div className="guest-strip" role="status"><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', expiry)}</span></div>
-      {Head}
-      {g.disclosure && g.disclosure.keyword_only_count > 0 && <div className="banner banner-info" role="note" style={{ height: 'auto', padding: 'var(--prg-space-2) var(--prg-gutter)' }}>{term(g.disclosure.text_key, '{k} of {n} were ranked by keyword match. Quotes are from the CV.').replace('{k}', String(g.disclosure.keyword_only_count)).replace('{n}', String(g.profiles.length))}</div>}
-      <div className="guest-body" style={{ alignItems: 'start' }}>
-        <div style={{ gridColumn: '1 / -1' }} className="guest-list" role="group" aria-label="Candidates">
-          {g.profiles.map((x, i) => (
-            <button key={x.ref} className="guest-pick" aria-pressed={i === cur} onClick={() => { setCur(i); setAsk(null); }}>
-              <strong>{x.ref}</strong>{x.held ? <span className="badge badge-lock">Held</span> : <BandBadge band={x.band} score={x.score} keyword={!!x.keyword_only} />}{answered[x.ref] && <span className="badge badge-ok">{answered[x.ref]}</span>}
-            </button>
-          ))}
+  const answerOf = (ref: string) => (answers[ref] ? <AnswerTag action={answers[ref].action} tone={tone(answers[ref].action)} /> : null);
+  const mine = p ? answers[p.ref] : undefined;
+  const min = ask ? minFor(ask) : 0;
+  const ready = why.trim().length >= min;
+  const people = { people: g.profiles, cur, onPick: pick, answerOf };
+  const kw = g.disclosure?.keyword_only_count ? <div className="gp-note num">{S.gKeyword(g.disclosure.keyword_only_count, open.length)}</div> : undefined;
+  const onCite = (id: string) => setCite((c) => ({ id, n: (c?.n ?? 0) + 1 }));
+  // SIL 3.2 collapsible feedback card: what this reviewer said about the person, kept beside the evidence.
+  const feedback = mine && (
+    <section className="gp-card gp-feedback">
+      <Disclosure label={S.gFeedback} defaultOpen>
+        <div className="gp-feedback-row">
+          <AnswerTag action={mine.action} tone={tone(mine.action)} />
+          {mine.reason && <span className="gp-feedback-why" data-quote>{mine.reason}</span>}
+          {mine.at && <time className="gp-feedback-at num" {...fmtTime(mine.at)} />}
         </div>
-        {p.held ? (
-          <section className="card stack" style={{ gridColumn: '1 / -1' }} aria-label="Held back" role="status">
-            <h2>{p.ref}</h2>
-            <p className="sec">{p.held_text ?? 'Held back for a privacy check — the sender has been notified'}</p>
-          </section>
-        ) : (<>
-        <section className="card stack" aria-label="Candidate packet">
-          <div className="row"><h2 className="grow">{p.ref}</h2><BandBadge band={p.band} score={p.score} keyword={!!p.keyword_only} />{p.keyword_only && <span className="pill-keyword" title={DEG.tooltip}>{DEG.chip}</span>}</div>
-          <p className="sec">{p.keyword_only ? p.reason.replace(/^\s*\d{1,3}\s*·\s*/, '') : p.reason}</p>
-          {p.band_note && <p className="muted" role="note">{p.band_note}</p>}
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            <span className={`badge ${p.residual_pii_scan === 'PASS' ? 'badge-redacted' : 'badge-lock'}`}>{p.residual_pii_scan === 'PASS' ? S.privacyPass : S.privacyFail}</span>
-            <span className="badge badge-ai">{p.keyword_only ? S.hiddenBeforeSharing : S.hiddenBeforeAi}</span>
+      </Disclosure>
+    </section>
+  );
+
+  return (
+    <div className="gp" data-layout={layout}>
+      <div className="gp-strip" role="status" data-ds="guest-strip"><Icon name="lock" size={14} /><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', countdown(g.expires_at, now))}</span></div>
+      <header className="gp-head">
+        <div className="gp-in">
+          {Mark}
+          <h1 className="gp-title" data-testid="page-title">
+            <span className="gp-pre">{S.gPrepared}</span>
+            {g.audience && <span className="gp-aud" data-quote>{g.audience}</span>}
+            <span className="gp-job" data-quote>{g.job_title}</span>
+          </h1>
+        </div>
+      </header>
+      <main className={`gp-body gp-${layout}`} data-testid="guest-body">
+        {!open.length || !p || !v ? <EmptyState icon="users" title={S.gEmpty} /> : layout === 'packet' ? (
+          <>
+            <PersonStepper {...people} />
+            <div className="two-col">
+              <CvCard p={p} v={v} cite={cite} title={S.gRedactedCv} />
+              <div className="gp-col"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={kw} />{feedback}</div>
+            </div>
+          </>
+        ) : (
+          <>
+            <PersonList {...people} />
+            <div className="gp-col gp-canvas"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={kw} /><CvCard p={p} v={v} cite={cite} title={S.gBlindProfile} collapsible />{feedback}</div>
+          </>
+        )}
+      </main>
+      {Foot}
+      <div className="gp-bar">
+        <div className="gp-in">
+          <div className="gp-bar-left">
+            {failed
+              ? <span className="gp-fail" role="alert"><Icon name="x" size={14} />{S.gNotSaved}<Button size="sm" icon="refresh" busy={busy} onClick={() => void save(failed.action, failed.reason)}>{S.retry}</Button></span>
+              : open.length > 0 && k >= open.length
+                ? <strong className="gp-done num"><Icon name="check" size={14} />{S.gAllAnswered(open.length)}</strong>
+                : <span className="gp-scope">{g.audience && <span data-quote>{g.audience}</span>}<span>{S.gScope}</span><span className="num">{S.gAnswered(k, open.length)}</span></span>}
           </div>
-          <div>
-            <span className="field-label">Hidden before sharing</span>
-            <div>{hiddenSummary(p.removed)}</div>
-          </div>
-        </section>
-        <section className="stack" aria-label="Evidence">
-          {parts.map((s) => (
-            <div key={s.part} className="card-ai">
-              <header><strong className="grow">{partLabel(s.part)}</strong><span className="mono num">{num1(s.points)}/{s.max}</span>{p.keyword_only && <span className="pill-keyword">{DEG.chip}</span>}</header>
-              <div className="body">
-                <div>{s.detail}</div>
-                {s.evidence.map((e, i) => <div key={i} className="stack" style={{ gap: 2 }}><span className="mono muted">{spanLabel(e.line_id)}</span><span className="quote">“<HiddenChips text={e.quote} />”</span></div>)}
-                {!s.evidence.length && <div className="missing">Missing: no quote in the CV supports this part.</div>}
+          {p && !p.held && open.length > 0 && (ask ? (
+            <div className="gp-actions">
+              <div className="gp-ask" ref={askBox} role="group" aria-label={ask}>
+                <AnswerTag action={ask} tone={tone(ask)} />
+                {min >= WHY_MIN
+                  ? <WhyBox value={why} onChange={setWhy} label={S.gWhy} min={min} rows={2} placeholder={ask === no ? term('guest_reason_hint', S.gReason) : undefined} />
+                  : <input className="input" value={why} aria-label={S.gReason} placeholder={term('guest_reason_hint', S.gReason)} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && ready) void save(ask, why.trim()); }} />}
               </div>
+              <Button className="gp-quiet" onClick={() => { setAsk(null); setWhy(''); }}>{S.cancel}</Button>
+              <Button variant="primary" icon="send" data-primary busy={busy} disabled={!ready} onClick={() => void save(ask, why.trim())}>{S.gSend}</Button>
+            </div>
+          ) : mine && !changing ? (
+            <div className="gp-actions"><AnswerTag action={mine.action} tone={tone(mine.action)} /><Button icon="refresh" onClick={() => setChanging(true)}>{S.gChange}</Button></div>
+          ) : (
+            <div className="gp-actions">
+              {no && <Button className="gp-quiet" icon="x" disabled={busy} onClick={() => choose(no)}><span data-ds="action">{no}</span></Button>}
+              {hold && <Button icon="clock" disabled={busy} onClick={() => choose(hold)}><span data-ds="action">{hold}</span></Button>}
+              {yes && <Button variant="primary" icon="check" data-primary busy={busy} onClick={() => choose(yes)}><span data-ds="action">{yes}</span></Button>}
             </div>
           ))}
-        </section>
-        </>)}
-      </div>
-      {ask && (
-        <div className="scrim"><div className="modal w440" role="dialog" aria-label="Reason">
-          <header><h2>{ask}: add a reason</h2></header>
-          <div className="body">
-            <textarea className="textarea" rows={3} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder={minReason > 1 ? `At least ${minReason} characters` : 'One line for the reason'} />
-            {reason.trim().length < minReason && <span className="field-err num">{reason.trim().length}/{minReason}</span>}
-          </div>
-          <footer><button className="btn btn-secondary" onClick={() => setAsk(null)}>{S.back}</button><button className="btn btn-primary" disabled={reason.trim().length < minReason} onClick={() => void send(ask, reason.trim())}>{S.sendAnswer}</button></footer>
-        </div></div>
-      )}
-      {change && (
-        <div className="scrim"><div className="modal w440" role="dialog" aria-label="Change your answer?">
-          <header><h2>Change your answer?</h2></header>
-          <div className="body"><p>You answered “{answered[p.ref]}” for {p.ref}. The recruiter sees the new answer; the first one stays in the history.</p></div>
-          <footer><button className="btn btn-secondary" onClick={() => setChange(null)}>{S.cancel}</button>
-            <button className="btn btn-primary" onClick={() => { const a = change; if (reasonMin(a) > 0) { setChange(null); setAsk(a); } else void send(a, '', true); }}>Change answer</button></footer>
-        </div></div>
-      )}
-      {footer && <div className="muted" style={{ textAlign: 'center', padding: 'var(--prg-space-3)' }}>{footer}</div>}
-      <div className="guest-bar">
-        <span className="muted">{err ? <span className="field-err">{err}</span> : doneCount >= g.profiles.length ? S.guestAllDoneTo(g.profiles.length, unit) : doneCount > 0 ? <span className="num">{doneCount}/{g.profiles.length} answered · Next: {g.profiles.find((x) => !answered[x.ref])?.ref}</span> : S.guestScope}</span>
-        <div className="row">
-          {actions.slice(0, 3).map((a, i) => {
-            const cls = i === 0 ? 'btn-primary' : i === 2 ? 'btn-ghost' : 'btn-secondary';
-            return <button key={a} className={`btn ${cls}`} disabled={!!p.held}
-              onClick={() => (answered[p.ref] ? setChange(a) : reasonMin(a) > 0 ? setAsk(a) : void send(a, ''))}>{a}</button>;
-          })}
         </div>
       </div>
     </div>

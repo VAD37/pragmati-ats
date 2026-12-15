@@ -31,6 +31,6 @@ export interface ShortlistSummary {
   reviewers?: { audience: string | null; link_id: string | number; status: string; delivery: string; answered: number }[];
   links: FlowLink[];
 }
-export interface MoveReply { id: number; status: SubmittalStatus; next_status: SubmittalStatus | null; moved: boolean; sync: Sync | null }
+export interface MoveReply { id: number; status: SubmittalStatus; global_lock_status?: string; next_status: SubmittalStatus | null; moved: boolean; sync: Sync | null }
 export interface Position { id: string; free: number; slots: number }
 export type FlowJob = Job & { position?: Position };

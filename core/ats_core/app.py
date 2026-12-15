@@ -7,7 +7,9 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
+import unicodedata
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -19,6 +21,7 @@ from ats_core import (
     degraded,
     erasure,
     export,
+    flow,
     integrity,
     locks,
     metrics,
@@ -31,11 +34,11 @@ from ats_core import (
 from ats_core import guest as guestmod
 from ats_core import reset as resetmod
 from ats_core import second_pass as secondpass
-from ats_core.config import ROOT, Tenant, automated_ai, load_tenant
-from ats_core.db import CURRENT_POD, DB, set_setting, setting
+from ats_core.config import ROOT, Tenant, automated_ai, fixtures_dir, load_tenant
+from ats_core.db import CURRENT_POD, DB, J, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.engine import criteria_of as engine_criteria
-from ats_core.pipeline import AnthropicAI, MockAI
+from ats_core.pipeline import AnthropicAI, MockAI, jobdraft
 from ats_core.pipeline.extract import NoAutomatedAI
 from ats_core.ports import load_adapters
 from ats_core.telemetry import emit
@@ -88,8 +91,6 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if not os.environ.get("ATS_OPS_CODE"):
-            log.error("ATS_OPS_CODE is not set: the fde, admin and exec_hr roles cannot be picked until it is set in the node .env")
         if not os.environ.get("APP_SECRET_KEY"):
             log.error("APP_SECRET_KEY is not set: role cookies use a per-process key and reset on every restart")
         db = DB(database_url)
@@ -186,10 +187,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         """Mock downstream-system control routes (locks, clocks) change demo state: fde/admin only. GETs stay open."""
         if request.url.path.endswith("/placements"):  # signed webhook receiver, the adapter checks the HMAC (the outbox calls it in-process)
             return
-        if request.method not in ("GET", "HEAD", "OPTIONS") and role_of(request) not in security.OPS_ROLES:
-            raise HTTPException(403, "ops role required")
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            if role_of(request) not in security.OPS_ROLES:
+                raise HTTPException(403, "ops role required")
+            ops_limited(request)
 
-    ev_limit, session_limit = security.RateLimit(60, 60), security.RateLimit(10, 60)
+    ev_limit, session_limit = security.RateLimit(60, 60), security.RateLimit(30, 60)  # nothing to guess any more: only spam
+    # Open role switching (no ops code): every state-changing ops route is rate-limited per IP; reset also has a site-wide limit.
+    ops_limit, reset_limit, reset_all = security.RateLimit(30, 60), security.RateLimit(10, 600), security.RateLimit(30, 3600)
+    draft_limit, job_limit, pool_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
+
+    def limited(lim, request: Request, key: str = ""):
+        if not lim.allow(key or security.client_ip(request)):
+            raise HTTPException(429, "too many requests: wait a few minutes")
+
+    def ops_limited(request: Request):
+        limited(ops_limit, request)
 
     def job_or_404(cur, job_id):
         j = views.get_job(cur, job_id)
@@ -220,12 +233,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return Response(js, media_type="application/javascript")
 
     @app.get("/api/session")
-    def get_session(request: Request):
+    def get_session(request: Request, response: Response):
+        """A browser with no valid role cookie gets the tenant's demo role here (the demo works on the first click, no sign-in)."""
+        if security.verify_role(request.cookies.get("ats_role")) is None:
+            r = security.demo_role(tenant)
+            response.set_cookie("ats_role", security.sign_role(r), httponly=True, samesite="lax", path="/", secure=security.is_https(request))
+            pod = None
+            if r in pod_roles:
+                pods_ = [p["id"] for p in pod_list()]
+                pod = pods_[0] if pods_ else None
+                if pod:
+                    response.set_cookie("ats_pod", pod, httponly=True, samesite="lax", path="/")
+            return session_view(r, pod)
         return session_view(role_of(request), pod_of(request))
 
     def session_view(role: str, pod: str | None) -> dict:
-        v = {"role": role, "roles": tenant.roles, "ops_roles": [r for r in tenant.roles if security.needs_ops_code(r)],
-             "ops_configured": bool(os.environ.get("ATS_OPS_CODE"))}
+        v = {"role": role, "roles": tenant.roles, "ops_roles": []}  # no role needs a code any more; the field stays for old clients
         if pod_roles:  # pod names only; the client behind a pod never leaves the server
             v.update({"pod": pod, "pod_roles": sorted(pod_roles), "pods": pod_list()})
         return v
@@ -236,13 +259,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         r = body.get("role")
         if r not in tenant.roles and r != security.VIEWER:
             raise HTTPException(400, "unknown role")
-        if security.needs_ops_code(r):
-            if not session_limit.allow(security.client_ip(request)):
-                raise HTTPException(429, "too many attempts")
-            if not os.environ.get("ATS_OPS_CODE"):
-                raise HTTPException(403, "Ops code not configured on this server")
-            if not security.ops_code_ok(body.get("ops_code")):
-                raise HTTPException(403, "ops code required for this role")
+        if not session_limit.allow(security.client_ip(request)):
+            raise HTTPException(429, "too many role switches: wait a minute")
         pod = None
         if r in pod_roles:
             pods_ = [p["id"] for p in pod_list()]
@@ -276,12 +294,161 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx(role) as cur:
             return views.jobs_list(cur, tenant)
 
+    # ---- new jobs: sample text, draft criteria, create, rank the existing pool -------------------
+    @app.get("/api/jobs/sample-jd")
+    def sample_jd():
+        p = fixtures_dir() / "sample_jd" / f"{tenant.name}.json"
+        if not p.exists():
+            raise HTTPException(404, "no sample job text for this deployment")
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return {"title": d.get("title"), "unit": d.get("unit"), "text": d.get("text")}
+
+    def jd_text_of(body) -> str:
+        t = body.get("text") if isinstance(body, dict) else None
+        if not isinstance(t, str) or len(t.strip()) < jobdraft.TEXT_MIN:
+            raise HTTPException(400, f"paste the job text (at least {jobdraft.TEXT_MIN} characters)")
+        if len(t) > jobdraft.TEXT_MAX:
+            raise HTTPException(413, f"job text is longer than {jobdraft.TEXT_MAX:,} characters")
+        return t
+
+    def client_names() -> list[str]:
+        with app.state.db.tx(None) as cur:  # the pods' client names never reach the AI
+            cur.execute("SELECT client_name FROM pods")
+            return [r["client_name"] for r in cur.fetchall()] + list(tenant.employer_aliases)
+
+    @app.post("/api/jobs/draft")
+    async def draft_job(request: Request, role: str = Depends(writer)):
+        """Masked job text -> draft criteria: AI (or its recorded reply), else keyword rules, else a similar job's criteria. Never an AI error."""
+        limited(draft_limit, request)
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "bad json") from None
+        text = jd_text_of(body)
+        s = st(request)
+        d = await asyncio.to_thread(s.engine.draft_job, text, client_names(), role)
+        out = {"title": d["title"], "unit": None, "criteria": d["criteria"], "source": d["source"], "similar_job_id": None,
+               "cost_usd": d["cost_usd"], "masked": d["masked"], "fallback_reason": d["fallback_reason"]}
+        if d["source"] != "ai" and not jobdraft.enough(d["criteria"]):
+            with s.db.tx(role) as cur:  # only jobs this role can see
+                cur.execute("SELECT id, unit, criteria FROM jobs ORDER BY id")
+                best = max(cur.fetchall(), key=lambda j: jobdraft.similarity(d["cleaned"], j["criteria"] or {}), default=None)
+            if best is not None:
+                crit = {**jobdraft.normalize(best["criteria"]), "title": d["title"]}
+                out.update(criteria=crit, source="similar", similar_job_id=best["id"], unit=best["unit"])
+        return out
+
+    def slug(title: str) -> str:
+        t = unicodedata.normalize("NFD", title.lower().replace("đ", "d"))
+        t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+        return re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:36].strip("-") or "job"
+
+    def criteria_reasons(title, crit) -> list[str]:
+        out = []
+        if not isinstance(title, str) or not title.strip() or len(title) > 120:
+            out.append("title is required (at most 120 characters)")
+        if not isinstance(crit, dict):
+            return [*out, "criteria must be an object"]
+        mh = crit.get("must_haves")
+        if not isinstance(mh, list) or not mh:
+            out.append("add at least one must-have")
+        elif len(mh) > jobdraft.MAX_MUST:
+            out.append(f"at most {jobdraft.MAX_MUST} must-haves")
+        else:
+            out += [f"must-have {i} has no text" for i, m in enumerate(mh, 1)
+                    if not str((m.get("text") if isinstance(m, dict) else m) or "").strip()]
+        try:
+            y = float(crit.get("required_years") or 0)
+            if not 0 <= y <= 40:
+                out.append("required years must be 0 to 40")
+        except (TypeError, ValueError):
+            out.append("required years must be a number")
+        try:
+            criteria_lint.assert_criteria(crit)
+        except criteria_lint.LintError as e:
+            out += [f["message"] for f in e.findings]
+        return out
+
+    @app.post("/api/jobs", status_code=201)
+    async def create_job(request: Request, role: str = Depends(writer)):
+        """A recruiter confirms criteria: a new standard job in the caller's pod (pod roles) or no pod. Gone at the next demo reset."""
+        limited(job_limit, request)
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "bad json") from None
+        if not isinstance(body, dict):
+            raise HTTPException(400, "body must be an object")
+        title, crit, unit, jd = body.get("title"), body.get("criteria"), body.get("unit"), body.get("jd_text")
+        if isinstance(jd, str) and len(jd) > jobdraft.TEXT_MAX:
+            raise HTTPException(413, f"job text is longer than {jobdraft.TEXT_MAX:,} characters")
+        why = criteria_reasons(title, crit)
+        if why:
+            return JSONResponse({"detail": "criteria refused", "reasons": why}, status_code=422)
+        title = title.strip()
+        crit = jobdraft.normalize({**crit, "title": title})
+        if not crit["must_haves"]:
+            return JSONResponse({"detail": "criteria refused", "reasons": ["every must-have needs words a CV can contain"]}, status_code=422)
+        unit = unit.strip()[:120] if isinstance(unit, str) and unit.strip() else None
+        masked_jd = jobdraft.clean(jd, client_names())[0] if isinstance(jd, str) and jd.strip() else None
+        pod = pod_of(request) if role in pod_roles else None
+        base = slug(title)
+        with st(request).db.tx(role) as cur:
+            jid = None
+            for n in range(1, 50):
+                cand = base if n == 1 else f"{base}-{n}"
+                cur.execute("INSERT INTO jobs(id, title, unit, pod_id, confidentiality, criteria, created_by, jd_text)"
+                            " VALUES (%s,%s,%s,%s,'standard',%s,%s,%s) ON CONFLICT (id) DO NOTHING RETURNING id",
+                            (cand, title, unit, pod, J(crit), role, masked_jd))
+                r = cur.fetchone()
+                if r:
+                    jid = r["id"]
+                    break
+            if jid is None:
+                raise HTTPException(409, "could not name this job: change the title")
+            emit(cur, "job.created", {"job_id": jid, "n_must": len(crit["must_haves"]), "pod_id": pod}, actor=role)
+        return {"id": jid, "title": title, "unit": unit}
+
+    @app.post("/api/jobs/{job_id}/score-pool")
+    async def score_pool(job_id: str, request: Request, role: str = Depends(writer)):
+        """Copy the latest CV of every candidate the caller can see into this job and score it for this job. Idempotent."""
+        limited(pool_limit, request)
+        s = st(request)
+        with s.db.tx(role) as cur:
+            j = job_or_404(cur, job_id)
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"pool:{job_id}",))  # two quick presses never copy twice
+            src, have = s.engine.pool_plan(cur, j)
+            cur.execute("SELECT d.id, d.parsed_meta->>'pool_from' AS src FROM cv_documents d WHERE d.job_id=%s AND d.extraction IS NULL"
+                        " AND d.parsed_meta ? 'pool_from' AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id=d.run_id AND r.status IN ('queued','running'))",
+                        (job_id,))
+            stale = cur.fetchall()  # copies whose scoring run died: score them again
+            if not src and not stale:
+                return {"run_id": None, "n": 0, "already": have, "est_cost_usd": 0}
+            names = [f"cv-{r['id']}" for r in src] + [f"cv-{r['src']}" for r in stale]
+            cur.execute("INSERT INTO runs(job_id, status, total, kind) VALUES (%s,'queued',%s,'pool') RETURNING id", (job_id, len(names)))
+            rid = cur.fetchone()["id"]
+            for nm in names:
+                cur.execute("INSERT INTO run_items(run_id, filename) VALUES (%s,%s)", (rid, nm))
+            ids = s.engine.pool_copy(cur, j, [r["id"] for r in src], rid)
+            for r in stale:
+                cur.execute("UPDATE run_items SET cv_id=%s WHERE run_id=%s AND filename=%s", (r["id"], rid, f"cv-{r['src']}"))
+                ids.append(r["id"])
+            cur.execute("DELETE FROM run_items WHERE run_id=%s AND cv_id IS NULL", (rid,))
+            cur.execute("UPDATE runs SET total=%s WHERE id=%s", (len(ids), rid))
+            est = round(len(ids) * tenant.est_cost_per_cv(), 4)
+            emit(cur, "job.pool_scored", {"job_id": job_id, "run_id": rid, "n": len(ids), "already": have, "estimate_usd": est}, actor=role)
+        t = asyncio.create_task(s.engine.score_pool_async(rid, j, ids))
+        s.tasks.add(t)
+        t.add_done_callback(s.tasks.discard)
+        return JSONResponse({"run_id": rid, "n": len(ids), "already": have, "est_cost_usd": est}, status_code=202)
+
     @app.get("/api/jobs/{job_id}")
     def job(job_id: str, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
             j = job_or_404(cur, job_id)
+            pos = flow.position(st(request).ports, j["id"])  # only where a position-budget adapter is loaded
             return {"id": j["id"], "title": j["title"], "unit": j["unit"], "criteria": j["criteria"], "confirmed": j["confirmed"],
-                    "confidentiality": j["confidentiality"]}
+                    "confidentiality": j["confidentiality"]} | ({"position": pos} if pos else {})
 
     @app.get("/api/jobs/{job_id}/ranked")
     def ranked(job_id: str, request: Request, role: str = Depends(need())):
@@ -429,6 +596,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
+                    "ingest": d["ingest"], "ingest_facts": views.ingest_facts(cur, [d]).get(cv_id),
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
                     "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
@@ -482,6 +650,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.post("/api/jobs/{job_id}/intake/reset")
     def intake_reset(job_id: str, request: Request, role: str = Depends(need("fde", "admin"))):
         """Demo only: remove the feed's CVs from this job and forget the feed cursor, so the next pull is fresh."""
+        ops_limited(request)
         intake_on()
         with st(request).db.tx(role) as cur:
             job_or_404(cur, job_id)
@@ -516,6 +685,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/candidates/{cid}/erase")
     async def erase_candidate(cid: int, request: Request, role: str = Depends(need_ops())):
+        ops_limited(request)
         body = {}
         with contextlib.suppress(Exception):
             body = await request.json()
@@ -550,18 +720,19 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
-    def shortlist_view(cur, sid):
+    def shortlist_view(cur, sid, ports=None):
         cur.execute("SELECT * FROM shortlists WHERE id=%s", (sid,))
         sl = cur.fetchone()
         if not sl:
             raise HTTPException(404, "shortlist not found")
+        ports = ports if ports is not None else app.state.ports
         j = views.get_job(cur, sl["job_id"])
         rk = views.ranked(cur, tenant, j, emit_event=False, include_bench=True)["rows"]
         cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
         ids = [r["cv_id"] for r in cur.fetchall()]
         by = {r["cv_id"]: r for r in rk}
-        cur.execute("SELECT * FROM guest_links WHERE shortlist_id=%s ORDER BY id", (sid,))
-        links = [guestmod.public_link(l) for l in cur.fetchall()]
+        link_rows = flow.link_rows(cur, sid)
+        links = flow.public_links(cur, link_rows)
         # guest answers by ref ("<prefix> #NN" = position in the shortlist); latest wins
         cur.execute("SELECT a.ref, a.action, a.reason, a.created_at FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
@@ -574,7 +745,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 ref = f"{prefix} #{pos:02d}"
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
-        return {"id": sid, "job_id": sl["job_id"], "items": items, "links": links,
+        # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
+        n_decided = flow.item_fields(cur, tenant, ports, j, sid, items, link_rows)
+        return {"id": sid, "job_id": sl["job_id"], "job_title": j["title"], "unit": j["unit"], "created_at": sl["created_at"].isoformat(),
+                "sent_at": min(l["created_at"] for l in link_rows).isoformat() if link_rows else None, "decided_count": n_decided,
+                "items": items, "links": links,
                 "answers": [{"ref": k, **v} for k, v in latest.items()], "check": secondpass.check(items, tenant)}
 
     @app.post("/api/shortlists")
@@ -674,6 +849,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("UPDATE shortlist_items SET position=position-1 WHERE shortlist_id=%s AND position>%s", (sid, gone["position"]))
             return shortlist_view(cur, sid)
 
+    @app.get("/api/shortlists")
+    def list_shortlists(request: Request, all: int = 0, role: str = Depends(need())):
+        """Sent shortlists the caller can see, newest first, with reviewers and counts (?all=1: also the ones with no link yet)."""
+        with st(request).db.tx(role) as cur:
+            return flow.list_shortlists(cur, tenant, include_unsent=bool(all))
+
     @app.get("/api/shortlists/{sid}")
     def get_shortlist(sid: int, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
@@ -698,14 +879,24 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         if hours not in (24, 48, 72):
             raise HTTPException(400, "expiry_hours must be 24, 48 or 72")
         blind = bool(body.get("blind")) or bool(tenant.guest.get("always_blind"))
-        with st(request).db.tx(role) as cur:
+        s, recips, keys = st(request), None, []
+        if body.get("recipients") is not None:  # one link per named reviewer, delivered through the outbox to the mail port
+            try:
+                recips = flow.clean_recipients(body["recipients"])
+            except flow.RecipientError as e:
+                raise HTTPException(400, str(e)) from None
+            if s.ports.mail is None:
+                raise HTTPException(503, "mail delivery is not set up")
+        base_url = os.environ.get("PUBLIC_URL") or request.headers.get("origin") or str(request.base_url)
+        with s.db.tx(role) as cur:
             cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
             sl = cur.fetchone()
             if not sl:
                 raise HTTPException(404, "shortlist not found")
+            job_row = views.get_job(cur, sl["job_id"])
             cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             ids = [r["cv_id"] for r in cur.fetchall()]
-            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, views.get_job(cur, sl["job_id"]), emit_event=False, include_bench=True)["rows"]}
+            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True)["rows"]}
             chk = secondpass.check([rk[i] for i in ids if i in rk], tenant)  # the integrity gate: no override flag for a failed check
             if chk["status"] == "failed":
                 secondpass.emit_check(cur, tenant, sid, sl["job_id"], chk, actor=role, blocked=True)
@@ -718,11 +909,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             kw = [i for i in ids if rk.get(i, {}).get("keyword_only")]
             if kw and body.get("confirm_keyword_only") is not True:
                 return JSONResponse({"needs_confirm": True, "keyword_only_count": len(kw)}, status_code=409)
-            link = guestmod.new_link(cur, sid, hours, blind, kw)
+            # every gate above ran once for the whole send; from here one link per reviewer (or the one old-style link)
+            made = [guestmod.new_link(cur, sid, hours, blind, kw, rc and rc["audience"], rc and rc["email"]) for rc in (recips or [None])]
+            link, held_cvs = made[0], set()
             if kw:
                 emit(cur, "shortlist.keyword_confirm", {"job_id": sl["job_id"], "k": len(kw), "n": len(ids), "choice": "send"})
             if blind:
                 profs, comp = guestmod.profiles(cur, tenant, sid, True)
+                by_ref = {flow.ref_of(tenant, n): i for n, i in enumerate(ids, 1)}
+                held_cvs = {by_ref[p_["ref"]] for p_ in profs if p_.get("held") and p_["ref"] in by_ref}  # held back: not sent, so not submitted
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
             if chk["status"] == "passed":
@@ -731,8 +926,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 emit(cur, "shortlist.sent_unchecked", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "n": unchecked,
                                                        "reasons": sorted({r["kind"] for r in chk["reasons"]})}, actor=role)
             emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours,
-                                       "keyword_only_count": len(kw), "n_items": len(ids)})
-            return {**link, "keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"])}
+                                       "keyword_only_count": len(kw), "n_items": len(ids)}
+                 | ({"link_ids": [m["id"] for m in made], "audiences": [m["audience"] for m in made]} if recips else {}))
+            if recips:
+                keys = [flow.queue_mail(cur, m, job_row, len(ids), base_url) for m in made]
+            subs = flow.submit_shortlist(cur, sid, job_row, held_cvs)  # the next step needs something to act on (pod lock, status route)
+            common = {"keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"]),
+                      "submittals": subs}
+        if not recips:
+            link.pop("shortlist_id", None)
+            return {**link, "delivery": {"status": "none", "at": None}, **common}
+        await flow.deliver_now(s.outbox, keys)  # the reply already says whether the mail port took each link
+        with s.db.tx(role) as cur:
+            dv = flow.delivery(cur, flow.link_rows(cur, sid))
+        for m in made:
+            m.pop("shortlist_id", None)
+        return {"links": [{**m, "delivery": dv.get(m["id"], {"status": "queued", "at": None})} for m in made], **common}
 
     @app.post("/api/links/{lid}/revoke")
     def revoke(lid: int, request: Request, role: str = Depends(writer)):
@@ -742,7 +951,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if not l:
                 raise HTTPException(404, "link not found")
             emit(cur, "link.revoked", {"link_id": lid, "shortlist_id": l["shortlist_id"]})
-            return guestmod.public_link(l)
+            return flow.public_links(cur, [l])[0]
 
     def live_link(cur, token):
         l = guestmod.find(cur, token)
@@ -759,10 +968,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("SELECT s.job_id, j.title, j.unit FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
             sl = cur.fetchone()
             kwids = list(l["keyword_cv_ids"] or [])
-            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"], keyword_ids=kwids)
+            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"], keyword_ids=kwids, link_id=l["id"])
             disclosure = {"keyword_only_count": l["keyword_only_count"], "text_key": "keyword_screened"} if l["keyword_only_count"] else None
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
             return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
+                    "audience": l.get("audience"),  # who this link was prepared for; never the address, never another reviewer's answers
                     "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp, "disclosure": disclosure}
 
     @app.post("/api/guest/{token}/answer")
@@ -771,9 +981,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx("admin") as cur:
             l = live_link(cur, token)
             try:
-                return guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
+                out = guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
             except guestmod.AnswerError as e:
                 raise HTTPException(e.status, e.msg) from None
+            flow.after_answer(cur, tenant, l, body["ref"])  # decision.logged, once, when every live reviewer has answered
+            return out
 
     # ---- pod locks, submittals -------------------------------------------------------------
     @app.get("/api/candidates/{cid}/locks")
@@ -805,12 +1017,18 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     raise HTTPException(409, "already placed with another pod")
             if why == "ok":
                 cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (status, sid))
+                emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
+                                              "from": s["status"], "to": status})
+            key = flow.placement_key(s["candidate_id"], sid)
             if status == "PLACED":  # a repeat of PLACED re-runs the cancel and the keyed enqueue: both no-ops the second time
                 cur.execute("SELECT cancel_other_submittals(%s, %s)", (s["candidate_id"], sid))
                 outbox.enqueue(cur, "placement", "HireEventPort",
                                {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
-                               f"placement-{s['candidate_id']}-{sid}")
-            return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"])}
+                               key)
+            # sync: what the downstream system did with the hire event (queued, or held while it is locked); null before PLACED
+            sync = flow.sync_states(cur, st(request).ports, [key]).get(key) if status == "PLACED" else None
+            return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"]),
+                    "next_status": submittals.next_of(status), "moved": why == "ok", "sync": sync}
 
     # ---- degraded mode: health, probe, allowance, re-score ---------------------------------------
     @app.get("/api/inspector/health")
@@ -827,6 +1045,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/inspector/outbox/{oid}/retry")
     async def outbox_retry(oid: int, request: Request, role: str = Depends(need("fde"))):
+        ops_limited(request)
         s = st(request)
         with s.db.tx(role) as cur:
             if not outbox.retry_dead(cur, oid):
@@ -836,6 +1055,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/ai/probe")
     async def probe(request: Request, role: str = Depends(need("fde"))):
+        ops_limited(request)
         s = st(request)
         r = await asyncio.to_thread(s.engine.probe_ai, role)
         await s.outbox.run_once()
@@ -843,6 +1063,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/ai/incidents/updates")
     async def incident_update(request: Request, role: str = Depends(need("fde"))):
+        ops_limited(request)
         body = await request.json()
         note = str(body.get("note") or "").strip()
         if not note:
@@ -862,6 +1083,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/allowance/requests", status_code=201)
     async def allowance_request(request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_request", ("admin",))))):
+        ops_limited(request)
         body = await request.json()
         try:
             amount = round(float(body.get("amount_usd")), 2)
@@ -902,14 +1124,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/allowance/requests/{rid}/approve")
     async def allowance_approve(rid: int, request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_approve", ("fde",))))):
+        ops_limited(request)
         return await _decide(rid, True, request, role)
 
     @app.post("/api/allowance/requests/{rid}/decline")
     async def allowance_decline(rid: int, request: Request, role: str = Depends(need_ops(*tenant.permission("allowance_approve", ("fde",))))):
+        ops_limited(request)
         return await _decide(rid, False, request, role)
 
     @app.post("/api/jobs/{job_id}/rescore-ai", status_code=202)
     async def rescore_ai(job_id: str, request: Request, role: str = Depends(need_ops(*tenant.permission("rescore_ai")))):
+        ops_limited(request)
         body = await request.json()
         if body.get("scope") != "fallback":
             raise HTTPException(400, "scope must be 'fallback'")
@@ -986,6 +1211,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/inspector/kill")
     async def kill(request: Request, role: str = Depends(need("fde", "admin"))):
+        ops_limited(request)
         body = await request.json()
         on = bool(body.get("ai_on"))
         with st(request).db.tx(role) as cur:
@@ -997,6 +1223,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/inspector/fault")
     async def fault(request: Request, role: str = Depends(need("fde"))):
+        ops_limited(request)
         body = await request.json()
         f = body.get("fault")
         if f not in (None, "ai_timeout", "low_confidence", "provider_limit"):
@@ -1030,7 +1257,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/admin/reset")
     def admin_reset(request: Request, wait: int = 0, role: str = Depends(need("fde"))):
-        """202 and a background reset (a `demo.reset` event marks the end); GET polls `running`. ?wait=1 runs inline."""
+        """202 and a background reset (a `demo.reset` event marks the end); GET polls `running`. ?wait=1 runs inline.
+        Rate-limited per IP and site-wide: with open role switching anyone can press it."""
+        limited(reset_limit, request)
+        limited(reset_all, request, "all")
         s = st(request)
         if wait:
             return resetmod.reset(s.db, s.engine, tenant, s.ports)

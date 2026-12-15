@@ -7,6 +7,7 @@ ui:
   density: comfortable
   showCoreHcmChrome: false
   showRecruiterFinOpsPopups: false
+  benchStaffing: true      # Engineer column and Bench tag on the ranked list
   terminology:
     job: Pod Demand / Role
     unit: Client Pod
@@ -25,7 +26,7 @@ ui:
     send_shortlist: Send blind shortlist
     create_link: Create client link
     shortlist_title: Send {n} engineers to the client, blind
-    guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side
+    guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)
     guest_prepared: Prepared for {unit} · {n} engineers
     people_plural: engineers
     job_plural: Active Demands
@@ -33,6 +34,7 @@ ui:
     keyword_screened: "{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile."
     bench_chip: Include Bench Roll-Offs
     sync_pill: Bench ERP (demo data)
+  sibling: {name: Carbon Bank demo, url: "https://ats-carbon.vad37.com"}  # the other demo deployment, for the guide link; ATS_SIBLING_URL overrides the url
   brand:
     productName: Silico Talent
     wordmark: SILICO|TALENT
@@ -45,13 +47,16 @@ guest:
   default_hours: 72
   always_blind: true
   wordmark_header: true
+  layout: split            # guest page: rail of profiles beside the open one
   ref_prefix: Engineer
   reason_min: {Pass: 1}
+  reviewers:  # the `Send to` rows of a send: one review link per reviewer. Demo address on a reserved example domain; no real mail is sent
+    - {audience: Client lead, email: client.lead@client-pod.example}
 submittal_locks:
   message: "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
 candidate_master:
   agency_ownership_days: 180
-adapters: [bench_erp, support_mock, jobboard_mock]
+adapters: [bench_erp, support_mock, jobboard_mock, mail_mock]
 intake:
   enabled: true
   source_label: "Careers page and job board (demo)"  # shown on the pull button and in events; never a real job-board brand

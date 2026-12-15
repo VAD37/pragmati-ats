@@ -1,338 +1,375 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
-import type { Band, Job, JobSummary, Ranked, Row, Run, Weights, Estimate, UploadSource, SecondPassEstimate } from '../types';
+import { listApi } from '../api.list';
+import type { Band, JobSummary, Run, SecondPassEstimate, Weights } from '../types';
+import type { AddStart, ListJob, ListRanked, ListRow } from '../types.list';
 import { useApp } from '../state';
-import { BandBadge, ErrorState, Modal, MustStrip, RowFlags } from '../components/ui';
-import { useCrumbTitle, useRailCollapse } from '../components/Shell';
-import { isKw, money, plural, shortModel, stripReason, usd } from '../util';
-import { DEG, INTEG, S, SECOND } from '../strings';
+import { BandChip, Button, CachedDot, Card, EmptyState, ErrorState, FilterChip, Flag, Icon, Menu, PageHead, Skeleton, Tag, type MenuItem } from '../components/ui';
+import { useRailCollapse } from '../components/Shell';
+import { guideDone } from '../components/Guide';
+import { isKw, shortModel } from '../util';
+import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
+import { BAND_TEXT, DEG, DS, S } from '../strings';
+import { LIST_DS } from '../strings/list';
 import { FlaggedPanel } from './FlaggedPanel';
 import { KeywordConfirm } from './KeywordConfirm';
 import { UploadDrawer } from './UploadDrawer';
 import { EvidencePane } from './EvidencePane';
 import { ShortlistModal } from './ShortlistModal';
-import { SECOND_ROLES, SecondCheckConfirm, SecondPassChip } from './SecondCheck';
+import { SECOND_ROLES, SecondCheckConfirm } from './SecondCheck';
+import '../styles/list.css';
 
-const BANDS: Band[] = ['A', 'B', 'C', 'D'];
-const WLABEL: Record<keyof Weights, string> = { must_haves: 'Must-haves', years: 'Years', skills: 'Skills', nice: 'Nice-to-haves' };
-/** Band A rows that can go out without a second look (screens.md section 1). */
-const BLOCKING = ['assessment_failed', 'pod_lock', 'needs_ocr', 'duplicate'];
-const preTick = (r: Row) => !isKw(r) && (r.overridden_band ?? r.band) === 'A' && !r.flags.some((f) => BLOCKING.includes(f));
 const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
-
-const isFlagged = (r: Row) => r.integrity?.status === 'flagged';
-const PULL_ROLES = ['recruiter', 'fde', 'admin'];
 const SECOND_MAX = 20;
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+type View = 'all' | 'flagged' | 'bench';
 
+/** Job page (contract C4): who do I send? Title, one facts line, one primary, the filter row, one line per person. */
 export function RankedList() {
   const { id = '' } = useParams();
   const [sp] = useSearchParams();
-  const changedOnly = sp.get('changed') === '1';
-  const { cfg, aiOff, term, metrics, toast, canInspect, degraded, setKw, session } = useApp();
+  const { cfg, aiOff, term, toast, setKw, session } = useApp();
   const collapseRail = useRailCollapse();
-  const setCrumb = useCrumbTitle();
-  const [job, setJob] = useState<Job | null>(null);
+  const bench = cfg.ui.benchStaffing === true; // config flag: people are engineers on a bench, not candidates
+  const finops = cfg.ui.showRecruiterFinOpsPopups;
+  const viewOnly = session.role === 'viewer';
+
+  const [job, setJob] = useState<ListJob | null>(null);
   const [summary, setSummary] = useState<JobSummary | null>(null);
-  const [data, setData] = useState<Ranked | null>(null);
+  const [data, setData] = useState<ListRanked | null>(null);
   const [err, setErr] = useState(false);
   const [bands, setBands] = useState<Band[]>([]);
+  const [view, setView] = useState<View>('all');
   const [q, setQ] = useState('');
-  const [bench, setBench] = useState(false);
   const [w, setW] = useState<Weights>(DEFAULT_W);
   const [touched, setTouched] = useState(false);
+  const [wOpen, setWOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string> | null>(null); // null = untouched: Band A is ticked
   const [open, setOpen] = useState<string | null>(null);
-  const [runId, setRunId] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const [source, setSource] = useState<UploadSource>('external_direct');
-  const [agency, setAgency] = useState('');
-  const [costGate, setCostGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; total: number } | null>(null);
+  const [add, setAdd] = useState<AddStart | null>(null);
+  const [drag, setDrag] = useState(false);
   const [shortlisting, setShortlisting] = useState(false);
-  const [pauseGate, setPauseGate] = useState<{ files: File[] | null } | null>(null);
-  const [kwOnly, setKwOnly] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [confirmAsk, setConfirmAsk] = useState(false);
-  const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const [flaggedFirst, setFlaggedFirst] = useState(false);
-  const [panel, setPanel] = useState(false);
-  const [pullResult, setPullResult] = useState<{ n: number; flagged: number } | null>(null);
-  const [panelVer, setPanelVer] = useState(0);
-  const [secondEst, setSecondEst] = useState<number | null>(null);
   const [secondAsk, setSecondAsk] = useState<{ ids: string[]; est: SecondPassEstimate } | null>(null);
   const [secondBusy, setSecondBusy] = useState(false);
-  const pulling = useRef<number | null>(null); // received count of the intake run in flight
+  const [pool, setPool] = useState<{ runId: string; done: number; n: number } | null>(null);
+  const [poolErr, setPoolErr] = useState(false);
+  const [total, setTotal] = useState<number | null>(null);
   const [wasBands, setWasBands] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem('ats_was_bands') ?? '{}'); } catch { return {}; } });
   const before = useRef<Record<string, string>>({});
-  const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
-  const touchedRef = useRef(false); // local slider state is authoritative once the user has moved one
+  const touchedRef = useRef(false); // local slider state wins once the user has moved one
   const viewed = useRef('');
+  const flagsDone = useRef('');
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setJob(null); setData(null); setPicked(null); setOpen(null); touchedRef.current = false; setTouched(false);
-    api.job(id).then(setJob).catch(() => undefined);
+    setJob(null); setData(null); setPicked(null); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
+    listApi.job(id).then(setJob).catch(() => undefined);
     api.jobs().then((j) => setSummary(j.find((x) => x.id === id) ?? null)).catch(() => undefined);
   }, [id]);
 
-  const oneBand = bands.length === 1 ? bands[0] : undefined;
   const load = useCallback(() => {
     const mine = ++seq.current;
     setErr(false);
-    const query = { band: oneBand, q: q || undefined, include_bench: bench || undefined, ...(touched ? { w_must: w.must_haves, w_years: w.years, w_skills: w.skills, w_nice: w.nice } : {}) };
+    const query = { q: q || undefined, include_bench: true, ...(touched ? { w_must: w.must_haves, w_years: w.years, w_skills: w.skills, w_nice: w.nice } : {}) };
     api.ranked(id, query).then((r) => {
       if (mine !== seq.current) return;
-      setData(r);
+      setData(r as ListRanked);
+      if (!q) setTotal(r.rows.length);
       if (!touchedRef.current) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
-      if (viewed.current !== id) { viewed.current = id; fire('band.viewed', { job_id: id, rows: r.rows.length }); }
+      if (viewed.current !== id) { viewed.current = id; fire('band.viewed', { job_id: id, rows: r.rows.length }); guideDone('open'); }
     }).catch(() => mine === seq.current && setErr(true));
-  }, [id, oneBand, q, bench, w, touched]);
+  }, [id, q, w, touched]);
   useEffect(() => { const t = setTimeout(load, touched || q ? 200 : 0); return () => clearTimeout(t); }, [load, touched, q]);
   useEffect(() => { collapseRail(!!open); return () => collapseRail(false); }, [open, collapseRail]);
 
-  const kwCount = (data?.rows ?? []).filter(isKw).length;
+  const all = useMemo(() => data?.rows ?? [], [data]);
+  const counts = useMemo(() => bandCounts(all), [all]);
+  const flaggedN = all.filter(isFlagged).length;
+  const benchN = data?.bench_count ?? all.filter(isBench).length;
+  const kwCount = all.filter(isKw).length;
   const rows = useMemo(() => {
-    let r = data?.rows ?? [];
-    if (kwOnly) r = r.filter(isKw);
-    if (flaggedOnly) r = r.filter(isFlagged);
-    else if (flaggedFirst) r = [...r].sort((a, b) => Number(isFlagged(b)) - Number(isFlagged(a)));
-    if (changedOnly && Object.keys(wasBands).length) r = r.filter((x) => wasBands[x.cv_id]);
-    return bands.length > 1 ? r.filter((x) => bands.includes(x.band)) : r;
-  }, [data, bands, kwOnly, flaggedOnly, flaggedFirst, changedOnly, wasBands]);
+    let r = all;
+    if (view === 'flagged') r = r.filter(hasFinding);
+    if (view === 'bench') r = r.filter(isBench);
+    return bands.length ? r.filter((x) => bands.includes(noText(x) ? 'D' : bandOf(x))) : r;
+  }, [all, bands, view]);
 
-  useEffect(() => { const t = job?.title ?? summary?.title ?? null; setCrumb(t); return () => setCrumb(null); }, [job, summary, setCrumb]);
-  const sel = useMemo(() => picked ?? new Set((data?.rows ?? []).filter(preTick).map((r) => r.cv_id)), [picked, data]);
-  const setSel = (f: (s: Set<string>) => Set<string>) => setPicked(f(sel));
-  const bandA = (data?.rows ?? []).filter(preTick).length;
-  const keywordPicked = (data?.rows ?? []).filter((r) => sel.has(r.cv_id) && isKw(r));
-  const flaggedCount = (data?.rows ?? []).filter(isFlagged).length;
-  const benchN = (data?.rows ?? []).filter((r) => r.flags.includes('bench')).length;
+  const sel = useMemo(() => picked ?? new Set(all.filter(preTick).map((r) => r.cv_id)), [picked, all]);
+  const tick = useCallback((cv: string, on: boolean) => setPicked((cur) => {
+    const n = new Set(cur ?? all.filter(preTick).map((r) => r.cv_id));
+    if (on) n.add(cv); else n.delete(cv);
+    return n;
+  }), [all]);
+  const sendRows = all.filter((r) => sel.has(r.cv_id));
+  const keywordPicked = sendRows.filter(isKw);
+  const codilityRow = sendRows.find(codilityFail);
+  const send = useCallback(() => { if (keywordPicked.length && !confirmed) setConfirmAsk(true); else setShortlisting(true); }, [keywordPicked.length, confirmed]);
 
+  // Query flags from the Guide and Home: ?cv=top, ?send=1, ?flagged=1, ?run={id}. Each fires once per job.
+  useEffect(() => {
+    if (!data || flagsDone.current === id) return;
+    flagsDone.current = id;
+    if (sp.get('flagged') === '1') { const f = data.rows.find(isFlagged); if (f) { setView('flagged'); setOpen(f.cv_id); } }
+    else if (sp.get('cv') === 'top' && data.rows[0]) setOpen(data.rows[0].cv_id);
+    if (sp.get('send') === '1' && data.rows.some(preTick)) setShortlisting(true);
+  }, [data, id, sp]);
+
+  // Rank the pool (new job with no ranked CVs): start, then poll the run into the facts line.
+  const watch = useCallback((runId: string, n: number) => { setPoolErr(false); setPool({ runId, done: 0, n }); }, []);
+  const rank = useCallback(async () => {
+    setPoolErr(false);
+    try { const r = await listApi.scorePool(id); if (r.run_id == null) load(); else watch(String(r.run_id), r.n); }
+    catch { setPoolErr(true); }
+  }, [id, load, watch]);
+  useEffect(() => { const r = sp.get('run'); if (r) watch(r, 0); }, [sp, watch]);
+  const poolRun = pool?.runId;
+  useEffect(() => {
+    if (!poolRun) return;
+    let live = true;
+    const t = setInterval(() => {
+      api.run(poolRun).then((r) => {
+        if (!live) return;
+        setPool({ runId: poolRun, done: r.done, n: r.total });
+        if (r.status === 'done' || r.status === 'partial') { clearInterval(t); setPool(null); afterRun.current(); }
+        else if (r.done > 0) load();
+      }).catch(() => { if (live) { clearInterval(t); setPool(null); setPoolErr(true); } });
+    }, 1000);
+    return () => { live = false; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poolRun]);
+
+  // Second AI check on the ticked rows.
   const secondOn = cfg.second_pass?.enabled !== false;
   const secondMax = cfg.second_pass?.max_cvs ?? SECOND_MAX;
   const secondRole = SECOND_ROLES.includes(session.role);
-  const selKey = [...sel].sort().join(',');
-  useEffect(() => {
-    setSecondEst(null);
-    if (!secondOn || !secondRole || !sel.size || sel.size > secondMax) return;
-    const ids = [...sel]; let live = true;
-    const t = setTimeout(() => { api.secondPass(id, ids, true).then((e) => live && setSecondEst(e.estimate_usd)).catch(() => undefined); }, 250);
-    return () => { live = false; clearTimeout(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selKey, id, secondOn, secondRole, secondMax]);
-  const anyPending = (data?.rows ?? []).some((r) => r.second_pass?.status === 'pending');
+  const anyPending = all.some((r) => r.second_pass?.status === 'pending');
   useEffect(() => { if (!anyPending) return; const t = setTimeout(load, 1000); return () => clearTimeout(t); }, [anyPending, data, load]);
   const askSecond = async () => {
     const ids = [...sel];
-    try { setSecondAsk({ ids, est: await api.secondPass(id, ids, true) }); } catch { toast(SECOND.estimateErr, 'err'); }
+    try { setSecondAsk({ ids, est: await api.secondPass(id, ids, true) }); } catch { toast(S.secStartErr, 'err'); }
   };
   const runSecond = async () => {
     if (!secondAsk) return;
     setSecondBusy(true);
-    try { await api.secondPass(id, secondAsk.ids); setSecondAsk(null); toast(SECOND.started); load(); }
-    catch { toast(SECOND.startErr, 'err'); }
+    try { await api.secondPass(id, secondAsk.ids); setSecondAsk(null); toast(S.secStarted); load(); }
+    catch { toast(S.secStartErr, 'err'); }
     setSecondBusy(false);
   };
 
-  const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
-  const setWeight = (k: keyof Weights, v: number) => { touchedRef.current = true; seq.current++; setTouched(true); setW({ ...w, [k]: v }); };
-
-  const startRun = async (files: File[] | null) => {
-    try {
-      const { run_id } = files ? await api.upload(id, files, source === 'external_direct' ? undefined : { source_type: source, agency: agency.trim() }) : await api.demoBatch(id);
-      setCostGate(null); setRunId(run_id);
-    } catch { toast(S.uploadErr, 'err'); }
+  // AI back after a pause: the shell banner asks this screen to re-score the keyword rows.
+  const afterRun = useRef<() => void>(() => undefined);
+  afterRun.current = () => {
+    const prev = before.current;
+    if (!Object.keys(prev).length) { load(); return; }
+    before.current = {};
+    api.ranked(id, { include_bench: true }).then((r) => {
+      const changed = r.rows.filter((x) => prev[x.cv_id] && !isKw(x) && prev[x.cv_id] !== (x.overridden_band ?? x.band));
+      const wb = { ...wasBands, ...Object.fromEntries(changed.map((x) => [x.cv_id, prev[x.cv_id]])) };
+      setWasBands(wb); localStorage.setItem('ats_was_bands', JSON.stringify(wb));
+      toast(DEG.rescored(Object.keys(prev).length));
+      setData(r as ListRanked);
+    }).catch(load);
   };
-  const begin = async (files: File[] | null) => {
-    // Only a tenant whose config asks for the cold-batch modal is estimated. The demo batch is sized by the API (demo_batch: true), never by a number typed here.
-    if (cfg.cost.cold_batch_modal_usd != null && degraded && degraded.cause !== 'slow_ai') { setPauseGate({ files }); return; }
-    if (cfg.cost.cold_batch_modal_usd != null && !degraded) {
-      try {
-        const est = await api.estimate(id, files?.length ?? 0, !files);
-        const total = est.n_files ?? files?.length ?? 0;
-        if (est.modal) { setCostGate({ est, files, fresh: est.cold_files ?? total, total }); fire('guardrail.shown', { kind: 'cost_modal', job_id: id }); return; }
-      } catch { /* estimate unavailable: do not block the upload */ }
-    }
-    await startRun(files);
-  };
-  const onFiles = (fl: FileList | null) => { if (!fl || !fl.length) return; if (source === 'external_agency' && !agency.trim()) { toast(S.agencyName, 'err'); return; } void begin(Array.from(fl)); };
-
   const rescore = useCallback(async () => {
     try {
-      before.current = Object.fromEntries((data?.rows ?? []).filter(isKw).map((r) => [r.cv_id, r.overridden_band ?? r.band]));
+      before.current = Object.fromEntries(all.filter(isKw).map((r) => [r.cv_id, bandOf(r)]));
       const r = await api.rescoreAi(id);
-      setRunId(r.run_id);
-    } catch { toast('Re-score did not start. Nothing was lost. Retry', 'err'); }
-  }, [id, data, toast]);
+      watch(String(r.run_id), r.n);
+    } catch { toast(S.rankErr, 'err'); }
+  }, [id, all, toast, watch]);
   const rescoreRef = useRef(rescore);
   rescoreRef.current = rescore;
   useEffect(() => { setKw(data ? { jobId: id, count: kwCount, rescore: () => rescoreRef.current() } : null); }, [data, kwCount, id, setKw]);
   useEffect(() => () => setKw(null), [setKw]);
-  const pull = async () => {
-    try { const r = await api.pullIntake(id); pulling.current = r.received; setPullResult(null); setRunId(r.run_id); }
-    catch { toast(INTEG.pullErr, 'err'); }
-  };
-  const afterRun = (run?: Run) => {
-    if (pulling.current !== null) {
-      setPullResult({ n: pulling.current, flagged: run?.flagged ?? 0 }); pulling.current = null; setPanelVer((v) => v + 1);
-      load(); return;
-    }
-    const prev = before.current;
-    if (!Object.keys(prev).length) { load(); return; }
-    before.current = {};
-    api.ranked(id, {}).then((r) => {
-      const changed = r.rows.filter((x) => prev[x.cv_id] && !isKw(x) && prev[x.cv_id] !== (x.overridden_band ?? x.band));
-      const wb = { ...wasBands, ...Object.fromEntries(changed.map((x) => [x.cv_id, prev[x.cv_id]])) };
-      setWasBands(wb); localStorage.setItem('ats_was_bands', JSON.stringify(wb));
-      toast(`Re-score done: ${plural(Object.keys(prev).length, 'CV')}, ${changed.length} bands changed`);
-      let note: { job: string; ids: string[]; at: number } | null = null;
-      try { note = JSON.parse(localStorage.getItem('ats_kw_sent') ?? 'null'); } catch { /* none */ }
-      if (note && note.job === id) {
-        const sentChanged = r.rows.filter((x) => note!.ids.includes(x.cv_id) && prev[x.cv_id] && prev[x.cv_id] !== (x.overridden_band ?? x.band)).length;
-        const msg = `${note.ids.length} people on the ${job?.title ?? 'job'} link were keyword-scored. AI changed ${sentChanged} bands. Review`;
-        localStorage.setItem('ats_kw_notice', msg);
-        toast(msg);
-      }
-      setData(r);
-    }).catch(load);
+
+  // Weights popover closes on a click outside or Escape.
+  useEffect(() => {
+    if (!wOpen) return;
+    const away = (e: MouseEvent) => { if (!actionsRef.current?.contains(e.target as Node)) setWOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setWOpen(false); };
+    document.addEventListener('mousedown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [wOpen]);
+  const setWeight = (k: keyof Weights, v: number) => { touchedRef.current = true; seq.current++; setTouched(true); setW({ ...w, [k]: v }); };
+  const resetWeights = () => { touchedRef.current = false; seq.current++; setTouched(false); setW(DEFAULT_W); };
+
+  // Files dropped anywhere on the job page open the drawer already running (K6).
+  const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+  const canDrop = !viewOnly && !add;
+  const onDragOver = (e: DragEvent) => { if (canDrop && hasFiles(e)) { e.preventDefault(); if (!drag) setDrag(true); } };
+  const onDragLeave = (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false); };
+  const onDrop = (e: DragEvent) => {
+    if (!canDrop || !hasFiles(e)) return;
+    e.preventDefault(); setDrag(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length) setAdd({ kind: 'files', files });
   };
 
-  const quota = metrics ? Math.max(0, metrics.budget.cap_usd - metrics.budget.spent_usd) : null;
-  const cached = cfg.ui.showRecruiterFinOpsPopups ? <span className="badge badge-ok num" title="Re-sorting uses cached facts">Cached ({usd(data?.cost_usd ?? 0)})</span> : <span className="muted row"><i className="dot" /> Instant Cached</span>;
-  const benchLabel = term('bench_chip', '');
+  const rowH = cfg.ui.density === 'comfortable' ? 44 : 38;
+  const win = useWindow(rows.length, rowH);
+  const title = job?.title ?? summary?.title ?? '';
+  const unit = job?.unit ?? summary?.unit ?? '';
+  const nCvs = total ?? summary?.cv_count ?? null;
+  const empty = !!data && !err && all.length === 0 && !q;
+  const noMatch = !!data && !err && rows.length === 0 && !empty;
+  const clearFilters = () => { setBands([]); setQ(''); setView('all'); };
+  const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
+
+  const addItems: MenuItem[] = [
+    { id: 'upload', label: S.uploadFiles, icon: 'upload', disabled: viewOnly, onSelect: () => setAdd({ kind: 'upload' }) },
+    ...(cfg.intake?.enabled ? [{ id: 'pull', label: S.pullFrom(cfg.intake.source_label), icon: 'download' as const, disabled: viewOnly, onSelect: () => setAdd({ kind: 'pull' }) }] : []),
+    ...(summary?.demo_batch_size !== 0 ? [{ id: 'demo', label: S.demoBatch, icon: 'layers' as const, disabled: viewOnly, onSelect: () => setAdd({ kind: 'demo' }) }] : []),
+  ];
+  const moreItems: MenuItem[] = [
+    { id: 'weights', label: S.weights, icon: 'sliders', onSelect: () => setWOpen(true) },
+    ...(secondOn ? [{ id: 'second', label: S.secondMenu(sel.size), icon: 'shield' as const, disabled: !secondRole || !sel.size || sel.size > secondMax, onSelect: () => void askSecond() }] : []),
+  ];
+  const WL: [keyof Weights, string][] = [['must_haves', S.wMust], ['years', S.wYears], ['skills', S.wSkills], ['nice', S.wNice]];
+
+  const meta = (
+    <span className="jl-meta">
+      {unit && <span data-quote>{unit}</span>}
+      {nCvs != null && <span>{S.cvCount(nCvs)}</span>}
+      {job?.position && <span>{S.positionFree(job.position.free)}</span>}
+      {pool && <span className="jl-meta-run" role="status" data-testid="rank-progress"><i className="spin" />{S.rankedProgress(pool.done, pool.n)}</span>}
+    </span>
+  );
 
   return (
-    <div className="workspace">
-      <div className="pane-list" style={{ flexBasis: open ? '60%' : '100%' }}>
-        <div className="page-head">
-          <div className="grow">
-            <h1>{job?.title ?? summary?.title ?? S.loading}</h1>
-            <div className="muted">{term('unit', 'Unit')}: {job?.unit ?? summary?.unit ?? '--'} · <span className="num">{summary?.cv_count ?? rows.length}</span> CVs{job?.confirmed !== false && ' · Criteria confirmed'}
-              {summary && <span className="num"> · {BANDS.map((b) => `${b} ${summary.band_counts[b]}`).join(' · ')}</span>}</div>
-            {metrics?.time_to_shortlist_s != null && <div className="muted num">Upload → shared shortlist: {Math.round(metrics.time_to_shortlist_s)} s (target ≤ 15 min per batch)</div>}
-            {kwCount > 0 && <div className="muted num" role="status">{DEG.listCount(kwCount, data?.rows.length ?? 0)}</div>}
-            {picked === null && kwCount > 0 && bandA === 0 && <div className="sec" role="status">{DEG.allKeyword}</div>}
-            {picked === null && bandA > 0 && <div className="sec" role="status">{kwCount > 0 ? DEG.tickedLine(bandA, kwCount) : S.bandA(bandA)}</div>}
+    <div className="page page-wide page-fill jl" onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+      <PageHead title={title} meta={meta} crumb={[{ label: term('job_plural', S.navJobs), to: '/' }]}
+        secondary={
+          <div className="jl-actions" ref={actionsRef}>
+            <Menu label={S.addCvs} icon="upload" items={addItems} />
+            <Menu label={S.more} icon="more" items={moreItems} />
+            {wOpen && (
+              <div className="jl-pop" role="dialog" aria-label={S.weights} data-testid="weights">
+                <div className="jl-pop-head"><span>{S.weights}</span><Button size="sm" icon="refresh" disabled={!touched} onClick={resetWeights}>{S.resetWeights}</Button></div>
+                {WL.map(([k, label]) => (
+                  <label key={k} className="jl-w"><span>{label}</span>
+                    <input type="range" min={0} max={100} step={5} value={w[k]} onChange={(e) => setWeight(k, Number(e.target.value))} aria-label={label} />
+                    <span className="num">{w[k]}</span>
+                  </label>
+                ))}
+                {finops && touched && data?.cached && <span className="jl-pill ok mono num" data-ds="finops">{LIST_DS.cachedExtraction}</span>}
+              </div>
+            )}
           </div>
-          <div className="stack" style={{ alignItems: 'flex-end', gap: 2 }}>
-            {cfg.intake?.enabled && (PULL_ROLES.includes(session.role)
-              ? <button className="btn btn-secondary" onClick={() => void pull()} disabled={!!runId}>{INTEG.pull(cfg.intake.source_label)}</button>
-              : <><button className="btn btn-secondary" disabled>{INTEG.pull(cfg.intake.source_label)}</button><span className="muted">{INTEG.viewerOnly}</span></>)}
-            {secondOn && (secondRole
-              ? <button className="btn btn-secondary" disabled={!sel.size || sel.size > secondMax} onClick={() => void askSecond()}>{SECOND.action(sel.size, secondEst != null ? money(secondEst) : null)}</button>
-              : <><button className="btn btn-secondary" disabled>{SECOND.action(sel.size, null)}</button><span className="muted">{SECOND.viewerOnly}</span></>)}
-            {secondOn && secondRole && sel.size > secondMax && <span className="muted">{SECOND.tooMany(secondMax)}</span>}
-            <button className="btn btn-primary" disabled={!sel.size} onClick={() => (keywordPicked.length && !confirmed ? setConfirmAsk(true) : setShortlisting(true))}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</button>
-            {!sel.size && <span className="muted">{S.tickToSend}</span>}
+        }
+        primary={<>
+          {viewOnly && <Tag icon="eye">{S.viewOnly}</Tag>}
+          <Button variant="primary" data-primary icon="send" disabled={!sel.size || viewOnly} title={viewOnly ? S.viewOnly : undefined} onClick={send}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</Button>
+        </>} />
+
+      <div className={cx('split', open && 'jl-split-open')}>
+        <div className="split-list">
+          <div className={cx('toolbar', aiOff && 'jl-muted')} data-testid="filters" role="group" aria-label={S.bandLabel}>
+            <span className="jl-band-label">{S.bandLabel}</span>
+            {BANDS.map((b) => <FilterChip key={b} active={bands.includes(b)} count={counts[b]} title={`Band ${b} · ${BAND_TEXT[b]}`} onClick={() => toggleBand(b)}>{b}</FilterChip>)}
+            {(flaggedN > 0 || view === 'flagged') && <FilterChip active={view === 'flagged'} count={flaggedN} onClick={() => setView(view === 'flagged' ? 'all' : 'flagged')}>{S.flaggedTab}</FilterChip>}
+            {benchN > 0 && <FilterChip active={view === 'bench'} count={benchN} title={LIST_DS.benchFilter(benchN)} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}>{S.benchTab}</FilterChip>}
+            <label className="search"><Icon name="search" /><input className="input" placeholder={S.searchPh} aria-label={S.searchPh} value={q} onChange={(e) => setQ(e.target.value)} /></label>
+            <span className="grow" />
+            <CachedDot label={finops ? DS.cachedFree : DS.cachedInstant} />
           </div>
-        </div>
 
-        {pullResult && (
-          <div className="sec row" role="status" data-testid="pull-result">
-            <span>{pullResult.n === 0 ? INTEG.resultNone : INTEG.result(pullResult.n, pullResult.flagged)}</span>
-            {pullResult.flagged > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { setFlaggedOnly(true); setPanel(false); }}>{INTEG.showFlagged}</button>}
-          </div>
-        )}
-        {degraded && degraded.cause !== 'slow_ai' && <div className="sec" role="note">{DEG.dropLine}</div>}
-        <div className={`dropzone ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
-          <span className="grow">{S.dropHint}</span>
-          <input ref={fileRef} type="file" multiple hidden accept=".pdf,.docx,.txt,.md" onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label="Choose CV files" />
-          <select className="input" aria-label={S.sourceLabel} value={source} onChange={(e) => setSource(e.target.value as UploadSource)}>
-            <option value="external_direct">{S.sourceDirect}</option><option value="external_agency">{S.sourceAgency}</option><option value="internal_bench">{S.sourceBench}</option>
-          </select>
-          {source === 'external_agency' && <input className="input" maxLength={80} placeholder={S.agencyName} aria-label={S.agencyName} value={agency} onChange={(e) => setAgency(e.target.value)} />}
-          <button className="btn btn-secondary" disabled={source === 'external_agency' && !agency.trim()} onClick={() => fileRef.current?.click()}>{S.chooseFiles}</button>
-          {canInspect && summary?.demo_batch_size !== 0 && <button className="btn btn-ghost" onClick={() => void begin(null)}>{S.demoBatch}</button>}
-        </div>
-
-        <div className="toolbar" role="group" aria-label="Filters">
-          {BANDS.map((b) => <button key={b} className="chip" aria-pressed={bands.includes(b)} onClick={() => toggleBand(b)}>Band {b}{summary ? <span className="num muted">{summary.band_counts[b]}</span> : null}</button>)}
-          {flaggedCount > 0 && <button className="chip" aria-pressed={flaggedOnly} onClick={() => setFlaggedOnly(!flaggedOnly)}>{INTEG.flaggedChip}<span className="num muted">{flaggedCount}</span></button>}
-          {flaggedCount > 0 && <button className="chip" aria-pressed={flaggedFirst} onClick={() => setFlaggedFirst(!flaggedFirst)}>{INTEG.flaggedFirst}</button>}
-          {flaggedCount > 0 && <button className="chip" aria-pressed={panel} onClick={() => setPanel(!panel)}>{INTEG.panelTab}</button>}
-          {kwCount > 0 && <button className="chip" aria-pressed={kwOnly} onClick={() => setKwOnly(!kwOnly)}>{DEG.chip}<span className="num muted">{kwCount}</span></button>}
-          {benchLabel && <button className="chip" aria-pressed={bench} onClick={() => setBench(!bench)}>{benchLabel}{bench ? ` (${benchN})` : ''}</button>}
-          <input className="input" placeholder={S.searchPh} aria-label="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-          <span className="grow" />
-          {cached}
-        </div>
-
-        {data?.sort_by === 'fit' && <div className="muted" role="note">{touched ? 'Checklist view: sorted by your weights.' : S.checklistView}</div>}
-        <div className="weights" role="group" aria-label="Score weights">
-          {(Object.keys(WLABEL) as (keyof Weights)[]).map((k) => (
-            <label key={k}><span className="row"><span className="grow">{WLABEL[k]}</span><span className="num">{w[k]}</span></span>
-              <input type="range" min={0} max={100} step={5} value={w[k]} onChange={(e) => setWeight(k, Number(e.target.value))} aria-label={`${WLABEL[k]} weight`} /></label>
-          ))}
-          {touched && <button className="btn btn-ghost btn-sm" onClick={() => { touchedRef.current = false; seq.current++; setTouched(false); setW(DEFAULT_W); }}>{S.resetWeights}</button>}
-        </div>
-
-        {panel && <FlaggedPanel jobId={id} version={panelVer} onOpen={setOpen} onBack={() => setPanel(false)} />}
-        <div className="table-wrap" hidden={panel}>
-          {err ? <ErrorState what={S.rankedErr} onRetry={load} /> : (
-            <table className="grid">
-              <thead>
-                <tr>
-                  <th style={{ width: 32 }}><span className="sr">Select</span></th><th>Candidate</th>
-                  <th className={aiOff ? 'muted-col' : ''}>Band · score</th><th>Why (from the CV)</th><th>Must-haves</th><th><span className="sr">Open</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {!data && [0, 1, 2, 3, 4, 5].map((i) => <tr key={i}><td colSpan={6}><div className="skel" /></td></tr>)}
-                {data && rows.slice(0, 50).map((r) => <RowView key={r.cv_id} r={r} was={wasBands[r.cv_id]} selected={sel.has(r.cv_id)} open={open === r.cv_id}
-                  onOpen={() => setOpen(r.cv_id)} onCheck={(on) => setSel((s) => { const n = new Set(s); if (on) n.add(r.cv_id); else n.delete(r.cv_id); return n; })} />)}
-              </tbody>
-            </table>
-          )}
-          {data && rows.length === 0 && !err && (
-            <div className="empty">
-              {data.rows.length === 0 && !bands.length && !q ? (
-                <><span>{S.noCvs}</span><button className="btn btn-primary" onClick={() => fileRef.current?.click()}>{S.chooseFiles}</button></>
-              ) : (
-                <><span>{S.noMatch}</span><button className="btn btn-primary" onClick={() => { setBands([]); setQ(''); setBench(false); setFlaggedOnly(false); }}>{S.clearFilters}</button></>
-              )}
+          {codilityRow && (
+            <div className="jl-inline" role="status" data-testid="codility-caution">
+              <Icon name="flag" size={14} /><span data-quote>{codilityRow.display_name}</span>
+              <span className="num" data-ds="codility">{LIST_DS.codilityFail(codilityRow.codility?.score ?? 41, codilityRow.codility?.days_ago ?? 4)}</span>
             </div>
           )}
+
+          <Card flush className="jl-card">
+            <div className={cx('jl-list', kwCount > 0 && 'jl-kw')} data-testid="list" role="table" aria-busy={!data && !err}>
+              {view === 'flagged' && <FlaggedPanel n={rows.length} onBack={() => setView('all')} />}
+              <div className={cx('jl-head', aiOff && 'muted-score')} role="row">
+                <span className="jl-c-tick num" role="columnheader">{S.colShortlist(sel.size)}</span>
+                <span className="jl-c-name" role="columnheader">{term('person', bench ? S.colEngineer : S.colCandidate)}</span>
+                <span className="jl-c-score" role="columnheader" aria-sort="descending" title={S.sortedHigh}>{S.colScore}<Icon name="chevron-down" size={12} /></span>
+                <span className="grow" role="columnheader">{S.colTags}</span>
+              </div>
+              <div className="jl-body" onScroll={win.onScroll}>
+                {err && <ErrorState title={S.rankedErr} onRetry={load} />}
+                {!data && !err && <Skeleton rows={8} />}
+                {data && !err && rows.length > 0 && (
+                  <div style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}>
+                    {rows.slice(win.start, win.end).map((r) => (
+                      <RowView key={r.cv_id} r={r} bench={bench} was={wasBands[r.cv_id]} ticked={sel.has(r.cv_id)} open={open === r.cv_id}
+                        onOpen={() => setOpen(r.cv_id)} onTick={(on) => tick(r.cv_id, on)} />
+                    ))}
+                  </div>
+                )}
+                {empty && (poolErr
+                  ? <ErrorState title={S.rankErr} onRetry={() => void rank()} />
+                  : <EmptyState title={S.noCvs} icon="users" action={<span className="row">
+                      <Button icon="upload" disabled={viewOnly} onClick={() => setAdd({ kind: 'upload' })}>{S.addCvs}</Button>
+                      <Button variant="primary" data-primary icon="activity" busy={!!pool} disabled={viewOnly} onClick={() => void rank()}>{S.rankPool}</Button>
+                    </span>} />)}
+                {noMatch && <EmptyState title={S.noMatch} icon="search" action={<Button icon="x" onClick={clearFilters}>{S.clearFilters}</Button>} />}
+              </div>
+            </div>
+          </Card>
         </div>
-        {data && rows.length > 50 && <div className="muted" style={{ marginTop: 8 }}>Showing 50 of <span className="num">{rows.length}</span>. Filter to narrow.</div>}
+
+        {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => tick(open, on)} onClose={() => setOpen(null)} onChanged={load} />}
       </div>
 
-      {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => setSel((cur) => { const n = new Set(cur); if (on) n.add(open); else n.delete(open); return n; })} onClose={() => setOpen(null)} onChanged={() => { load(); setPanelVer((v) => v + 1); }} />}
-      {runId && <UploadDrawer runId={runId} onClose={() => setRunId(null)} onDone={afterRun} />}
-
+      {drag && <div className="jl-drop" data-testid="drop-overlay"><Icon name="upload" size={20} />{S.dropOverlay}</div>}
+      {add && <UploadDrawer jobId={id} start={add} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
       {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
-      {costGate && (
-        <Modal title={S.costTitle(costGate.fresh)} blocking
-          footer={<><button className="btn btn-secondary" onClick={() => setCostGate(null)}>{S.cancel}</button><button className="btn btn-primary" onClick={() => void startRun(costGate.files)}>{S.confirmSpend(costGate.fresh)}</button></>}>
-          <p className="num"><strong>Estimated cost {usd(costGate.est.est_cost_usd)}</strong>{costGate.est.ceiling_usd != null && <> · batch limit {usd(costGate.est.ceiling_usd)}</>}</p>
-          <p className="muted">{costGate.total - costGate.fresh > 0 ? `${costGate.total - costGate.fresh} already read, no charge. ` : ''}Re-sorting afterwards costs $0.00.</p>
-          {canInspect && <p className="muted num">{S.costQuota}: {usd(quota)}</p>}
-        </Modal>
+      {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => setConfirmAsk(false)} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
+      {shortlisting && (
+        <ShortlistModal jobId={id} confirmed={confirmed} jobTitle={title} rows={sendRows}
+          onClose={(sent) => { setShortlisting(false); setConfirmed(false); if (sent) setPicked(new Set()); }}
+          {...({ onUntick: (cvId: string) => tick(cvId, false) } as object) /* seam with the send modal: removing a name chip unticks the row */} />
       )}
-      {pauseGate && (
-        <Modal title="AI scoring is paused" blocking
-          footer={<><button className="btn btn-secondary" onClick={() => setPauseGate(null)}>{S.cancel}</button><button className="btn btn-primary" onClick={() => { const f = pauseGate.files; setPauseGate(null); void startRun(f); }}>Continue</button></>}>
-          <p>{DEG.pausedBatch}</p>
-        </Modal>
-      )}
-      {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => { setConfirmAsk(false); toast(DEG.waited); }} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
-      {shortlisting && <ShortlistModal jobId={id} confirmed={confirmed} jobTitle={job?.title ?? ''} rows={(data?.rows ?? []).filter((r) => sel.has(r.cv_id))} onClose={(sent) => { setShortlisting(false); setConfirmed(false); if (sent) setPicked(new Set()); }} />}
     </div>
   );
 }
 
-function RowView({ r, was, selected, open, onOpen, onCheck }: { r: Row; was?: string; selected: boolean; open: boolean; onOpen: () => void; onCheck: (on: boolean) => void }) {
-  const manual = r.screened_by === 'needs_person' || r.flags.includes('needs_ocr');
-  const band = r.overridden_band ?? r.band;
+const TAG_TEXT = (t: RowTag): string => ({
+  years: S.yrs(t.n ?? 0), missing: S.missing(t.n ?? 0), agency: S.tagAgency, internal: S.tagInternal, bench: S.tagBench, locked: S.tagLocked, codility: S.tagCodility,
+})[t.kind];
+const FLAG_TEXT = (f: RowFlag): string => ({
+  manipulation: S.flagManip, partial: LIST_DS.partial, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
+  declined: S.ansDeclined, interview: S.ansInterview, pass: S.ansPass, sent: S.ansSent,
+})[f.kind];
+
+/** One score chip per row: the percent in the band colour; `Keyword Match (BM25)` when rules scored it; `No text`, never 0%. */
+function ScoreChip({ r }: { r: ListRow }) {
+  const band = bandOf(r);
+  if (noText(r)) { const l = `Band D · ${BAND_TEXT.D}`; return <span className="score score-d" data-testid="band-chip" data-band="D" title={l} aria-label={l}>{S.noText}</span>; }
+  if (isKw(r)) { const l = `Band ${band} · ${BAND_TEXT[band]} · ${Math.round(r.score)}`; return <span className="score score-kw" data-testid="band-chip" data-band={band} data-ds="keyword" title={l} aria-label={l}>{LIST_DS.keywordChip}</span>; }
+  return <BandChip band={band} score={r.score} />;
+}
+
+/** Parse state of the CV as a quiet glyph (DS 6.3: a badge on every row; owner: no extra words). The DS literal is the label. */
+function IngestGlyph({ r }: { r: ListRow }) {
+  const st = r.ingest_facts?.status ?? r.ingest ?? 'complete';
+  const f = r.ingest_facts;
+  const label = st === 'complete' && f ? LIST_DS.ingestPages(f.pages_parsed, f.pages_total, f.chars) : st === 'partial' && f ? `${LIST_DS.partial}: ${f.pages_parsed}/${f.pages_total} pages` : LIST_DS.ingest[st] ?? LIST_DS.ingest.complete;
+  return <span className={cx('jl-ingest', st === 'partial' && 'warn', (st === 'failed' || st === 'needs_ocr') && 'lock')} role="img" aria-label={label} title={label} data-ingest={st}><Icon name="file" size={14} /></span>;
+}
+
+function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; bench: boolean; was?: string; ticked: boolean; open: boolean; onOpen: () => void; onTick: (on: boolean) => void }) {
+  const tags = rowTags(r, bench);
+  const flag = rowFlag(r, was);
   return (
-    <tr className={open ? 'sel' : ''} onClick={onOpen}>
-      <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected} onChange={(e) => onCheck(e.target.checked)} aria-label={`Select ${r.display_name}`} /></td>
-      <td><div className="name-cell"><strong>{r.display_name}</strong><RowFlags row={r} /></div></td>
-      <td className={isKw(r) && !manual ? 'muted-col-kw' : ''}>
-        <BandBadge band={band} score={r.score} manual={manual} keyword={isKw(r)} showKwScore />{was && !isKw(r) && <span className="badge" style={{ marginLeft: 4 }}>Was {was} by keywords</span>}{r.overridden_band && <span className="badge" title={`Original ${r.original_band ?? r.band}`} style={{ marginLeft: 4 }}>was {r.original_band ?? r.band}</span>}<SecondPassChip sp={r.second_pass} />
-      </td>
-      <td className="reason" title={r.reason}><div className="reason-clamp">{manual ? 'No readable text. Needs OCR or a person to read the file.' : stripReason(r.reason)}</div></td>
-      <td><MustStrip verdicts={r.must_haves} /></td>
-      <td><button className="btn btn-ghost btn-sm" onClick={onOpen}>Open</button></td>
-    </tr>
+    <div className={cx('list-row jl-row', ticked && 'ticked', open && 'sel')} data-testid="row" role="button" tabIndex={0} aria-pressed={open} onClick={onOpen}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } }}>
+      <span className="jl-c-tick" onClick={(e) => e.stopPropagation()}>
+        <input type="checkbox" className="check" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={S.tickAria(r.display_name)} />
+      </span>
+      <strong className="row-title jl-c-name" data-quote>{r.display_name}</strong>
+      <span className="jl-c-score"><ScoreChip r={r} /></span>
+      <span className="row-tags grow">{tags.map((t) => <Tag key={t.kind} title={t.title}>{TAG_TEXT(t)}</Tag>)}</span>
+      <IngestGlyph r={r} />
+      {flag && <Flag tone={flag.tone} title={flag.title}>{flag.kind === 'partial' ? <span data-ds="ingest">{FLAG_TEXT(flag)}</span> : FLAG_TEXT(flag)}</Flag>}
+    </div>
   );
 }

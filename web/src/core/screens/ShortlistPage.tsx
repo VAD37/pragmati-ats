@@ -20,7 +20,7 @@ const knownLink = (id: string | number): string | null => { try { return JSON.pa
 
 type Outcome = 'ok' | 'hold' | 'no';
 const outcomeOf = (action: string): Outcome => (/declin|\bpass\b/i.test(action) ? 'no' : /hold|change/i.test(action) ? 'hold' : 'ok');
-const answerWord = (action: string): string => (/approve/i.test(action) ? S.ansApproved : /interview/i.test(action) ? S.ansInterview : /hold|change/i.test(action) ? S.ansHold : /declin/i.test(action) ? S.ansDeclined : /\bpass\b/i.test(action) ? S.ansPass : action);
+const answerWord = (action: string): string => (/approve/i.test(action) ? S.evAnsApproved : /interview/i.test(action) ? S.evAnsInterview : /hold|change/i.test(action) ? S.evAnsHold : /declin/i.test(action) ? S.evAnsDeclined : /\bpass\b/i.test(action) ? S.evAnsPass : action);
 const RANK: Record<Outcome, number> = { ok: 0, hold: 1, no: 2 };
 const CLS: Record<Outcome, string> = { ok: 'sl-ok', hold: 'sl-hold', no: 'sl-no' };
 const answered = (it: FlowItem): Decision[] => (it.decisions ?? []).filter((d) => d.action);

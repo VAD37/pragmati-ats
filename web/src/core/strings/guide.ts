@@ -17,6 +17,7 @@ export const en = {
   title: (n: number) => `Guide · ${n} steps`,
   dismiss: 'Close guide',
   afterSend: 'After step 3',
+  pill: (done: number, n: number) => `Guide · ${done} of ${n}`,
   other: (name: string) => `Open ${name}`,
 };
 export const vi: typeof en = {
@@ -24,6 +25,7 @@ export const vi: typeof en = {
   title: (n: number) => `Hướng dẫn · ${n} bước`,
   dismiss: 'Đóng hướng dẫn',
   afterSend: 'Sau bước 3',
+  pill: (done: number, n: number) => `Hướng dẫn · ${done}/${n}`,
   other: (name: string) => `Mở ${name}`,
 };
 export const GUIDE = byLang(en, vi);

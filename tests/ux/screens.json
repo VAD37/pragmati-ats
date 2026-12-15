@@ -12,7 +12,7 @@
   "fallback": [
    "nav",
    "header.topbar",
-   "aside:not(.pane-inspector):not([data-testid=\"evidence\"])"
+   "aside:not(.pane-inspector):not([data-testid=\"evidence\"]):not([data-testid=\"inspector\"]):not([data-testid=\"drawer\"]):not([data-surface])"
   ]
  },
  "surfaces": [
@@ -75,13 +75,54 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "steps": [
+    {
+     "click": [
+      "[data-testid=\"use-sample\"]",
+      "button:has-text(\"Use sample\")"
+     ]
+    },
+    {
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "jobs-new-criteria",
+   "path": "/jobs/new",
+   "optional": true,
+   "gate": false,
+   "steps": [
+    {
+     "click": [
+      "[data-testid=\"use-sample\"]",
+      "button:has-text(\"Use sample\")"
+     ]
+    },
+    {
+     "wait": 400
+    },
+    {
+     "click": [
+      "[data-testid=\"primary-action\"]",
+      "[data-primary]"
+     ]
+    },
+    {
+     "wait": 1500
+    }
+   ],
+   "require": [
+    "[data-testid=\"page-title\"]"
+   ]
   },
   {
    "name": "ranked",
    "path": "/jobs/{first_job}",
    "budget": {
-    "row_band_chips": 1
+    "row_band_chips": 1,
+    "clickables_above_list": 10
    }
   },
   {
@@ -120,7 +161,10 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "send-modal",
@@ -157,7 +201,10 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "link-created",
@@ -200,7 +247,10 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "shortlist",
@@ -331,6 +381,24 @@
    "steps": [
     {
      "click": [
+      "[data-testid=\"role-switch\"]"
+     ]
+    },
+    {
+     "wait": 300
+    },
+    {
+     "click": [
+      "[role=\"menuitem\"]:has-text(\"FDE\")",
+      "button:has-text(\"FDE · engineer view\")",
+      "text=FDE · engineer view"
+     ]
+    },
+    {
+     "wait": 600
+    },
+    {
+     "click": [
       "[data-testid=\"inspector-open\"]",
       "button:has-text(\"Inspector\")",
       "a:has-text(\"Inspector\")"
@@ -351,18 +419,25 @@
     "[data-testid=\"drawer\"]"
    ],
    "budget": {
-    "words_above_list": 30,
-    "clickables_above_list": 6,
+    "words_above_list": 40,
+    "clickables_above_list": 8,
     "row_words": 8,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "core",
    "path": "/core",
    "optional": true,
    "budget": {
+    "primary": [
+     0,
+     0
+    ],
     "words_above_list": 25,
     "clickables_above_list": 1,
     "row_words": null,

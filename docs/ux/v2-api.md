@@ -13,7 +13,7 @@ Writer roles = every role except `viewer`. Mock these shapes exactly.
 - `ops_roles` is always `[]` (kept for old clients). `ops_configured` is **gone**. There is no `ops_code` field anywhere; a sent `ops_code` is ignored.
 - Pod tenants (Silico) also return `pod`, `pod_roles`, `pods` as before.
 
-`POST /api/session {role, pod?}` -> `200` same shape as GET. Any role in `roles` (or `viewer`) works with no code. `400 {detail:"unknown role"}`; `429` after 10 switches a minute from one IP.
+`POST /api/session {role, pod?}` -> `200` same shape as GET. Any role in `roles` (or `viewer`) works with no code. `400 {detail:"unknown role"}`; `429` after 30 switches a minute from one IP.
 
 ## Jobs list
 
@@ -31,6 +31,15 @@ Writer roles = every role except `viewer`. Mock these shapes exactly.
 - `pool_ranked`: the job has at least one score.
 - Order: seeded jobs by id, then created jobs newest first.
 
+## Sample job text ("Use sample")
+
+`GET /api/jobs/sample-jd` (every role) -> `200`
+```json
+{"title": "SME Relationship Manager", "unit": "SME Banking, Ho Chi Minh City Branch", "text": "SME Relationship Manager\nSME Banking, ...\nRequirements\n- 5+ years ..."}
+```
+Silico: `{"title": "Senior Data Engineer, Payments Platform", "unit": "US FinTech Pod", ...}`. `404` when a deployment has none.
+Deterministic demo path: "Use sample" -> `POST /api/jobs/draft {text}` -> confirm unchanged -> `POST /api/jobs` -> `POST /api/jobs/{id}/score-pool`. Once the orchestrator records it (`build_fixture_cache.py --new-job`), every step replays at $0.
+
 ## Draft criteria from a pasted JD
 
 `POST /api/jobs/draft {"text": "<job description>"}` (writer roles) -> `200`
@@ -44,8 +53,8 @@ Writer roles = every role except `viewer`. Mock these shapes exactly.
 ```
 - `criteria` is the exact `Criteria` shape the scorer reads (`core/ats_core/pipeline/score.py`); it also carries `title` and `role_family` (required by the scorer). `role_family` is one of backend, frontend, fullstack, data, devops, security, credit, teller, management, mobile, qa, other.
 - `keywords`: every entry is required; `"a|b"` inside one entry means either word.
-- `source`: `ai` (one Haiku call on the masked text), `keywords` (no AI: deterministic extraction from the text), `similar` (too little in the text: criteria cloned from `similar_job_id`, a job the caller can see).
-- `fallback_reason` when not `ai`: `ai_off` | `budget` | `ai_quota` | `ai_error` | `ai_timeout` | `fault` | `no_ai`. Never an error to the user.
+- `source`: `ai` (one Haiku call on the masked text, or its recorded reply at $0; `cost_usd` is then 0), `keywords` (no AI: deterministic extraction from the text), `similar` (too little in the text: criteria cloned from `similar_job_id`, a job the caller can see).
+- `fallback_reason` when not `ai`: `ai_off` | `budget` | `ai_quota` | `ai_error` | `ai_timeout` | `fault` | `no_ai` | `ai_thin` (the AI draft had too little). Never an error to the user.
 - `masked`: lines dropped or masked before the AI saw the text (pay, email, phone, link, contact lines).
 - `400` text missing or shorter than 30 characters; `413` text longer than 20,000 characters; `403` viewer; `429` more than 10 drafts in 10 minutes from one IP.
 
@@ -55,14 +64,15 @@ Writer roles = every role except `viewer`. Mock these shapes exactly.
 ```json
 {"id": "senior-java-engineer", "title": "Senior Java Engineer", "unit": null}
 ```
-- `id` is a slug of the title (max 40 chars); a clash gets `-2`, `-3`, ...
+- The stored criteria are normalised (ids `m1..`/`n1..` renumbered, empty keywords filled from the text). `id` is a slug of the title (max 36 chars + suffix); a clash gets `-2`, `-3`, ...
 - The job goes into the caller's pod (pod roles) or no pod; confidentiality is always `standard`.
 - `422` when the criteria are refused:
 ```json
 {"detail": "criteria refused", "reasons": ["criterion must_haves[1].text: \"Male, under 30\" refers to gender (\"male\"). ..."]}
 ```
-  Reasons come from `criteria_lint.assert_criteria` (protected attributes) and shape checks (title missing, no must-have, a must-have with no text, more than 12 must-haves, `required_years` not 0–40).
+  Reasons come from `criteria_lint.assert_criteria` (protected attributes) and shape checks (title missing, no must-have, a must-have with no text, more than 30 must-haves (15 is fine), `required_years` not 0–40).
 - `413` `jd_text` longer than 20,000 characters; `403` viewer; `429` more than 5 jobs in 10 minutes from one IP.
+- Emits `job.created` (metric `time_to_shortlist`: the clock for this job starts at creation).
 - A created job is removed by the next demo reset.
 
 ## Rank the existing pool for a job
@@ -76,3 +86,166 @@ Writer roles = every role except `viewer`. Mock these shapes exactly.
 - Idempotent: a second call copies nobody twice. With nothing left to do it answers `200 {"run_id": null, "n": 0, "already": 18, "est_cost_usd": 0}`.
 - Cost goes through the per-run reservation and the tenant AI allowance; with AI off or over budget, keyword rules score it ($0).
 - `404` job not found (or not visible); `403` viewer; `429` more than 5 pool runs in 10 minutes from one IP.
+
+## Links, reviewers, decisions, next step (ux2-flow)
+
+Backend branch `ux2-flow` (15 Dec). Everything old keeps working; every field below is additive unless it says "changed".
+Writer roles = every role except `viewer`. No real mail is ever sent: the mail port is a mock that records the message.
+
+### Tenant: who reviews
+
+`GET /api/tenant` -> `guest.reviewers` (new; the `Send to` rows)
+```json
+{"guest": {"default_hours": 72, "always_blind": false, "ref_prefix": "Candidate",
+           "reviewers": [{"audience": "Branch Manager", "email": "branch.manager@carbonbank.example"},
+                         {"audience": "Risk Committee", "email": "risk.committee@carbonbank.example"}]}}
+```
+Silico: `"reviewers": [{"audience": "Client lead", "email": "client.lead@northwind.example"}]`. The emails are demo defaults to prefill the inputs.
+
+### Send: one link per reviewer
+
+`POST /api/shortlists/{sid}/links` (writer roles)
+```json
+{"expiry_hours": 72, "blind": true, "confirm_keyword_only": false, "confirm_unchecked": false,
+ "recipients": [{"audience": "Branch Manager", "email": "branch.manager@carbonbank.example"},
+                {"audience": "Risk Committee", "email": "risk.committee@carbonbank.example"}]}
+```
+With `recipients` -> `200`
+```json
+{"links": [
+   {"id": 7, "url": "/g/3fJ...", "token": "3fJ...", "expires_at": "2026-12-18T09:00:00+00:00", "blind": true, "status": "active",
+    "audience": "Branch Manager", "email": "branch.manager@carbonbank.example",
+    "delivery": {"status": "sent", "at": "2026-12-15T09:00:01+00:00"}},
+   {"id": 8, "url": "/g/9aQ...", "token": "9aQ...", "expires_at": "2026-12-18T09:00:00+00:00", "blind": true, "status": "active",
+    "audience": "Risk Committee", "email": "risk.committee@carbonbank.example",
+    "delivery": {"status": "sent", "at": "2026-12-15T09:00:01+00:00"}}],
+ "keyword_only_count": 0, "unchecked_count": 0, "check": {"status": "passed", "reasons": [], "n": 0},
+ "notices": [{"kind": "budget", "slots_free": 0, "reason": null}, {"kind": "sync_locked", "window_hours": 48}],
+ "submittals": [{"cv_id": 12, "candidate_id": 9, "submittal_id": 4, "status": "SUBMITTED"}]}
+```
+- `url` and `token` are shown **once**, in this reply only (the DB keeps a hash). Later reads give `url: null, token: null`. Keep them in memory for "copy" and "open as guest".
+- `delivery.status`: `sent` (the mock mail port took it; `at` set) | `queued` (the outbox will retry; `at` null) | `failed` (gave up) | `none` (a link made without `recipients`).
+- `notices` (Carbon only, `[]` elsewhere, one list per call): `{"kind": "budget", "slots_free": 0, "reason": null}` = no free position (K4 `No free position`); `{"kind": "sync_locked", "window_hours": 48}` = payroll sync held (K4/K10 `Payroll sync held · 48h`). A free position gives no notice: read `position` on the job for `Position: {n} free`.
+- All gates run once per call, before any link is made, same 409 bodies as before: `{needs_review, check}` · `{pending, check}` · `{needs_confirm_unchecked, n, check}` · `{needs_confirm, keyword_only_count}`.
+- `400 {detail}`: `recipients` empty or more than 6, an `audience` missing or longer than 60 chars or used twice, an `email` that is not an address; `expiry_hours` not 24/48/72. `503 {detail: "mail delivery is not set up"}` when the deployment has no mail adapter.
+- Without `recipients` the reply is the old single `Link` (flat: `id, url, token, expires_at, blind, status, keyword_only_count, unchecked_count, check, notices`), now also with `audience: null, email: null, delivery: {status: "none", at: null}` and `submittals`.
+- A send also creates one submittal (`SUBMITTED`) per person on the shortlist (held and erased profiles are skipped; a person already submitted for this job is not duplicated).
+
+`POST /api/links/{id}/revoke` -> the `Link` (no `url`/`token`), now with `audience`, `email`, `delivery`.
+
+### Shortlist: answers per reviewer, decided, next step
+
+`GET /api/shortlists/{sid}` (every role) -> `200`
+```json
+{"id": 3, "job_id": "cb-ccm", "job_title": "Corporate Credit Manager", "unit": "Corporate Banking", "created_at": "2026-12-15T08:59:00+00:00",
+ "sent_at": "2026-12-15T09:00:00+00:00", "decided_count": 1,
+ "links": [{"id": 7, "url": null, "token": null, "expires_at": "2026-12-18T09:00:00+00:00", "blind": true, "status": "active",
+            "audience": "Branch Manager", "email": "branch.manager@carbonbank.example",
+            "delivery": {"status": "sent", "at": "2026-12-15T09:00:01+00:00"}, "keyword_only_count": 0, "rescored_note": null}],
+ "items": [{"cv_id": 12, "candidate_id": 9, "display_name": "Dang Thu Trang", "score": 86, "band": "A", "...": "every Row field, second_pass, integrity",
+            "ref": "Candidate #01", "alias": "Candidate #01", "held": false, "held_reason": null,
+            "answer": {"action": "Approve Candidate", "reason": "", "at": "2026-12-15T09:20:00+00:00"},
+            "decisions": [
+              {"audience": "Branch Manager", "link_id": 7, "link_status": "active", "action": "Approve Candidate", "reason": "", "at": "2026-12-15T09:10:00+00:00"},
+              {"audience": "Risk Committee", "link_id": 8, "link_status": "active", "action": null, "reason": null, "at": null}],
+            "decided": false,
+            "submittal_id": 4, "status": "SUBMITTED", "next_status": "INTERVIEW_FINAL",
+            "sync": null}],
+ "answers": [{"ref": "Candidate #01", "action": "Approve Candidate", "reason": "", "at": "2026-12-15T09:20:00+00:00"}],
+ "check": {"status": "passed", "reasons": [], "n": 0}}
+```
+- `decisions`: one entry per reviewer link that is still active or has answered (a revoked or expired link that never answered is left out). `action: null` = pending. Each reviewer's latest answer; reviewers never overwrite each other. `audience` is `null` for a link made without `recipients`.
+- `decided`: at least one entry and none pending. `decided_count`: people with `decided: true`.
+- `answer` and top-level `answers` are the old "latest answer across all links" fields, kept for old code. Use `decisions`.
+- `display_name` is the real name (recruiter side). The guest endpoint never returns it on a blind link.
+- `submittal_id`, `status`, `next_status`: `null` before the first send. `status`: `SUBMITTED` | `INTERVIEW_FINAL` | `OFFER_ACCEPTED` | `PLACED` | `WITHDRAWN` | `REJECTED` | `CANCELLED`. `next_status` is the one forward step (`SUBMITTED` -> `INTERVIEW_FINAL` -> `OFFER_ACCEPTED` -> `PLACED`), `null` when final. Labels (K5): `Submitted`, `Interview`, `Offer accepted`, `Placed`.
+- `sync`: `null` until `PLACED`; then `{"state": "sent" | "held" | "queued" | "failed", "attempts": 1, "window_hours": 48}` = the hire event to the downstream system (`ui.terminology.downstream_sync`). `held` = the downstream refused it for now (payroll lock, ERP maintenance) and the outbox retries: show `Sync held`.
+- Approval graph (K3): build the nodes from `decisions` (one node per `audience`; `Pending` when `action` is null).
+
+`GET /api/shortlists` (every role; new) -> `200`, sent shortlists newest first (`?all=1` also lists ones with no link yet)
+```json
+[{"id": 3, "job_id": "cb-ccm", "job_title": "Corporate Credit Manager", "unit": "Corporate Banking",
+  "created_at": "2026-12-15T08:59:00+00:00", "sent_at": "2026-12-15T09:00:00+00:00",
+  "n_items": 3, "answered": 2, "decided": 1, "placed": 0,
+  "reviewers": [{"audience": "Branch Manager", "link_id": 7, "status": "active", "delivery": "sent", "answered": 2},
+                {"audience": "Risk Committee", "link_id": 8, "status": "active", "delivery": "sent", "answered": 1}],
+  "links": [{"id": 7, "url": null, "token": null, "expires_at": "...", "blind": true, "status": "active", "audience": "Branch Manager",
+             "email": "branch.manager@carbonbank.example", "delivery": {"status": "sent", "at": "..."}, "keyword_only_count": 0, "rescored_note": null}]}]
+```
+- `answered`: people with at least one reviewer answer. `decided`: people every live reviewer answered. `placed`: people whose submittal is `PLACED`. RLS filtered like jobs.
+
+### Guest page
+
+`GET /api/guest/{token}` gains `"audience": "Risk Committee"` (`null` for a link made without `recipients`). Nothing else changes; no `email`, no other reviewer's answers.
+`POST /api/guest/{token}/answer` is unchanged (`{ref, action, reason, revise?}` -> `{ok, revised}`).
+
+### Next step after an answer
+
+`POST /api/submittals/{submittal_id}/status {"status": "INTERVIEW_FINAL"}` (roles in tenant `permissions.submittal_status`) -> `200`
+```json
+{"id": 4, "status": "INTERVIEW_FINAL", "global_lock_status": "SOFT_LOCKED", "next_status": "OFFER_ACCEPTED", "moved": true, "sync": null}
+```
+`{"status": "PLACED"}` -> `{"id": 4, "status": "PLACED", "global_lock_status": "PLACED", "next_status": null, "moved": true, "sync": {"state": "held", "attempts": 0, "window_hours": 48}}`
+- `sync.state` in this reply: `queued` (handed to the outbox; it is `sent` within about a second, re-read the shortlist) or `held` (the downstream system is locked right now: `Sync held`).
+- `400` unknown status; `403` role not allowed; `404` not found (or another pod's); `409 {detail}` illegal move (`"SUBMITTED to SUBMITTED..."`, backwards, final state, `"already placed with another pod"`).
+- Also accepted from any open state: `WITHDRAWN`, `REJECTED`.
+
+### Position (Carbon) and ingest facts
+
+`GET /api/jobs/{id}` gains, only on a deployment with the position-budget adapter (Carbon; the key is absent on Silico):
+```json
+{"position": {"id": "cb-ccm", "free": 1, "slots": 1}}
+```
+`free: 0` = `No free position`. There is no `budget_vnd`: the mock has no VND figure, so none is invented.
+
+`GET /api/jobs/{id}/ranked` rows and `GET /api/cvs/{cv_id}` gain (the old string `ingest` stays as it is, so the object has its own name):
+```json
+{"ingest": "complete", "ingest_facts": {"pages_parsed": 2, "pages_total": 2, "chars": 4180, "status": "complete"}}
+```
+`status`: `complete` | `partial` | `failed` | `needs_ocr`. `pages_parsed` = pages that gave readable text.
+Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench roll-off), `"agency": "…"` and `"owned_until": "2027-06-13"` (agency-owned CV), next to the existing `lock: {status: "SOFT_LOCKED" | "HARD_LOCKED" | "PLACED", message}`.
+
+### Events (Inspector)
+
+- `link.delivered` `{link_id, shortlist_id, job_id, audience}`: "Review link for {job} delivered to {audience}".
+- `decision.logged` `{shortlist_id, job_id, ref, reviewers}`: once per person, when every live reviewer has answered.
+- `submittal.moved` `{submittal_id, candidate_id, job_id, from, to}`: at send (`from: null`, `to: "SUBMITTED"`) and at every status change.
+
+### Settled after the build (ux2-flow, merged with `ux2-api`)
+
+- Silico's default reviewer address is `client.lead@client-pod.example` (not `...@northwind.example`: the client behind a pod never leaves the server). Read the defaults from `GET /api/tenant`, do not hard-code them.
+- `GET /api/tenant` also gives `guest.layout`: `"packet"` (Carbon) or `"split"` (Silico), and `ui.sibling`: `{"name": "Silico Talent", "url": "https://ats-silico.vad37.com"}` on Carbon, `{"name": "Pragmati TalentFlow", "url": "https://ats-carbon.vad37.com"}` on Silico (the other demo deployment, for the guide link).
+- A submittal belongs to (person, job), not to one shortlist: an item on a shortlist that was never sent can already show `submittal_id` and `status` when that person was sent for the same job from another shortlist.
+- Agency-owned rows (`agency`, `owned_until`) appear on Carbon after the demo batch is added (the seed's agency CVs are in the demo batch). Silico's one agency CV is a duplicate of a direct applicant, so it has no `owned_until`; it carries `duplicate_note` instead.
+- The link reply's `links[].delivery.status` is `sent` in the normal case because the send delivers at once; `queued` only when the mail port fails (the outbox retries; re-read the shortlist).
+- `GET /api/inspector/metrics` gains `time_to_decision_s` (send → every live reviewer answered, mean; `null` until one person is decided).
+- `GET /mock/mail/messages` -> `[{"id": "MAIL-0001", "at": "...", "to": "risk.committee@carbonbank.example", "audience": "Risk Committee", "subject": "Shortlist for review: Corporate Credit Manager", "link_id": 8}]` (every role; never the link).
+
+### Guest page: full view fields, and job counts (ux2-flow, second pass)
+
+`GET /api/guest/{token}` -> top level gains `audience`; each profile that is not held gains (all server-built from redacted data):
+```json
+{"ref": "Engineer #02", "score": 88, "band": "A", "reason": "...", "evidence": {"parts": ["..."]}, "residual_pii_scan": "PASS",
+ "role": "Senior Java Engineer",
+ "must_haves": [{"id": "m1", "text": "Java with Spring Boot in production", "verdict": "met", "quote": "Built Spring Boot services for payments ...", "line_id": "p1.L9"},
+                {"id": "m4", "text": "Kubernetes in production", "verdict": "missing", "quote": null, "line_id": null}],
+ "facts": {"years": {"have": 8.0, "asked": 6.0}, "skills": {"met": 10, "total": 10}, "nice": {"met": 1, "total": 3}},
+ "cv_lines": [{"id": "p1.L1", "text": "[NAME]"}, {"id": "p1.L2", "text": "Senior Java Engineer — fintech — 8 years"}, {"id": "p1.L3", "text": "Contact: [EMAIL] | [PHONE] | [ADDRESS]"}],
+ "ingest": "complete", "ingest_pages": 2, "ingest_pages_total": 2, "ingest_chars": 4180, "masked_count": 14,
+ "answer": {"action": "Request Interview", "reason": "", "at": "2026-12-15T09:10:00+00:00"},
+ "availability": "available"}
+```
+- `verdict`: `met` | `partial` | `missing`. `quote` is the redacted CV line behind the verdict (`line_id` is its id in `cv_lines`); both `null` when no line supports it.
+- `cv_lines` on a blind link (always on Silico; on Carbon when the link is blind): the blind-profile lines = the CV body with names, contact data, ids and links as placeholders (`[NAME]`, `[EMAIL]`, `[PHONE]`, `[ID]`, `[URL]`, `[ADDRESS]`, `[SALARY]`), employers as their alias, header/footer zones and hidden-instruction lines removed. On a named (not blind) Carbon link: the masked lines the AI saw. Never raw text.
+- The extras go through the same scrub as the old fields and their own residual-PII scan; a line that fails is dropped (its must-have then has `quote: null`). They never hold a profile back.
+- `facts`: any of the three keys may be absent (a job with no years asked, no skills list or no nice-to-haves).
+- `answer`: the answer **this link** already holds for the person, else `null`. Never another reviewer's.
+- `availability`: `"bench"` (internal bench roll-off) or `"available"` (no lock on the person); absent when the person is locked, and absent on Carbon (no pods).
+- **Not sent, because the data does not hold it:** `codility` (the CV facts hold only passed/failed, no score, so no `{score, passed}`) and `english` (languages are stored as names, no level). The page's pills stay hidden; the `assessment_failed` flag in `flags` still marks a failed test.
+- A held or erased profile carries none of these (as before: `held`, `held_text`, `held_reason`).
+- Dead link: `410 {"detail": {"message": "link expired or revoked", "status": "revoked" | "expired", "at": "...", "sender_unit": "US FinTech Pod", "sender_role": "recruiter", "job_title": "..."}}`; unknown token: `404 {"detail": "link not found"}`.
+- Silico's `ui.terminology.guest_strip` is now the full DS literal: `Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)` (placeholder stays `{expiry}`).
+
+`GET /api/jobs` rows gain `"decided": 1, "placed": 0`:
+- `decided`: people on a sent shortlist of the job whom every live reviewer has answered for and whose submittal is still `SUBMITTED` (the next step is due: Home `Set next step`). It drops when the submittal moves.
+- `placed`: people whose submittal for the job is `PLACED`.

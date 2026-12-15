@@ -18,7 +18,7 @@ describe('degraded mode (mock api)', () => {
     await waitFor(() => expect(screen.getByText(/AI Scoring Paused/)).toBeTruthy());
     const t = document.body.innerText ?? document.body.textContent ?? '';
     expect(t).not.toMatch(/\$|quota|allowance|limit|Pragmati|provider/i);
-    expect(document.querySelectorAll('.band-score .s').length).toBeGreaterThan(0); // recruiter list shows the keyword score; guest cards never do
+    expect(screen.getAllByText('Keyword Match (BM25)').length).toBeGreaterThan(0); // DS 5.2 L1 chip; the keyword score sits in its title
   });
 
   it('provider limit: one banner line for every role, no $ or provider', async () => {
@@ -37,11 +37,11 @@ describe('degraded mode (mock api)', () => {
     await api.kill(false, 'x');
     await api.setRole('recruiter');
     mount('/jobs/job-1');
-    await waitFor(() => screen.getAllByLabelText(/^Select /), { timeout: 3000 });
-    fireEvent.click(screen.getAllByLabelText(/^Select /)[0]);
+    await waitFor(() => screen.getAllByLabelText(/^Shortlist /), { timeout: 3000 });
+    fireEvent.click(screen.getAllByLabelText(/^Shortlist /)[0]);
     fireEvent.click(screen.getByRole('button', { name: /Send blind shortlist \(1\)/ }));
-    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Scores are keyword-only' })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Keyword scores only' })).toBeTruthy());
     fireEvent.click(screen.getByText('Wait for AI'));
-    await waitFor(() => expect((screen.getAllByLabelText(/^Select /)[0] as HTMLInputElement).checked).toBe(true));
+    await waitFor(() => expect((screen.getAllByLabelText(/^Shortlist /)[0] as HTMLInputElement).checked).toBe(true));
   });
 });

@@ -7,10 +7,10 @@ import { money } from '../util';
 import { Banner } from './legacy';
 import { Toasts } from './overlays';
 import { Icon, type IconName } from './Icon';
-import { Guide, guideDone, openGuide } from './Guide';
+import { Guide, GuideButton, guideDone, useGuideMode, type GuideMode } from './Guide';
 import { ShellContext, type ShellHead } from './shellCtx';
 import { AllowanceModal, DegradedBanner } from './DegradedBanner';
-import { DS, GUIDE, S, roleLabel, setLang } from '../strings';
+import { DS, S, roleLabel, setLang } from '../strings';
 import { Inspector } from '../screens/Inspector';
 
 export { useRailCollapse } from './shellCtx';
@@ -18,7 +18,7 @@ const noop = (_t: string | null) => undefined;
 /** Pre-v2: the page title now lives in PageHead and reaches the breadcrumb from there. Kept so old screens compile. */
 export const useCrumbTitle = () => noop;
 export const INSPECTOR_TAB_KEY = 'ats_inspector_tab';
-/** Inspector demo faults the shell reacts to (contract J): the Carbon payroll lock banner and the Silico ERP maintenance pill. */
+/** Inspector demo faults the shell reacts to (contract J): the payroll lock banner (rail shell, HCM) and the ERP maintenance pill (top-nav shell). */
 export const FAULT_PAYROLL_LOCK = 'payroll_lock';
 export const FAULT_ERP_LOCK = 'erp_lock';
 
@@ -76,7 +76,7 @@ function PodSwitch() {
 }
 
 /** Right side of the top bar, in DS order (DS 3.1, SIL 3.1). Every DS literal carries data-ds and shows once. */
-function Tools({ rail }: { rail: boolean }) {
+function Tools({ rail, guide }: { rail: boolean; guide: GuideMode }) {
   const { cfg, isFde, metrics, health, inspectorOpen, setInspectorOpen } = useApp();
   const b = metrics?.budget;
   const used = b && b.cap_usd > 0 ? Math.round((b.spent_usd / b.cap_usd) * 100) : 0;
@@ -92,12 +92,12 @@ function Tools({ rail }: { rail: boolean }) {
             {cfg.adapters.includes('bench_erp') && (erpLocked
               ? <span className="flag flag-warn num" data-ds="erp-sync" title={`${DS.erpLocked} · ${S.demoData}`}><span className="wide-only">{DS.erpLocked}</span><span className="tight-only">{DS.erpLockedShort}</span></span>
               : <span className="tag num" data-ds="erp-sync" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" /><span className="wide-only">{DS.erpPill}</span><span className="tight-only">{DS.erpPillShort}</span></span>)}
-            <span className="tag" data-ds="isolation"><Icon name="lock" size={12} />{DS.isolation}</span>
+            <span className="tag" data-ds="isolation" title={DS.isolation}><Icon name="lock" size={12} /><span className="wide-only">{DS.isolation}</span></span>
           </>}
       <LangToggle />
-      <button type="button" className="btn btn-ghost btn-sm" title={GUIDE.open} onClick={openGuide}><Icon name="help" size={14} /><span className="tool-label">{GUIDE.open}</span></button>
+      <GuideButton mode={guide} />
       <RoleMenu />
-      {isFde && <button type="button" className="btn btn-ghost btn-sm" title={S.navInspector} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}><Icon name="activity" size={14} /><span className="tool-label">{S.navInspector}</span></button>}
+      {isFde && <button type="button" className="btn btn-ghost btn-sm" data-testid="inspector-open" title={S.navInspector} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}><Icon name="activity" size={14} /><span className="tool-label">{S.navInspector}</span></button>}
     </>
   );
 }
@@ -123,7 +123,7 @@ function useUnreadAnswers(): number {
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('ats_answers_seen') ?? 0));
   useEffect(() => {
     let live = true;
-    const tick = () => { api.jobs().then((j) => { if (live) setTotal(j.reduce((n, x) => n + ((x as { answered?: number }).answered ?? 0), 0)); }).catch(() => undefined); };
+    const tick = () => { api.jobs().then((j) => { if (live) setTotal(j.reduce((n, x) => n + (x.answered ?? 0), 0)); }).catch(() => undefined); };
     tick();
     const t = setInterval(tick, 8000);
     return () => { live = false; clearInterval(t); };
@@ -166,7 +166,7 @@ function Rail({ collapsed, toggle }: { collapsed: boolean; toggle: () => void })
   const { term } = useApp();
   const footer = term('footer', '');
   return (
-    <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Main">
+    <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Main" data-testid="shell-nav">
       <div className="rail-brand"><Brand compact={collapsed} /></div>
       <div className="rail-nav">
         <div className="rail-group">{S.railGroup}</div>
@@ -218,34 +218,42 @@ export function Shell({ children }: { children: ReactNode }) {
   const rail = cfg.ui.shellLayout === 'rail';
   const collapsed = userCollapsed ?? (inspecting && !wide);
   const back = head?.crumb?.length ? head.crumb[head.crumb.length - 1] : null;
+  const guide = useGuideMode();
+  const footer = term('footer', '');
+  // Everything the gate counts as page body sits in <main>; the rest carries data-testid="shell-nav" (contract M) and is the same element on both tenants.
   return (
     <ShellContext.Provider value={ctx}>
       <div className={`app ${rail ? 'app-rail' : 'app-topnav'}`}>
         {rail && <Rail collapsed={collapsed} toggle={() => setUserCollapsed(!collapsed)} />}
         <div className="app-col">
           {rail ? (
-            <header className="topbar"><Breadcrumb head={head} /><Tools rail /></header>
+            <header className="topbar" data-testid="shell-nav"><Breadcrumb head={head} /><Tools rail guide={guide} /></header>
           ) : (
-            <header className="topbar topnav">
+            <header className="topbar topnav" data-testid="shell-nav">
               <Brand />
               <PodSwitch />
               <TopLinks />
               <span className="grow" />
-              <Tools rail={false} />
+              <Tools rail={false} guide={guide} />
             </header>
           )}
-          <DegradedBanner openControls={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }} openHealth={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'health'); setInspectorOpen(true); }} />
-          {rail && cfg.ui.showCoreHcmChrome && health?.fault === FAULT_PAYROLL_LOCK && <Banner kind="lock"><span data-ds="payroll-lock">{DS.payrollLock}</span><span className="banner-note">{DS.payrollLockLink}</span></Banner>}
-          {!degraded && isFde && health?.fault && health.fault !== FAULT_PAYROLL_LOCK && health.fault !== FAULT_ERP_LOCK && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest}</Banner>}
-          <main className="main">
-            {!rail && back && <div className="crumb-line"><nav className="crumb" aria-label="Breadcrumb"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav></div>}
-            {children}
-            {!rail && term('footer', '') && <footer className="app-foot" data-ds="footer-brand">{term('footer', '')}</footer>}
-          </main>
+          <div className="shell-banners" data-testid="shell-nav">
+            <DegradedBanner openControls={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }} openHealth={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'health'); setInspectorOpen(true); }} />
+            {rail && cfg.ui.showCoreHcmChrome && health?.fault === FAULT_PAYROLL_LOCK && <Banner kind="lock"><span data-ds="payroll-lock">{DS.payrollLock}</span><span className="banner-note">{DS.payrollLockLink}</span></Banner>}
+            {!degraded && isFde && health?.fault && health.fault !== FAULT_PAYROLL_LOCK && health.fault !== FAULT_ERP_LOCK && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest}</Banner>}
+          </div>
+          <div className={`app-body ${guide === 'column' ? 'with-guide' : ''}`}>
+            <div className="app-main">
+              {!rail && back && <div className="crumb-line" data-testid="shell-nav"><nav className="crumb" aria-label="Breadcrumb"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav></div>}
+              <main className="main">{children}</main>
+              {footer && <footer className="app-foot" data-testid="shell-nav" data-ds="footer-brand">{footer}</footer>}
+            </div>
+            {guide === 'column' && <div className="guide-col" data-testid="shell-nav"><Guide /></div>}
+          </div>
         </div>
         {inspectorOpen && <Inspector />}
         {requestOpen && <AllowanceModal onClose={() => setRequestOpen(false)} />}
-        <div className="dock"><Toasts /><Guide /></div>
+        <div className="dock" data-testid="shell-nav"><Toasts /></div>
       </div>
     </ShellContext.Provider>
   );

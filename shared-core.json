@@ -166,6 +166,27 @@
    ]
   },
   {
+   "id": "F17",
+   "name": "reviewer flow (link per named reviewer, answers per reviewer, decided, submittal at send)",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/flow.py",
+    "db/migrations/116_reviewer_flow.sql"
+   ]
+  },
+  {
+   "id": "F18",
+   "name": "mail_mock (review-link mail adapter, sends nothing)",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": null,
+   "evidence": [
+    "adapters/mail_mock/__init__.py"
+   ]
+  },
+  {
    "id": "W1",
    "name": "upload to ranked",
    "axis": "core_workflows",
@@ -375,6 +396,38 @@
   {
    "id": "W20",
    "name": "intake source label + pull roles",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml"
+   ]
+  },
+  {
+   "id": "W21",
+   "name": "create a job from pasted text and rank the pool",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/screens/NewJob.tsx",
+    "web/src/core/screens/newjob/model.ts",
+    "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "W22",
+   "name": "reviewers per send (Branch Manager + Risk Committee)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml"
+   ]
+  },
+  {
+   "id": "W23",
+   "name": "reviewer per send (Client lead)",
    "axis": "core_workflows",
    "class": "config",
    "tenant": "silico",
@@ -724,6 +777,17 @@
    ]
   },
   {
+   "id": "A19",
+   "name": "reviewer links, decisions, shortlist list, next-step API",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/flow.py"
+   ]
+  },
+  {
    "id": "U1",
    "name": "tokens",
    "axis": "base_ui_components",
@@ -750,7 +814,8 @@
    "class": "core",
    "tenant": null,
    "evidence": [
-    "web/src/core/components/Shell.tsx"
+    "web/src/core/components/Shell.tsx",
+    "web/src/core/components/shellCtx.ts"
    ]
   },
   {
@@ -760,7 +825,11 @@
    "class": "core",
    "tenant": null,
    "evidence": [
-    "web/src/core/components/ui.tsx"
+    "web/src/core/components/ui.tsx",
+    "web/src/core/components/primitives.tsx",
+    "web/src/core/components/overlays.tsx",
+    "web/src/core/components/Icon.tsx",
+    "web/src/core/screens/Kit.tsx"
    ]
   },
   {
@@ -770,7 +839,9 @@
    "class": "core",
    "tenant": null,
    "evidence": [
-    "web/src/core/screens/RankedList.tsx"
+    "web/src/core/screens/RankedList.tsx",
+    "web/src/core/util.list.ts",
+    "web/src/core/strings/list.ts"
    ]
   },
   {
@@ -800,7 +871,8 @@
    "class": "core",
    "tenant": null,
    "evidence": [
-    "web/src/core/screens/Guest.tsx"
+    "web/src/core/screens/Guest.tsx",
+    "web/src/core/screens/guest/parts.tsx"
    ]
   },
   {
@@ -810,7 +882,8 @@
    "class": "core",
    "tenant": null,
    "evidence": [
-    "web/src/core/screens/Inspector.tsx"
+    "web/src/core/screens/Inspector.tsx",
+    "web/src/core/screens/inspector/HealthTab.tsx"
    ]
   },
   {
@@ -893,6 +966,28 @@
    "tenant": "carbon",
    "evidence": [
     "tenants/carbon.yaml"
+   ]
+  },
+  {
+   "id": "U18",
+   "name": "EN | VI language toggle",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/strings/lang.ts",
+    "web/src/core/strings/terms.ts"
+   ]
+  },
+  {
+   "id": "U19",
+   "name": "guided first run",
+   "axis": "base_ui_components",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "web/src/core/components/Guide.tsx",
+    "web/src/core/strings/guide.ts"
    ]
   }
  ],
@@ -1078,16 +1173,16 @@
    "note": "tenant config"
   },
   {
-   "path": "web/src/core/api.ts",
+   "path": "web/src/core/api*.ts",
    "axis": "api_contracts",
    "class": "core",
-   "note": ""
+   "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)"
   },
   {
-   "path": "web/src/core/types.ts",
+   "path": "web/src/core/types*.ts",
    "axis": "api_contracts",
    "class": "core",
-   "note": ""
+   "note": "wire types (types.ts and per-screen-group types.*.ts)"
   },
   {
    "path": "web/src/core/screens/CorePanel.tsx",
@@ -1186,34 +1281,16 @@
    "note": ""
   },
   {
-   "path": "web/src/core/util.ts",
+   "path": "web/src/core/util*.ts",
    "axis": "base_ui_components",
    "class": "core",
-   "note": ""
+   "note": "pure helpers (util.ts, util.list.ts)"
   },
   {
-   "path": "web/src/core/components/Shell.tsx",
+   "path": "web/src/core/styles/**",
    "axis": "base_ui_components",
    "class": "core",
-   "note": ""
-  },
-  {
-   "path": "web/src/core/components/ui.tsx",
-   "axis": "base_ui_components",
-   "class": "core",
-   "note": ""
-  },
-  {
-   "path": "web/src/core/styles/base.css",
-   "axis": "base_ui_components",
-   "class": "core",
-   "note": ""
-  },
-  {
-   "path": "web/src/core/styles/tokens.css",
-   "axis": "base_ui_components",
-   "class": "core",
-   "note": ""
+   "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant"
   },
   {
    "path": "web/src/main.tsx",
@@ -1276,12 +1353,6 @@
    "note": "submittal state machine"
   },
   {
-   "path": "web/src/core/components/DegradedBanner.tsx",
-   "axis": "base_ui_components",
-   "class": "core",
-   "note": "degraded-mode banner"
-  },
-  {
    "path": "web/src/core/screens/KeywordConfirm.tsx",
    "axis": "core_workflows",
    "class": "core",
@@ -1292,6 +1363,66 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "inspector KPI tile text"
+  },
+  {
+   "path": "web/src/core/components/**",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner"
+  },
+  {
+   "path": "web/src/core/strings/**",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "per-screen-group strings, EN | VI tables, language store"
+  },
+  {
+   "path": "web/src/core/screens/Kit.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "dev-only kit reference page"
+  },
+  {
+   "path": "web/src/core/screens/Soon.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "placeholder for nav items not built yet"
+  },
+  {
+   "path": "web/src/core/screens/NewJob.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "create a job from pasted text"
+  },
+  {
+   "path": "web/src/core/screens/newjob/**",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "new-job steps and model"
+  },
+  {
+   "path": "web/src/core/screens/guest/**",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "guest review parts"
+  },
+  {
+   "path": "web/src/core/screens/inspector/**",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "inspector tabs"
+  },
+  {
+   "path": "core/ats_core/flow.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step"
+  },
+  {
+   "path": "adapters/mail_mock/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "mock mail behind MailPort (records, sends nothing)"
   }
  ]
 }

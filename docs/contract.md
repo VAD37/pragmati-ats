@@ -90,8 +90,12 @@ Fields: `id` (theme id used for `data-tenant`; carbon has none → `default`), `
 | GET `/api/health` | | `{ok, tenant_theme, commit, ai_mode}` |
 | GET `/api/tenant` | | tenant UI config (no secrets): `{theme, tenant_mode, ui, cost, roles, adapters}` |
 | GET `/api/tenant.js` | | JS that sets `document.documentElement.dataset.tenant` before paint (no attr for default) |
-| GET/POST `/api/session` | `{role}` | `{role, roles}`; mock sign-in picks a role only. Default role `fde` |
-| GET `/api/jobs` | | `[{id, title, unit, confidentiality, cv_count, band_counts:{A,B,C,D}}]` (RLS filtered) |
+| GET/POST `/api/session` | `{role}` | `{role, roles, ops_roles: []}`; any role, no code (15 Dec). GET with no valid cookie sets the demo role `recruiter` |
+| GET `/api/jobs` | | `[{id, title, unit, confidentiality, cv_count, band_counts:{A,B,C,D}, created_at, created_by, flagged_open, sent, answered, pool_ranked}]` (RLS filtered; full shapes in docs/ux/v2-api.md) |
+| GET `/api/jobs/sample-jd` | | `{title, unit, text}` (fixtures/sample_jd) |
+| POST `/api/jobs/draft` | `{text}` | `{title, unit, criteria, source: ai|keywords|similar, similar_job_id, cost_usd, masked, fallback_reason}` |
+| POST `/api/jobs` | `{title, unit?, criteria, jd_text?}` | 201 `{id, title, unit}`; 422 `{detail, reasons}` |
+| POST `/api/jobs/{id}/score-pool` | | 202 `{run_id, n, already, est_cost_usd}`; 200 `{run_id: null, n: 0, ...}` when nothing is left |
 | GET `/api/jobs/{id}` | | `{id, title, unit, criteria, confirmed: true}` |
 | GET `/api/jobs/{id}/ranked` | `?w_must=&w_years=&w_skills=&w_nice=&band=&min_score=&q=&include_bench=` | `{rows:[Row], weights, cost_usd: 0, cached: true, rule_version}` |
 | POST `/api/jobs/{id}/estimate` | `{n_files}` | `{est_cost_usd, cold: bool, modal: bool}` |
@@ -300,6 +304,21 @@ The AI adapter passes `output_config={"effort": effort}`. Sonnet 5.5 rejects dis
   - It is kept out of the first-pass cost metrics and the $0.099 run reservation.
   - It has its own tile, `metrics.second_pass`.
 - **Measured cost:** recording the demo fixtures (54 cold Sonnet `assess_v2` calls at effort low) cost $0.6025, which is $0.0112 per CV.
+
+## Reviewer links, decisions, next step (added 15 Dec, branch `ux2-flow`)
+
+**Why.** The impact statement is "a shortlist reaches the outside decision-maker without a paid seat" (`docs/ux/v2-impact.md`, K1–K5, K11). Before this, a send made one anonymous link the recruiter had to mail by hand, two reviewers overwrote each other's answers, and nothing existed after the answer. Exact JSON: `docs/ux/v2-api.md`, section "Links, reviewers, decisions, next step".
+
+- **Tenant yaml.** `guest.reviewers: [{audience, email}]` (the `Send to` rows; demo addresses on `.example`), `guest.layout: packet|split`, `ui.sibling: {name, url}` (`ATS_SIBLING_URL` overrides the url). Adapter `mail_mock` on both tenants.
+- **Port.** `MailPort.deliver(payload, headers) -> (code, answer)`, called only by the outbox (kind `review_link`). `adapters/mail_mock` records the message in memory and sends nothing; `GET /mock/mail/messages` lists who/what/when without the link; `POST /mock/mail/_control {fail, clear}` (ops roles) injects a failure.
+- **Send.** `POST /api/shortlists/{sid}/links` takes `recipients: [{audience, email}]` and makes one link per recipient in one call; reply `{links: [Link], keyword_only_count, unchecked_count, check, notices, submittals}`. Without `recipients` the old flat `Link` reply stays. Every gate (integrity review, pending check, unchecked confirm, keyword-only confirm) runs once per call before any link exists. One `guest.link_sent` per call (props `link_ids`, `audiences`), so "shortlists sent" still counts sends.
+- **Link key.** The token is stored as a hash. It rides the outbox payload until the mail port took it, then `url` and `body` are cut from the stored payload. No event carries an email address.
+- **Answers per reviewer.** `flow.decisions`: per person, one entry per reviewer (`audience`, or the link itself when it has none): the newest link of that audience that answered, else its newest live link. A revoked or expired link that never answered is nobody. `decided` = at least one reviewer and none pending. `GET /api/shortlists/{sid}` items gain `alias`, `decisions`, `decided`, `submittal_id`, `status`, `next_status`, `sync`; the view gains `job_title`, `unit`, `created_at`, `sent_at`, `decided_count`. `GET /api/shortlists` (new) lists sent shortlists with counts, reviewers and links. The guest payload gains `audience` only.
+- **Submittals.** A send creates one submittal (`SUBMITTED`) per person, in the job's pod (`submittals.pod_id` may be NULL where there are no pods; one per (person, job) there). Held and erased profiles are skipped. A submittal belongs to (person, job, pod), not to one shortlist. `POST /api/submittals/{id}/status` replies `{id, status, global_lock_status, next_status, moved, sync}`; `sync` is the hire event's state on the outbox (`queued`, `held`, `sent`, `failed`), null before `PLACED`.
+- **Facts.** `GET /api/jobs/{id}` gains `position: {id, free, slots}` only where a `PositionBudgetPort` adapter is loaded. Ranked rows and `Evidence` gain `ingest_facts: {pages_parsed, pages_total, chars, status}` (the string `ingest` stays); ranked rows gain `bench_rolloff_date`, and `agency` + `owned_until`, when true.
+- **Events.** `link.delivered` (metric `time_to_shortlist`), `decision.logged` (metric `time_to_decision`, once per person per shortlist), `submittal.moved` (at send with `from: null`, and on every move). Metrics gain `time_to_decision_s` (first `guest.link_sent` of the shortlist → `decision.logged`, mean).
+- **Guest page extras (second pass).** Each served profile also carries `role`, `must_haves[{id, text, verdict, quote, line_id}]`, `facts`, `cv_lines`, `ingest*`, `masked_count`, `answer` (this link's own) and, where pods share people, `availability`. Built in `guest.reviewer_extras` from the blind-profile lines only (a named link: the masked lines), scrubbed with the rest of the payload, then scanned on their own; a failing line is dropped and never holds the profile. No `codility` score or `english` level: the stored facts hold neither. `GET /api/jobs` rows gain `decided` (decided, next step due) and `placed`.
+- **Data.** Migration `116_reviewer_flow.sql`: `guest_links.audience`, `.email`, `.delivered_at` (under the table's existing ENABLE + FORCE policy via the shortlist); `submittals.pod_id` nullable + a unique index for the no-pod case. `demo.reset` truncates as before and clears the mock mailbox.
 
 ## Deploy
 

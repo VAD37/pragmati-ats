@@ -1,4 +1,5 @@
-"""Viewer default, signed role cookie, ops code, public export under RLS, UI event whitelist, Grafana views."""
+"""No-cookie API calls are viewer, a browser gets the demo role from GET /api/session, open role switching (no ops code),
+rate limits on ops routes, public export under RLS, UI event whitelist, Grafana views."""
 # ruff: noqa: F811
 import json
 
@@ -14,7 +15,6 @@ def anon(hcm):
 
 
 def test_no_cookie_is_viewer_and_read_only(anon):
-    assert anon.get("/api/session").json()["role"] == "viewer"
     ids = [j["id"] for j in anon.get("/api/jobs").json()]
     assert ids and "cb-cro" not in ids and anon.get("/api/jobs/cb-cro").status_code == 404
     assert anon.get("/api/inspector/events").status_code == 200  # read-only Inspector
@@ -47,27 +47,56 @@ def test_free_roles_cannot_spend_or_change_state(anon):
 def test_tampered_or_unsigned_cookie_falls_back_to_viewer(anon):
     for bad in ("fde", "fde.deadbeef", signed("recruiter").replace("recruiter", "fde"), "fde.", ".x"):
         anon.cookies.set("ats_role", bad)
-        assert anon.get("/api/session").json()["role"] == "viewer", bad
         assert anon.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
         assert anon.get("/api/jobs/cb-cro").status_code == 404
+        assert anon.get("/api/session").json()["role"] == "recruiter", bad  # a bad cookie is replaced by the demo role, never fde
+        assert anon.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
 
 
-def test_ops_roles_need_the_code(anon):
-    assert anon.post("/api/session", json={"role": "fde"}).status_code == 403
-    assert anon.post("/api/session", json={"role": "admin", "ops_code": "wrong"}).status_code == 403
-    assert anon.post("/api/session", json={"role": "exec_hr"}).status_code == 403
-    assert anon.get("/api/session").json()["role"] == "viewer"
-    r = anon.post("/api/session", json={"role": "recruiter"})  # recruiter-type roles are free; RLS still applies
-    assert r.status_code == 200 and anon.get("/api/session").json()["role"] == "recruiter"
-    assert "HttpOnly" in r.headers["set-cookie"] and "Secure" not in r.headers["set-cookie"]
-    assert anon.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
-    assert anon.get("/api/jobs/cb-cro").status_code == 404
-    r = anon.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+def test_fresh_browser_gets_the_demo_role(hcm):
+    c = TestClient(hcm.app)
+    r = c.get("/api/session")
+    assert r.status_code == 200 and r.json()["role"] == "recruiter" and r.json()["ops_roles"] == []
+    assert "ops_configured" not in r.json() and "HttpOnly" in r.headers["set-cookie"]
+    assert c.get("/api/session").json()["role"] == "recruiter"  # the cookie sticks
+    assert c.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403  # recruiter is not an ops role
+    c.cookies.clear()
+    c.cookies.set("ats_role", signed("viewer"))  # a visitor who chose viewer keeps it
+    assert c.get("/api/session").json()["role"] == "viewer"
+
+
+def test_every_role_is_a_plain_choice(anon):
+    for role in anon.get("/api/session").json()["roles"]:
+        r = anon.post("/api/session", json={"role": role})
+        assert r.status_code == 200 and r.json()["role"] == role and r.json()["ops_roles"] == [], role
+    assert anon.post("/api/session", json={"role": "root"}).status_code == 400
+    r = anon.post("/api/session", json={"role": "fde"})  # no code
     assert r.status_code == 200 and anon.get("/api/session").json()["role"] == "fde"
     assert anon.post("/api/inspector/kill", json={"ai_on": True}).status_code == 200
     assert anon.get("/api/jobs/cb-cro").status_code == 200
+    anon.cookies.clear()
+    as_role(anon, "recruiter")
+    assert anon.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
+    assert anon.get("/api/jobs/cb-cro").status_code == 404
     r = anon.post("/api/session", json={"role": "recruiter"}, headers={"x-forwarded-proto": "https"})
     assert "Secure" in r.headers["set-cookie"]
+
+
+def test_role_switch_and_ops_routes_are_rate_limited():
+    from conftest import drop, make_client
+    app, _url, name = make_client("standalone")
+    try:
+        with TestClient(app) as c:
+            codes = [c.post("/api/session", json={"role": "fde"}, headers={"cf-connecting-ip": "203.0.113.9"}).status_code for _ in range(32)]
+            assert codes[:30] == [200] * 30 and 429 in codes
+            as_role(c, "fde")
+            h = {"cf-connecting-ip": "203.0.113.10"}
+            kills = [c.post("/api/inspector/kill", json={"ai_on": True}, headers=h).status_code for _ in range(32)]
+            assert 429 in kills and kills[0] == 200
+            resets = [c.post("/api/admin/reset", headers={"cf-connecting-ip": "203.0.113.11"}).status_code for _ in range(11)]
+            assert resets[-1] == 429
+    finally:
+        drop(name)
 
 
 def test_viewer_cannot_write_but_recruiter_can(anon, hcm):
@@ -138,22 +167,10 @@ def test_grafana_role_sees_views_only(hcm):
         assert c.execute("SELECT count(*) FROM tv_runs WHERE job_id='cb-cro'").fetchone()[0] == 0
 
 
-def test_missing_ops_code_fails_safe_and_loud(anon, monkeypatch, caplog):
+def test_no_ops_code_needed_even_when_unset(anon, monkeypatch):
     monkeypatch.setenv("ATS_OPS_CODE", "")
-    assert anon.get("/api/session").json()["ops_configured"] is False
-    r = anon.post("/api/session", json={"role": "fde", "ops_code": ""})
-    assert r.status_code == 403 and "not configured" in r.json()["detail"]
-    assert anon.post("/api/session", json={"role": "recruiter"}).status_code == 200  # free roles keep working
-    import logging
-
-    from conftest import drop, make_client
-    app, _url, name = make_client("standalone")
-    try:
-        with caplog.at_level(logging.ERROR, logger="ats.app"), TestClient(app):
-            pass
-        assert "ATS_OPS_CODE is not set" in caplog.text
-    finally:
-        drop(name)
+    assert anon.post("/api/session", json={"role": "fde"}).status_code == 200
+    assert anon.post("/api/session", json={"role": "recruiter"}).status_code == 200
 
 
 def test_viewer_reads_metrics_aggregates(anon):

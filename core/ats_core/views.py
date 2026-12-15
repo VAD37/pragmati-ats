@@ -60,6 +60,8 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
     crit = criteria_of(job["criteria"])
     reviews = reviews_for(cur, job["id"])
+    ing = ingest_facts(cur, docs)
+    people = people_facts(cur, [d["candidate_id"] for d in docs])
     # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
     sort_by = "checklist" if weights else tenant.sort_by
     rows, facts, last_rule = [], {}, "v1"
@@ -109,6 +111,8 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         row["integrity"] = {**integrity.report(pm.get("integrity_scan"), sc, lines[d["id"]], crit, d["flags"]), "reviewed": reviews.get(d["id"])}
         if lock:
             row["lock"] = lock
+        row["ingest_facts"] = ing.get(d["id"])
+        row.update(people.get(d["candidate_id"], {}))  # bench_rolloff_date, agency + owned_until, when true
         if sc.years_check:
             row["years_check"] = sc.years_check
         note = (d["parsed_meta"] or {}).get("duplicate_note")
@@ -150,6 +154,40 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     return {"rows": rows, "weights": weights or DEFAULT_W, "sort_by": sort_by, "cost_usd": 0, "cached": True, "rule_version": last_rule, "bench_count": bench_count}
 
 
+def ingest_facts(cur, docs: list[dict]) -> dict[int, dict]:
+    """{cv_id: {pages_parsed, pages_total, chars, status}} from the stored lines: pages that gave text, pages in the file, characters read."""
+    ids = [d["id"] for d in docs]
+    got = {}
+    if ids:
+        cur.execute("SELECT cv_id, count(DISTINCT page) AS pages, COALESCE(sum(length(raw_text)), 0) AS chars FROM cv_lines"
+                    " WHERE cv_id = ANY(%s) GROUP BY cv_id", (ids,))
+        got = {r["cv_id"]: r for r in cur.fetchall()}
+    out = {}
+    for d in docs:
+        g = got.get(d["id"]) or {"pages": 0, "chars": 0}
+        total = int((d.get("parsed_meta") or {}).get("pages") or 0)
+        out[d["id"]] = {"pages_parsed": min(int(g["pages"]), total) if total else int(g["pages"]), "pages_total": max(total, int(g["pages"])),
+                        "chars": int(g["chars"]), "status": d["ingest"]}
+    return out
+
+
+def people_facts(cur, candidate_ids: list) -> dict[int, dict]:
+    """{candidate_id: {bench_rolloff_date?, agency?, owned_until?}}: supply facts the list shows as tags. Only keys that are true."""
+    ids = sorted({c for c in candidate_ids if c is not None})
+    if not ids:
+        return {}
+    cur.execute("SELECT id, source_type, agency, agency_ownership_expires_at, bench_rolloff_date FROM candidates WHERE id = ANY(%s)", (ids,))
+    out = {}
+    for c in cur.fetchall():
+        f = {}
+        if c["bench_rolloff_date"]:
+            f["bench_rolloff_date"] = c["bench_rolloff_date"].isoformat()
+        if c["agency_ownership_expires_at"]:
+            f.update(agency=c["agency"], owned_until=c["agency_ownership_expires_at"].date().isoformat())
+        out[c["id"]] = f
+    return out
+
+
 def reviews_for(cur, job_id: str) -> dict[int, dict]:
     """The latest integrity review per CV of the job: {cv_id: {decision, by, at, note}}."""
     cur.execute("SELECT DISTINCT ON (cv_id) cv_id, decision, note, role, created_at FROM integrity_reviews WHERE job_id=%s ORDER BY cv_id, id DESC",
@@ -188,13 +226,33 @@ def band_counts(cur, tenant, job: dict) -> dict:
 
 
 def jobs_list(cur, tenant=None) -> list[dict]:
-    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size FROM jobs ORDER BY id")
+    """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
+    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by FROM jobs"
+                " ORDER BY (created_by IS NOT NULL), CASE WHEN created_by IS NULL THEN id END, created_at DESC")
+    from ats_core import flow  # local: flow reads guest links, which read these views
+
     out = []
     for j in cur.fetchall():
         cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s AND source_type<>'internal_bench'", (j["id"],))
         n = cur.fetchone()["n"]
-        bc = band_counts(cur, tenant, get_job(cur, j["id"])) if tenant else _stored_counts(cur, j["id"])
-        out.append({**j, "cv_count": n, "band_counts": bc})
+        flagged_open = 0
+        if tenant:
+            bc = {"A": 0, "B": 0, "C": 0, "D": 0}
+            for r in ranked(cur, tenant, get_job(cur, j["id"]), emit_event=False)["rows"]:
+                bc[r["band"]] += 1
+                flagged_open += r["integrity"]["status"] == "flagged" and not r["integrity"].get("reviewed")
+        else:
+            bc = _stored_counts(cur, j["id"])
+        cur.execute("SELECT count(DISTINCT si.cv_id) AS n FROM shortlist_items si JOIN shortlists s ON s.id=si.shortlist_id"
+                    " JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s AND NOT l.revoked AND l.expires_at > now()", (j["id"],))
+        sent = cur.fetchone()["n"]
+        cur.execute("SELECT count(DISTINCT (a.link_id, a.ref)) AS n FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
+                    " JOIN shortlists s ON s.id=l.shortlist_id WHERE s.job_id=%s", (j["id"],))
+        answered = cur.fetchone()["n"]
+        cur.execute("SELECT EXISTS (SELECT 1 FROM scores WHERE job_id=%s) AS x", (j["id"],))
+        out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n, "band_counts": bc,
+                    "flagged_open": int(flagged_open), "sent": sent, "answered": answered, "pool_ranked": cur.fetchone()["x"],
+                    **(flow.job_counts(cur, tenant, j["id"]) if tenant else {"decided": 0, "placed": 0})})  # decided: next step due; placed
     return out
 
 

@@ -86,7 +86,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
       if (lb?.needs_review) { if (lb.check) setSl({ ...sl, check: lb.check }); else refresh(); }
       else if (lb?.pending) refresh();
       else if (nc) setAsk(nc.keyword_only_count);
-      else toast(S.linkErr, 'err');
+      else { const st = (e as { status?: number } | null)?.status; toast(st === 503 ? S.mailOff : st === 400 ? S.badRecipients : S.linkErr, 'err'); }
     }
     setBusy(false);
   };
@@ -103,12 +103,12 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   // Facts, only when true.
   const facts: { text: string; ok?: boolean; title?: string }[] = [];
   const unchecked = uncheckedCount(sl?.items ?? []);
-  if (unchecked > 0) facts.push({ text: S.notChecked(unchecked) });
+  if (unchecked > 0) facts.push({ text: S.evNotChecked(unchecked) });
   people.filter((p) => p.flags.includes('assessment_failed')).forEach((p) => facts.push({ text: S.codilityFail(p.display_name) }));
   people.filter((p) => p.flags.includes('pod_lock')).forEach((p) => facts.push({ text: S.softLocked(p.display_name), title: p.lock?.message }));
   const kwN = people.filter((p) => isKw(p)).length;
   if (kwN > 0) facts.push({ text: S.kwOnly(kwN) });
-  if (position) facts.push(position.free > 0 ? { text: S.positionFree(position.free), ok: true } : { text: S.noPosition });
+  if (position) facts.push(position.free > 0 ? { text: S.evPositionFree(position.free), ok: true } : { text: S.noPosition });
   // After sending: one flat list, same shape on both tenants. Expiry first, then the tenant's own facts.
   const after: { text: string; title?: string; ds?: string; tone?: 'ok' | 'bad' | 'plain' }[] = [{ text: S.expiresIn(hours), tone: 'plain' }];
   notices.forEach((x) => {
@@ -144,7 +144,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
         ? <Button variant="primary" data-primary="" onClick={() => onClose(true)}>{S.done}</Button>
         : <>
           <Button onClick={() => onClose(false)}>{S.cancel}</Button>
-          {viewer && <Tag>{S.viewOnly}</Tag>}
+          {viewer && <Tag>{S.evViewOnly}</Tag>}
           <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || !emailsOk || check?.status === 'pending'} onClick={() => void send()}>{S.sendLink}</Button>
         </>}>
       {links ? (
@@ -206,7 +206,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
             </select>
             <span className="field-label">{S.masked}</span>
             <div className="sm-chips" data-ds="masked">
-              {(alwaysBlind || blind ? EV_DS.maskedBlind : EV_DS.maskedCarbon).map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}
+              {(alwaysBlind || blind ? EV_DS.maskedBlind : EV_DS.maskedPacket).map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}
             </div>
           </div>
           {facts.length > 0 && <ul className="sm-facts">{facts.map((f) => <li key={f.text} className={f.ok ? 'ok' : ''} title={f.title}>{f.text}</li>)}</ul>}

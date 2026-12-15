@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../state';
 import { GUIDE, guideSteps, type GuideKey, type GuideStep } from '../strings/guide';
@@ -41,9 +41,83 @@ export function guideDone(key: GuideKey): void {
 export function setGuideGuestUrl(url: string): void { write({ guestUrl: url }); }
 export function getGuideGuestUrl(): string | null { return read().guestUrl; }
 export function openGuide(): void { write({ closed: false }); }
+export function closeGuide(): void { write({ closed: true }); }
 export const useGuideState = (): GuideState => useSyncExternalStore(subscribe, read, () => EMPTY);
 
-/** Bottom-right step card: first visit open, closed by x, reopened by the shell's Guide button. */
+/** Width under which the open guide folds to its top-bar pill instead of taking a column. */
+export const GUIDE_COLUMN_MIN = 1280;
+/** Anything that already takes the right side or the whole screen: the evidence slide-over, drawers, modals. */
+const OVERLAY = '.slide, .pane-inspector, .drawer-v2, .drawer, .scrim, [role="dialog"], [data-testid="evidence"]';
+
+function useMinWidth(px: number): boolean {
+  const q = `(min-width: ${px}px)`;
+  const [ok, setOk] = useState(() => typeof window.matchMedia !== 'function' || window.matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const m = window.matchMedia(q);
+    const h = () => setOk(m.matches);
+    h();
+    m.addEventListener?.('change', h);
+    return () => m.removeEventListener?.('change', h);
+  }, [q]);
+  return ok;
+}
+/** True while a slide-over, drawer or modal is in the DOM (any screen's, kit or legacy). */
+function useOverlayOpen(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const check = () => { raf = 0; setOn(!!document.querySelector(OVERLAY)); };
+    check();
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(check); });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+  return on;
+}
+
+export type GuideMode = 'closed' | 'column' | 'pill';
+/** closed: the top-bar button only. column: the card takes its own right column. pill: folded into the top-bar button (overlay open or narrow screen). */
+export function useGuideMode(): GuideMode {
+  const st = useGuideState();
+  const wide = useMinWidth(GUIDE_COLUMN_MIN);
+  const overlay = useOverlayOpen();
+  return st.closed ? 'closed' : wide && !overlay ? 'column' : 'pill';
+}
+
+/** The top-bar control. Closed or column: `Guide`. Pill: `Guide · 2 of 6`, which drops the card down under it. */
+export function GuideButton({ mode }: { mode: GuideMode }) {
+  const { cfg } = useApp();
+  const st = useGuideState();
+  const { pathname, search } = useLocation();
+  const [peek, setPeek] = useState(false);
+  useEffect(() => { setPeek(false); }, [pathname, search, mode]);
+  useEffect(() => {
+    if (!peek) return;
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setPeek(false); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [peek]);
+  const steps = guideSteps(cfg.tenant_mode);
+  const done = steps.filter((s) => st.done.includes(s.key)).length;
+  if (mode !== 'pill') {
+    return (
+      <button type="button" className="btn btn-ghost btn-sm guide-btn" data-testid="guide-toggle" title={GUIDE.open} aria-pressed={mode === 'column'} onClick={mode === 'column' ? closeGuide : openGuide}>
+        <Icon name="help" size={14} /><span className="guide-label">{GUIDE.open}</span>
+      </button>
+    );
+  }
+  return (
+    <div className="menu-wrap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPeek(false); }}>
+      <button type="button" className="btn btn-ghost btn-sm guide-btn guide-pill" data-testid="guide-toggle" title={GUIDE.open} aria-expanded={peek} onClick={() => setPeek(!peek)}>
+        <Icon name="help" size={14} /><span className="guide-label num">{GUIDE.pill(done, steps.length)}</span>
+      </button>
+      {peek && <div className="guide-pop"><Guide /></div>}
+    </div>
+  );
+}
+
+/** The step card. The shell places it: its own right column, or dropped down from the pill. */
 export function Guide() {
   const { cfg, session, setRole, setInspectorOpen } = useApp();
   const st = useGuideState();
@@ -58,6 +132,7 @@ export function Guide() {
   if (st.closed) return null;
   const next = steps.find((s) => !st.done.includes(s.key))?.key;
   const toInspector = () => { void (session.role === 'fde' ? Promise.resolve() : setRole('fde')).then(() => setInspectorOpen(true)).catch(() => undefined); };
+  const sibling = cfg.ui?.sibling;
 
   const row = (s: GuideStep, i: number) => {
     const ok = st.done.includes(s.key);
@@ -80,11 +155,14 @@ export function Guide() {
     <aside className="guide" data-testid="guide" aria-label={GUIDE.open}>
       <header className="guide-head">
         <h2 className="grow">{GUIDE.title(steps.length)}</h2>
-        <button type="button" className="btn btn-icon btn-sm" title={GUIDE.dismiss} aria-label={GUIDE.dismiss} onClick={() => write({ closed: true })}><Icon name="x" size={14} /></button>
+        <button type="button" className="btn btn-icon btn-sm" title={GUIDE.dismiss} aria-label={GUIDE.dismiss} onClick={closeGuide}><Icon name="x" size={14} /></button>
       </header>
       <ol className="guide-steps">
         {steps.map((s, i) => <li key={s.key} data-step={s.key} className={st.done.includes(s.key) ? 'done' : s.key === next ? 'next' : ''}>{row(s, i)}</li>)}
       </ol>
+      {sibling?.url && sibling.name && (
+        <a className="guide-other" href={sibling.url} data-testid="guide-sibling"><Icon name="external" size={14} /><span className="grow">{GUIDE.other(sibling.name)}</span></a>
+      )}
     </aside>
   );
 }

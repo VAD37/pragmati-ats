@@ -57,7 +57,7 @@ function MustItem({ m, quote, group, onCite }: { m: MustHave; quote?: string; gr
     <li className={`crit crit-${state} ${open ? 'open' : ''}`} data-testid="musthave" data-group={group}>
       <div className="ev-crit">
         <button type="button" className="crit-line" aria-expanded={quote ? open : undefined} disabled={!quote} onClick={() => setOpen(!open)} title={m.text}>
-          <span className="crit-mark" role="img" aria-label={state === 'met' ? S.metWord : state === 'part' ? S.partly : S.missing}>{state === 'met' ? <Icon name="check" size={12} /> : state === 'part' ? <svg className="ev-part-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg> : <Icon name="x" size={12} />}</span>
+          <span className="crit-mark" role="img" aria-label={state === 'met' ? S.metWord : state === 'part' ? S.partly : S.evMissing}>{state === 'met' ? <Icon name="check" size={12} /> : state === 'part' ? <svg className="ev-part-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg> : <Icon name="x" size={12} />}</span>
           <span className="crit-text" data-quote>{m.text}</span>
         </button>
         {cite && <button type="button" className="ev-cite mono num" title={S.openLine} onClick={() => onCite(cite)}>{spanLabel(cite)}</button>}
@@ -127,7 +127,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const sp = ev.second_pass;
   const canErase = (session.role === 'fde' || session.role === 'admin') && ev.candidate_id != null && !ev.flags.includes('erased');
   const needWhy = (current === 'C' || current === 'D') && !shortlisted;
-  const blockCause = lock === 'hard' || lock === 'placed' ? <span className="tag" data-ds="lock">{EV_DS.hardLock}</span> : viewer ? <Tag>{S.viewOnly}</Tag> : null;
+  const blockCause = lock === 'hard' || lock === 'placed' ? <span className="tag" data-ds="lock">{EV_DS.hardLock}</span> : viewer ? <Tag>{S.evViewOnly}</Tag> : null;
 
   const jump = (id: string) => {
     setTab('masked'); setHit(id); fire('span.opened', { cv_id: cvId, line_id: id });
@@ -183,7 +183,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const quoteOf = (m: MustHave) => { const id = m.line_ids[0]; return id ? ev.lines.find((l) => l.id === id)?.text : undefined; };
   // One flat list (missing, partly met, met): each group's first line carries the group name, drawn by CSS, so the pane has one shape whatever the mix.
   const shown = [...miss, ...part, ...(metOpen ? met : [])];
-  const groupOf = (m: MustHave) => (m.verdict === 'met' ? S.metWord : m.verdict === 'partial' ? S.partly : S.missing);
+  const groupOf = (m: MustHave) => (m.verdict === 'met' ? S.metWord : m.verdict === 'partial' ? S.partly : S.evMissing);
   const item = (m: MustHave, i: number) => <MustItem key={m.id} m={m} quote={quoteOf(m)} group={i === 0 || groupOf(shown[i - 1]) !== groupOf(m) ? groupOf(m) : undefined} onCite={jump} />;
 
   const nums = (re: RegExp) => { const m = re.exec(ev.score.reason); return m ? m.slice(1).map(Number) : null; };
@@ -193,7 +193,6 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     if (p.part === 'skills') return sk ? S.skillsFact(sk[0], sk[1]) : S.partFact(S.partSkills, num1(p.points), p.max);
     return ni ? S.niceFact(ni[0], ni[1]) : S.partFact(S.partNice, num1(p.points), p.max);
   };
-  const secondLabel = sp?.status === 'done' ? S.secondHead(Math.round(sp.score ?? 0), sp.band ?? '') : sp?.status === 'unavailable' ? S.secondNotRun : S.secondAi;
   const masked = Object.values(ev.pii_counts).reduce((a, b) => a + b, 0);
   const benchDays = ev.bench_rolloff_date ? Math.max(0, Math.ceil((new Date(`${ev.bench_rolloff_date}T00:00:00+07:00`).getTime() - Date.now()) / 86_400_000)) : 0;
 
@@ -201,7 +200,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     <>
     <SlideOver title={ev.display_name} onClose={onClose}
       footer={<>
-        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.whyLabel} value={why} onChange={setWhy} rows={2} /></div>}
+        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={setWhy} rows={2} /></div>}
         {blockCause}
         {shortlisted
           ? <Button variant="primary" icon="check" className="ev-on" data-primary="" aria-pressed="true" disabled={viewer} onClick={() => onShortlist(false)}>{S.onShortlist}</Button>
@@ -232,7 +231,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           {excludeWhy !== null && !rev && (
             <div className="ev-hitl">
               <WhyBox label={S.excludeWhy} value={excludeWhy} onChange={setExcludeWhy} rows={2} />
-              <Button icon="x" disabled={busy || excludeWhy.trim().length < 20} onClick={() => void review('confirmed', excludeWhy)}>{S.exclude}</Button>
+              <Button icon="x" disabled={busy || excludeWhy.trim().length < 20} onClick={() => void review('confirmed', excludeWhy)}>{S.evExclude}</Button>
             </div>
           )}
           {manual && <Facts title={S.noReadable} tone="lock" icon="file" items={[S.needsOcr]} />}
@@ -283,13 +282,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       </section>
       <div className="ev-more">
         {cfg.second_pass?.enabled !== false && (
-          <div className="ev-second" data-flag={sp?.status === 'done' && sp.disagrees ? S.secondDisagrees : undefined}>
-            <Disclosure label={secondLabel} icon="layers">
-              <div className="ai-box" data-testid="second-check">
-                <SecondCheckSection sp={sp} canRun={SECOND_ROLES.includes(session.role)} runBusy={secondBusy} onRun={() => void askSecond()} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />
-              </div>
-            </Disclosure>
-          </div>
+          <SecondCheckSection sp={sp} canRun={SECOND_ROLES.includes(session.role)} runBusy={secondBusy} onRun={() => void askSecond()} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />
         )}
         {isFde && (
           <Disclosure label={S.audit} icon="activity">
@@ -306,11 +299,11 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     </SlideOver>
       {bandOpen && (
         <Modal title={S.changeBand} onClose={() => setBandOpen(false)}
-          footer={<><Button onClick={() => setBandOpen(false)}>{S.cancel}</Button><Button variant="primary" data-primary="" disabled={busy || band === current || bandWhy.trim().length < 20} onClick={() => void saveBand()}>{S.save}</Button></>}>
+          footer={<><Button onClick={() => setBandOpen(false)}>{S.cancel}</Button><Button variant="primary" data-primary="" disabled={busy || band === current || bandWhy.trim().length < 20} onClick={() => void saveBand()}>{S.evSave}</Button></>}>
           <label className="field"><span className="field-label">{S.newBand}</span>
             <select className="select" value={band} onChange={(e) => setBand(e.target.value as Band)}>{(['A', 'B', 'C', 'D'] as Band[]).map((b) => <option key={b} value={b}>{S.bandOpt(b)}</option>)}</select>
           </label>
-          <WhyBox label={S.whyLabel} value={bandWhy} onChange={setBandWhy} />
+          <WhyBox label={S.evWhyLabel} value={bandWhy} onChange={setBandWhy} />
         </Modal>
       )}
       {eraseOpen && (
@@ -323,7 +316,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       {blindOpen && (
         <Drawer title={`${S.blindCv} · ${ev.display_name}`} width={960} testId="drawer" onClose={() => setBlindOpen(false)}
           footer={<>
-            <Button icon="refresh" onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate}</span></Button>
+            <Button icon="refresh" onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
             <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { fire('blind_cv.saved', { cv_id: cvId, chars: blindText.length }); if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
           </>}>
           <div className="ev-blind-strip">
