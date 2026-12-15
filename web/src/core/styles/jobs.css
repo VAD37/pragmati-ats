@@ -28,6 +28,7 @@
 
 /* ---- New job ---- */
 .nj { gap: var(--prg-space-4); padding-bottom: 0; }
+.nj-wide { --page-max: 920px; } /* step 2: must-haves beside skills and nice-to-haves, so nothing sits under the action bar */
 /* The form keeps the left edge of every other page, so titles do not jump. */
 .nj > * { margin-left: max(0px, calc((100% - 1180px) / 2)); margin-right: auto; }
 .nj-start { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prg-space-3); border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -35,6 +36,7 @@
 .nj-choice { display: flex; align-items: center; gap: var(--prg-space-3); min-height: 52px; padding: 0 var(--prg-space-4); border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-md); background: var(--prg-bg-surface); font-weight: 600; cursor: pointer; transition: border-color var(--prg-transition-fast), background var(--prg-transition-fast); }
 .nj-choice:hover { background: var(--prg-bg-canvas); }
 .nj-choice > .ico { color: var(--prg-text-muted); }
+.nj-optional { margin-left: var(--prg-space-1); color: var(--prg-text-muted); font-size: var(--prg-text-label); font-weight: 500; }
 .nj-choice > .nj-dot { margin-left: auto; width: 16px; height: 16px; border-radius: var(--prg-radius-pill); border: 1px solid var(--prg-border-strong); display: inline-flex; align-items: center; justify-content: center; color: var(--prg-bg-surface); }
 .nj-choice:has(input:checked) { border-color: var(--prg-brand-primary); background: var(--prg-brand-subtle); }
 .nj-choice:has(input:checked) > .ico { color: var(--prg-brand-primary); }
@@ -42,19 +44,26 @@
 .nj-choice:has(input:focus-visible) { outline: 2px solid var(--prg-brand-primary); outline-offset: 1px; }
 .nj-label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--prg-space-2); min-height: 22px; }
 .nj-text { min-height: 248px; }
-.nj-foot { position: sticky; bottom: 0; z-index: var(--prg-z-sticky); display: flex; align-items: center; gap: var(--prg-space-2); padding: var(--prg-space-3) 0 var(--prg-space-4); background: var(--prg-bg-canvas); border-top: 1px solid var(--prg-border-default); }
+.nj-foot { position: sticky; bottom: 0; z-index: var(--prg-z-sticky); display: flex; align-items: center; gap: var(--prg-space-2); margin-top: var(--prg-space-2); padding: var(--prg-space-3) 0 var(--prg-space-5); background: var(--prg-bg-canvas); border-top: 1px solid var(--prg-border-strong); }
+.nj-fact { color: var(--prg-text-secondary); font-size: var(--prg-text-label); margin-right: var(--prg-space-1); }
 .nj-foot > .grow { flex: 1 1 auto; }
 
-.nj-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 88px; gap: var(--prg-space-3); align-items: start; }
+.nj-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 88px; gap: var(--prg-space-3); align-items: start; }
 .nj-fields .input { width: 100%; }
-.nj-lines { max-height: 306px; }
+/* Must-haves beside the two chip cards. The list has a fixed height: half a row shows at the cut and the scrollbar is always drawn, so a long list reads as scrollable. */
+.nj-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--prg-space-4); align-items: start; }
+.nj-side { display: flex; flex-direction: column; gap: var(--prg-space-4); min-width: 0; }
+.nj-lines { max-height: clamp(187px, calc(100vh - 547px), 391px); overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--prg-border-strong) var(--prg-bg-muted); }
+.nj-must > .nj-more { border-top-color: var(--prg-border-strong); }
+.nj-must > .card-head { min-height: 46px; padding-top: 0; padding-bottom: 0; }
+.nj-kw-label { color: var(--prg-text-muted); font-size: var(--prg-text-label); font-weight: 600; }
+.nj-line > .flag { flex: none; }
 .nj-line { flex-wrap: wrap; height: auto; min-height: 34px; }
 .nj-line > .elist-input { height: 26px; }
 .nj-line[aria-invalid='true'] { background: var(--prg-band-d-bg); }
 .nj-line[aria-invalid='true'] > .elist-input { border-color: var(--prg-band-d-border); background: var(--prg-bg-surface); }
-.nj-kw-btn { width: auto; min-width: 40px; padding: 0 6px; gap: 4px; font-size: var(--prg-text-label); }
 .nj-line-more { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 var(--prg-space-2) 22px; }
-.nj-line-err { flex: 1 0 100%; padding: 0 0 var(--prg-space-2) 28px; white-space: normal; }
+.nj-line-err { flex: 1 0 100%; padding: 0 0 var(--prg-space-2) 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .nj-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .nj-chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 var(--prg-space-2); border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-sm); background: var(--prg-bg-muted); color: var(--prg-text-secondary); font-size: var(--prg-text-label); font-weight: 500; }
 .nj-chip > button { width: 18px; height: 18px; border: 0; border-radius: var(--prg-radius-sm); background: transparent; color: var(--prg-text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -62,11 +71,11 @@
 .nj-chip-input { height: 24px; width: 132px; padding: 0 6px; border: 1px dashed var(--prg-border-strong); border-radius: var(--prg-radius-sm); background: transparent; font-size: var(--prg-text-label); }
 .nj-chip-input:focus { border-style: solid; border-color: var(--prg-brand-primary); background: var(--prg-bg-surface); }
 .nj-chip-input::placeholder { color: var(--prg-text-muted); }
-.nj-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prg-space-4); align-items: start; }
 .nj-alert { color: var(--prg-band-d-text); font-size: var(--prg-text-label); font-weight: 600; }
 
+@media (max-width: 980px) { .nj-cols { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
-  .nj-start, .nj-two, .nj-fields { grid-template-columns: 1fr; }
+  .nj-start, .nj-fields { grid-template-columns: 1fr; }
   .home-jobs-head, .home-job { grid-template-columns: minmax(0, 1fr) 48px 120px; }
   .home-jobs-head > :nth-child(2), .home-job > :nth-child(2) { display: none; }
 }

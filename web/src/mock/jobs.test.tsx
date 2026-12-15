@@ -17,7 +17,7 @@ describe('Home rules (contract E as amended)', () => {
       job('answers', { sent: 3, answered: 2, band_counts: { A: 2, B: 1, C: 1, D: 1 }, created_at: '2026-12-03T00:00:00Z' }),
       job('flag-old', { flagged_open: 1, answered: 4, created_at: '2026-12-04T00:00:00Z' }),
       job('flag-new', { flagged_open: 3, created_at: '2026-12-09T00:00:00Z' }),
-      job('next', { sent: 2, answered: 2, decided: 2, placed: 1, created_at: '2026-12-05T00:00:00Z' }),
+      job('next', { sent: 2, answered: 2, decided: 1, placed: 1, created_at: '2026-12-05T00:00:00Z' }),
       job('waiting', { sent: 2, band_counts: { A: 2, B: 1, C: 1, D: 1 }, created_at: '2026-12-06T00:00:00Z' }),
     ];
     const lines = needsYou(jobs);
@@ -147,10 +147,23 @@ describe('Home and New job screens (mock api)', () => {
     await waitFor(() => expect(screen.getByText('AI draft')).toBeTruthy());
     expect((screen.getByLabelText('Must-haves 1') as HTMLInputElement).value).toMatch(/5\+ years/);
     expect(screen.getByText('Create only')).toBeTruthy();
+    expect(screen.getByTestId('pool-fact').textContent).toBe(`${(await api.ranked('job-1')).rows.length} CVs in pool`);
+    expect(screen.queryByText('Keywords')).toBeNull();
+    fireEvent.focus(screen.getByLabelText('Must-haves 1'));
+    expect(screen.getByText('Keywords')).toBeTruthy();
+    fireEvent.blur(screen.getByLabelText('Must-haves 1'));
+    expect(screen.queryByText('Keywords')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Add a line: Must-haves'), { target: { value: 'the and for' } });
+    fireEvent.keyDown(screen.getByLabelText('Add a line: Must-haves'), { key: 'Enter' });
+    expect(screen.getAllByText('No keywords').length).toBe(1);
+    fireEvent.click(screen.getByLabelText('Remove 7'));
+    expect(screen.queryByText('No keywords')).toBeNull();
     fireEvent.change(screen.getByLabelText('Must-haves 2'), { target: { value: 'Male, under 30' } });
     fireEvent.click(primary());
     await waitFor(() => expect(screen.getByText('Fix 1 line')).toBeTruthy());
-    expect(screen.getByText(/refers to gender/).closest('li')?.querySelector('input')?.value).toBe('Male, under 30');
+    const refused = screen.getByText('Not job-related · gender');
+    expect(refused.closest('li')?.querySelector('input')?.value).toBe('Male, under 30');
+    expect(refused.getAttribute('title')).toMatch(/refers to gender/);
     fireEvent.change(screen.getByLabelText('Must-haves 2'), { target: { value: 'Credit analysis' } });
     expect(screen.queryByText('Fix 1 line')).toBeNull();
     fireEvent.click(primary());

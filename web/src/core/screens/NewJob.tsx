@@ -29,6 +29,7 @@ export function NewJob() {
   const [sampleBusy, setSampleBusy] = useState(false);
   const [creating, setCreating] = useState<'rank' | 'only' | null>(null);
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
+  const [pool, setPool] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -45,10 +46,11 @@ export function NewJob() {
     setDrafting(true); setDraftFailed(false);
     try {
       let next: Form | null = null;
-      if (mode === 'text') next = formFromDraft(await jobsApi.draft(text), text);
+      const fromDraft = async (t: string, jd: string) => { const d = await jobsApi.draft(t); setPool(d.pool_size ?? null); return formFromDraft(d, jd); };
+      if (mode === 'text') next = await fromDraft(text, text);
       else {
         const job = await jobsApi.job(copyId);
-        next = formFromJob(job) ?? { ...formFromDraft(await jobsApi.draft(job.title), ''), source: 'similar', copiedTitle: job.title };
+        next = formFromJob(job) ?? { ...(await fromDraft(job.title, '')), source: 'similar', copiedTitle: job.title };
       }
       setForm(next); setErrors(NO_ERRORS); setStep(1);
     } catch { setDraftFailed(true); } finally { setDrafting(false); }
@@ -74,14 +76,14 @@ export function NewJob() {
   const clearError = (list: 'must' | 'nice', key: number) => setErrors((e) => { const next = { ...e[list] }; delete next[key]; return { ...e, [list]: next }; });
 
   return (
-    <div className="page page-narrow nj">
+    <div className={`page page-narrow nj ${step === 1 && form ? 'nj-wide' : ''}`}>
       <PageHead title={w.newJob} crumb={[{ label: term('job_plural', S.navJobs), to: '/' }]} />
       <div><Stepper steps={[S.njStepText(w.Job), S.njStepCriteria]} current={step} /></div>
       {step === 0 || !form
         ? <StepText w={w} mode={mode} onMode={(m) => { setMode(m); setDraftFailed(false); }} text={text} onText={(t) => { setText(t); setDraftFailed(false); }} copyId={copyId} onCopyId={setCopyId}
             jobs={jobs} busy={drafting} failed={draftFailed} sampleBusy={sampleBusy} onSample={useSample} onDraft={() => void draft()} />
         : <StepCriteria form={form} onForm={(f) => { setForm(f); if (errors.title || errors.years || errors.mustHead || errors.form) setErrors((e) => ({ must: e.must, nice: e.nice })); }}
-            unitLabel={term('unit', 'Unit')} units={units} errors={errors} onClearError={clearError} busy={creating} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}
+            unitLabel={term('unit', 'Unit')} units={units} errors={errors} onClearError={clearError} busy={creating} pool={pool} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}
     </div>
   );
 }

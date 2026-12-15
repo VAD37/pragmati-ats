@@ -16,10 +16,10 @@ export function StepText({ w, mode, onMode, text, onText, copyId, onCopyId, jobs
   const name = useId();
   const short = mode === 'text' && text.trim().length < MIN_CHARS;
   const off = mode === 'text' ? short : !copyId;
-  const choice = (m: StartMode, icon: 'file' | 'copy', label: string) => (
+  const choice = (m: StartMode, icon: 'file' | 'copy', label: string, optional = false) => (
     <label className="nj-choice">
       <input type="radio" className="sr" name={name} checked={mode === m} onChange={() => onMode(m)} />
-      <Icon name={icon} /><span>{label}</span><span className="nj-dot" aria-hidden="true">{mode === m && <Icon name="check" size={12} />}</span>
+      <Icon name={icon} /><span>{label}</span>{optional && <span className="nj-optional">{S.njOptional}</span>}<span className="nj-dot" aria-hidden="true">{mode === m && <Icon name="check" size={12} />}</span>
     </label>
   );
   return (
@@ -28,13 +28,13 @@ export function StepText({ w, mode, onMode, text, onText, copyId, onCopyId, jobs
         <fieldset className="nj-start">
           <legend className="field-label">{S.njStartFrom}</legend>
           {choice('text', 'file', S.njPasted)}
-          {choice('copy', 'copy', S.njExisting(w.job))}
+          {choice('copy', 'copy', S.njExisting(w.job), true)}
         </fieldset>
         {mode === 'text' ? (
           <div className="field">
             <div className="nj-label-row">
               <label className="field-label" htmlFor={`${name}-text`}>{S.njStepText(w.Job)}</label>
-              <Button size="sm" icon="file" busy={sampleBusy} onClick={onSample}>{S.njUseSample}</Button>
+              <Button icon="download" data-testid="use-sample" busy={sampleBusy} onClick={onSample}>{S.njUseSample}</Button>
             </div>
             <textarea id={`${name}-text`} className="textarea nj-text" value={text} onChange={(e) => onText(e.target.value)} spellCheck={false} />
           </div>

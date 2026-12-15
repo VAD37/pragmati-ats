@@ -11,6 +11,13 @@ export interface Form {
 }
 export interface Errors { must: Record<number, string>; nice: Record<number, string>; title?: string; years?: string; mustHead?: string; form?: string }
 export const NO_ERRORS: Errors = { must: {}, nice: {} };
+/** A refusal as one short line for its row. `what` = the protected attribute the server named, `empty` = a line with no text; else the server's first clause. The full reason stays in the row's title. */
+export function reasonLine(reason: string): { what?: string; empty?: boolean; text: string } {
+  const what = /refers to ([^(".]+?)\s*(\(|\.|$)/.exec(reason)?.[1];
+  if (what) return { what, text: reason };
+  if (/needs text|no text|empty/i.test(reason)) return { empty: true, text: reason };
+  return { text: reason.split(/(?<=[a-z\)])\.\s/)[0].replace(/\.$/, '') };
+}
 export const errorCount = (e: Errors) => Object.keys(e.must).length + Object.keys(e.nice).length + [e.title, e.years, e.mustHead, e.form].filter(Boolean).length;
 
 let seq = 0;
