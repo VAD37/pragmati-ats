@@ -7,7 +7,7 @@ import { jobPath } from '../../api.jobs';
 import { Drawer } from '../../components/overlays';
 import { EmptyState, ErrorState, Skeleton, Tag } from '../../components/ui';
 
-export const budgetText = (i: SourceItem) => (i.budget?.currency === 'VND' ? S.njBudget(Math.round(i.budget.amount / 1e6)) : i.budget ? `${i.budget.amount.toLocaleString()} ${i.budget.currency}` : null);
+export const budgetText = (i: SourceItem) => (i.budget?.currency === 'VND' ? S.njBudgetMo(Math.round(i.budget.amount / 1e6)) : i.budget ? `${i.budget.amount.toLocaleString()} ${i.budget.currency}` : null);
 
 export function ImportDrawer({ name, list, failed, busyRef, onPick, onRetry, onClose }: {
   name: string; list: SourceList | null; failed: boolean; busyRef: string | null; onPick: (ref: string) => void; onRetry: () => void; onClose: () => void;
