@@ -20,7 +20,7 @@ from datetime import date, datetime
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from ats_core import flow, outbox
+from ats_core import flow, handoff, outbox
 from ats_core import guest as guestmod
 from ats_core.telemetry import emit
 
@@ -140,15 +140,32 @@ def fields(tenant, status: str, body: dict) -> dict:
     return {}
 
 
-def budget_refusal(cur, ports, job_id: str, amount: int | None) -> dict | None:
-    """The position-budget port's answer on an offer amount: a 409 body when it blocks, else None."""
+def _position(cur, job_id: str) -> str:
+    """The position the budget lives on (handoff.position_ref): the requisition the job came from, else the job id."""
+    cur.execute("SELECT id, source_ref FROM jobs WHERE id=%s", (job_id,))
+    return handoff.position_ref(cur.fetchone() or {"id": job_id})
+
+
+def offer_max(cur, tenant, ports, job_id: str, role: str) -> dict | None:
+    """{amount, currency}: the highest monthly offer the position-budget port accepts for this job, as the port says it (tolerance
+    included). Only on a tenant whose offer takes an amount, and only for roles in `hire_steps.offer.see`; None otherwise."""
+    c = conf(tenant)["offer"]
+    budget = getattr(ports, "budget", None)
+    if c["field"] != "amount" or role not in c["see"] or budget is None:
+        return None
+    b = budget.check(_position(cur, job_id))
+    top = b.get("max_offer")
+    return {"amount": int(top), "currency": b.get("currency") or c.get("currency")} if top is not None else None
+
+
+def budget_refusal(cur, tenant, ports, job_id: str, amount: int | None, role: str) -> dict | None:
+    """The position-budget port's answer on an offer amount: a 409 body when it blocks (with `max` for a role that may see amounts), else None."""
     budget = getattr(ports, "budget", None)
     if budget is None or amount is None:
         return None
-    cur.execute("SELECT source_ref FROM jobs WHERE id=%s", (job_id,))
-    ref = (cur.fetchone() or {}).get("source_ref") or job_id  # the requisition the budget lives on, when the job came from one
-    if budget.check(ref, amount).get("blocked"):
-        return {"detail": "the offer is above the position budget", "reason": "over_budget"}
+    if budget.check(_position(cur, job_id), amount).get("blocked"):
+        top = offer_max(cur, tenant, ports, job_id, role)
+        return {"detail": "the offer is above the position budget", "reason": "over_budget", **({"max": top} if top else {})}
     return None
 
 
@@ -285,7 +302,7 @@ def register(app: FastAPI, tenant, *, st, need, limit) -> None:
                 raise HTTPException(404, "submittal not found")
             if sub["status"] != "OFFER_ACCEPTED":
                 raise HTTPException(409, "the amount can change only while the offer is accepted and the person not yet placed")
-            if blk := budget_refusal(cur, s.ports, sub["job_id"], amount):
+            if blk := budget_refusal(cur, tenant, s.ports, sub["job_id"], amount, role):
                 return JSONResponse(blk, status_code=409)
             changed = amount != sub.get("offer_amount")
             relocked = None

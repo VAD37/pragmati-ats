@@ -22,10 +22,18 @@ export const fmtAmount = (n: number): string => Math.round(n).toString().replace
 const fmtDay = (iso: string): string => { const t = fmtTime(`${iso}T12:00:00Z`).text; return t.split(',')[0]; };
 
 type Offer = NonNullable<TenantConfig['hire_steps']>['offer'];
+/** The highest offer the budget port accepts (contract X2): null for roles that may not see amounts. */
+export type OfferMax = { amount: number; currency: string } | null | undefined;
+const curSign = (c: string): string => (c === 'VND' ? '₫' : c);
+/** `Max 46,000,000 ₫` beside the amount field; the error tone after the port refused an amount. */
+function MaxHint({ max, over }: { max: OfferMax; over: boolean }) {
+  if (!max) return null;
+  return <span className={`num sl-offer-max${over ? ' sl-offer-over' : ''}`} data-testid="offer-max" role={over ? 'alert' : undefined}>{HIRE.maxOffer(fmtAmount(max.amount), curSign(max.currency))}</span>;
+}
 export interface StepSend { interview?: { at: string; place?: string }; offer?: { amount?: number; start_date?: string } }
 
 /** The inline row for the next step that takes data: the interview (any tenant), the offer (amount or start date, from config). */
-export function StepRow({ it, offer, busy, onSend }: { it: FlowItem; offer: Offer | undefined; busy: boolean; onSend: (b: StepSend) => void }) {
+export function StepRow({ it, offer, busy, onSend, max, over = false }: { it: FlowItem; offer: Offer | undefined; busy: boolean; onSend: (b: StepSend) => void; max?: OfferMax; over?: boolean }) {
   const [at, setAt] = useState(nextWorkday);
   const [place, setPlace] = useState('');
   const [amount, setAmount] = useState('');
@@ -47,6 +55,7 @@ export function StepRow({ it, offer, busy, onSend }: { it: FlowItem; offer: Offe
       <form className="sl-reject sl-step" data-testid="step" onSubmit={(e) => { e.preventDefault(); if (ok) onSend({ offer: { ...(money ? { amount: n } : {}), ...(start ? { start_date: start } : {}) } }); }}>
         {money && <input className="input num" inputMode="numeric" required aria-label={HIRE.offerAmount(offer?.currency ?? '', HIRE.month)} placeholder={HIRE.offerAmount(offer?.currency ?? '', HIRE.month)}
           value={amount ? fmtAmount(n) : ''} onChange={(e) => setAmount(e.target.value)} />}
+        {money && <MaxHint max={max} over={over} />}
         <input className="input" type="date" required={!money} aria-label={HIRE.startDate} title={HIRE.startDate} value={start} onChange={(e) => setStart(e.target.value)} />
         <Button size="sm" icon="check" type="submit" busy={busy} disabled={!ok}>{HIRE.offerAccepted}</Button>
       </form>
@@ -56,7 +65,7 @@ export function StepRow({ it, offer, busy, onSend }: { it: FlowItem; offer: Offe
 }
 
 /** One facts line: interview time and place, the offer (amount only when the API sent it), the start date; the offer edit where the offer takes an amount. */
-export function StepFacts({ it, canEdit, busy, onEdit }: { it: FlowItem; canEdit: boolean; busy: boolean; onEdit: (amount: number) => Promise<boolean> }) {
+export function StepFacts({ it, canEdit, busy, onEdit, max, over = false }: { it: FlowItem; canEdit: boolean; busy: boolean; onEdit: (amount: number) => Promise<boolean>; max?: OfferMax; over?: boolean }) {
   const [edit, setEdit] = useState<string | null>(null);
   const iv = it.interview; const off = it.offer;
   if (!iv && !off) return null;
@@ -73,6 +82,7 @@ export function StepFacts({ it, canEdit, busy, onEdit }: { it: FlowItem; canEdit
       {edit !== null && (
         <form className="sl-reject sl-step" data-testid="offer-edit" onSubmit={(e) => { e.preventDefault(); if (n > 0) void onEdit(n).then((done) => { if (done) setEdit(null); }); }}>
           <input className="input num" inputMode="numeric" autoFocus aria-label={HIRE.editOffer} value={edit ? fmtAmount(n) : ''} onChange={(e) => setEdit(e.target.value)} />
+          <MaxHint max={max} over={over} />
           <Button size="sm" type="submit" busy={busy} disabled={!(n > 0)}>{HIRE.save}</Button>
           <Button size="sm" variant="ghost" onClick={() => setEdit(null)}>{S.cancel}</Button>
         </form>

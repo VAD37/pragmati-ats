@@ -7,7 +7,10 @@ from typing import Any, Protocol
 
 
 class PositionBudgetPort(Protocol):
-    def check(self, requisition_id: str, amount: float | None = None) -> dict: ...
+    def check(self, requisition_id: str, amount: float | None = None) -> dict:
+        """{slots, slots_free, blocked, reason, currency?, max_offer?}. `max_offer`: the highest monthly offer the port accepts on this
+        position, tolerance included; core shows it and never computes it (steps.offer_max)."""
+        ...
     def bind(self, position_id: str, hire: dict) -> dict:
         """Optional. Bind a placed hire to its position (one slot), idempotent on hire["event_id"] (handoff.py)."""
         ...

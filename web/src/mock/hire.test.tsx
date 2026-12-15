@@ -40,6 +40,13 @@ describe('hire steps (mock)', () => {
   it('Carbon: offer amount, the budget cap, the salary-edit freeze and its masking', async () => {
     const { sl, sent, sub } = await approvedCarbon();
     await flow.move(sub, 'INTERVIEW_FINAL', undefined, IV);
+    // contract X2: the budget port's limit beside the amount field, before anything is typed; the refusal says it too
+    expect((await flow.shortlist(sl.id)).offer_max).toEqual({ amount: 46_000_000, currency: 'VND' });
+    mount(`/shortlist?job=job-1`);
+    const step = await screen.findByTestId('offer-max', {}, { timeout: 3000 });
+    expect(step.textContent).toBe('Max 46,000,000 ₫');
+    cleanup();
+    await expect(flow.move(sub, 'OFFER_ACCEPTED', undefined, { offer: { amount: 46_000_001 } })).rejects.toMatchObject({ status: 409, message: expect.stringContaining('"max":{"amount":46000000') });
     await expect(flow.move(sub, 'OFFER_ACCEPTED', undefined, { offer: { amount: 99_000_000 } })).rejects.toMatchObject({ status: 409 });
     const r = await flow.move(sub, 'OFFER_ACCEPTED', undefined, { offer: { amount: 42_000_000 } });
     expect(r.offer).toMatchObject({ amount: 42_000_000, currency: 'VND' });
@@ -62,6 +69,7 @@ describe('hire steps (mock)', () => {
     // a role that may not see salary gets the fact, not the number
     await api.setRole('branch_manager');
     expect((await flow.shortlist(sl.id)).items[0].offer).toEqual({ start_date: null, amount_hidden: true });
+    expect((await flow.shortlist(sl.id)).offer_max).toBeNull();  // no limit for a role that may not see amounts
     await api.setRole('recruiter');
   }, 20000);
 
