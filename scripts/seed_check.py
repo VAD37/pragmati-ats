@@ -5,7 +5,6 @@ Exit 1 when any job shows fewer CVs than its seed `preloaded` list (a CV failed 
 """
 
 import json
-import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -35,13 +34,11 @@ def main(argv: list[str]) -> int:
     bench = {b["file"] for b in seed.get("bench_rolloffs", [])}  # internal bench CVs show in the bench pane, not in cv_count
     want = {j["id"]: len([f for f in j.get("preloaded", []) if f not in bench]) for j in seed["jobs"]}
     ua = {"User-Agent": "ats-seed-check/1"}
-    code = os.environ.get("ATS_OPS_CODE") or os.environ.get("E2E_OPS_CODE")
-    cookie = ""
-    if code:  # fde sees the restricted-tier job too; without the code the check covers visible jobs only
-        login = urllib.request.Request(f"{base}/api/session", data=json.dumps({"role": "fde", "ops_code": code}).encode(),
-                                       headers={**ua, "Content-Type": "application/json"})
-        with urllib.request.urlopen(login, timeout=20) as r:
-            cookie = r.headers.get("Set-Cookie", "").split(";")[0]
+    # fde sees the restricted-tier job too (open role switching: no code needed)
+    login = urllib.request.Request(f"{base}/api/session", data=json.dumps({"role": "fde"}).encode(),
+                                   headers={**ua, "Content-Type": "application/json"})
+    with urllib.request.urlopen(login, timeout=20) as r:
+        cookie = r.headers.get("Set-Cookie", "").split(";")[0]
     req = urllib.request.Request(f"{base}/api/jobs", headers={**ua, "Cookie": cookie})
     with urllib.request.urlopen(req, timeout=20) as r:
         got = {j["id"]: j["cv_count"] for j in json.load(r)}
@@ -49,9 +46,6 @@ def main(argv: list[str]) -> int:
     kw = 0
     for job, n in sorted(want.items()):
         have = got.get(job)
-        if have is None and not code:
-            print(f"skip {job}: not visible without the ops code")
-            continue
         ok = have is not None and have >= n
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {job}: {have} CVs, seed preloads {n}")

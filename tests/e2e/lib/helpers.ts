@@ -48,7 +48,7 @@ export async function setRole(page: Page, role: string) {
   const req = page.context().request;
   if (lastRole.get(page.context()) === role) return;
   for (let i = 0; i < 10; i++) {
-    const r = await req.post('/api/session', { data: { role, ops_code: process.env.E2E_OPS_CODE ?? 'e2e-ops' }, timeout: 120_000 });
+    const r = await req.post('/api/session', { data: { role }, timeout: 120_000 });
     if (r.ok()) { lastRole.set(page.context(), role); return; }
     if (r.status() !== 429) throw new Error(`POST /api/session -> ${r.status()}: ${(await r.text()).slice(0, 200)}`);
     await new Promise((res) => setTimeout(res, 8000));

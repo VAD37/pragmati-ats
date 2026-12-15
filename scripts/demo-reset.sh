@@ -5,7 +5,7 @@ set -eu
 T="${1:?usage: demo-reset.sh carbon|silico|all}"
 [ "$T" = all ] && T="carbon silico"
 cd "$(dirname "$0")/.."
-[ -f .env.ops ] && { set -a; . ./.env.ops; set +a; }  # ops code lets seed_check see the restricted-tier job
+[ -f .env.ops ] && { set -a; . ./.env.ops; set +a; }  # optional local overrides (JUMP, NODE)
 RC=0
 for t in $T; do
   case "$t" in carbon|silico) ;; *) echo "bad tenant $t" >&2; exit 2;; esac

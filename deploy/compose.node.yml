@@ -36,8 +36,8 @@ x-api-env: &api-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   AI_BUDGET_USD: ${AI_BUDGET_USD:-5}
   AI_BUDGET_WARN_USD: ${AI_BUDGET_WARN_USD:-3}
+  AI_HARD_CAP_USD: ${AI_HARD_CAP_USD:-}   # empty: approvals never lift spend above AI_BUDGET_USD (core/ats_core/allowance.py)
   APP_SECRET_KEY: ${APP_SECRET_KEY:?set APP_SECRET_KEY in .env}
-  ATS_OPS_CODE: ${ATS_OPS_CODE:-}   # empty: fde/admin/exec_hr cannot be picked; viewer and recruiter roles still work
   GIT_COMMIT: ${GIT_COMMIT:-dev}
 
 services:
@@ -53,6 +53,7 @@ services:
     environment:
       <<: *api-env
       ATS_TENANT: carbon
+      ATS_SIBLING_URL: ${ATS_SIBLING_URL_CARBON:-}   # empty: the tenant yaml's ui.sibling url
       DATABASE_URL: postgresql://${POSTGRES_USER:-ats}:${POSTGRES_PASSWORD}@db-carbon:5432/${POSTGRES_DB:-ats}
     depends_on:
       db-carbon: { condition: service_healthy }
@@ -61,6 +62,7 @@ services:
     environment:
       <<: *api-env
       ATS_TENANT: silico
+      ATS_SIBLING_URL: ${ATS_SIBLING_URL_SILICO:-}   # empty: the tenant yaml's ui.sibling url
       DATABASE_URL: postgresql://${POSTGRES_USER:-ats}:${POSTGRES_PASSWORD}@db-silico:5432/${POSTGRES_DB:-ats}
     depends_on:
       db-silico: { condition: service_healthy }
