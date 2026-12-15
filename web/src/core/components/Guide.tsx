@@ -5,7 +5,8 @@ import { useApp } from '../state';
 import { GUIDE, guideSteps, type GuideKey, type GuideStep } from '../strings/guide';
 import { Icon } from './Icon';
 
-interface GuideState { done: GuideKey[]; closed: boolean; guestUrl: string | null }
+/** `first`: the first job id each role saw, kept so the step links have their target from the first paint. */
+interface GuideState { done: GuideKey[]; closed: boolean; guestUrl: string | null; first?: Record<string, string> }
 const EVT = 'ats-guide';
 const EMPTY: GuideState = { done: [], closed: false, guestUrl: null };
 let cache: { key: string; raw: string | null; val: GuideState } = { key: '', raw: null, val: EMPTY };
@@ -147,18 +148,20 @@ export function GuideButton({ mode }: { mode: GuideMode }) {
   );
 }
 
+const checked = new Set<string>();
+
 /** The step card. The shell places it: its own right column, or dropped down from the pill. */
 export function Guide() {
   const { cfg, session, setRole, setInspectorOpen } = useApp();
   const st = useGuideState();
   const steps = guideSteps(cfg.tenant_mode);
-  const [first, setFirst] = useState<string | null>(null);
+  const first = st.first?.[session.role] ?? null;
   useEffect(() => {
-    if (st.closed || first) return;
-    let live = true;
-    api.jobs().then((j) => { if (live && j[0]) setFirst(j[0].id); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [st.closed, first, session.role]);
+    if (st.closed || checked.has(session.role)) return;
+    checked.add(session.role); // once per page load and role: the kept id is used meanwhile, the jobs list only confirms it
+    api.jobs().then((j) => { if (j[0] && j[0].id !== read().first?.[session.role]) write({ first: { ...read().first, [session.role]: j[0].id } }); })
+      .catch(() => checked.delete(session.role));
+  }, [st.closed, session.role]);
   if (st.closed) return null;
   const next = steps.find((s) => !st.done.includes(s.key))?.key;
   const toInspector = () => { void (session.role === 'fde' ? Promise.resolve() : setRole('fde')).then(() => setInspectorOpen(true)).catch(() => undefined); };

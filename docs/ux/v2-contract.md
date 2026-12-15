@@ -664,3 +664,13 @@ Teacher: "workflows of multipod" and "client mock data of shared engineer pool. 
 **S4. Shortlists** (C8, K5). Stage words `Submitted`, `Finalist`, `Offer accepted`, `Placed`. Next-step button `Mark finalist` (was `Set interview`). A move refused because another pod got there first: toast `Locked elsewhere`; the row reloads.
 
 **S5. The path per pod, clicks only:** pod control → `New demand` → `Import from ERP` → `Create and rank` → tick → `Send blind shortlist` → the client answers on the guest link → `Mark finalist` (now locked for every other pod) → `Offer accepted` → `Mark placed → Bench ERP` → `Sent to Bench ERP`. `Reject…` on a finalist frees the engineer for every pod.
+
+## V. Speed (15 Dec night, after the live node hung on polled reads; `docs/perf.md`)
+
+No word, chip, button or layout changes. What the user sees is the same screen, sooner.
+
+**V1. Guide step links** (H8, `components/Guide.tsx`). Each step link has its target from the first paint: the first job id each role saw is kept in this browser with the rest of the guide state, and the jobs list only confirms it once per page load. A browser that never saw a job keeps today's `/` until the list answers.
+
+**V2. Shortlists** (C8, S4, `ShortlistPage`). Each poll round reads the list, the open shortlist's detail, and another shortlist's detail only the first time or when its row in the list changed (an answer, a link, a count). Opening a row reads its detail at once. Row tags, counts and the `Not sent` card are unchanged.
+
+**V3. Ranking the pool** (C4). The progress status stays `{done} / {n} ranked` (≤ 6 words) beside the CV count while the run moves; each round's list reload no longer re-scores the whole job, so the count moves at the scoring rate.
