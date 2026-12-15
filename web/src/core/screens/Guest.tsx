@@ -65,7 +65,8 @@ export function GuestPage() {
   const footer = term('footer', '');
 
   /** DS 5.3.3: a written reason before a low-band approval or any refusal; the tenant's own minimum otherwise. */
-  const minFor = (a: string): number => Math.max(cfg.guest.reason_min[a] ?? 0, a === no ? WHY_MIN : 0, a === yes && (p?.band === 'C' || p?.band === 'D') ? WHY_MIN : 0);
+  // the tenant's own minimum for an action (the server enforces the same); a band C/D approval still asks why (contract)
+  const minFor = (a: string): number => Math.max(cfg.guest.reason_min[a] ?? 0, a === yes && (p?.band === 'C' || p?.band === 'D') ? WHY_MIN : 0);
 
   const save = async (action: string, reason: string) => {
     if (!p || !g) return;
