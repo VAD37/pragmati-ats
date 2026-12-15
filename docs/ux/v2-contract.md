@@ -577,6 +577,7 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 | `evidence/OriginalFile` | P1 |
 | `newjob/ImportDrawer` | P3 |
 | `mail/EmailView`, `mail/EmailView.test` | Q |
+| `JobRoute` | W2 (unknown job: not-found state with a link to Jobs) |
 
 ## O. Talent pool (owner feedback, 15 Dec 16:10)
 
