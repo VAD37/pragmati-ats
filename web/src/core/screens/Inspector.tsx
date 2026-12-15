@@ -16,10 +16,12 @@ import '../styles/inspector.css';
 type Tab = 'events' | 'controls' | 'health';
 const QUOTA_WARN = 0.8;
 
+/** Seconds under a minute, else minutes with one decimal (412 → 6.9 min), hours from 100 min. */
 export function secs(s: number | null | undefined): string {
   if (s == null) return I.none;
-  const t = Math.round(s);
-  return t < 1000 ? `${t} s` : `${Math.round(t / 60)} min`;
+  if (s < 60) return `${Math.round(s)} s`;
+  const m = s / 60;
+  return m < 100 ? `${m.toFixed(1)} min` : `${(m / 60).toFixed(1)} h`;
 }
 
 /** DS literal quota pill (J): `AI Quota: $4.20 / $25 (17%)`, amber at 80%. */
@@ -45,6 +47,7 @@ export function Inspector() {
   const [busy, setBusy] = useState(false);
   const [fault, setFaultState] = useState<string | null>(health?.fault ?? null);
   const last = useRef(0);
+  const [model, setModel] = useState<string | null>(null);
 
   useEffect(() => { sessionStorage.removeItem(INSPECTOR_TAB_KEY); }, []);
   useEffect(() => { if (health && health.fault !== undefined) setFaultState(health.fault ?? null); }, [health]);
@@ -60,6 +63,12 @@ export function Inspector() {
     api.runs().then(setRuns).catch(() => undefined);
   }, []);
   useEffect(() => { tick(); const t = setInterval(tick, 2000); return () => clearInterval(t); }, [tick]);
+
+  const realRun = health?.ai_mode && health.ai_mode !== 'mock' ? runs[0]?.run_id : undefined;
+  useEffect(() => {
+    if (!realRun || model) return;
+    api.aiCalls(String(realRun)).then((c) => { const m = c.find((x) => x.model)?.model; if (m) setModel(m); }).catch(() => undefined);
+  }, [realRun, model]);
 
   const toggleAi = async (on: boolean, why: string) => {
     setBusy(true);
@@ -79,7 +88,7 @@ export function Inspector() {
   const status = aiOff
     ? I.statusOff(offEv ? ictTime(offEv.ts).slice(0, 5) : '')
     : degraded?.cause ? I.statusPaused(I.causeWord[degraded.cause] ?? degraded.cause)
-    : health?.ai_mode === 'mock' ? I.statusMock : I.statusReal;
+    : health?.ai_mode === 'mock' ? I.statusMock : model ? I.statusModel(model) : I.statusReal;
   const on = !aiOff && !degraded?.cause;
   const spent = allowance?.spent_usd ?? m?.budget.spent_usd;
   const cap = allowance?.cap_usd ?? m?.budget.cap_usd;
@@ -99,7 +108,7 @@ export function Inspector() {
           <div className={`insp-status ${on ? 'on' : 'off'}`} role="status"><i className="insp-led" aria-hidden />{status}</div>
           <StatRow>
             <StatTile value={secs(m?.time_to_shortlist_s)} label={I.tts} hint={I.ttsHint} />
-            <StatTile value={run == null ? I.none : money(run)} label={I.perRun} hint={I.perRunHint} />
+            <StatTile value={<span title={I.perRunWas}>{run == null ? I.none : money(run)}</span>} label={I.perRun} hint={I.perRunHint} />
             <StatTile value={ev == null ? I.none : money(ev)} label={I.perEval} hint={I.perEvalHint} />
           </StatRow>
           <Segmented<Tab> label={S.inspector} size="sm" value={tab} onChange={setTab}

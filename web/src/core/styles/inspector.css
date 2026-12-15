@@ -58,7 +58,11 @@
 .core-target { font-size: var(--prg-text-section); color: var(--prg-text-muted); }
 .core-bar { display: flex; height: 20px; border-radius: var(--prg-radius-sm); overflow: hidden; background: var(--prg-bg-muted); border: 1px solid var(--prg-border-default); }
 .core-bar i { display: block; height: 100%; }
-.core-seg-shared { background: var(--prg-brand-primary); }
+.core-seg-core { background: var(--prg-band-a-solid); }
+.core-seg-adapter { background: var(--prg-info-solid); }
+.core-seg-config { background: var(--prg-text-muted); }
+.core-basis { color: var(--prg-text-muted); font-size: var(--prg-text-body); }
+.insp-ok { gap: var(--prg-space-2); color: var(--prg-band-a-text); font-weight: 600; }
 .core-seg-t1 { background: var(--prg-info-solid); }
 .core-seg-t2 { background: var(--prg-ai-accent); }
 .core-seg-t3 { background: var(--prg-text-muted); }
@@ -71,3 +75,9 @@
 .core-table .r { text-align: right; font-variant-numeric: tabular-nums; }
 .core-table tr.total td { font-weight: 600; border-bottom: 0; }
 .core-facts { color: var(--prg-text-muted); font-size: var(--prg-text-label); }
+/* Same close control on both tenants (Silico density makes controls 36px). */
+[data-testid="inspector"] .slide-head .btn-icon { width: 32px; height: 32px; min-height: 32px; color: var(--prg-text-secondary); background: transparent; border-color: transparent; }
+[data-testid="inspector"] .slide-head .btn-icon:hover { background: var(--prg-bg-muted); color: var(--prg-text-primary); }
+.insp-kv { flex-wrap: wrap; padding-block: 6px; }
+.insp-kv dd { max-width: 100%; }
+.insp-kv dd .flag, .insp-kv dd .tag { white-space: normal; height: auto; min-height: 22px; }

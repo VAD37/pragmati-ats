@@ -1,4 +1,4 @@
-import { Button, Flag } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { FAULT_ERP_LOCK, FAULT_PAYROLL_LOCK } from '../../components/Shell';
 import { useApp } from '../../state';
 import { FAULT_WORD, INSPECTOR as I } from '../../strings/inspector';
@@ -19,7 +19,6 @@ export function ControlsTab({ fault, setFault, onReset }: { fault: string | null
           ))}
           <Button size="sm" icon="x" disabled={!fault} onClick={() => setFault(null)}>{I.clear}</Button>
         </div>
-        {fault && <div><Flag tone="warn">{I.faultOn(FAULT_WORD[fault] ?? fault)}</Flag></div>}
       </section>
       <section className="insp-sec">
         <div><Button variant="danger" icon="refresh" onClick={onReset}>{I.reset}</Button></div>
