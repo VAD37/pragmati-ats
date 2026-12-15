@@ -121,7 +121,8 @@
    "name": "ranked",
    "path": "/jobs/{first_job}",
    "budget": {
-    "row_band_chips": 1
+    "row_band_chips": 1,
+    "clickables_above_list": 10
    }
   },
   {
