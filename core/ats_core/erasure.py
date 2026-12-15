@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from ats_core import files
 from ats_core.db import J
 from ats_core.telemetry import emit
 
@@ -50,6 +51,7 @@ def erase(cur, tenant, engine, cid: int, role: str, confirm_name: str | None = N
     ref = f"cand-{cid}"
     tomb = f"Erased ({receipt})"
     _drop_cache(cur, tenant, engine, docs, lines)
+    files.erase(cur, [d["raw_sha256"] for d in docs])  # the original PDF goes too: erasure that leaves the file behind is not erasure
     cur.execute("DELETE FROM cv_lines WHERE cv_id = ANY(%s)", (ids,))
     for d in docs:
         ex = d["extraction"] or {}

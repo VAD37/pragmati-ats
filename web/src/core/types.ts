@@ -112,6 +112,8 @@ export interface Evidence {
   /** Parse state and its facts (v2-api "Position and ingest facts"). */
   ingest?: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   ingest_facts?: { pages_parsed: number; pages_total: number; chars: number; status: string };
+  /** The original file as received (v2-api "Original file (ux2-file)"). `available: false` alone when none is stored or the role may not open it. */
+  file?: { available: boolean; mime?: string; size?: number; name?: string };
   /** Standalone-tenant signals, when true. `codility` and `english` are not in the API doc yet (mock only). */
   lock?: { status: string; message: string }; bench_rolloff_date?: string; agency?: string; owned_until?: string;
   codility?: { pass: boolean; score?: number; age_days?: number }; english?: string;

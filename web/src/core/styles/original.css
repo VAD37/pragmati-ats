@@ -1,0 +1,13 @@
+/* Original tab of the evidence pane (ux2-file): the received file fills the pane body. */
+.ev-orig { display: flex; flex-direction: column; gap: var(--prg-space-2); min-height: 0; }
+.ev-orig-bar { display: flex; align-items: center; gap: var(--prg-space-2); }
+.ev-orig-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--prg-text-label); }
+.ev-orig-frame { width: 100%; height: min(72vh, 900px); border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-sm); background: var(--prg-bg-canvas); }
+.ev-orig-img { max-width: 100%; height: auto; border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-sm); }
+.ev-orig-doc {
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(72vh, 900px); overflow: auto;
+  background: var(--prg-bg-surface); color: var(--prg-text-primary);
+  border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-sm);
+  padding: var(--prg-space-6) var(--prg-space-5); font-size: var(--prg-text-body); line-height: 1.6;
+}
+.ev-orig-none { padding: var(--prg-space-4); }

@@ -171,6 +171,8 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} filtered to {'Band ' + str(b) if b else 'all bands'}: {x.get('n', 0)} CVs"
         if name == "cv.opened":
             return f"{a} opened {cv} ({x.get('score')} · {x.get('band')})"
+        if name == "cv.file_opened":
+            return f"{a} opened the original file of {cv}"
         if name == "reason.opened":
             return f"{a} read why {cv} scored {x.get('score')} · {x.get('band')}"
         if name == "span.opened":
