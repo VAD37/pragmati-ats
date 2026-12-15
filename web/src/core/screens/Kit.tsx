@@ -174,7 +174,7 @@ export default function Kit() {
       <Sec title="WhyBox, ApprovalGraph">
         <div className="kit-grid">
           <Card title="Change band"><WhyBox label="Why" value={why} onChange={setWhy} /></Card>
-          <Card title="Approvals"><ApprovalGraph nodes={[{ label: 'Branch Manager', state: 'Approved' }, { label: 'Risk Committee', state: 'Pending' }]} /><ApprovalGraph nodes={[{ label: 'Branch Manager', state: 'Hold' }, { label: 'Risk Committee', state: 'Declined' }]} /></Card>
+          <Card title="Approvals"><ApprovalGraph nodes={[{ label: 'Branch Manager', state: 'Approved' }, { label: 'Risk Committee', state: 'Pending' }]} /><ApprovalGraph nodes={[{ label: 'Branch Manager', state: 'Hold' }, { label: 'Risk Committee', state: 'Declined' }]} /><ApprovalGraph nodes={[{ label: 'Branch Manager', state: 'Auto-Reminder Sent' }, { label: 'Risk Committee', state: 'SLA Escalated' }]} /></Card>
         </div>
       </Sec>
 

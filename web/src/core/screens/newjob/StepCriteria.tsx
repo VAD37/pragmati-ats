@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { S } from '../../strings';
 import { Button, Card, Flag, Icon, Tag } from '../../components/ui';
-import { errorCount, newLine, reasonLine, seedKeywords, type Errors, type Form, type Line } from './model';
+import { fmtVnd } from '../../util';
+import { BUDGET_BANDS_VND, errorCount, newLine, reasonLine, seedKeywords, type Errors, type Form, type Line } from './model';
 
 /** Chips with an inline add box: Enter or comma adds, x removes. */
 function Chips({ items, onChange, placeholder, label }: { items: string[]; onChange: (xs: string[]) => void; placeholder: string; label: string }) {
@@ -75,8 +76,8 @@ function Lines({ title, lines, onChange, errors, head, testId }: { title: string
   );
 }
 
-export function StepCriteria({ form, onForm, unitLabel, units, errors, onClearError, busy, pool, onBack, onCreate }: {
-  form: Form; onForm: (f: Form) => void; unitLabel: string; units: string[]; errors: Errors; onClearError: (list: 'must' | 'nice', key: number) => void;
+export function StepCriteria({ form, onForm, unitLabel, budgetLabel, units, errors, onClearError, busy, pool, onBack, onCreate }: {
+  form: Form; onForm: (f: Form) => void; unitLabel: string; /** set only where the tenant config names a position budget */ budgetLabel?: string | null; units: string[]; errors: Errors; onClearError: (list: 'must' | 'nice', key: number) => void;
   busy: 'rank' | 'only' | null; /** CVs the rank run would cover, when the server says */ pool: number | null; onBack: () => void; onCreate: (rank: boolean) => void;
 }) {
   const id = useId();
@@ -100,6 +101,13 @@ export function StepCriteria({ form, onForm, unitLabel, units, errors, onClearEr
             <input className="input" list={`${id}-units`} value={form.unit} onChange={(e) => onForm({ ...form, unit: e.target.value })} />
             <datalist id={`${id}-units`}>{units.map((u) => <option key={u} value={u} />)}</datalist>
           </label>
+          {budgetLabel && (
+            <label className="field"><span className="nj-label-row"><span className="field-label">{budgetLabel}</span></span>
+              <input className="input num" data-ds="position-budget" inputMode="numeric" list={`${id}-budget`} value={fmtVnd(form.budgetVnd ?? BUDGET_BANDS_VND[2])}
+                onChange={(e) => onForm({ ...form, budgetVnd: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
+              <datalist id={`${id}-budget`}>{BUDGET_BANDS_VND.map((v) => <option key={v} value={fmtVnd(v)} />)}</datalist>
+            </label>
+          )}
           <label className="field"><span className="nj-label-row"><span className="field-label">{S.njYears}</span></span>
             <input className="input num" type="number" min={0} max={40} value={form.years} aria-invalid={errors.years ? true : undefined} onChange={(e) => onForm({ ...form, years: e.target.value })} />
           </label>
