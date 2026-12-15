@@ -1,5 +1,6 @@
-"""Submittal state machine. Forward only: SUBMITTED > INTERVIEW_FINAL > OFFER_ACCEPTED > PLACED. WITHDRAWN and REJECTED from any
-non-terminal state. CANCELLED is set by the system when another pod places the same person. Terminal states never move."""
+"""Submittal state machine. Forward one step at a time: SUBMITTED > INTERVIEW_FINAL > OFFER_ACCEPTED > PLACED (each step takes its
+data and needs every reviewer's approval: steps.py). WITHDRAWN and REJECTED from any non-terminal state. CANCELLED is set by the system
+when another pod places the same person. Terminal states never move."""
 from __future__ import annotations
 
 FLOW = ("SUBMITTED", "INTERVIEW_FINAL", "OFFER_ACCEPTED", "PLACED")
@@ -16,8 +17,10 @@ def verdict(cur: str, new: str) -> str:
         return f"{cur} is final; a {cur.lower()} submittal cannot move"
     if new in EXITS:
         return "ok"
-    if new in FLOW and FLOW.index(new) > FLOW.index(cur):
+    if new in FLOW and FLOW.index(new) == FLOW.index(cur) + 1:
         return "ok"
+    if new in FLOW and FLOW.index(new) > FLOW.index(cur):
+        return f"{cur} to {new} skips a step: next is {FLOW[FLOW.index(cur) + 1]}"
     return f"{cur} to {new} is not a legal move (forward only)"
 
 

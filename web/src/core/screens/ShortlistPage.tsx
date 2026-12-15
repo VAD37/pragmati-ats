@@ -1,4 +1,4 @@
-// Shortlists (contract C8 as amended by H5, H10, K2, K3, K5, Q1, Q4): who has answered, who decided what, and the one next step per person.
+// Shortlists (contract C8 as amended by H5, H10, K2, K3, K5, Q1, Q4, T): who has answered, who decided what, and the one next step per person.
 import { Link, useSearchParams } from 'react-router-dom';
 import { poll } from '../poll';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,6 +13,8 @@ import { ShortlistModal } from './ShortlistModal';
 import { ViewEmail } from './mail/EmailView';
 import { LinkSecurity, canReissue } from './shortlist/LinkSecurity';
 import { LINKSEC } from '../strings/linksec';
+import { HIRE } from '../strings/hire';
+import { AskAgain, StepFacts, StepRow, type StepSend } from './shortlist/HireSteps';
 import '../styles/evidence.css';
 
 const LINK_URLS = 'ats_link_urls';
@@ -36,7 +38,8 @@ export interface TrailLine extends Decision { out: Outcome | null; word: string 
  *  person's least favourable answer) and the graph node per reviewer (all approved, any decline, any hold, else pending). */
 export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
   const people = d.items.map((it) => {
-    const lines: TrailLine[] = (it.decisions ?? []).map((x) => ({ ...x, out: x.action ? outcomeOf(x.action) : null, word: x.action ? answerWord(x.action) : S.ansPending }));
+    const lines: TrailLine[] = (it.decisions ?? []).map((x) => ({ ...x, out: x.action ? outcomeOf(x.action) : null,
+      word: x.action ? answerWord(x.action) : x.reset ? (x.reset.kind === 'ask_again' ? HIRE.askedAgain : HIRE.offerChanged) : S.ansPending }));
     // a person counts in the chips only once every reviewer answered (the header's "decided"): one approval and one pending is not "Approved"
     const done = lines.length > 0 && lines.every((l) => l.out);
     const worst = done ? lines.filter((l) => l.out).sort((a, b) => RANK[b.out as Outcome] - RANK[a.out as Outcome])[0] ?? null : null;
@@ -161,23 +164,43 @@ export function ShortlistPage() {
     catch { toast(S.stepFailed, 'err'); }
     setBusy(null);
   };
-  const move = async (it: FlowItem) => {
+  /** Patch one person's row everywhere it shows, from a reply that is the new truth; the poll confirms later. */
+  const patch = (sub: number, f: Partial<FlowItem>) => setDetails((d) => Object.fromEntries(Object.entries(d).map(([k, sl]) => [k, { ...sl, items: sl.items.map((x) => (x.submittal_id === sub ? { ...x, ...f } : x)) }])));
+  const move = async (it: FlowItem, step?: StepSend) => {
     if (it.submittal_id == null || !it.next_status) return;
     setBusy(it.submittal_id);
     try {
-      const r = await flow.move(it.submittal_id, it.next_status);
+      const r = await flow.move(it.submittal_id, it.next_status, undefined, step);
       // the reply is the new truth for this row: show it now, then let the poll confirm (a poll already in flight could still carry the old stage)
-      const sub = it.submittal_id;
-      setDetails((d) => Object.fromEntries(Object.entries(d).map(([k, sl]) => [k, { ...sl, items: sl.items.map((x) => (x.submittal_id === sub ? { ...x, status: r.status, next_status: r.next_status, sync: r.sync } : x)) }])));
-      toast(S.stepSaved);
+      patch(it.submittal_id, { status: r.status, next_status: r.next_status, sync: r.sync, ...(r.interview !== undefined ? { interview: r.interview, offer: r.offer } : {}) });
+      toast(it.next_status === 'INTERVIEW_FINAL' ? HIRE.interviewSet : it.next_status === 'OFFER_ACCEPTED' ? HIRE.offerSaved : S.stepSaved);
       setTimeout(() => void load(), 1300);
     }
     catch (e) {
-      const elsewhere = (e as { status?: number } | null)?.status === 409 && /locked_elsewhere/.test(String((e as Error | null)?.message ?? ''));
-      toast(elsewhere ? S.lockedElsewhere : S.stepFailed, 'err'); // another pod made them finalist first (contract Q4)
-      if (elsewhere) void load();
+      const msg = (e as { status?: number } | null)?.status === 409 ? String((e as Error | null)?.message ?? '') : '';
+      const elsewhere = /locked_elsewhere/.test(msg);
+      // another pod made them finalist first (contract Q4); a reviewer still owes an approval; the position budget said no (contract T1)
+      toast(elsewhere ? S.lockedElsewhere : /not_approved/.test(msg) ? HIRE.notApproved : /over_budget/.test(msg) ? HIRE.overBudget : S.stepFailed, 'err');
+      if (msg) void load();
     }
     setBusy(null);
+  };
+  const editOffer = async (it: FlowItem, amount: number): Promise<boolean> => {
+    if (it.submittal_id == null) return false;
+    setBusy(it.submittal_id);
+    let done = false;
+    try {
+      const r = await flow.editOffer(it.submittal_id, amount);
+      patch(it.submittal_id, { offer: r.offer, frozen: r.frozen, waiting: r.waiting });
+      toast(HIRE.offerSaved); done = true;
+      void load();
+    } catch (e) { toast(/over_budget/.test(String((e as Error | null)?.message ?? '')) ? HIRE.overBudget : S.saveFailed, 'err'); }
+    setBusy(null);
+    return done;
+  };
+  const askAgain = async (sid: string, ref: string, audience: string, note: string): Promise<boolean> => {
+    try { await flow.askAgain(sid, ref, audience, note); toast(HIRE.askedAgain); await load(); return true; }
+    catch { toast(S.saveFailed, 'err'); return false; }
   };
 
   if (!sent.length && !unsent) {
@@ -189,10 +212,13 @@ export function ShortlistPage() {
     );
   }
 
-  const person = ({ it, lines }: ReturnType<typeof decisionTrail>['people'][number]) => {
+  const person = ({ it, lines }: ReturnType<typeof decisionTrail>['people'][number], sid: string) => {
     const alias = it.alias ?? it.ref ?? '';
     const go = !!it.decided && lines.every((x) => x.out === 'ok');
     const moved = !!it.status && it.status !== 'SUBMITTED';
+    // the API's order rule (contract T1): a step only once every reviewer approved; a person moved before any link has nobody to wait for
+    const canStep = (go || (moved && lines.length === 0)) && !it.frozen && !!it.next_status && it.submittal_id != null && canMove;
+    const owed = it.next_status ? (it.waiting ?? lines.filter((x) => !x.out).map((x) => x.audience ?? '')) : [];
     return (
       <li key={it.cv_id} className="sl-person" data-testid="person">
         <div className="sl-person-head">
@@ -202,9 +228,12 @@ export function ShortlistPage() {
           <span className="grow" />
           {it.sync && <Link to="/handoffs" className="sl-sync" data-testid="sync-link"><Tag icon={it.sync.state === 'sent' ? 'check' : it.sync.state === 'failed' ? 'x' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : it.sync.state === 'failed' ? S.syncFailed : S.syncQueued}</Tag></Link>}
           {it.status && <span className="ev-dots sl-stage" title={`${stageTip(it.status)} · ${statusWord('PLACED')} → ${downTerm}`} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
-          {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{it.next_status === 'PLACED' ? <>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></> : nextWord(it.next_status)}</Button>}
+          {owed.length > 0 && <span className="muted" data-testid="waiting">{HIRE.waiting(owed.join(', '))}</span>}
+          {canStep && it.next_status === 'PLACED' && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></Button>}
           {it.next_status && it.submittal_id != null && canMove && rejecting?.id !== it.submittal_id && <Button size="sm" variant="ghost" onClick={() => setRejecting({ id: it.submittal_id as number, why: '' })}>{S.evReject}</Button>}
         </div>
+        <StepFacts it={it} canEdit={canMove && it.status === 'OFFER_ACCEPTED'} busy={busy === it.submittal_id} onEdit={(n) => editOffer(it, n)} />
+        {canStep && it.next_status !== 'PLACED' && rejecting?.id !== it.submittal_id && <StepRow key={`${it.submittal_id}-${it.next_status}`} it={it} offer={cfg.hire_steps?.offer} busy={busy === it.submittal_id} onSend={(b) => void move(it, b)} />}
         {rejecting && rejecting.id === it.submittal_id && (
           <form className="sl-reject" data-testid="reject" onSubmit={(e) => { e.preventDefault(); void reject(); }}>
             <input className="input" autoFocus required maxLength={200} aria-label={S.evRejectWhy} placeholder={S.evRejectWhy} value={rejecting.why} onChange={(e) => setRejecting({ id: rejecting.id, why: e.target.value })} />
@@ -226,10 +255,12 @@ export function ShortlistPage() {
               <li key={String(x.link_id)} data-testid="decision">
                 <i className={`sl-dot ${out ?? ''}`} />
                 <span data-quote>{x.audience ?? S.openGuest}</span>
-                <span className={`tag ${out ? CLS[out] : ''}`}>{x.word}</span>
+                <span className={`tag ${out ? CLS[out] : ''}`} title={!out && x.reset?.kind === 'offer_changed' ? HIRE.reopenedTip(x.audience ?? '') : undefined}>{x.word}</span>
                 {x.at && <time data-quote className="num muted" {...fmtTime(x.at)} />}
                 {x.decision_hash && <span className="mono muted sl-hash" data-ds="decision-hash" title="decision_hash">{x.decision_hash}</span>}
+                {out === 'hold' && canMove && it.next_status && x.audience && x.link_status === 'active' && <AskAgain audience={x.audience} onSend={(note) => askAgain(sid, it.ref ?? alias, x.audience as string, note)} />}
                 {x.reason && <div className="sl-reason" data-quote>{x.reason}</div>}
+                {!out && x.reset?.note && <div className="sl-reason" data-quote>{x.reset.note}</div>}
               </li>
             );
           })}
@@ -301,7 +332,7 @@ export function ShortlistPage() {
                           })}
                         </ul>
                       </div>
-                      <ul className="sl-people">{trail.people.map(person)}</ul>
+                      <ul className="sl-people">{trail.people.map((p) => person(p, d.id))}</ul>
                     </div>
                   )}
                 </li>

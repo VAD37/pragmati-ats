@@ -12,12 +12,12 @@
     },
     {
       "axis": "core_workflows",
-      "capabilities": 25,
-      "core_pct": 48.0,
+      "capabilities": 26,
+      "core_pct": 50.0,
       "adapter_pct": 0.0,
-      "config_pct": 52.0,
-      "carbon_pct": 24.0,
-      "silico_pct": 28.0
+      "config_pct": 50.0,
+      "carbon_pct": 23.1,
+      "silico_pct": 26.9
     },
     {
       "axis": "backend_ai_services",
@@ -47,52 +47,52 @@
       "silico_pct": 15.8
     }
   ],
-  "total_capabilities": 103,
-  "total_core_pct": 67.0,
-  "total_adapter_pct": 12.6,
-  "total_config_pct": 20.4,
-  "total_carbon_pct": 15.5,
-  "total_silico_pct": 14.6,
+  "total_capabilities": 104,
+  "total_core_pct": 67.3,
+  "total_adapter_pct": 12.5,
+  "total_config_pct": 20.2,
+  "total_carbon_pct": 15.4,
+  "total_silico_pct": 14.4,
   "loc_view": {
     "note": "secondary view; core is large because it is built once, adapters are thin mocks",
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2004,
-        "core_pct": 60.8,
-        "adapter_pct": 23.3,
-        "config_pct": 15.9
+        "loc": 2057,
+        "core_pct": 60.6,
+        "adapter_pct": 23.6,
+        "config_pct": 15.8
       },
       {
         "axis": "core_workflows",
-        "loc": 6590,
+        "loc": 6997,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3970,
+        "loc": 3980,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2665,
+        "loc": 2697,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4987,
-        "core_pct": 97.9,
+        "loc": 5050,
+        "core_pct": 98.0,
         "adapter_pct": 0.0,
-        "config_pct": 2.1
+        "config_pct": 2.0
       }
     ],
-    "total_loc": 20216,
+    "total_loc": 20781,
     "total_core_pct": 95.6,
     "total_adapter_pct": 2.3,
     "total_config_pct": 2.1
@@ -628,6 +628,18 @@
       "tenant": "silico",
       "evidence": [
         "tenants/silico.yaml"
+      ]
+    },
+    {
+      "id": "W26",
+      "name": "hire steps: approvals gate every step, interview time, offer (amount or start date), salary-edit freeze, ask again",
+      "axis": "core_workflows",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/steps.py",
+        "db/migrations/124_hire_steps.sql",
+        "web/src/core/screens/shortlist/HireSteps.tsx"
       ]
     },
     {
@@ -1213,7 +1225,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 534
+      "loc": 544
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1297,7 +1309,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1298
+      "loc": 1313
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1388,14 +1400,14 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 28
+      "loc": 31
     },
     {
       "path": "adapters/peoplecore_budget/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 63
+      "loc": 78
     },
     {
       "path": "adapters/vn_paysync/**",
@@ -1437,21 +1449,21 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 318
+      "loc": 326
     },
     {
       "path": "web/src/core/api*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 235
+      "loc": 240
     },
     {
       "path": "web/src/core/types*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 399
+      "loc": 411
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1528,14 +1540,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 224
+      "loc": 227
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 302
+      "loc": 333
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1584,7 +1596,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1276
+      "loc": 1279
     },
     {
       "path": "web/src/main.tsx",
@@ -1612,7 +1624,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 397
+      "loc": 424
     },
     {
       "path": "adapters/__init__.py",
@@ -1654,7 +1666,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "submittal state machine",
-      "loc": 23
+      "loc": 26
     },
     {
       "path": "web/src/core/screens/KeywordConfirm.tsx",
@@ -1675,7 +1687,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1775
+      "loc": 1835
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1759,7 +1771,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "link security line on a reviewer link: scope, expiry, opens, reissue",
-      "loc": 46
+      "loc": 137
     },
     {
       "path": "core/ats_core/pool.py",
@@ -1794,14 +1806,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 289
+      "loc": 305
     },
     {
       "path": "core/ats_core/chase.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV",
-      "loc": 123
+      "loc": 124
+    },
+    {
+      "path": "core/ats_core/steps.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "hire steps after the answers: order gate, interview and offer data, salary-edit freeze, ask a reviewer again",
+      "loc": 262
     },
     {
       "path": "core/ats_core/linksec.py",

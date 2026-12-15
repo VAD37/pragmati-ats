@@ -2,6 +2,7 @@
 """Reviewer flow: one link per named reviewer through the mock mail port, answers kept per reviewer, decided, submittals and the next step."""
 import asyncio
 import json
+from datetime import datetime
 
 import pytest
 from conftest import as_role, hcm, sa, wait_run  # noqa: F401
@@ -9,6 +10,14 @@ from conftest import as_role, hcm, sa, wait_run  # noqa: F401
 OK = {"expiry_hours": 72, "blind": True, "confirm_keyword_only": True, "confirm_unchecked": True}
 BM = {"audience": "Branch Manager", "email": "branch.manager@carbonbank.example"}
 RC = {"audience": "Risk Committee", "email": "risk.committee@carbonbank.example"}
+IV = {"interview": {"at": "2026-12-21T09:30:00+07:00", "place": "Branch 3, room 2"}}  # what the move to INTERVIEW_FINAL takes (steps.py)
+START = {"offer": {"start_date": "2027-01-04"}}  # Silico's offer step: a start date, no amount
+
+
+def approve(c, tokens, ref, action="Approve Candidate"):
+    """Every reviewer link gives the approve answer for one person: the API's order rule (steps.py) lets them move on."""
+    for t in tokens:
+        assert c.post(f"/api/guest/{t}/answer", json={"ref": ref, "action": action}).status_code == 200
 
 
 def clear_desk(c):
@@ -231,12 +240,16 @@ def test_next_step_and_payroll_hold(hcm):
     # a second send of the same shortlist does not submit the person twice
     again = hcm.post(f"/api/shortlists/{sl['id']}/links", json=OK).json()
     assert again["submittals"][0]["submittal_id"] == sub["submittal_id"]
-    go = lambda st: hcm.post(f"/api/submittals/{sub['submittal_id']}/status", json={"status": st})
-    r = go("INTERVIEW_FINAL").json()
+    go = lambda st, **kw: hcm.post(f"/api/submittals/{sub['submittal_id']}/status", json={"status": st, **kw})
+    w = go("INTERVIEW_FINAL", **IV)  # nobody answered yet: the API refuses, and says who it waits for
+    assert w.status_code == 409 and w.json()["reason"] == "not_approved" and w.json()["waiting"] == ["Branch Manager", "Risk Committee", "reviewer"]
+    approve(hcm, [l["token"] for l in out["links"]] + [again["token"]], it["ref"])
+    r = go("INTERVIEW_FINAL", **IV).json()
     assert r == {"id": sub["submittal_id"], "status": "INTERVIEW_FINAL", "global_lock_status": "SOFT_LOCKED", "next_status": "OFFER_ACCEPTED",
-                 "moved": True, "sync": None}
+                 "moved": True, "sync": None, "interview": {"at": r["interview"]["at"], "place": "Branch 3, room 2"}, "offer": None}
+    assert datetime.fromisoformat(r["interview"]["at"]) == datetime.fromisoformat(IV["interview"]["at"])
     assert go("INTERVIEW_FINAL").json()["moved"] is False and go("SUBMITTED").status_code == 409
-    assert go("OFFER_ACCEPTED").json()["next_status"] == "PLACED"
+    assert go("OFFER_ACCEPTED", offer={"amount": 30_000_000}).json()["next_status"] == "PLACED"
     moved = [e for e in events(hcm, "submittal.moved") if e["props"]["submittal_id"] == sub["submittal_id"]]
     assert [(e["props"]["from"], e["props"]["to"]) for e in moved] == [(None, "SUBMITTED"), ("SUBMITTED", "INTERVIEW_FINAL"), ("INTERVIEW_FINAL", "OFFER_ACCEPTED")]
     assert "from Interview to Offer accepted" in moved[-1]["summary"] and moved[-1]["actor"] == "recruiter"
@@ -308,7 +321,7 @@ def test_single_reviewer_pod_flow(sa):
     v = sa.get(f"/api/shortlists/{sl['id']}").json()
     assert v["items"][0]["decided"] is True and v["items"][1]["decided"] is False and len(events(sa, "decision.logged")) == n + 1
     assert "1 of 1 reviewer answered" in events(sa, "decision.logged")[-1]["summary"]
-    r = sa.post(f"/api/submittals/{v['items'][0]['submittal_id']}/status", json={"status": "INTERVIEW_FINAL"}).json()
+    r = sa.post(f"/api/submittals/{v['items'][0]['submittal_id']}/status", json={"status": "INTERVIEW_FINAL", **IV}).json()
     assert r["global_lock_status"] == "SOFT_LOCKED" and r["next_status"] == "OFFER_ACCEPTED" and r["sync"] is None
     # pod isolation: another pod's lead sees neither the shortlist nor its links
     sa.cookies.set("ats_pod", "pod-eu")
@@ -379,8 +392,8 @@ def test_guest_extras_are_masked_and_job_counts(sa):
     now = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
     assert now["decided"] == before["decided"] + 1 and now["placed"] == before["placed"]
     sub_id = fresh[0]["submittal_id"]
-    for st in ("INTERVIEW_FINAL", "OFFER_ACCEPTED", "PLACED"):
-        assert sa.post(f"/api/submittals/{sub_id}/status", json={"status": st}).status_code == 200
+    for st, step in (("INTERVIEW_FINAL", IV), ("OFFER_ACCEPTED", START), ("PLACED", {})):
+        assert sa.post(f"/api/submittals/{sub_id}/status", json={"status": st, **step}).status_code == 200
     end = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
     assert end["decided"] == before["decided"] and end["placed"] == before["placed"] + 1
     # a dead link says why, and who to ask

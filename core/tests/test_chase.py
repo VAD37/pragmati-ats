@@ -82,7 +82,7 @@ def test_csv_trail_names_by_role_and_never_a_token_or_address(hcm):
     why = "=HYPERLINK(1) Exposure limit breached on two facilities"
     assert hcm.post(f"/api/guest/{rc['token']}/answer", json={"ref": ref, "action": "Decline", "reason": why}).status_code == 200
     text, lines = trail(hcm, sl["id"])
-    assert list(lines[0]) == ["job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason"]
+    assert list(lines[0]) == ["job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason", "interview_at", "start_date"]
     assert len(lines) == 4 and [l["reviewer"] for l in lines] == ["Branch Manager", "Risk Committee"] * 2
     assert lines[0]["person"] == ref and lines[0]["name"] == rows[0]["display_name"] and lines[0]["decision"] == "Pending" and lines[0]["stage"] == "Submitted"
     assert lines[1]["decision"] == "Decline" and lines[1]["reason"].startswith("'=HYPERLINK") and lines[1]["answered_at"]

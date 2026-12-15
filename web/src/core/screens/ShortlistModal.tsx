@@ -1,4 +1,4 @@
-// Send modal (contract C7 as amended by H1, H12, I5, K1, K4, Q1): who gets it, what is masked, expiry, scope. One primary: Send link.
+// Send modal (contract C7 as amended by H1, H12, I5, K1, K4, Q1, T4): who gets it, what is masked, expiry, scope. One primary: Send link.
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { api, linkBlock, needsConfirm } from '../api';
@@ -16,6 +16,7 @@ import { LinkActions, deliveryWord, rememberLink } from './ShortlistPage';
 import { CheckBanner, SECOND_ROLES, uncheckedCount } from './SecondCheck';
 import { MailPreviewPanel } from './mail/EmailView';
 import { MAIL } from '../strings/mail';
+import { HIRE } from '../strings/hire';
 import '../styles/evidence.css';
 
 const POLL_MS = 800;
@@ -177,6 +178,8 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
             })}
           </ul>
           <ul className="sm-facts">{after.map((f) => <li key={f.text} title={f.title} data-ds={f.ds} className={f.tone}>{f.text}</li>)}</ul>
+          {/* contract T4: where the answers land */}
+          <div className="sm-answers" data-testid="answers-in">{HIRE.answersIn} <RouterLink to={`/shortlist?job=${encodeURIComponent(jobId)}`} onClick={() => onClose(true)}>{term('nav_3', S.navLinks)}</RouterLink></div>
         </>
       ) : prepErr ? (
         <ErrorState title={S.linkErr} onRetry={() => { prepare(); }} />

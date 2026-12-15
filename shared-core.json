@@ -534,6 +534,18 @@
    ]
   },
   {
+   "id": "W26",
+   "name": "hire steps: approvals gate every step, interview time, offer (amount or start date), salary-edit freeze, ask again",
+   "axis": "core_workflows",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/steps.py",
+    "db/migrations/124_hire_steps.sql",
+    "web/src/core/screens/shortlist/HireSteps.tsx"
+   ]
+  },
+  {
    "id": "B1",
    "name": "parse",
    "axis": "backend_ai_services",
@@ -1617,6 +1629,12 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV"
+  },
+  {
+   "path": "core/ats_core/steps.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "hire steps after the answers: order gate, interview and offer data, salary-edit freeze, ask a reviewer again"
   },
   {
    "path": "core/ats_core/linksec.py",

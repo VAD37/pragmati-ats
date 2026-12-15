@@ -1,18 +1,34 @@
 """PeopleCore position-budget mock: budgeted headcount slots per position; blocks offers 15% above band; binds each hire to its position.
+The band is a monthly amount in VND: the requisition's own budget when the ref is one of PeopleCore's open requisitions
+(fixtures/job_source/carbon.json), else the default band.
 
 A position is the requisition's PeopleCore id (REQ-...) when the job was imported, else the ATS job id. Its slots are the requisition's
 headcount when the requisition list knows it, else 1. A placed hire is bound once per event id and takes one slot, so `slots_free` falls
 to 0 after the last hire. `GET /mock/peoplecore/positions/{id}` and `GET /mock/peoplecore/hires` show what PeopleCore holds."""
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from typing import ClassVar
 
+from ats_core.config import fixtures_dir
 from fastapi import APIRouter, HTTPException
 
 from adapters.peoplecore_requisitions import FixtureJobSource
 
-BUDGET = {"default": {"band_max_usd": 1800.0, "slots": 1, "filled": 0}}
+BUDGET = {"default": {"band_max": 40_000_000, "currency": "VND", "slots": 1, "filled": 0}}
+
+
+def band_of(requisition_id: str) -> tuple[int, str]:
+    """(monthly band, currency) for an offer on this requisition."""
+    b = BUDGET.get(requisition_id, BUDGET["default"])
+    p = fixtures_dir() / "job_source" / "carbon.json"
+    if requisition_id not in BUDGET and p.exists():
+        item = next((i for i in json.loads(p.read_text(encoding="utf-8")).get("items", []) if i.get("ref") == requisition_id), None)
+        got = (item or {}).get("budget") or {}
+        if got.get("amount"):
+            return int(got["amount"]), got.get("currency") or b["currency"]
+    return b["band_max"], b["currency"]
 
 
 class Held:
@@ -38,8 +54,9 @@ def build(ctx: dict) -> dict:
             b = BUDGET.get(requisition_id, BUDGET["default"])
             slots = slots_of(requisition_id)
             filled = int(b.get("filled") or 0) + len(Held.binds.get(requisition_id, []))
-            over = amount is not None and amount > b["band_max_usd"] * 1.15
-            return {"requisition_id": requisition_id, "band_max_usd": b["band_max_usd"], "slots": slots,
+            band, cur = band_of(requisition_id) if amount is not None else (b["band_max"], b["currency"])
+            over = amount is not None and amount > band * 1.15
+            return {"requisition_id": requisition_id, "band_max": band, "currency": cur, "slots": slots,
                     "slots_free": max(slots - filled, 0), "blocked": bool(over), "reason": "offer 15% above budget" if over else None}
 
         def bind(self, position_id: str, hire: dict) -> dict:

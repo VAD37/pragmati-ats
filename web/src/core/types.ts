@@ -36,6 +36,8 @@ export interface TenantConfig {
   job_source?: { name: string | null } | null;
   /** Optional: absent means the second check is offered; the server answers 404 when a tenant has it off. */
   second_pass?: { enabled: boolean; label?: string; model?: string; max_cvs?: number };
+  /** What the steps after the answers take (core/ats_core/steps.py): the approve and hold answers, and the offer field. */
+  hire_steps?: { approve: string; hold: string | null; offer: { field: 'amount' | 'start_date'; currency?: string; period?: string } };
 }
 export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' | 'slow_ai';
 export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }

@@ -49,9 +49,13 @@ describe('flow api (mock)', () => {
     expect(lan()?.next_status).toBe('INTERVIEW_FINAL');
     const sum = (await flow.shortlists()).find((s) => s.id === sl.id);
     expect(sum).toMatchObject({ n_items: 2, answered: 1, decided: 1, placed: 0 });
-    const moved = await flow.move(lan()?.submittal_id as number, 'INTERVIEW_FINAL');
-    expect(moved).toMatchObject({ status: 'INTERVIEW_FINAL', next_status: 'OFFER_ACCEPTED' });
+    await expect(flow.move(lan()?.submittal_id as number, 'INTERVIEW_FINAL')).rejects.toMatchObject({ status: 400 }); // the interview takes a time
+    const moved = await flow.move(lan()?.submittal_id as number, 'INTERVIEW_FINAL', undefined, { interview: { at: '2026-12-21T02:30:00.000Z' } });
+    expect(moved).toMatchObject({ status: 'INTERVIEW_FINAL', next_status: 'OFFER_ACCEPTED', interview: { at: '2026-12-21T02:30:00.000Z', place: null } });
     await expect(flow.move(lan()?.submittal_id as number, 'PLACED')).rejects.toMatchObject({ status: 409 });
+    // the order lives in the API too: the second person waits for Risk Committee
+    const tuan = d.items.find((i) => i.cv_id === 'cv-02');
+    await expect(flow.move(tuan?.submittal_id as number, 'INTERVIEW_FINAL', undefined, { interview: { at: '2026-12-21T02:30:00.000Z' } })).rejects.toMatchObject({ status: 409 });
   });
 
   it('links and answers are kept in localStorage for the guest tab; reset clears them', async () => {
@@ -217,9 +221,9 @@ describe('evidence group screens (mock)', () => {
     await expect(flow.remind(sl.id, rc.id)).rejects.toMatchObject({ status: 409 });
     const csv = await flow.exportCsv(sl.id);
     const rows = csv.trim().split('\n');
-    expect(rows[0]).toBe('job,unit,person,name,reviewer,decision,reason,answered_at,stage,stage_reason');
+    expect(rows[0]).toBe('job,unit,person,name,reviewer,decision,reason,answered_at,stage,stage_reason,interview_at,start_date');
     expect(rows.length).toBe(5);
-    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,Submitted,$/);
+    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,Submitted,,,$/);
     expect(rows[2]).toContain(',Risk Committee,Pending,');
     expect(csv).not.toContain('@');
     expect(csv).not.toContain(String(rc.token));
@@ -233,7 +237,7 @@ describe('evidence group screens (mock)', () => {
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('exit-line').textContent).toBe('RejectedFailed the committee interview'), { timeout: 4000 });
     expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageRejected');
     expect(within(screen.getAllByTestId('person')[0]).queryByText('Reject…')).toBeNull();
-    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/,Rejected,Failed the committee interview$/);
+    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/,Rejected,Failed the committee interview,,$/);
     await api.setRole('viewer');
     expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,,Branch Manager,/);
     await expect(flow.remind(sl.id, sent.links[1].id)).rejects.toMatchObject({ status: 403 });
@@ -253,14 +257,16 @@ describe('evidence group screens (mock)', () => {
     expect(within(people[0]).queryByText('Decided')).toBeNull(); // the two answered lines already say it
     expect(screen.queryAllByTestId('expiry').length).toBe(0); // contract R1: each link carries its own expiry, in its security line
     expect(screen.getAllByTestId('link-sec').length).toBe(screen.getAllByTestId('link-line').length);
-    expect(within(people[1]).queryByText('Mark finalist')).toBeNull();
+    expect(within(people[1]).queryByTestId('step')).toBeNull(); // Risk answered Hold: no step, an `Ask again` on that line
     expect(people[1].textContent).toContain('Ask for the 2024 loan book');
+    expect(within(within(people[1]).getAllByTestId('decision')[1]).getByText('Ask again')).toBeTruthy();
     expect(within(people[0]).getByTestId('stage').textContent).toBe('StageSubmitted');
     expect(within(people[0]).getByTestId('stage').getAttribute('title')).toBe('Sent to the reviewers · Placed → VN-PaySync Pre-Payroll Handoff');
-    expect(within(people[0]).getByText('Mark finalist').closest('button')?.getAttribute('title')).toBe('Locks for other pods');
-    fireEvent.click(within(people[0]).getByText('Mark finalist'));
+    expect((within(people[0]).getByLabelText('Interview time') as HTMLInputElement).value).toMatch(/T09:00$/); // prefilled: one click
+    fireEvent.click(within(people[0]).getByText('Set interview'));
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy(), { timeout: 3000 });
     expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageFinalist');
+    expect(within(screen.getAllByTestId('person')[0]).getByTestId('step-facts').textContent).toMatch(/^Interview \d\d \w{3} \d{4}, 09:00/);
   }, 15000);
 
   it('shortlists: the next step shows the status reply at once, even while a poll still carries the old stage', async () => {
@@ -270,7 +276,7 @@ describe('evidence group screens (mock)', () => {
     const real = flow.shortlist;
     flow.shortlist = async () => structuredClone(stale);  // every poll after the click returns the pre-move payload
     try {
-      fireEvent.click(within(people[0]).getByText('Mark finalist'));
+      fireEvent.click(within(people[0]).getByText('Set interview'));
       await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageFinalist'), { timeout: 1000 });
       expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy();
     } finally { flow.shortlist = real; }

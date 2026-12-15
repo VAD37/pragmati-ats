@@ -1,4 +1,8 @@
-"""Matrix approval mock: parallel Branch Manager + Risk Committee approvals; a salary edit after sign-off re-locks the offer."""
+"""Matrix approval mock: parallel Branch Manager + Risk Committee approvals; a salary edit after sign-off re-locks the offer.
+
+Reference only since 15 Dec: core owns this rule now (core/ats_core/steps.py, `hire_steps.offer.relock` in tenants/carbon.yaml). The
+approvals are the reviewers' answers on their review links, and an offer amount changed after Risk approved reopens Risk's answer
+for that person. This router stays for curl demos of the old shape; no core code calls it."""
 from __future__ import annotations
 
 from fastapi import APIRouter

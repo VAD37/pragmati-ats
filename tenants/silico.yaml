@@ -55,6 +55,10 @@ ui:
 permissions:
   submittal_status: [fde, recruiter, pod_lead, admin]
   show_cost: [fde, admin]
+hire_steps:  # after the client answers (core/ats_core/steps.py): the client lead's `approve` before each forward step
+  approve: Request Interview
+  hold: Hold / Keep in Pool
+  offer: {field: start_date}  # Silico recruiters see no money: the offer step takes a start date
 role_labels: {pod_lead: Pod lead}
 guest:
   default_hours: 72

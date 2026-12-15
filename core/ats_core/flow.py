@@ -147,25 +147,35 @@ def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) ->
     """{ref: [{audience, link_id, link_status, action, reason, at}]}: one entry per reviewer.
 
     A reviewer is an audience (its newest link that answered, else its newest live link) or, for a link with no audience, the link itself.
-    A dead link that never answered is nobody. `action` None = still pending."""
+    A dead link that never answered is nobody. `action` None = still pending.
+    An answer older than the newest reset of that reviewer for that person (answer_resets: asked again after a hold, or the offer
+    changed after approval) counts as pending; `reset` says why. A reopened reviewer stays owed even when the link died: reissue it."""
     rows = link_rows(cur, shortlist_id) if rows is None else rows
     refs = list(guestmod.cv_refs(cur, tenant, shortlist_id).values())
-    ans = {}
+    ans, resets = {}, {}
     if rows:
         cur.execute("SELECT DISTINCT ON (link_id, ref) link_id, ref, action, reason, created_at FROM guest_answers"
                     " WHERE link_id = ANY(%s) ORDER BY link_id, ref, id DESC", ([l["id"] for l in rows],))
         ans = {(a["link_id"], a["ref"]): a for a in cur.fetchall()}
+        cur.execute("SELECT DISTINCT ON (lower(audience), ref) lower(audience) AS aud, ref, kind, note, created_at FROM answer_resets"
+                    " WHERE shortlist_id=%s ORDER BY lower(audience), ref, id DESC", (shortlist_id,))
+        resets = {(r["aud"], r["ref"]): r for r in cur.fetchall()}
     out: dict[str, list[dict]] = {}
     for ref in refs:
         by: dict[object, dict] = {}
         for l in rows:  # oldest first: a newer link of the same audience replaces an older one, unless only the older one answered
             st = guestmod.link_status(l)
             a = ans.get((l["id"], ref))
-            if a is None and st != "active":
+            rs = resets.get(((l.get("audience") or "").lower(), ref)) if l.get("audience") else None
+            reopened = a is not None and rs is not None and a["created_at"] <= rs["created_at"]
+            if reopened:
+                a = None
+            if a is None and st != "active" and not reopened:
                 continue
             who = ("a", l["audience"].lower()) if l.get("audience") else ("l", l["id"])
             e = {"audience": l.get("audience"), "link_id": l["id"], "link_status": st, "action": a["action"] if a else None,
-                 "reason": a["reason"] if a else None, "at": a["created_at"].isoformat() if a else None}
+                 "reason": a["reason"] if a else None, "at": a["created_at"].isoformat() if a else None,
+                 "reset": {"kind": rs["kind"], "note": rs["note"], "at": rs["created_at"].isoformat()} if rs and a is None else None}
             if a is not None or who not in by or by[who]["action"] is None:
                 by[who] = e
         out[ref] = sorted(by.values(), key=lambda e: e["link_id"])
@@ -220,7 +230,8 @@ def submittals_for(cur, job: dict, candidate_ids: list[int]) -> dict[int, dict]:
     ids = [c for c in candidate_ids if c is not None]
     if not ids:
         return {}
-    cur.execute("SELECT id, candidate_id, status, exit_reason FROM submittals WHERE job_id=%s AND candidate_id = ANY(%s) AND pod_id IS NOT DISTINCT FROM %s",
+    cur.execute("SELECT id, candidate_id, status, exit_reason, interview_at, interview_place, offer_amount, offer_currency, start_date, offer_set_at"
+                " FROM submittals WHERE job_id=%s AND candidate_id = ANY(%s) AND pod_id IS NOT DISTINCT FROM %s",
                 (job["id"], ids, job.get("pod_id")))
     return {r["candidate_id"]: r for r in cur.fetchall()}
 
@@ -244,19 +255,25 @@ def sync_states(cur, ports, keys: list[str]) -> dict[str, dict]:
 
 
 def item_fields(cur, tenant, ports, job: dict, shortlist_id: int, items: list[dict], rows: list[dict]) -> int:
-    """Add alias, decisions, decided, submittal_id, status, next_status and sync to each shortlist item (each has `ref`, `candidate_id`).
-    Returns how many are decided."""
+    """Add alias, decisions, decided, submittal_id, status, next_status, sync, and the hire steps (interview, offer, waiting, frozen;
+    steps.py) to each shortlist item (each has `ref`, `candidate_id`). Returns how many are decided."""
+    from ats_core import steps  # local: steps builds on this module
+
     dec = decisions(cur, tenant, shortlist_id, rows)
     subs = submittals_for(cur, job, [i.get("candidate_id") for i in items])
     keys = [placement_key(c, s["id"]) for c, s in subs.items() if s["status"] == "PLACED"]
     sync = sync_states(cur, ports, keys)
+    role = steps.role_of(cur)
     n = 0
     for it in items:
         d = dec.get(it["ref"], [])
         s = subs.get(it.get("candidate_id"))
+        blk = steps.not_approved(tenant, d) if d else None
         it.update(alias=it["ref"], decisions=d, decided=decided(d), submittal_id=s["id"] if s else None, status=s["status"] if s else None,
                   next_status=submittals.next_of(s["status"]) if s else None, exit_reason=s.get("exit_reason") if s else None,
-                  sync=sync.get(placement_key(it["candidate_id"], s["id"])) if s and s["status"] == "PLACED" else None)
+                  sync=sync.get(placement_key(it["candidate_id"], s["id"])) if s and s["status"] == "PLACED" else None,
+                  waiting=[e["audience"] or "reviewer" for e in d if e["action"] is None], frozen=bool(blk and blk["frozen"]),
+                  **steps.facts(tenant, role, s))
         n += bool(it["decided"] and not it.get("withdrawn"))  # a person withdrawn since (held by another pod) is not counted
     return n
 
