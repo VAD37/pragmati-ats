@@ -16,19 +16,19 @@ export function StepText({ w, mode, onMode, text, onText, copyId, onCopyId, jobs
   const name = useId();
   const short = mode === 'text' && text.trim().length < MIN_CHARS;
   const off = mode === 'text' ? short : !copyId;
-  const choice = (m: StartMode, icon: 'file' | 'copy', label: string, optional = false) => (
+  const choice = (m: StartMode, icon: 'file' | 'copy', label: string) => (
     <label className="nj-choice">
       <input type="radio" className="sr" name={name} checked={mode === m} onChange={() => onMode(m)} />
-      <Icon name={icon} /><span>{label}</span>{optional && <span className="nj-optional">{S.njOptional}</span>}<span className="nj-dot" aria-hidden="true">{mode === m && <Icon name="check" size={12} />}</span>
+      <Icon name={icon} /><span>{label}</span><span className="nj-dot" aria-hidden="true">{mode === m && <Icon name="check" size={12} />}</span>
     </label>
   );
   return (
     <>
       <Card>
         <fieldset className="nj-start">
-          <legend className="field-label">{S.njStartFrom}</legend>
+          <legend className="sr">{S.njStartFrom}</legend>
           {choice('text', 'file', S.njPasted)}
-          {choice('copy', 'copy', S.njExisting(w.job), true)}
+          {choice('copy', 'copy', S.njExisting(w.job))}
         </fieldset>
         {mode === 'text' ? (
           <div className="field">

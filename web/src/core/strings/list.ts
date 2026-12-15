@@ -32,7 +32,7 @@ export const en = {
   benchTab: 'Bench',
   searchPh: 'Name',
   // table head
-  colShortlist: (n: number) => `Shortlist · ${n}`,
+  colShortlist: (_n: number) => 'Shortlist',
   colCandidate: 'Candidate',
   colEngineer: 'Engineer',
   colScore: 'Score',
@@ -189,7 +189,7 @@ export const vi: typeof en = {
   flaggedTab: 'Cần xem lại',
   benchTab: 'Sắp rảnh',
   searchPh: 'Tên',
-  colShortlist: (n: number) => `Rút gọn · ${n}`,
+  colShortlist: (_n: number) => 'Rút gọn',
   colCandidate: 'Ứng viên',
   colEngineer: 'Kỹ sư',
   colScore: 'Điểm',
