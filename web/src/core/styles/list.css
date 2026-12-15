@@ -2,9 +2,11 @@
 
 /* ---- job page: the card scrolls, the head stays ---- */
 .jl .split-list { overflow: hidden; }
-.jl-card { flex: 1 1 auto; min-height: 0; }
-.jl-list { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
-.jl-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* the card ends at its last row; it only scrolls when the rows outgrow the page */
+.jl-card { flex: 0 1 auto; min-height: 0; }
+.jl-list { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
+.jl-body { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.jl-cached { display: inline-flex; flex: none; }
 .jl-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .jl-meta > * + *::before { content: '·'; margin-right: 6px; color: var(--prg-text-disabled); font-weight: 400; }
 .jl-meta-run { display: inline-flex; align-items: center; gap: 6px; color: var(--prg-brand-primary); font-weight: 600; }
@@ -16,14 +18,20 @@
 .jl-actions { position: relative; display: inline-flex; align-items: center; gap: var(--prg-space-2); }
 
 /* ---- table head (DS 4.3): 34px, muted fill, 12px/600, score right-aligned ---- */
-.jl-head { display: flex; align-items: center; gap: var(--prg-space-3); height: 34px; flex: none; padding: 0 var(--prg-gutter); background: var(--prg-bg-muted); border-bottom: 1px solid var(--prg-border-default); font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-secondary); white-space: nowrap; }
-.jl-c-tick { flex: 0 0 92px; display: inline-flex; align-items: center; }
-.jl-c-name { flex: 0 0 196px; min-width: 0; }
-.jl-c-score { flex: 0 0 56px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
-.jl-kw .jl-c-score { flex-basis: 156px; }
+.jl-head { height: 34px; flex: none; padding: 0 var(--prg-gutter); background: var(--prg-bg-muted); border-bottom: 1px solid var(--prg-border-default); font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-secondary); white-space: nowrap; }
+/* one grid for the head and every row: tick, name, score, tags (flag last), parse state */
+.jl-list { --jl-name: 180px; --jl-score: 64px; }
+.jl-list.jl-kw { --jl-score: 164px; } /* room for the keyword chip */
+.jl-split-open .jl-list { --jl-name: 156px; }
+.jl-list .jl-head, .jl-list .jl-row { display: grid; grid-template-columns: 84px var(--jl-name) var(--jl-score) minmax(0, 1fr) 20px; column-gap: var(--prg-space-3); align-items: center; }
+.jl-list .jl-row > * { min-width: 0; }
+.jl-c-tick { display: inline-flex; align-items: center; }
+.jl-c-score { display: inline-flex; align-items: center; justify-content: flex-start; gap: 2px; }
+.jl-c-tags { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.jl-c-tags > .row-tags { flex: 0 1 auto; }
+.jl-c-tags > .row-tags:empty { display: none; }
 .jl-head .jl-c-tick b { font-weight: 600; color: var(--prg-brand-primary); }
 .jl-head.muted-score .jl-c-score { color: var(--prg-text-disabled); }
-.jl-split-open .jl-c-name { flex-basis: 164px; }
 
 /* ---- rows: one line, DS height; ticked = tint, open = tint + 3px brand inset ---- */
 .jl-row { height: var(--prg-row-height-compact); min-height: 0; border-bottom: 1px solid var(--prg-border-default); }
@@ -33,9 +41,10 @@
 .jl-row.sel { background: var(--prg-brand-subtle); box-shadow: inset 3px 0 0 var(--prg-brand-primary); }
 .jl-row.sel .row-title { color: var(--prg-brand-primary); }
 .jl-row:focus-visible { outline: 2px solid var(--prg-brand-primary); outline-offset: -2px; }
-.jl-ingest { display: inline-flex; flex: none; color: var(--prg-text-disabled); }
-.jl-ingest.warn { color: var(--prg-band-b-solid); }
-.jl-ingest.lock { color: var(--prg-lock-solid); }
+.jl-ingest { position: relative; display: inline-flex; justify-self: end; color: var(--prg-text-disabled); opacity: 0.55; }
+.jl-ingest.warn { color: var(--prg-band-b-solid); opacity: 1; }
+.jl-ingest.lock { color: var(--prg-lock-solid); opacity: 1; }
+.jl-ingest.warn::after, .jl-ingest.lock::after { content: ''; position: absolute; top: -2px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 1.5px var(--prg-bg-surface); }
 .jl-flaghead { display: flex; align-items: center; gap: var(--prg-space-2); height: 34px; flex: none; padding: 0 var(--prg-gutter); border-bottom: 1px solid var(--prg-border-default); font-weight: 600; }
 
 /* ---- inline banners (SIL 4.4 caution, SIL 4.5 agency duplicate), status pill ---- */
@@ -65,7 +74,7 @@
 .jl-progress > i { display: block; height: 100%; background: var(--prg-brand-primary); transition: width 120ms ease-out; }
 .jl-count { font-size: var(--prg-text-section); font-weight: 600; color: var(--prg-text-primary); }
 .jl-split-line { display: flex; gap: var(--prg-space-2); flex-wrap: wrap; color: var(--prg-text-secondary); }
-.jl-files { border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-md); overflow: auto; max-height: 100%; min-height: 0; flex: 1 1 auto; }
+.jl-files { border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-md); overflow: auto; max-height: 100%; min-height: 0; flex: 0 1 auto; }
 .jl-file { display: flex; align-items: center; gap: var(--prg-space-2); height: 34px; padding: 0 var(--prg-space-3); border-bottom: 1px solid var(--prg-border-default); white-space: nowrap; }
 .jl-file > .mono { overflow: hidden; text-overflow: ellipsis; }
 .jl-file-note { padding: 6px var(--prg-space-3); border-bottom: 1px solid var(--prg-border-default); }

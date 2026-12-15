@@ -177,7 +177,21 @@ function scoreOf(s: Seed, w: Weights): number {
   const sum = s.fr[0] * w.must_haves + s.fr[1] * w.years + s.fr[2] * w.skills + s.fr[3] * w.nice;
   return Math.round((sum / tot) * 100);
 }
-const seedsOf = (t: Tenant): Seed[] => (t === 'default' && state.pulled ? [...SEEDS[t], ...FEED] : SEEDS[t]);
+/** Demo batch (list group): the six people an Add CVs run brings in, so the facts line and the band counts move when the run ends. */
+const DEMO_FR: Seed['fr'][] = [[0.95, 0.9, 0.8, 0.6], [0.85, 0.8, 0.7, 0.5], [0.7, 0.7, 0.6, 0.4], [0.6, 0.5, 0.6, 0.3], [0.45, 0.5, 0.4, 0.2], [0.3, 0.3, 0.3, 0.1]];
+const DEMO_NAMES = ['Dang Quoc Viet', 'Bui Thi Mai', 'Vo Anh Tuan', 'Ngo Phuong Linh', 'Do Hai Yen', 'Trinh Van Khoa'];
+const demoSeeds = (t: Tenant): Seed[] => DEMO_FR.map((fr, i) => ({
+  id: `demo-${i + 1}`, name: t === 'silico' ? `Engineer #${String(i + 8).padStart(2, '0')}` : DEMO_NAMES[i], fr,
+  must: MUST[t].map((_, k) => (fr[0] >= 0.9 - k * 0.1 ? 'met' : fr[0] >= 0.6 - k * 0.1 ? 'partial' : 'not_found')),
+  ...(t === 'default' && i === 2 ? { src: 'agency' } : {}),
+}));
+/** How many demo people have landed: the largest Add CVs run that has finished. */
+function landed(): number {
+  if (!state.uploaded) return 0;
+  const done = Object.values(state.runs).filter((r) => (r as { adds?: boolean }).adds && Date.now() - r.start >= r.total * 450);
+  return Math.min(DEMO_FR.length, Math.max(0, ...done.map((r) => r.total)));
+}
+const seedsOf = (t: Tenant): Seed[] => [...SEEDS[t], ...(t === 'default' && state.pulled ? FEED : []), ...demoSeeds(t).slice(0, landed())];
 /** Seeded findings (list group): one flagged CV per tenant, so the `Flagged` tab and the finding block show without a pull. */
 const SEED_INTEG: Record<string, Finding[]> = {
   'cv-05': [F('prompt_injection', 'Hidden instruction to the screening AI', ['p2 L13'], 'Held back from the AI')],
@@ -323,10 +337,13 @@ function runOf(id: string): Run {
   const r = state.runs[id] ?? { start: Date.now() - 99999, total: 12 };
   const intake = !!(r as { intake?: boolean }).intake;
   const done = Math.min(r.total, Math.floor((Date.now() - r.start) / 450));
+  const adds = !!(r as { adds?: boolean }).adds;
+  const over = done >= r.total; // a finished run leaves no item mid-stage
   const items = Array.from({ length: Math.min(done + 2, r.total) }, (_, i) => ({
     cv_id: `cv-${i + 1}`, filename: `cv_${String(i + 1).padStart(3, '0')}.pdf`,
-    stage: (i < done - 2 ? 'scored' : i < done ? 'redacted' : 'parsed') as 'scored' | 'redacted' | 'parsed',
+    stage: (over || i < done - 2 ? 'scored' : i < done ? 'redacted' : 'parsed') as 'scored' | 'redacted' | 'parsed',
     ingest: i === 7 ? 'needs_ocr' : 'complete',
+    ...(adds && tenantId() === 'silico' && i === 2 ? { owned_until: '2027-06-13' } : {}), // agency-owned duplicate (SIL 4.5)
   }));
   return { id, status: done >= r.total ? 'done' : done > 0 ? 'running' : 'queued', total: r.total, done, cost_usd: intake ? 0 : Math.round(done * 0.031 * 100) / 100, items, ...(intake ? { flagged: done >= r.total ? FEED_FLAGGED : 0 } : {}) };
 }
@@ -368,7 +385,7 @@ export async function handle(method: string, path: string, body?: unknown, files
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
   if (jr !== undefined) return jr;
   if (pathname === '/api/jobs/job-1') {
-    return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) } };
+    return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) }, ...(t === 'default' ? { position: { id: 'cb-cd', free: 1, slots: 1 } } : {}) };
   }
   if (pathname === '/api/jobs/job-1/ranked') return ranked(q);
   if (pathname === '/api/jobs/job-1/intake/pull') {
@@ -396,7 +413,7 @@ export async function handle(method: string, path: string, body?: unknown, files
   if (pathname === '/api/jobs/job-1/estimate') { const n = Number(b.n_files ?? 0); const est = Math.round(n * 0.0032 * 100) / 100; return { est_cost_usd: est, cold: !state.uploaded, ceiling_usd: CONFIG[t].cost.cold_batch_modal_usd, n_files: n, cold_files: n, modal: CONFIG[t].cost.cold_batch_modal_usd != null && est > (CONFIG[t].cost.cold_batch_modal_usd as number) }; }
   if (pathname === '/api/jobs/job-1/cvs' || pathname === '/api/jobs/job-1/demo-batch') {
     const id = `run-${++state.runSeq}`;
-    state.runs[id] = { start: Date.now(), total: files?.length ? Math.max(files.length, 3) : 12 };
+    state.runs[id] = Object.assign({ start: Date.now(), total: files?.length ? Math.max(files.length, 3) : DEMO_FR.length }, { adds: true });
     state.uploaded = true;
     ev('cvs.uploaded', { run_id: id, n: state.runs[id].total });
     ev('run.started', { run_id: id });
