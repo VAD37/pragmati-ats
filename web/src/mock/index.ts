@@ -250,7 +250,7 @@ function rowOf(s: Seed, w: Weights): Row {
     cv_id: s.id, candidate_id: `cand-${s.id}`, display_name: s.name, score, band: noText ? 'D' : bandOf(score),
     bucket: noText ? 'manual_review' : 'ranked',
     reason: noText ? 'Needs OCR or human read' : `${score} · ${bandOf(score)} · ${m.filter((x) => x === 'met').length}/${m.length} must-haves · ${Math.round(s.fr[1] * 9)} years (7 asked) · ${Math.round(s.fr[2] * 9)}/9 skills · ${Math.round(s.fr[3] * 3)}/3 nice-to-haves`,
-    keyword_only: by === 'rules_only', fallback_reason: by === 'rules_only' ? (!state.aiOn ? 'ai_off' : state.fault === 'provider_limit' ? 'ai_quota' : state.spentUsd >= state.capUsd ? 'budget' : state.fault === 'ai_timeout' ? 'ai_timeout' : null) : null,
+    keyword_only: by === 'rules_only', fallback_reason: by === 'rules_only' ? (!state.aiOn ? 'ai_off' : state.fault === 'provider_limit' ? 'ai_quota' : state.spentUsd >= state.capUsd ? 'budget' : state.fault === 'ai_timeout' ? 'ai_timeout' : 'low_confidence') : null, // a seeded keyword row on a healthy day: the AI was unsure (as the real seed)
     must_haves: m, screened_by: by, flags: s.flags ?? [], source_type: s.src ?? 'upload', ingest: s.ingest ?? 'complete',
   };
   row.integrity = integOf(s);
