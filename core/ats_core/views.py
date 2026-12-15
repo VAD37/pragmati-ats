@@ -49,9 +49,9 @@ def aliases(cur, tenant, job_id: str) -> dict:
     Empty for other tenants, whose rows keep the name. The name itself stays in the payload for the evidence pane header."""
     if not tenant.guest.get("always_blind"):
         return {}
-    prefix = tenant.guest.get("ref_prefix", "Candidate")
-    cur.execute("SELECT id FROM cv_documents WHERE job_id=%s ORDER BY id", (job_id,))
-    return {r["id"]: f"{prefix} #{n:02d}" for n, r in enumerate(cur.fetchall(), 1)}
+    from ats_core.guest import job_refs  # one numbering for the list, Shortlists and the guest page
+
+    return job_refs(cur, tenant, job_id)
 
 
 def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None = None, min_score: float | None = None,
@@ -265,7 +265,7 @@ def jobs_list(cur, tenant=None) -> list[dict]:
         cur.execute("SELECT EXISTS (SELECT 1 FROM scores WHERE job_id=%s) AS x", (j["id"],))
         out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n, "band_counts": bc,
                     "flagged_open": int(flagged_open), "sent": sent, "answered": answered, "pool_ranked": cur.fetchone()["x"],
-                    **(flow.job_counts(cur, tenant, j["id"]) if tenant else {"decided": 0, "placed": 0})})  # decided: next step due; placed
+                    **(flow.job_counts(cur, tenant, j["id"]) if tenant else {"decided": 0, "placed": 0, "awaiting": 0, "waiting_shortlists": 0})})  # decided: next step due; placed
     return out
 
 

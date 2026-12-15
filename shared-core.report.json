@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 5150,
+        "loc": 5168,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,20 +79,20 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 2331,
+        "loc": 2339,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4636,
+        "loc": 4638,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 16999,
+    "total_loc": 17027,
     "total_core_pct": 96.6,
     "total_adapter_pct": 1.4,
     "total_config_pct": 2.0
@@ -1131,7 +1131,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 240
+      "loc": 251
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -1152,7 +1152,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 194
+      "loc": 195
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1208,7 +1208,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 244
+      "loc": 243
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1313,7 +1313,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 315
+      "loc": 317
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1355,7 +1355,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 187
+      "loc": 188
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1460,7 +1460,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 284
+      "loc": 291
     },
     {
       "path": "db/migrations/**",
@@ -1530,7 +1530,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 1046
+      "loc": 1048
     },
     {
       "path": "web/src/core/strings/**",
@@ -1607,7 +1607,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 256
+      "loc": 261
     },
     {
       "path": "adapters/mail_mock/**",

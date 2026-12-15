@@ -45,7 +45,7 @@ def clean_recipients(raw) -> list[dict]:
     return out
 
 
-def ref_of(tenant, position: int) -> str:
+def ref_of(tenant, position: int) -> str:  # a label for a number; which number a CV has is guest.job_refs
     return f"{tenant.guest.get('ref_prefix', 'Candidate')} #{position:02d}"
 
 
@@ -128,8 +128,7 @@ def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) ->
     A reviewer is an audience (its newest link that answered, else its newest live link) or, for a link with no audience, the link itself.
     A dead link that never answered is nobody. `action` None = still pending."""
     rows = link_rows(cur, shortlist_id) if rows is None else rows
-    cur.execute("SELECT position FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (shortlist_id,))
-    refs = [ref_of(tenant, r["position"]) for r in cur.fetchall()]
+    refs = list(guestmod.cv_refs(cur, tenant, shortlist_id).values())
     ans = {}
     if rows:
         cur.execute("SELECT DISTINCT ON (link_id, ref) link_id, ref, action, reason, created_at FROM guest_answers"
@@ -284,14 +283,20 @@ def job_counts(cur, tenant, job_id: str) -> dict:
     pod = (cur.fetchone() or {}).get("pod_id")
     cur.execute("SELECT DISTINCT s.id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s", (job_id,))
     done: set = set()
+    awaiting, waiting = 0, 0  # people still waiting on a live reviewer; sent shortlists with anyone still waiting
     for s in cur.fetchall():
         dec = decisions(cur, tenant, s["id"])
+        refs = guestmod.cv_refs(cur, tenant, s["id"])
         cur.execute("SELECT i.position, i.cv_id, d.candidate_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s", (s["id"],))
-        done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in cur.fetchall() if decided(dec.get(ref_of(tenant, r["position"]), []))}
+        items = cur.fetchall()
+        done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in items if decided(dec.get(refs.get(r["cv_id"]), []))}
+        open_ = sum(1 for r in items if any(e["action"] is None and e["link_status"] == "active" for e in dec.get(refs.get(r["cv_id"]), [])))
+        awaiting += open_
+        waiting += open_ > 0
     cur.execute("SELECT candidate_id, status FROM submittals WHERE job_id=%s AND pod_id IS NOT DISTINCT FROM %s", (job_id, pod))
     subs = cur.fetchall()
     return {"decided": len(done - {r["candidate_id"] for r in subs if r["status"] != "SUBMITTED"}),
-            "placed": sum(1 for r in subs if r["status"] == "PLACED")}
+            "placed": sum(1 for r in subs if r["status"] == "PLACED"), "awaiting": awaiting, "waiting_shortlists": waiting}
 
 
 def position(ports, job_id: str) -> dict | None:
