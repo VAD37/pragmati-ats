@@ -109,7 +109,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   people.filter((p) => p.flags.includes('pod_lock')).forEach((p) => facts.push({ text: S.softLocked(p.display_name), title: p.lock?.message }));
   const kwN = people.filter((p) => isKw(p)).length;
   if (kwN > 0) facts.push({ text: S.kwOnly(kwN) });
-  if (position) facts.push(position.free > 0 ? { text: S.evPositionFree(position.free), ok: true } : { text: S.noPosition });
+  if (position) facts.push(position.free > 0 ? { text: S.evPositionFree(position.free), ok: true } : { text: S.noPosition }); // shown here only, where sending uses it
   // After sending: one flat list, same shape on both tenants. Expiry first, then the tenant's own facts.
   const after: { text: string; title?: string; ds?: string; tone?: 'ok' | 'bad' | 'plain' }[] = [{ text: S.expiresIn(hours), tone: 'plain' }];
   notices.forEach((x) => {

@@ -143,7 +143,7 @@ describe('evidence group screens (mock)', () => {
     expect(mail.value).toBe('risk.committee@carbonbank.example');
     const send = within(dlg).getByText('Send link').closest('button') as HTMLButtonElement;
     await waitFor(() => expect(send.disabled).toBe(false), { timeout: 4000 });
-    expect(within(dlg).getByText('Position: 1 free')).toBeTruthy();
+    expect(within(dlg).getByText('1 open position')).toBeTruthy();
     fireEvent.change(mail, { target: { value: '' } });
     expect(send.disabled).toBe(true);
     fireEvent.change(mail, { target: { value: 'risk@carbonbank.example' } });

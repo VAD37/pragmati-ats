@@ -235,7 +235,6 @@ export function RankedList() {
     <span className="jl-meta">
       {unit && <span data-quote>{unit}</span>}
       {nCvs != null && <span>{S.cvCount(nCvs)}</span>}
-      {job?.position && <span>{S.positionFree(job.position.free)}</span>}
       {pool && <span className="jl-meta-run" role="status" data-testid="rank-progress"><i className="spin" />{pool.n > 0 && S.rankedProgress(pool.done, pool.n)}</span>}
     </span>
   );
