@@ -20,7 +20,8 @@ def rolloffs_data() -> list[dict]:
     """The mock ERP's roll-off list: bench engineers rolling off in the next weeks, each with the CV file the demo ships."""
     p = fixtures_dir() / "seed" / "silico.json"
     seed = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-    return [{"external_id": b["engineer_ref"], "rolloff_date": b["rolloff_date"], "skills": b.get("skills", []), "file": b["file"]}
+    return [{"external_id": b["engineer_ref"], "rolloff_date": b["rolloff_date"], "skills": b.get("skills", []), "file": b["file"],
+             **({"jobs": b["jobs"]} if b.get("jobs") else {})}  # optional: the demands this roll-off is shown in (default: every demand)
             for b in seed.get("bench_rolloffs", [])]
 
 

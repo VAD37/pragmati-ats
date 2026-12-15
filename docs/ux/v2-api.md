@@ -265,3 +265,16 @@ Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench ro
 - Each fetch logs `cv.file_opened` (role, cv id, job id, mime; never the file name).
 
 Storage: `cv_files(raw_sha256 PK, mime, size ≤ 10 MB, bytes, created_at)`, one row per distinct file. Every ingest path keeps the bytes (upload, demo batch, job-board pull, seed and bench roll-off on reset); a pool copy into another job reuses the same row. Erasure deletes the bytes, demo reset truncates them, an intake reset deletes the feed's files unless another document uses them.
+
+## Talent pool
+
+`GET /api/pool?q=&pod=&status=&limit=&offset=` (`core/ats_core/pool.py`, read-only) → `{ total, counts, pods, items }`; the Pool screen reads it (`web/src/core/api.pool.ts`, types in `types.pool.ts`, mock in `web/src/mock/pool.ts`).
+- One row per person who has a CV the caller can see (all jobs, bench roll-offs included). Every query runs in the caller's RLS transaction.
+- `counts {available, soft_locked, hard_locked, placed, bench}`: over the `q` and `pod` filters, not `status`. `total`: rows matching every filter. `items`: `total` sliced by `offset` and `limit` (default 200, max 500).
+- `pods [{id, name, demands, engineers}]`: always the whole pool the caller may see (a pod lead: its own pod only). `engineers` = people ranked in a pod demand or locked by that pod. `[]` on a tenant without pods (Carbon). `name` is `pods.name`, never the client name.
+- Filters: `q` matches `ref`, `role` or a skill (case-insensitive substring); `pod` matches the pod `id` (or its name); `status` is one of the counts keys (`bench` = has a roll-off date); an unknown status is ignored.
+- `ref`: on a tenant with `guest.always_blind` (Silico) `{ref_prefix} #NN`, NN = the person's candidate id, two digits at least: one number per person for the whole page, the same for every role and filter, stable across a reset (the seed ingests in a fixed order). It is not the per-job `#NN` of the ranked list and shortlists (`guest.job_refs`). Other tenants: the name.
+- `role`, `years`, `skills[≤5]`: from the stored CV extraction of the person's newest document (latest role title, else the role family; `total_years`; skill facts in CV order). `source`: `Internal bench`, the agency name, or `Direct`.
+- `lock {status, pod, since}`: status from `candidates.global_lock_status`; `pod` and `since` (the submittal's `created_at`) from the strongest locking submittal; both `null` when that submittal belongs to a pod the caller may not see.
+- `seen_in [{job_id, job_title, pod, score, band}]`: the visible jobs whose ranked list holds the person (same score and band as that list, overrides included), best score first, at most 5.
+- Roles: every internal role of the tenant; `viewer` (no cookie) gets 403. Rate limit 60 a minute per caller.

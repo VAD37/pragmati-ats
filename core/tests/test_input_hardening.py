@@ -16,6 +16,9 @@ def _mk(sa):
 
 def test_guest_answer_ref_action_revise_and_reason_privacy(sa):
     tok, body = _mk(sa)
+    with sa.app_.state.db.tx(None) as cur:
+        cur.execute("SELECT count(*) AS n FROM guest_answers")
+        seeded = cur.fetchone()["n"]  # the demo seed carries answers on its sent shortlists
     ref, act = body["profiles"][0]["ref"], body["actions"][0]
     url = f"/api/guest/{tok}/answer"
     assert sa.post(url, json={"ref": "Candidate #99", "action": act}).status_code == 400
@@ -28,12 +31,12 @@ def test_guest_answer_ref_action_revise_and_reason_privacy(sa):
     r = sa.post(url, json={"ref": ref, "action": body["actions"][-1], "reason": "ok", "revise": True})
     assert r.status_code == 200 and r.json()["revised"] is True
     with sa.app_.state.db.tx(None) as cur:
-        cur.execute("SELECT props FROM events WHERE name='guest.answered' ORDER BY id")
+        cur.execute("SELECT props FROM events WHERE name='guest.answered' AND props->>'seed' IS NULL ORDER BY id")
         evs = cur.fetchall()
         cur.execute("SELECT count(*) AS n, max(length(reason)) AS m FROM guest_answers")
         a = cur.fetchone()
     assert len(evs) == 2 and evs[1]["props"]["revised"] is True and "SECRETREASON" not in json.dumps(evs)
-    assert a["n"] == 2 and a["m"] <= 500
+    assert a["n"] == seeded + 2 and a["m"] <= 500
 
 
 def test_id_groupings_masked_and_benign_kept():

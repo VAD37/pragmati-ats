@@ -5,7 +5,8 @@ import json
 import logging
 import os
 
-from ats_core import criteria_lint
+from ats_core import criteria_lint, flow
+from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
 from ats_core.engine import Engine
@@ -121,16 +122,20 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
         cur.execute("SELECT * FROM jobs ORDER BY id")
         jobs = cur.fetchall()
     rolloffs = ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []
-    rolloff_files = {b["file"] for b in rolloffs}
+    rolloff_jobs = {b["file"]: b.get("jobs") for b in rolloffs}  # a roll-off may name the demands it shows in; none named = every standard demand
+
+    def feeds(b: dict, job: dict) -> bool:
+        return job["confidentiality"] == "standard" and (not b.get("jobs") or job["id"] in b["jobs"])
+
     for job in jobs:
         # a bench roll-off file listed in a standard job's preloads is ingested once, by the roll-off feed below (it carries the bench metadata)
-        skip = rolloff_files if job["confidentiality"] == "standard" else set()
+        skip = {f for f, js in rolloff_jobs.items() if feeds({"jobs": js}, job)}
         files = [(f, cv_bytes(tenant, f), meta.get(f)) for f in job["preloaded"] if f not in skip]
         if files:
             rid = engine.create_run(job["id"], [f[0] for f in files], emit_upload=False)
             engine.run_sync(rid, job, files)
         if job["confidentiality"] == "standard":
-            for b in rolloffs:
+            for b in (b for b in rolloffs if feeds(b, job)):
                 m = {**{k: v for k, v in meta.get(b["file"], {}).items() if k == "display_name"}, "source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
                      "bench_rolloff_date": b["rolloff_date"], "skills": b.get("skills", [])}
                 engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)
@@ -147,55 +152,95 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
             cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                         (r["candidate_id"], s["job_id"], s["pod_id"], s["status"]))
             recompute(cur, r["candidate_id"])
-        seed_desk(cur, tenant, seed)
-        emit(cur, "demo.reset", {"jobs": len(jobs)})
+        apply_agency_ownership(cur, seed)
+        n_desk = seed_desk(cur, tenant, seed)
+        emit(cur, "demo.reset", {"jobs": len(jobs), "shortlists": n_desk})
     return {"ok": True, "jobs": len(jobs)}
 
 
-def seed_desk(cur, tenant: Tenant, seed: dict) -> int:
-    """The working desk a reset leaves (seed `desk`): per entry, the job's top `n` clean rows go on a shortlist, one link per tenant reviewer
-    (marked delivered, no mail queued), answers recorded through the guest code path by `answered_by` (default: every reviewer), and the
-    first decided item optionally moved one step. No guest.link_sent event, so time-to-shortlist and time-to-decision ignore it;
-    the events it does emit carry props.seed=true."""
-    from ats_core import flow, views
-    from ats_core import guest as guestmod
-    from ats_core import submittals as subs
+def apply_agency_ownership(cur, seed: dict) -> None:
+    """A seeded agency candidate may carry `agency_ownership_days`: days of agency ownership left at reset (ingest sets the tenant's full term)."""
+    for c in seed.get("candidates", []):
+        if c.get("agency_ownership_days") is not None:
+            cur.execute("UPDATE candidates SET agency_ownership_expires_at = now() + make_interval(days => %s)"
+                        " WHERE id IN (SELECT candidate_id FROM cv_documents WHERE filename=%s) AND source_type='external_agency'",
+                        (int(c["agency_ownership_days"]), c["file"]))
 
-    desk = seed.get("desk") or []
+
+def _desk_entries(cur, tenant: Tenant, seed: dict):
+    """Both seed shapes as one list of (job, cv_ids, links, entry). `desk`: the job's top `n` clean rows, one link per tenant reviewer,
+    answers by position for every reviewer in `answered_by` (default all). `shortlists`: the files named, in order, and explicit
+    links [{audience, email, answers: [{pos, action, reason}]}]. Links are dicts {audience, email, answers: [(pos, action, reason)]}."""
+    from ats_core import views
+
     reviewers = tenant.guest.get("reviewers") or [{"audience": None, "email": None}]
-    hours, blind = int(tenant.guest.get("default_hours", 72)), bool(tenant.guest.get("always_blind"))
-    cur.execute("SELECT coalesce(max(id), 0) AS n FROM events")
-    first_event = cur.fetchone()["n"]
-    for d in desk:
+    for d in seed.get("desk") or []:
         job = views.get_job(cur, d["job_id"])
         if not job:
             log.warning("desk job not seeded: %s", d["job_id"])
             continue
         rows = views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"]
         ids = [r["cv_id"] for r in rows if not r.get("keyword_only") and not r.get("flags") and r.get("band") in ("A", "B", "C")][: d["n"]]
+        by = d.get("answered_by")
+        answers = [(n, a, d.get("reason", "") if n == len(ids) else "") for n, a in enumerate(d["answers"][: len(ids)], 1)]
+        links = [{"audience": rc.get("audience"), "email": rc.get("email"), "answers": answers if by is None or rc.get("audience") in by else []}
+                 for rc in reviewers]
+        yield job, ids, links, d
+    for sl in seed.get("shortlists") or []:
+        job = views.get_job(cur, sl["job_id"])
+        if not job:
+            log.warning("seeded shortlist: unknown job %s", sl["job_id"])
+            continue
+        ids = []
+        for f in sl["files"]:
+            cur.execute("SELECT id FROM cv_documents WHERE job_id=%s AND filename=%s ORDER BY id LIMIT 1", (job["id"], f))
+            r = cur.fetchone()
+            if r:
+                ids.append(r["id"])
+            else:
+                log.warning("seeded shortlist: %s not ranked in %s", f, job["id"])
+        links = [{"audience": lk.get("audience"), "email": lk.get("email"),
+                  "answers": [(a["pos"], a["action"], a.get("reason", "")) for a in lk.get("answers", [])]} for lk in sl.get("links", [])]
+        yield job, ids, links, sl
+
+
+def seed_desk(cur, tenant: Tenant, seed: dict) -> int:
+    """The working desk a reset leaves, from seed `desk` (top rows) and/or seed `shortlists` (named files): one mechanism for both.
+    Per entry: the people go on a shortlist, one link per reviewer (marked delivered, no mail queued), the submittals a send makes,
+    answers recorded through the guest code path, and the first decided item optionally moved one step (`move_first_to`).
+    No guest.link_sent event, so time-to-shortlist and time-to-decision ignore it; the events it does emit carry props.seed=true."""
+    from ats_core import submittals as subs
+
+    hours, blind = int(tenant.guest.get("default_hours", 72)), bool(tenant.guest.get("always_blind"))
+    cur.execute("SELECT coalesce(max(id), 0) AS n FROM events")
+    first_event = cur.fetchone()["n"]
+    n = 0
+    for job, ids, links_spec, d in list(_desk_entries(cur, tenant, seed)):
+        if not ids:
+            continue
         cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (job["id"],))
         sid = cur.fetchone()["id"]
         for pos, cid in enumerate(ids, 1):
             cur.execute("INSERT INTO shortlist_items VALUES (%s,%s,%s)", (sid, cid, pos))
-        links = [guestmod.new_link(cur, sid, hours, blind, [], rc.get("audience"), rc.get("email")) for rc in reviewers]
+        links = [guestmod.new_link(cur, sid, hours, blind, [], lk["audience"], lk["email"]) for lk in links_spec]
         cur.execute("UPDATE guest_links SET delivered_at=now() WHERE shortlist_id=%s", (sid,))
         made = flow.submit_shortlist(cur, sid, job)
         refs = guestmod.cv_refs(cur, tenant, sid)
-        by = d.get("answered_by")
-        for link in links:
-            if by is not None and link["audience"] not in by:
-                continue
-            for n, action in enumerate(d["answers"][: len(ids)], 1):
-                ref = refs[ids[n - 1]]
-                guestmod.record_answer(cur, tenant, link, {"ref": ref, "action": action, "reason": d.get("reason", "") if n == len(ids) else ""})
+        for link, lk in zip(links, links_spec):
+            for pos, action, reason in lk["answers"]:
+                if not 1 <= pos <= len(ids):
+                    continue
+                ref = refs[ids[pos - 1]]
+                guestmod.record_answer(cur, tenant, link, {"ref": ref, "action": action, "reason": reason})
                 flow.after_answer(cur, tenant, link, ref)
         to = d.get("move_first_to")
         if to and made and subs.verdict(made[0]["status"], to) == "ok":
             cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (to, made[0]["submittal_id"]))
             emit(cur, "submittal.moved", {"submittal_id": made[0]["submittal_id"], "candidate_id": made[0]["candidate_id"], "job_id": job["id"],
                                           "from": made[0]["status"], "to": to})
+        n += 1
     cur.execute("UPDATE events SET props = props || '{\"seed\": true}'::jsonb WHERE id > %s", (first_event,))
-    return len(desk)
+    return n
 
 
 def spent_usd(db: DB, tenant: Tenant) -> float:

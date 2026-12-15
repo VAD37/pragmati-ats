@@ -16,7 +16,7 @@ def test_bench_erp_409_on_repeat_and_signature(sa):
     assert sa.post("/mock/bench-erp/placements", content=body, headers=h).status_code == 200
     assert sa.post("/mock/bench-erp/placements", content=body, headers=h).status_code == 409
     assert sa.post("/mock/bench-erp/placements", content=body, headers={**h, "X-Signature": "sha256=bad"}).status_code in (401, 409)
-    assert len(sa.get("/mock/bench-erp/rolloffs").json()) == 2
+    assert len(sa.get("/mock/bench-erp/rolloffs").json()) == 6
 
 
 def test_bench_erp_lock_window_and_outbox_retry(sa):
