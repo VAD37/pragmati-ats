@@ -1,0 +1,93 @@
+/* List screen group (job page, Add CVs drawer, finding block, second AI check). Tokens only; kit classes come from base.css. */
+
+/* ---- job page: the card scrolls, the head stays ---- */
+.jl .split-list { overflow: hidden; }
+.jl-card { flex: 1 1 auto; min-height: 0; }
+.jl-list { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.jl-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.jl-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.jl-meta > * + *::before { content: '·'; margin-right: 6px; color: var(--prg-text-disabled); font-weight: 400; }
+.jl-meta-run { display: inline-flex; align-items: center; gap: 6px; color: var(--prg-brand-primary); font-weight: 600; }
+.jl-band-label { font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-muted); }
+.jl-muted .fchip { color: var(--prg-text-disabled); }
+.jl-muted .jl-band-label { color: var(--prg-text-disabled); }
+.jl .toolbar { flex-wrap: nowrap; min-width: 0; }
+.jl .search > .input { width: 168px; }
+.jl-actions { position: relative; display: inline-flex; align-items: center; gap: var(--prg-space-2); }
+
+/* ---- table head (DS 4.3): 34px, muted fill, 12px/600, score right-aligned ---- */
+.jl-head { display: flex; align-items: center; gap: var(--prg-space-3); height: 34px; flex: none; padding: 0 var(--prg-gutter); background: var(--prg-bg-muted); border-bottom: 1px solid var(--prg-border-default); font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-secondary); white-space: nowrap; }
+.jl-c-tick { flex: 0 0 92px; display: inline-flex; align-items: center; }
+.jl-c-name { flex: 0 0 196px; min-width: 0; }
+.jl-c-score { flex: 0 0 56px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.jl-kw .jl-c-score { flex-basis: 156px; }
+.jl-head .jl-c-tick b { font-weight: 600; color: var(--prg-brand-primary); }
+.jl-head.muted-score .jl-c-score { color: var(--prg-text-disabled); }
+.jl-split-open .jl-c-name { flex-basis: 164px; }
+
+/* ---- rows: one line, DS height; ticked = tint, open = tint + 3px brand inset ---- */
+.jl-row { height: var(--prg-row-height-compact); min-height: 0; border-bottom: 1px solid var(--prg-border-default); }
+.jl-row .jl-c-tick { align-self: stretch; cursor: default; }
+.jl-row.ticked { background: var(--prg-brand-subtle); }
+.jl-row.ticked:hover { background: color-mix(in srgb, var(--prg-brand-subtle) 70%, var(--prg-bg-muted)); }
+.jl-row.sel { background: var(--prg-brand-subtle); box-shadow: inset 3px 0 0 var(--prg-brand-primary); }
+.jl-row.sel .row-title { color: var(--prg-brand-primary); }
+.jl-row:focus-visible { outline: 2px solid var(--prg-brand-primary); outline-offset: -2px; }
+.jl-ingest { display: inline-flex; flex: none; color: var(--prg-text-disabled); }
+.jl-ingest.warn { color: var(--prg-band-b-solid); }
+.jl-ingest.lock { color: var(--prg-lock-solid); }
+.jl-flaghead { display: flex; align-items: center; gap: var(--prg-space-2); height: 34px; flex: none; padding: 0 var(--prg-gutter); border-bottom: 1px solid var(--prg-border-default); font-weight: 600; }
+
+/* ---- inline banners (SIL 4.4 caution, SIL 4.5 agency duplicate), status pill ---- */
+.jl-inline { display: flex; align-items: center; gap: var(--prg-space-2); min-height: 32px; padding: 0 var(--prg-space-3); border: 1px solid var(--prg-band-b-border); border-radius: var(--prg-radius-sm); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); font-size: var(--prg-text-label); font-weight: 600; }
+.jl-inline.agency { border-color: var(--sil-agency-border, var(--prg-ai-border)); background: var(--sil-agency-bg, var(--prg-ai-bg)); color: var(--sil-agency-text, var(--prg-ai-accent)); }
+.jl-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 22px; padding: 0 var(--prg-space-2); border: 1px solid var(--prg-info-border); border-radius: var(--prg-radius-sm); background: var(--prg-info-bg); color: var(--prg-info-text); font-size: var(--prg-text-label); font-weight: 600; white-space: nowrap; }
+.jl-pill.ok { border-color: var(--prg-band-a-border); background: var(--prg-band-a-bg); color: var(--prg-band-a-text); }
+.jl-pill.warn { border-color: var(--prg-band-b-border); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); }
+.jl-pill.lock { border-color: var(--prg-lock-border); background: var(--prg-lock-bg); color: var(--prg-lock-text); }
+.jl-pill.quiet { border-color: var(--prg-border-default); background: var(--prg-bg-muted); color: var(--prg-text-secondary); font-weight: 500; }
+
+/* ---- weights popover (More) ---- */
+.jl-pop { position: absolute; right: 0; top: calc(100% + 4px); width: 280px; padding: var(--prg-space-3); display: flex; flex-direction: column; gap: var(--prg-space-2); background: var(--prg-bg-surface); border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-md); box-shadow: var(--prg-shadow-overlay); z-index: var(--prg-z-drawer); }
+.jl-pop-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.jl-w { display: grid; grid-template-columns: 96px 1fr 28px; align-items: center; gap: var(--prg-space-2); font-size: var(--prg-text-label); color: var(--prg-text-secondary); }
+.jl-w input { width: 100%; accent-color: var(--prg-brand-primary); }
+.jl-w .num { text-align: right; color: var(--prg-text-primary); font-weight: 600; }
+
+/* ---- drop anywhere on the job page (K6) ---- */
+.jl-drop { position: fixed; inset: var(--prg-space-3); z-index: var(--prg-z-drawer); display: flex; align-items: center; justify-content: center; gap: var(--prg-space-2); border: 2px dashed var(--prg-brand-primary); border-radius: var(--prg-radius-md); background: color-mix(in srgb, var(--prg-brand-subtle) 88%, transparent); color: var(--prg-brand-primary); font-size: var(--prg-text-section); font-weight: 600; pointer-events: none; }
+
+/* ---- Add CVs drawer (DS 5.3.1) ---- */
+.jl-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--prg-space-2); min-height: 132px; border: 1px dashed var(--prg-border-strong); border-radius: var(--prg-radius-md); background: var(--prg-bg-canvas); color: var(--prg-text-secondary); font-weight: 500; }
+.jl-dropzone.over { border-color: var(--prg-brand-primary); background: var(--prg-brand-subtle); color: var(--prg-brand-primary); }
+.jl-run-head { display: flex; align-items: center; gap: var(--prg-space-2); }
+.jl-progress { height: 6px; border-radius: 3px; background: var(--prg-bg-muted); overflow: hidden; }
+.jl-progress > i { display: block; height: 100%; background: var(--prg-brand-primary); transition: width 120ms ease-out; }
+.jl-count { font-size: var(--prg-text-section); font-weight: 600; color: var(--prg-text-primary); }
+.jl-split-line { display: flex; gap: var(--prg-space-2); flex-wrap: wrap; color: var(--prg-text-secondary); }
+.jl-files { border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-md); overflow: auto; max-height: 100%; min-height: 0; flex: 1 1 auto; }
+.jl-file { display: flex; align-items: center; gap: var(--prg-space-2); height: 34px; padding: 0 var(--prg-space-3); border-bottom: 1px solid var(--prg-border-default); white-space: nowrap; }
+.jl-file > .mono { overflow: hidden; text-overflow: ellipsis; }
+.jl-file-note { padding: 6px var(--prg-space-3); border-bottom: 1px solid var(--prg-border-default); }
+.jl-foot-note { margin-right: auto; align-self: center; font-size: var(--prg-text-label); color: var(--prg-text-muted); line-height: var(--prg-lh-compact); }
+.jl-result { display: flex; align-items: center; gap: var(--prg-space-2); font-weight: 600; }
+.jl-facts { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; }
+.jl-facts dt { color: var(--prg-text-secondary); }
+.jl-facts dd { margin: 0; font-weight: 600; text-align: right; }
+
+/* ---- finding block and second AI check (evidence pane) ---- */
+.fb { border: 1px solid var(--prg-band-b-border); border-left: 3px solid var(--prg-band-b-solid); border-radius: var(--prg-radius-md); background: var(--prg-band-b-bg); padding: var(--prg-space-3); display: flex; flex-direction: column; gap: var(--prg-space-2); }
+.fb .facts-list { color: var(--prg-text-primary); }
+.fb-item { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fb-ref { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-sm); background: var(--prg-bg-surface); color: var(--prg-text-secondary); cursor: pointer; }
+.fb-ref:hover { border-color: var(--prg-brand-primary); color: var(--prg-brand-primary); }
+.fb-actions { display: flex; gap: var(--prg-space-2); }
+.fb-done { font-weight: 600; color: var(--prg-text-secondary); }
+.sc-head-tag { margin-left: var(--prg-space-2); }
+.sc-body { display: flex; flex-direction: column; gap: var(--prg-space-2); }
+.sc-body .facts-list { color: var(--prg-text-primary); }
+.sc-line { display: flex; align-items: center; gap: var(--prg-space-2); color: var(--prg-text-secondary); }
+.sc-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; height: 22px; padding: 0 var(--prg-space-2); margin-left: 4px; border: 1px solid var(--prg-ai-border); border-radius: var(--prg-radius-sm); background: var(--prg-ai-bg); color: var(--prg-ai-accent); font-size: var(--prg-text-label); font-weight: 600; white-space: nowrap; }
+.sc-chip.quiet { border-color: var(--prg-border-default); background: var(--prg-bg-muted); color: var(--prg-text-secondary); }
+.sc-chip.warn { border-color: var(--prg-band-b-border); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); }
+.cb-line { display: flex; align-items: center; gap: var(--prg-space-2); }

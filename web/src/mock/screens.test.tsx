@@ -25,7 +25,7 @@ describe('screens (mock api)', () => {
 
   it('shows manual review for scanned CVs', async () => {
     mount('/jobs/job-1');
-    await waitFor(() => expect(screen.getAllByText(/Manual Review Required/).length).toBeGreaterThan(0), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText('No text').getAttribute('title')).toMatch(/Manual Review Required/), { timeout: 3000 });
   });
 
   it('renders the shared-core panel', async () => {

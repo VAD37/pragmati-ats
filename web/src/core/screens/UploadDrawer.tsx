@@ -1,66 +1,182 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../api';
-import type { Run } from '../types';
+import { api, fire } from '../api';
+import type { Estimate, Run, UploadSource } from '../types';
+import type { AddStart, ListRunItem } from '../types.list';
 import { useApp } from '../state';
-import { usd } from '../util';
-import { DEG, S } from '../strings';
+import { Button, Drawer, ErrorState, Icon, Modal } from '../components/ui';
+import { S } from '../strings';
+import { LIST_DS } from '../strings/list';
+import { fmtTime, usd } from '../util';
+import { useWindow } from '../util.list';
+import '../styles/list.css';
 
-const STAGE: Record<string, string> = { queued: 'Queued', parsed: 'Parsed', redacted: 'Redacted', scored: 'Scored', failed: 'Parse Error — Manual Review' };
+const ACCEPT = '.pdf,.docx,.txt,.md';
+const FILE_H = 34;
+const failed = (it: ListRunItem) => it.stage === 'failed' || it.ingest === 'needs_ocr' || it.ingest === 'failed';
 
-/** ATS-AsyncBatchDrawer: polls /api/runs/{id}. */
-export function UploadDrawer({ runId, onClose, onDone }: { runId: string; onClose: () => void; onDone: (r: Run) => void }) {
-  const { cfg, degraded } = useApp();
-  const t0 = useRef(Date.now());
+/** DS ATS-AsyncBatchDrawer (480): pick files, watch the batch, end on `View ranked list` (contract C5, H6). */
+export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged }: {
+  jobId: string; start: AddStart; onClose: () => void; onDone: (r: Run) => void; onShowFlagged?: () => void;
+}) {
+  const { cfg, metrics, term } = useApp();
+  const finops = cfg.ui.showRecruiterFinOpsPopups;
+  const [runId, setRunId] = useState<string | null>(start.kind === 'run' ? start.runId : null);
   const [run, setRun] = useState<Run | null>(null);
   const [err, setErr] = useState(false);
+  const [busy, setBusy] = useState(start.kind !== 'upload' && start.kind !== 'run');
+  const [source, setSource] = useState<UploadSource>('external_direct');
+  const [agency, setAgency] = useState('');
+  const [over, setOver] = useState(false);
+  const [gate, setGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; cached: number } | null>(null);
+  const [pulled, setPulled] = useState<number | null>(null); // applications received by an intake pull
+  const fileRef = useRef<HTMLInputElement>(null);
+  const t0 = useRef(Date.now());
+  const startedAt = useRef(new Date());
+  const last = useRef<(() => void) | null>(null);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  const startRun = async (files: File[] | null, src: UploadSource = source) => {
+    setGate(null); setErr(false); setBusy(true);
+    last.current = () => void startRun(files, src);
+    try {
+      const { run_id } = files ? await api.upload(jobId, files, src === 'external_direct' ? undefined : { source_type: src, agency: agency.trim() }) : await api.demoBatch(jobId);
+      t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(run_id));
+    } catch { setErr(true); }
+    setBusy(false);
+  };
+  const begin = async (files: File[] | null, src: UploadSource = source) => {
+    if (finops && cfg.cost.cold_batch_modal_usd != null) {
+      try {
+        const est = await api.estimate(jobId, files?.length ?? 0, !files);
+        const total = est.n_files ?? files?.length ?? 0;
+        const fresh = est.cold_files ?? total;
+        if (est.modal) { setBusy(false); setGate({ est, files, fresh, cached: Math.max(0, total - fresh) }); fire('guardrail.shown', { kind: 'cost_modal', job_id: jobId }); return; }
+      } catch { /* no estimate: do not block the upload */ }
+    }
+    await startRun(files, src);
+  };
+  const pull = async () => {
+    setErr(false); setBusy(true); last.current = () => void pull();
+    try { const r = await api.pullIntake(jobId); setPulled(r.received); t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(r.run_id)); }
+    catch { setErr(true); }
+    setBusy(false);
+  };
   useEffect(() => {
-    let live = true;
-    let finished = false;
+    if (start.kind === 'files') void begin(start.files, 'external_direct');
+    else if (start.kind === 'demo') void begin(null);
+    else if (start.kind === 'pull') void pull();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!runId) return;
+    let live = true; let finished = false;
     const tick = () => {
       api.run(runId).then((r) => {
         if (!live) return;
         setRun(r); setErr(false);
-        if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; onDone(r); clearInterval(t); }
-      }).catch(() => live && setErr(true));
+        if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; clearInterval(t); doneRef.current(r); }
+      }).catch(() => { if (live) { last.current = null; setErr(true); } });
     };
     tick();
     const t = setInterval(tick, 1000);
     return () => { live = false; clearInterval(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
+
+  const onFiles = (fl: FileList | null) => { if (fl && fl.length && !(source === 'external_agency' && !agency.trim())) void begin(Array.from(fl)); };
   const finished = run?.status === 'done' || run?.status === 'partial';
-  const elapsed = (Date.now() - t0.current) / 1000;
-  const eta = run && run.done > 0 && !finished ? Math.max(1, Math.round((elapsed / run.done) * (run.total - run.done))) : null;
-  const needPerson = run?.items.filter((i) => i.ingest === 'needs_ocr' || i.stage === 'failed').length ?? 0;
-  const pct = run && run.total ? Math.round((run.done / run.total) * 100) : 0;
-  const label = !run ? 'Queued' : run.status === 'queued' ? 'Queued' : run.status === 'running' ? 'Streaming' : run.status === 'done' ? 'Completed' : 'Partial Failure';
+  const items = (run?.items ?? []) as ListRunItem[];
+  const win = useWindow(items.length, FILE_H);
+  const eta = run && run.done > 0 && !finished ? Math.max(1, Math.round((((Date.now() - t0.current) / 1000) / run.done) * (run.total - run.done))) : null;
+  const pct = run && run.total ? Math.round((run.done / run.total) * 100) : finished ? 100 : 0;
+  const cached = run?.cached ?? 0;
+  const fresh = run?.fresh ?? Math.max(0, (run?.total ?? 0) - cached);
+  const quota = metrics ? Math.max(0, metrics.budget.cap_usd - metrics.budget.spent_usd) : null;
+  const picking = !runId && start.kind === 'upload';
+  const statusTone = run?.status === 'done' ? 'ok' : run?.status === 'partial' ? 'warn' : '';
+  const time = fmtTime(startedAt.current);
+
+  const footer = picking
+    ? <Button variant="primary" data-primary icon="upload" busy={busy} disabled={source === 'external_agency' && !agency.trim()} onClick={() => fileRef.current?.click()}>{S.chooseFiles}</Button>
+    : <>
+        <span className="jl-foot-note" data-ds="drawer-foot">{LIST_DS.drawerFoot}</span>
+        <Button variant="primary" data-primary icon="list" disabled={!finished} onClick={onClose}>{S.viewList}</Button>
+      </>;
+
   return (
-    <aside className="drawer under-top" aria-label="Batch progress">
-      <header>
-        <h2 className="grow">Batch{run ? ` · ${run.total} CVs` : ''}</h2>
-        <span className={`badge ${run?.status === 'done' ? 'badge-ok' : run?.status === 'partial' ? 'badge-warn' : 'badge-info'}`}>{label}</span>
-        <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close batch drawer">Close</button>
-      </header>
-      <div className="body">
-        {err && <div className="field-err">Lost contact with the batch. Retrying. Nothing was lost.</div>}
-        <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
-        <div className="num">{run ? `${run.done} / ${run.total} CVs scored${eta ? ` · ETA ~${eta} s` : ''}` : 'Waiting for the first file'}</div>
-        {degraded && degraded.cause !== 'slow_ai' && <div className="sec" role="note">{DEG.pausedBatch.replace(' Continue?', '')}</div>}
-        {cfg.ui.showRecruiterFinOpsPopups && run && <div className="mono num">{(run.fallbacks ?? 0) > 0 && run.fallbacks === run.total ? `${DEG.keywordScreened} (${usd(0)})` : `New · scored (${usd(run.cost_usd)})`}</div>}
-        {run && needPerson > 0 && <div className="muted">{run.items.filter((i) => i.ingest === 'needs_ocr' || i.stage === 'failed').map((i) => `${i.filename} needs a person: no readable text, needs OCR or a human read`).join(' · ')}</div>}
-        <div className="stack" style={{ gap: 0 }}>
-          {run?.items.slice(0, 50).map((it) => (
-            <div key={it.filename} className="ev-row">
-              <div className="row"><span className="mono grow">{it.filename}</span><span className={`badge ${it.stage === 'failed' ? 'badge-d' : it.stage === 'scored' ? 'badge-ok' : 'badge-info'}`}>{it.stage === 'scored' && it.keyword_only ? DEG.keywordScreened : STAGE[it.stage] ?? it.stage}</span></div>
-              {it.ingest === 'needs_ocr' && <span className="muted">Needs OCR or human read</span>}
+    <Drawer title={S.addCvs} width={480} onClose={onClose} testId="drawer" footer={footer}
+      meta={runId ? <span data-testid="run-meta"><span data-quote>{runId}</span> · <time dateTime={time.dateTime} title={time.title}>{time.text}</time></span> : undefined}>
+      <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label={S.chooseFiles} />
+      {err && <ErrorState title={S.uploadErr} onRetry={last.current ?? undefined} />}
+      {picking && !err && (
+        <>
+          <div className={`jl-dropzone ${over ? 'over' : ''}`} data-testid="dropzone"
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onFiles(e.dataTransfer.files); }}>
+            <Icon name="upload" size={20} />
+            <span>{S.dropHint}</span>
+          </div>
+          <label className="field">
+            <span className="field-label">{S.sourceLabel}</span>
+            <select className="select" value={source} onChange={(e) => setSource(e.target.value as UploadSource)}>
+              <option value="external_direct">{S.sourceDirect}</option>
+              <option value="external_agency">{S.sourceAgency}</option>
+              <option value="internal_bench">{term('internal', term('internal_source', S.tagInternal))}</option>
+            </select>
+          </label>
+          {source === 'external_agency' && (
+            <label className="field">
+              <span className="field-label">{S.agencyName}</span>
+              <input className="input" maxLength={80} value={agency} onChange={(e) => setAgency(e.target.value)} />
+            </label>
+          )}
+        </>
+      )}
+      {!picking && !err && (
+        <>
+          <div className="jl-run-head">
+            <span className="jl-count num grow" data-testid="run-count">{S.parsedLine(run?.done ?? 0, run?.total ?? 0, eta)}</span>
+            <span className={`jl-pill ${statusTone}`} data-ds="run-status" data-testid="run-status">{LIST_DS.runStatus[run?.status ?? 'queued'] ?? LIST_DS.runStatus.queued}</span>
+          </div>
+          <div className="jl-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
+          {run && run.total > 0 && (finops
+            ? <div className="jl-split-line mono num" data-ds="run-split"><span>{LIST_DS.splitCached(cached)}</span><span>·</span><span>{LIST_DS.splitFresh(fresh, usd(run.cost_usd))}</span></div>
+            : <div className="jl-split-line num">{S.splitQuiet(cached, fresh)}</div>)}
+          {finished && pulled !== null && (
+            <div className="jl-result num" role="status" data-testid="pull-result">
+              <span className="grow">{pulled === 0 ? S.pullNone : S.pullDone(pulled, run?.flagged ?? 0)}</span>
+              {pulled > 0 && (run?.flagged ?? 0) > 0 && onShowFlagged && <Button size="sm" icon="flag" onClick={onShowFlagged}>{S.showFlagged}</Button>}
             </div>
-          ))}
-        </div>
-      </div>
-      <footer className="stack" style={{ gap: 8 }}>
-        <span>Results stream into the list. Safe to close or move on.</span>
-        <button className={`btn ${finished ? 'btn-primary' : 'btn-secondary'}`} onClick={onClose}>{finished ? S.showList : S.close}</button>
-      </footer>
-    </aside>
+          )}
+          {items.length > 0 && (
+            <div className="jl-files" onScroll={win.onScroll} data-testid="run-files">
+              <div style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}>
+                {items.slice(win.start, win.end).map((it) => (
+                  <div key={it.cv_id + it.filename}>
+                    <div className="jl-file" data-testid="run-file">
+                      <span className="mono grow" data-quote>{it.filename}</span>
+                      <span className={`jl-pill ${failed(it) ? 'lock' : it.stage === 'scored' ? 'ok' : 'quiet'}`} data-ds="run-stage">{failed(it) ? LIST_DS.stage.failed : LIST_DS.stage[it.stage] ?? it.stage}</span>
+                    </div>
+                    {it.owned_until && <div className="jl-file-note"><div className="jl-inline agency num"><Icon name="briefcase" size={14} />{S.dupOwned(fmtTime(it.owned_until).text.split(',')[0])}</div></div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {gate && (
+        <Modal title={S.costTitle(gate.fresh)} blocking
+          footer={<><Button onClick={() => { setGate(null); if (start.kind !== 'upload') onClose(); }}>{S.cancel}</Button><Button variant="primary" data-primary onClick={() => void startRun(gate.files)}><span data-ds="finops">{LIST_DS.confirmSpend}</span></Button></>}>
+          <dl className="jl-facts num" data-testid="cost-gate">
+            <dt>{S.costFresh}</dt><dd>{gate.fresh}</dd>
+            <dt>{S.costCached}</dt><dd>{gate.cached}</dd>
+            <dt>{S.costProjected}</dt><dd>{usd(gate.est.est_cost_usd)}</dd>
+            {quota != null && <><dt>{S.costQuota}</dt><dd>{usd(quota, 0)}</dd></>}
+          </dl>
+        </Modal>
+      )}
+    </Drawer>
   );
 }
