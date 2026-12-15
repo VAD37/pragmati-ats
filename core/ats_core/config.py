@@ -137,12 +137,20 @@ class Tenant:
         a = self.ai
         return cost_usd(self.model, int(a.get("est_tokens_in", 1800)), int(a.get("est_tokens_out", 700)))
 
+    def _ui(self) -> dict:
+        """ui block for the browser. ui.sibling ({name, url}: the other demo deployment) takes its url from ATS_SIBLING_URL when set."""
+        ui = dict(self.raw.get("ui") or {})
+        url = os.environ.get("ATS_SIBLING_URL")
+        if url and isinstance(ui.get("sibling"), dict):
+            ui["sibling"] = {**ui["sibling"], "url": url}
+        return ui
+
     def public(self) -> dict:
         """Tenant UI config for the browser. No secrets."""
         return {
             "theme": self.theme,
             "tenant_mode": self.raw.get("tenant_mode"),
-            "ui": self.raw.get("ui", {}),
+            "ui": self._ui(),
             "cost": self.cost,
             "roles": self.roles,
             "role_labels": self.role_labels,

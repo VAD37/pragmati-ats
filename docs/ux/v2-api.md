@@ -210,3 +210,42 @@ Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench ro
 - `link.delivered` `{link_id, shortlist_id, job_id, audience}`: "Review link for {job} delivered to {audience}".
 - `decision.logged` `{shortlist_id, job_id, ref, reviewers}`: once per person, when every live reviewer has answered.
 - `submittal.moved` `{submittal_id, candidate_id, job_id, from, to}`: at send (`from: null`, `to: "SUBMITTED"`) and at every status change.
+
+### Settled after the build (ux2-flow, merged with `ux2-api`)
+
+- Silico's default reviewer address is `client.lead@client-pod.example` (not `...@northwind.example`: the client behind a pod never leaves the server). Read the defaults from `GET /api/tenant`, do not hard-code them.
+- `GET /api/tenant` also gives `guest.layout`: `"packet"` (Carbon) or `"split"` (Silico), and `ui.sibling`: `{"name": "Silico Talent", "url": "https://ats-silico.vad37.com"}` on Carbon, `{"name": "Pragmati TalentFlow", "url": "https://ats-carbon.vad37.com"}` on Silico (the other demo deployment, for the guide link).
+- A submittal belongs to (person, job), not to one shortlist: an item on a shortlist that was never sent can already show `submittal_id` and `status` when that person was sent for the same job from another shortlist.
+- Agency-owned rows (`agency`, `owned_until`) appear on Carbon after the demo batch is added (the seed's agency CVs are in the demo batch). Silico's one agency CV is a duplicate of a direct applicant, so it has no `owned_until`; it carries `duplicate_note` instead.
+- The link reply's `links[].delivery.status` is `sent` in the normal case because the send delivers at once; `queued` only when the mail port fails (the outbox retries; re-read the shortlist).
+- `GET /api/inspector/metrics` gains `time_to_decision_s` (send → every live reviewer answered, mean; `null` until one person is decided).
+- `GET /mock/mail/messages` -> `[{"id": "MAIL-0001", "at": "...", "to": "risk.committee@carbonbank.example", "audience": "Risk Committee", "subject": "Shortlist for review: Corporate Credit Manager", "link_id": 8}]` (every role; never the link).
+
+### Guest page: full view fields, and job counts (ux2-flow, second pass)
+
+`GET /api/guest/{token}` -> top level gains `audience`; each profile that is not held gains (all server-built from redacted data):
+```json
+{"ref": "Engineer #02", "score": 88, "band": "A", "reason": "...", "evidence": {"parts": ["..."]}, "residual_pii_scan": "PASS",
+ "role": "Senior Java Engineer",
+ "must_haves": [{"id": "m1", "text": "Java with Spring Boot in production", "verdict": "met", "quote": "Built Spring Boot services for payments ...", "line_id": "p1.L9"},
+                {"id": "m4", "text": "Kubernetes in production", "verdict": "missing", "quote": null, "line_id": null}],
+ "facts": {"years": {"have": 8.0, "asked": 6.0}, "skills": {"met": 10, "total": 10}, "nice": {"met": 1, "total": 3}},
+ "cv_lines": [{"id": "p1.L1", "text": "[NAME]"}, {"id": "p1.L2", "text": "Senior Java Engineer — fintech — 8 years"}, {"id": "p1.L3", "text": "Contact: [EMAIL] | [PHONE] | [ADDRESS]"}],
+ "ingest": "complete", "ingest_pages": 2, "ingest_pages_total": 2, "ingest_chars": 4180, "masked_count": 14,
+ "answer": {"action": "Request Interview", "reason": "", "at": "2026-12-15T09:10:00+00:00"},
+ "availability": "available"}
+```
+- `verdict`: `met` | `partial` | `missing`. `quote` is the redacted CV line behind the verdict (`line_id` is its id in `cv_lines`); both `null` when no line supports it.
+- `cv_lines` on a blind link (always on Silico; on Carbon when the link is blind): the blind-profile lines = the CV body with names, contact data, ids and links as placeholders (`[NAME]`, `[EMAIL]`, `[PHONE]`, `[ID]`, `[URL]`, `[ADDRESS]`, `[SALARY]`), employers as their alias, header/footer zones and hidden-instruction lines removed. On a named (not blind) Carbon link: the masked lines the AI saw. Never raw text.
+- The extras go through the same scrub as the old fields and their own residual-PII scan; a line that fails is dropped (its must-have then has `quote: null`). They never hold a profile back.
+- `facts`: any of the three keys may be absent (a job with no years asked, no skills list or no nice-to-haves).
+- `answer`: the answer **this link** already holds for the person, else `null`. Never another reviewer's.
+- `availability`: `"bench"` (internal bench roll-off) or `"available"` (no lock on the person); absent when the person is locked, and absent on Carbon (no pods).
+- **Not sent, because the data does not hold it:** `codility` (the CV facts hold only passed/failed, no score, so no `{score, passed}`) and `english` (languages are stored as names, no level). The page's pills stay hidden; the `assessment_failed` flag in `flags` still marks a failed test.
+- A held or erased profile carries none of these (as before: `held`, `held_text`, `held_reason`).
+- Dead link: `410 {"detail": {"message": "link expired or revoked", "status": "revoked" | "expired", "at": "...", "sender_unit": "US FinTech Pod", "sender_role": "recruiter", "job_title": "..."}}`; unknown token: `404 {"detail": "link not found"}`.
+- Silico's `ui.terminology.guest_strip` is now the full DS literal: `Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)` (placeholder stays `{expiry}`).
+
+`GET /api/jobs` rows gain `"decided": 1, "placed": 0`:
+- `decided`: people on a sent shortlist of the job whom every live reviewer has answered for and whose submittal is still `SUBMITTED` (the next step is due: Home `Set next step`). It drops when the submittal moves.
+- `placed`: people whose submittal for the job is `PLACED`.

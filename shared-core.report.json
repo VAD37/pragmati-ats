@@ -3,21 +3,21 @@
   "axes": [
     {
       "axis": "functional_modules",
-      "capabilities": 16,
-      "core_pct": 68.8,
-      "adapter_pct": 31.2,
+      "capabilities": 18,
+      "core_pct": 66.7,
+      "adapter_pct": 33.3,
       "config_pct": 0.0,
-      "carbon_pct": 18.8,
-      "silico_pct": 6.2
+      "carbon_pct": 16.7,
+      "silico_pct": 5.6
     },
     {
       "axis": "core_workflows",
-      "capabilities": 21,
-      "core_pct": 57.1,
+      "capabilities": 23,
+      "core_pct": 52.2,
       "adapter_pct": 0.0,
-      "config_pct": 42.9,
-      "carbon_pct": 19.0,
-      "silico_pct": 23.8
+      "config_pct": 47.8,
+      "carbon_pct": 21.7,
+      "silico_pct": 26.1
     },
     {
       "axis": "backend_ai_services",
@@ -30,12 +30,12 @@
     },
     {
       "axis": "api_contracts",
-      "capabilities": 18,
-      "core_pct": 77.8,
-      "adapter_pct": 22.2,
+      "capabilities": 19,
+      "core_pct": 78.9,
+      "adapter_pct": 21.1,
       "config_pct": 0.0,
-      "carbon_pct": 16.7,
-      "silico_pct": 5.6
+      "carbon_pct": 15.8,
+      "silico_pct": 5.3
     },
     {
       "axis": "base_ui_components",
@@ -47,39 +47,39 @@
       "silico_pct": 15.8
     }
   ],
-  "total_capabilities": 89,
-  "total_core_pct": 70.8,
-  "total_adapter_pct": 10.1,
-  "total_config_pct": 19.1,
-  "total_carbon_pct": 14.6,
-  "total_silico_pct": 13.5,
+  "total_capabilities": 94,
+  "total_core_pct": 69.1,
+  "total_adapter_pct": 10.6,
+  "total_config_pct": 20.2,
+  "total_carbon_pct": 14.9,
+  "total_silico_pct": 13.8,
   "loc_view": {
     "note": "secondary view; core is large because it is built once, adapters are thin mocks",
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 893,
-        "core_pct": 56.9,
-        "adapter_pct": 19.6,
-        "config_pct": 23.5
+        "loc": 966,
+        "core_pct": 54.9,
+        "adapter_pct": 22.7,
+        "config_pct": 22.5
       },
       {
         "axis": "core_workflows",
-        "loc": 4188,
+        "loc": 4519,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3751,
+        "loc": 3780,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2036,
+        "loc": 2125,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,9 +92,9 @@
         "config_pct": 2.8
       }
     ],
-    "total_loc": 14590,
-    "total_core_pct": 96.7,
-    "total_adapter_pct": 1.2,
+    "total_loc": 15112,
+    "total_core_pct": 96.4,
+    "total_adapter_pct": 1.4,
     "total_config_pct": 2.1
   },
   "capabilities": [
@@ -260,6 +260,27 @@
       "tenant": null,
       "evidence": [
         "adapters/jobboard_mock/__init__.py"
+      ]
+    },
+    {
+      "id": "F17",
+      "name": "reviewer flow (link per named reviewer, answers per reviewer, decided, submittal at send)",
+      "axis": "functional_modules",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/flow.py",
+        "db/migrations/116_reviewer_flow.sql"
+      ]
+    },
+    {
+      "id": "F18",
+      "name": "mail_mock (review-link mail adapter, sends nothing)",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "tenant": null,
+      "evidence": [
+        "adapters/mail_mock/__init__.py"
       ]
     },
     {
@@ -489,6 +510,26 @@
         "web/src/core/screens/NewJob.tsx",
         "web/src/core/screens/newjob/model.ts",
         "core/ats_core/app.py"
+      ]
+    },
+    {
+      "id": "W22",
+      "name": "reviewers per send (Branch Manager + Risk Committee)",
+      "axis": "core_workflows",
+      "class": "config",
+      "tenant": "carbon",
+      "evidence": [
+        "tenants/carbon.yaml"
+      ]
+    },
+    {
+      "id": "W23",
+      "name": "reviewer per send (Client lead)",
+      "axis": "core_workflows",
+      "class": "config",
+      "tenant": "silico",
+      "evidence": [
+        "tenants/silico.yaml"
       ]
     },
     {
@@ -833,6 +874,17 @@
       ]
     },
     {
+      "id": "A19",
+      "name": "reviewer links, decisions, shortlist list, next-step API",
+      "axis": "api_contracts",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/app.py",
+        "core/ats_core/flow.py"
+      ]
+    },
+    {
       "id": "U1",
       "name": "tokens",
       "axis": "base_ui_components",
@@ -1056,14 +1108,14 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "metrics",
-      "loc": 86
+      "loc": 93
     },
     {
       "path": "core/ats_core/telemetry/**",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 471
+      "loc": 493
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1077,7 +1129,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 176
+      "loc": 240
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -1098,14 +1150,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 148
+      "loc": 151
     },
     {
       "path": "core/ats_core/outbox.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "outbox",
-      "loc": 88
+      "loc": 91
     },
     {
       "path": "core/ats_core/run_budget.py",
@@ -1140,7 +1192,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1141
+      "loc": 1191
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1154,7 +1206,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 197
+      "loc": 233
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1168,14 +1220,14 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "tenant loader",
-      "loc": 139
+      "loc": 146
     },
     {
       "path": "core/ats_core/ports.py",
       "axis": "functional_modules",
       "class": "core",
       "note": "ports and adapter loader",
-      "loc": 48
+      "loc": 53
     },
     {
       "path": "core/ats_core/db.py",
@@ -1245,7 +1297,7 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 210
+      "loc": 217
     },
     {
       "path": "web/src/core/api*.ts",
@@ -1406,14 +1458,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 211
+      "loc": 214
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 278
+      "loc": 288
     },
     {
       "path": "adapters/__init__.py",
@@ -1455,7 +1507,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "submittal state machine",
-      "loc": 18
+      "loc": 23
     },
     {
       "path": "web/src/core/screens/KeywordConfirm.tsx",
@@ -1526,6 +1578,20 @@
       "class": "core",
       "note": "inspector tabs",
       "loc": 294
+    },
+    {
+      "path": "core/ats_core/flow.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
+      "loc": 256
+    },
+    {
+      "path": "adapters/mail_mock/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "mock mail behind MailPort (records, sends nothing)",
+      "loc": 44
     }
   ],
   "warnings": [],

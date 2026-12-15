@@ -96,6 +96,9 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
 
 def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     seed = read_seed(tenant)
+    mail = getattr(ports, "mail", None)
+    if mail is not None and hasattr(mail, "clear"):  # the mock mailbox is demo state too
+        mail.clear()
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
     with db.tx(None) as cur:
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")

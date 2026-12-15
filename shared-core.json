@@ -166,6 +166,27 @@
    ]
   },
   {
+   "id": "F17",
+   "name": "reviewer flow (link per named reviewer, answers per reviewer, decided, submittal at send)",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/flow.py",
+    "db/migrations/116_reviewer_flow.sql"
+   ]
+  },
+  {
+   "id": "F18",
+   "name": "mail_mock (review-link mail adapter, sends nothing)",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": null,
+   "evidence": [
+    "adapters/mail_mock/__init__.py"
+   ]
+  },
+  {
    "id": "W1",
    "name": "upload to ranked",
    "axis": "core_workflows",
@@ -392,6 +413,26 @@
     "web/src/core/screens/NewJob.tsx",
     "web/src/core/screens/newjob/model.ts",
     "core/ats_core/app.py"
+   ]
+  },
+  {
+   "id": "W22",
+   "name": "reviewers per send (Branch Manager + Risk Committee)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml"
+   ]
+  },
+  {
+   "id": "W23",
+   "name": "reviewer per send (Client lead)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml"
    ]
   },
   {
@@ -733,6 +774,17 @@
    "evidence": [
     "core/ats_core/app.py",
     "core/ats_core/views.py"
+   ]
+  },
+  {
+   "id": "A19",
+   "name": "reviewer links, decisions, shortlist list, next-step API",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/app.py",
+    "core/ats_core/flow.py"
    ]
   },
   {
@@ -1359,6 +1411,18 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "inspector tabs"
+  },
+  {
+   "path": "core/ats_core/flow.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step"
+  },
+  {
+   "path": "adapters/mail_mock/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "mock mail behind MailPort (records, sends nothing)"
   }
  ]
 }

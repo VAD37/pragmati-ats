@@ -1,0 +1,303 @@
+"""Reviewer flow: one review link per named reviewer, delivery through the outbox to the mail port, answers kept per reviewer,
+a submittal per person at send, and the next step after an answer. Routes stay thin; this module holds the rules.
+
+- A reviewer is a guest link with an `audience`. Two reviewers on one shortlist never overwrite each other.
+- A person is `decided` when every live reviewer has answered. `decision.logged` is emitted once, at that moment.
+- The link's key (its token) is stored as a hash only. It rides the outbox payload until the mail port took it, then it is cut out.
+"""
+from __future__ import annotations
+
+import re
+
+from ats_core import guest as guestmod
+from ats_core import outbox, submittals
+from ats_core.telemetry import emit
+
+EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s.]+(?:\.[^@\s.]+)+$")
+MAX_RECIPIENTS = 6
+AUDIENCE_MAX = 60
+MAIL_KIND, MAIL_PORT = "review_link", "MailPort"
+
+
+class RecipientError(ValueError):
+    pass
+
+
+def clean_recipients(raw) -> list[dict]:
+    """`recipients` from the request -> [{audience, email}]. Raises RecipientError with a plain reason."""
+    if not isinstance(raw, list) or not raw:
+        raise RecipientError("recipients must be a non-empty list of {audience, email}")
+    if len(raw) > MAX_RECIPIENTS:
+        raise RecipientError(f"at most {MAX_RECIPIENTS} recipients per send")
+    out, seen = [], set()
+    for r in raw:
+        if not isinstance(r, dict):
+            raise RecipientError("each recipient is {audience, email}")
+        aud, email = str(r.get("audience") or "").strip(), str(r.get("email") or "").strip()
+        if not aud or len(aud) > AUDIENCE_MAX:
+            raise RecipientError(f"each recipient needs an audience of 1 to {AUDIENCE_MAX} characters")
+        if len(email) > 254 or not EMAIL.match(email):
+            raise RecipientError(f"the email for {aud} is not an address")
+        if aud.lower() in seen:
+            raise RecipientError(f"{aud} is listed twice")
+        seen.add(aud.lower())
+        out.append({"audience": aud, "email": email})
+    return out
+
+
+def ref_of(tenant, position: int) -> str:
+    return f"{tenant.guest.get('ref_prefix', 'Candidate')} #{position:02d}"
+
+
+def mail_key(link_id: int) -> str:
+    return f"review-link-{link_id}"
+
+
+def placement_key(candidate_id: int, submittal_id: int) -> str:
+    return f"placement-{candidate_id}-{submittal_id}"
+
+
+# ---- delivery ------------------------------------------------------------------------------------
+def queue_mail(cur, link: dict, job: dict, n_items: int, base_url: str) -> str:
+    """Put the review link for one reviewer on the outbox. Returns the outbox key."""
+    key = mail_key(link["id"])
+    url = base_url.rstrip("/") + link["url"]
+    subject = f"Shortlist for review: {job['title']}"[:120]
+    body = (f"{n_items} profiles are ready for your review ({link['audience']}).\n{url}\n"
+            f"The link is read-only and expires on {link['expires_at'][:16].replace('T', ' ')} UTC. No account is needed.")
+    outbox.enqueue(cur, MAIL_KIND, MAIL_PORT, {"link_id": link["id"], "shortlist_id": link["shortlist_id"], "job_id": job["id"],
+                                               "audience": link["audience"], "to": link["email"], "subject": subject, "body": body, "url": url}, key)
+    return key
+
+
+def mark_delivered(cur, item: dict) -> None:
+    """Called by the outbox once the mail port took a review link: stamp the link, cut the key out of the stored payload, say so."""
+    p = item["payload"] or {}
+    cur.execute("UPDATE guest_links SET delivered_at=now() WHERE id=%s AND delivered_at IS NULL RETURNING shortlist_id, audience", (p.get("link_id"),))
+    r = cur.fetchone()
+    cur.execute("UPDATE outbox SET payload = payload - 'url' - 'body' WHERE id=%s", (item["id"],))
+    if r:
+        emit(cur, "link.delivered", {"link_id": p.get("link_id"), "shortlist_id": r["shortlist_id"], "job_id": p.get("job_id"), "audience": r["audience"]})
+
+
+async def deliver_now(ob: outbox.Outbox, keys: list[str]) -> None:
+    """Send these outbox rows now instead of waiting for the loop's next tick. A failure stays on the outbox and retries as usual."""
+    if not keys:
+        return
+    with ob.db.tx() as cur:
+        cur.execute("SELECT * FROM outbox WHERE idempotency_key = ANY(%s) AND status='pending' ORDER BY id FOR UPDATE SKIP LOCKED", (keys,))
+        items = cur.fetchall()
+    for it in items:
+        await ob._send(it)
+
+
+def delivery(cur, links: list[dict]) -> dict[int, dict]:
+    """{link_id: {status: sent|queued|failed|none, at}} from the link row and its outbox row."""
+    keys = {mail_key(l["id"]): l["id"] for l in links}
+    rows = {}
+    if keys:
+        cur.execute("SELECT idempotency_key, status FROM outbox WHERE idempotency_key = ANY(%s)", (list(keys),))
+        rows = {keys[r["idempotency_key"]]: r["status"] for r in cur.fetchall()}
+    out = {}
+    for l in links:
+        at = l.get("delivered_at")
+        if at:
+            out[l["id"]] = {"status": "sent", "at": at.isoformat()}
+        elif l["id"] in rows:
+            out[l["id"]] = {"status": "failed" if rows[l["id"]] == "dead" else "queued", "at": None}
+        else:
+            out[l["id"]] = {"status": "none", "at": None}
+    return out
+
+
+def link_rows(cur, shortlist_id: int) -> list[dict]:
+    cur.execute("SELECT * FROM guest_links WHERE shortlist_id=%s ORDER BY id", (shortlist_id,))
+    return cur.fetchall()
+
+
+def public_links(cur, rows: list[dict]) -> list[dict]:
+    """Links as the recruiter side reads them: no token, with the reviewer and the delivery state."""
+    dv = delivery(cur, rows)
+    return [{**guestmod.public_link(l), "delivery": dv[l["id"]]} for l in rows]
+
+
+# ---- answers per reviewer ------------------------------------------------------------------------
+def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) -> dict[str, list[dict]]:
+    """{ref: [{audience, link_id, link_status, action, reason, at}]}: one entry per reviewer.
+
+    A reviewer is an audience (its newest link that answered, else its newest live link) or, for a link with no audience, the link itself.
+    A dead link that never answered is nobody. `action` None = still pending."""
+    rows = link_rows(cur, shortlist_id) if rows is None else rows
+    cur.execute("SELECT position FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (shortlist_id,))
+    refs = [ref_of(tenant, r["position"]) for r in cur.fetchall()]
+    ans = {}
+    if rows:
+        cur.execute("SELECT DISTINCT ON (link_id, ref) link_id, ref, action, reason, created_at FROM guest_answers"
+                    " WHERE link_id = ANY(%s) ORDER BY link_id, ref, id DESC", ([l["id"] for l in rows],))
+        ans = {(a["link_id"], a["ref"]): a for a in cur.fetchall()}
+    out: dict[str, list[dict]] = {}
+    for ref in refs:
+        by: dict[object, dict] = {}
+        for l in rows:  # oldest first: a newer link of the same audience replaces an older one, unless only the older one answered
+            st = guestmod.link_status(l)
+            a = ans.get((l["id"], ref))
+            if a is None and st != "active":
+                continue
+            who = ("a", l["audience"].lower()) if l.get("audience") else ("l", l["id"])
+            e = {"audience": l.get("audience"), "link_id": l["id"], "link_status": st, "action": a["action"] if a else None,
+                 "reason": a["reason"] if a else None, "at": a["created_at"].isoformat() if a else None}
+            if a is not None or who not in by or by[who]["action"] is None:
+                by[who] = e
+        out[ref] = sorted(by.values(), key=lambda e: e["link_id"])
+    return out
+
+
+def decided(entries: list[dict]) -> bool:
+    return bool(entries) and all(e["action"] for e in entries)
+
+
+def after_answer(cur, tenant, link: dict, ref: str) -> bool:
+    """A reviewer just answered. Emit decision.logged the first time every live reviewer has answered for this person."""
+    sid = link["shortlist_id"]
+    entries = decisions(cur, tenant, sid).get(ref) or []
+    if not decided(entries):
+        return False
+    cur.execute("SELECT 1 FROM events WHERE name='decision.logged' AND props->>'shortlist_id'=%s AND props->>'ref'=%s LIMIT 1", (str(sid), ref))
+    if cur.fetchone():
+        return False
+    cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
+    job_id = (cur.fetchone() or {}).get("job_id")
+    emit(cur, "decision.logged", {"job_id": job_id, "shortlist_id": sid, "ref": ref, "reviewers": len(entries),
+                                  "actions": [e["action"] for e in entries]}, actor="guest")
+    return True
+
+
+# ---- submittals: created at send, moved after an answer --------------------------------------------
+def submit_shortlist(cur, shortlist_id: int, job: dict, skip_cv_ids: set[int] | frozenset = frozenset()) -> list[dict]:
+    """One submittal (SUBMITTED) per person on a sent shortlist, in the job's pod. Idempotent: a person already submitted for this job is kept as is."""
+    cur.execute("SELECT i.cv_id, d.candidate_id, d.flags FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id"
+                " WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
+    out = []
+    for r in cur.fetchall():
+        if r["candidate_id"] is None or "erased" in (r["flags"] or []) or r["cv_id"] in skip_cv_ids:
+            continue
+        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id, status",
+                    (r["candidate_id"], job["id"], job.get("pod_id")))
+        s = cur.fetchone()
+        if s:
+            emit(cur, "submittal.moved", {"submittal_id": s["id"], "candidate_id": r["candidate_id"], "job_id": job["id"], "from": None, "to": s["status"]})
+        else:
+            cur.execute("SELECT id, status FROM submittals WHERE candidate_id=%s AND job_id=%s AND pod_id IS NOT DISTINCT FROM %s",
+                        (r["candidate_id"], job["id"], job.get("pod_id")))
+            s = cur.fetchone()
+        if s:
+            out.append({"cv_id": r["cv_id"], "candidate_id": r["candidate_id"], "submittal_id": s["id"], "status": s["status"]})
+    return out
+
+
+def submittals_for(cur, job: dict, candidate_ids: list[int]) -> dict[int, dict]:
+    """{candidate_id: {id, status}} for this job (and its pod)."""
+    ids = [c for c in candidate_ids if c is not None]
+    if not ids:
+        return {}
+    cur.execute("SELECT id, candidate_id, status FROM submittals WHERE job_id=%s AND candidate_id = ANY(%s) AND pod_id IS NOT DISTINCT FROM %s",
+                (job["id"], ids, job.get("pod_id")))
+    return {r["candidate_id"]: r for r in cur.fetchall()}
+
+
+def sync_states(cur, ports, keys: list[str]) -> dict[str, dict]:
+    """{outbox key: {state: sent|held|queued|failed, attempts, ...}} for hire events. `held`: the downstream system refused it for now
+    (a lock or a maintenance window) and the outbox retries, or it is still queued while that system says it is holding."""
+    if not keys:
+        return {}
+    hire = getattr(ports, "hire", None)
+    held = hire.held() if hire is not None and hasattr(hire, "held") else None
+    cur.execute("SELECT idempotency_key, status, attempts FROM outbox WHERE idempotency_key = ANY(%s)", (keys,))
+    out = {}
+    for r in cur.fetchall():
+        if r["status"] == "sent":
+            st = {"state": "sent", "attempts": r["attempts"]}
+        elif r["status"] == "dead":
+            st = {"state": "failed", "attempts": r["attempts"]}
+        elif r["attempts"] > 0 or held:
+            st = {"state": "held", "attempts": r["attempts"], **(held or {})}
+        else:
+            st = {"state": "queued", "attempts": 0}
+        out[r["idempotency_key"]] = st
+    return out
+
+
+def item_fields(cur, tenant, ports, job: dict, shortlist_id: int, items: list[dict], rows: list[dict]) -> int:
+    """Add alias, decisions, decided, submittal_id, status, next_status and sync to each shortlist item (each has `ref`, `candidate_id`).
+    Returns how many are decided."""
+    dec = decisions(cur, tenant, shortlist_id, rows)
+    subs = submittals_for(cur, job, [i.get("candidate_id") for i in items])
+    keys = [placement_key(c, s["id"]) for c, s in subs.items() if s["status"] == "PLACED"]
+    sync = sync_states(cur, ports, keys)
+    n = 0
+    for it in items:
+        d = dec.get(it["ref"], [])
+        s = subs.get(it.get("candidate_id"))
+        it.update(alias=it["ref"], decisions=d, decided=decided(d), submittal_id=s["id"] if s else None, status=s["status"] if s else None,
+                  next_status=submittals.next_of(s["status"]) if s else None,
+                  sync=sync.get(placement_key(it["candidate_id"], s["id"])) if s and s["status"] == "PLACED" else None)
+        n += it["decided"]
+    return n
+
+
+# ---- lists and facts -----------------------------------------------------------------------------
+def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
+    """Shortlists the caller can see (RLS), newest first: job, counts, reviewers and links. Only sent ones unless asked."""
+    cur.execute("SELECT s.id, s.job_id, s.created_at, j.title AS job_title, j.unit, j.pod_id,"
+                " (SELECT count(*) FROM shortlist_items i WHERE i.shortlist_id=s.id) AS n_items,"
+                " (SELECT min(l.created_at) FROM guest_links l WHERE l.shortlist_id=s.id) AS sent_at"
+                " FROM shortlists s JOIN jobs j ON j.id=s.job_id ORDER BY s.id DESC")
+    out = []
+    for s in cur.fetchall():
+        if s["sent_at"] is None and not include_unsent:
+            continue
+        rows = link_rows(cur, s["id"])
+        dec = decisions(cur, tenant, s["id"], rows)
+        links = public_links(cur, rows)
+        answered_by: dict[int, int] = {}
+        for entries in dec.values():
+            for e in entries:
+                answered_by[e["link_id"]] = answered_by.get(e["link_id"], 0) + (e["action"] is not None)
+        cur.execute("SELECT count(DISTINCT sub.candidate_id) AS n FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id"
+                    " JOIN submittals sub ON sub.candidate_id=d.candidate_id AND sub.job_id=%s AND sub.pod_id IS NOT DISTINCT FROM %s"
+                    " WHERE i.shortlist_id=%s AND sub.status='PLACED'", (s["job_id"], s["pod_id"], s["id"]))
+        placed = cur.fetchone()["n"]
+        out.append({"id": s["id"], "job_id": s["job_id"], "job_title": s["job_title"], "unit": s["unit"], "created_at": s["created_at"].isoformat(),
+                    "sent_at": s["sent_at"].isoformat() if s["sent_at"] else None, "n_items": s["n_items"],
+                    "answered": sum(1 for e in dec.values() if any(x["action"] for x in e)),
+                    "decided": sum(1 for e in dec.values() if decided(e)), "placed": placed,
+                    "reviewers": [{"audience": l["audience"], "link_id": l["id"], "status": l["status"], "delivery": l["delivery"]["status"],
+                                   "answered": answered_by.get(l["id"], 0)} for l in links if l["status"] == "active" or l["id"] in answered_by],
+                    "links": links})
+    return out
+
+
+def job_counts(cur, tenant, job_id: str) -> dict:
+    """For the jobs list: `decided` = people every live reviewer answered for and whose submittal has not moved yet (the next step is due);
+    `placed` = people placed for this job."""
+    cur.execute("SELECT pod_id FROM jobs WHERE id=%s", (job_id,))
+    pod = (cur.fetchone() or {}).get("pod_id")
+    cur.execute("SELECT DISTINCT s.id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s", (job_id,))
+    done: set = set()
+    for s in cur.fetchall():
+        dec = decisions(cur, tenant, s["id"])
+        cur.execute("SELECT i.position, i.cv_id, d.candidate_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s", (s["id"],))
+        done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in cur.fetchall() if decided(dec.get(ref_of(tenant, r["position"]), []))}
+    cur.execute("SELECT candidate_id, status FROM submittals WHERE job_id=%s AND pod_id IS NOT DISTINCT FROM %s", (job_id, pod))
+    subs = cur.fetchall()
+    return {"decided": len(done - {r["candidate_id"] for r in subs if r["status"] != "SUBMITTED"}),
+            "placed": sum(1 for r in subs if r["status"] == "PLACED")}
+
+
+def position(ports, job_id: str) -> dict | None:
+    """The position behind a job, from the position-budget port. None when the deployment has no such adapter."""
+    budget = getattr(ports, "budget", None)
+    if budget is None:
+        return None
+    b = budget.check(job_id)
+    return {"id": b.get("requisition_id", job_id), "free": max(int(b.get("slots_free") or 0), 0), "slots": b.get("slots")}

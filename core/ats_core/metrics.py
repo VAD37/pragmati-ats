@@ -18,6 +18,12 @@ def compute(cur, tenant) -> dict:
            JOIN (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name='guest.link_sent' GROUP BY 1) l
            ON l.j = u.j AND l.ts >= u.ts""")
     tts = cur.fetchone()["s"]
+    # time to decision: the shortlist's first guest.link_sent -> decision.logged (every live reviewer answered), per person; mean
+    cur.execute(
+        """SELECT avg(extract(epoch FROM (d.ts - l.ts))) AS s FROM events d
+           JOIN (SELECT props->>'shortlist_id' AS sl, min(ts) AS ts FROM events WHERE name='guest.link_sent' GROUP BY 1) l
+           ON l.sl = d.props->>'shortlist_id' AND d.ts >= l.ts WHERE d.name='decision.logged'""")
+    ttd = cur.fetchone()["s"]
     cur.execute("SELECT count(*) FILTER (WHERE cache_hit) AS h, count(*) AS n FROM ai_calls WHERE screened_by='ai'")
     r = cur.fetchone()
     hit = (r["h"] / r["n"]) if r["n"] else None
@@ -61,6 +67,7 @@ def compute(cur, tenant) -> dict:
     rate = cost.get("recruiter_cost_per_hour_usd", 15)
     return {
         "time_to_shortlist_s": _f(tts),
+        "time_to_decision_s": _f(ttd),
         "cache_hit_rate": _f(hit),
         "cost_per_run_usd": _f(cost_run),
         "cost_per_cv_cold_usd": _f(cold_cv),

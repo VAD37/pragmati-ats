@@ -38,6 +38,12 @@ class IntakePort(Protocol):
     def fetch_new(self, job_id: str, seen: frozenset[str] = frozenset()) -> list[dict]: ...
 
 
+class MailPort(Protocol):
+    """Where a review link goes to its reviewer. Called only through the outbox. The demo adapter records the message and sends nothing."""
+
+    async def deliver(self, payload: bytes, headers: dict[str, str]) -> tuple[int, dict]: ...
+
+
 @dataclass
 class Ports:
     budget: Any = None
@@ -45,11 +51,13 @@ class Ports:
     bench: Any = None
     support: Any = None
     intake: Any = None
+    mail: Any = None
     routers: list = field(default_factory=list)
     loaded: list[str] = field(default_factory=list)
 
 
-PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench", "SupportPort": "support", "IntakePort": "intake"}
+PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench", "SupportPort": "support", "IntakePort": "intake",
+             "MailPort": "mail"}
 
 
 def port_by_name(ports: Ports, name: str):
