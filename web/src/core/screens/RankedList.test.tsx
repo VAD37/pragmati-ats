@@ -1,0 +1,138 @@
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { App } from '../App';
+import { api } from '../api';
+import { listApi } from '../api.list';
+import type { ListRow } from '../types.list';
+import { preTick, rowFlag, rowTags, windowOf } from '../util.list';
+
+const mount = (path = '/jobs/job-1') => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+const rowOf = (name: string) => screen.getByText(name).closest('[data-testid="row"]') as HTMLElement;
+
+describe('ranked list (mock api)', () => {
+  beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'default'); await api.setRole('fde'); await api.reset(); await api.kill(true, 'test'); });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it('row = tick, name, percent chip, at most 3 tags and 1 flag; ticked rows show in the head and the primary', async () => {
+    mount();
+    await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
+    const rows = screen.getAllByTestId('row');
+    for (const r of rows) {
+      expect(within(r).getAllByTestId('band-chip').length).toBe(1);
+      expect(within(r).queryAllByTestId('tag').length).toBeLessThanOrEqual(3);
+      expect(within(r).queryAllByTestId('flag').length).toBeLessThanOrEqual(1);
+    }
+    expect(within(rowOf('Nguyen Thi Lan')).getByTestId('band-chip').textContent).toBe('96%');
+    expect(within(rowOf('Pham Thu Ha')).getAllByTestId('tag').map((t) => t.textContent)).toEqual(['5 yrs', 'Missing 3 must-haves', 'Agency']);
+    expect(within(rowOf('Do Quoc Bao')).getByTestId('flag').textContent).toBe('Possible manipulation');
+    expect(within(rowOf('Scan_Teller_0412.pdf')).getByTestId('band-chip').textContent).toBe('No text');
+    expect(screen.getByText('Shortlist · 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /\(2\)$/ }).hasAttribute('data-primary')).toBe(true);
+    fireEvent.click(screen.getByLabelText('Shortlist Le Hoang Nam'));
+    expect(screen.getByText('Shortlist · 3')).toBeTruthy();
+    expect(rowOf('Le Hoang Nam').className).toContain('ticked');
+  });
+
+  it('band tabs and the Flagged tab filter the same rows', async () => {
+    mount();
+    await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
+    const filters = screen.getByTestId('filters');
+    expect(within(filters).getByText('Band')).toBeTruthy();
+    fireEvent.click(within(filters).getByTitle(/^Band A/));
+    expect(screen.getAllByTestId('row').length).toBe(2);
+    fireEvent.click(within(filters).getByTitle(/^Band A/));
+    fireEvent.click(within(filters).getByText('Flagged'));
+    expect(screen.getAllByTestId('row').length).toBe(1);
+    expect(screen.getByTestId('flagged-panel').textContent).toContain('Flagged · 1');
+    fireEvent.click(screen.getByText('All CVs'));
+    expect(screen.getAllByTestId('row').length).toBe(9);
+  });
+
+  it('?flagged=1 opens the Flagged tab; a search with no hit offers Clear', async () => {
+    mount('/jobs/job-1?flagged=1');
+    await screen.findByTestId('flagged-panel', {}, { timeout: 3000 });
+    expect(screen.getAllByTestId('row').length).toBe(1);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'zzz' } });
+    await screen.findByText('No match', {}, { timeout: 3000 });
+    fireEvent.click(within(screen.getByTestId('list')).getByText('Clear'));
+    await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(9), { timeout: 3000 });
+  });
+
+  it('Add CVs › Pull: drawer runs, ends on the result and View ranked list; Show flagged lands on the tab', async () => {
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
+    fireEvent.click(screen.getByText('Pull from VietJobs board'));
+    const drawer = await screen.findByTestId('drawer');
+    const res = await within(drawer).findByTestId('pull-result', {}, { timeout: 9000 });
+    expect(res.textContent).toContain('10 new · 6 flagged');
+    expect(within(drawer).getByTestId('run-status').textContent).toBe('Completed');
+    expect((within(drawer).getByText('View ranked list').closest('button') as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(within(res).getByText('Show flagged'));
+    await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(7), { timeout: 3000 });
+    expect(screen.queryByTestId('drawer')).toBeNull();
+  }, 20000);
+
+  it('Add CVs › Upload files shows the drop target, the source and one primary', async () => {
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
+    fireEvent.click(screen.getByText('Upload files'));
+    const drawer = await screen.findByTestId('drawer');
+    expect(within(drawer).getByText('Drop PDF, DOCX or TXT')).toBeTruthy();
+    expect(within(drawer).getByLabelText('Source')).toBeTruthy();
+    expect(drawer.querySelectorAll('[data-primary]').length).toBe(1);
+  });
+
+  it('a job with no ranked CVs offers Rank the CV pool and shows the progress', async () => {
+    vi.spyOn(api, 'ranked').mockResolvedValue({ rows: [], weights: { must_haves: 50, years: 20, skills: 20, nice: 10 }, cost_usd: 0, cached: true, rule_version: 'r1' });
+    const pool = vi.spyOn(listApi, 'scorePool').mockResolvedValue({ run_id: 42, n: 18, already: 0, est_cost_usd: 0 });
+    vi.spyOn(api, 'run').mockResolvedValue({ id: '42', status: 'running', total: 18, done: 5, cost_usd: 0, items: [] });
+    mount();
+    await screen.findByText('No CVs ranked yet', {}, { timeout: 3000 });
+    fireEvent.click(screen.getByText('Rank the CV pool'));
+    await waitFor(() => expect(pool).toHaveBeenCalledWith('job-1'));
+    await waitFor(() => expect(screen.getByTestId('rank-progress').textContent).toBe('5 / 18 ranked'), { timeout: 4000 });
+  });
+
+  it('keyword-scored rows read Keyword Match (BM25), are never pre-ticked, and sending them asks first', async () => {
+    localStorage.setItem('mock_tenant', 'silico');
+    await api.kill(false, 'test'); await api.setRole('recruiter');
+    mount();
+    await waitFor(() => expect(screen.getAllByText('Keyword Match (BM25)').length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(screen.getByText('Shortlist · 0')).toBeTruthy();
+    fireEvent.click(screen.getAllByLabelText(/^Shortlist /)[0]);
+    fireEvent.click(screen.getByRole('button', { name: /\(1\)$/ }));
+    const dlg = await screen.findByRole('dialog', { name: 'Keyword scores only' });
+    expect(dlg.textContent).toContain('1 of 1 ranked by keyword rules');
+    await api.kill(true, 'restore');
+  });
+});
+
+describe('row rules', () => {
+  const base = { cv_id: 'c', candidate_id: 'p', display_name: 'N', score: 90, band: 'A', bucket: 'ranked', reason: '90 · A · 5/5 must-haves · 9 years (7 asked)', must_haves: ['met', 'met'], screened_by: 'ai', flags: [], source_type: 'upload', ingest: 'complete' } as unknown as ListRow;
+  it('pre-ticks Band A only when nothing blocks it', () => {
+    expect(preTick(base)).toBe(true);
+    expect(preTick({ ...base, keyword_only: true })).toBe(false);
+    expect(preTick({ ...base, lock: { status: 'SOFT_LOCKED', message: '' } })).toBe(false);
+    expect(preTick({ ...base, held: true })).toBe(false);
+    expect(preTick({ ...base, integrity: { status: 'flagged', findings: [] } })).toBe(false);
+    expect(preTick({ ...base, band: 'B' })).toBe(false);
+  });
+  it('orders tags and picks one flag', () => {
+    const r = { ...base, must_haves: ['met', 'not_found', 'partial'], flags: ['assessment_failed', 'bench', 'duplicate'], ingest: 'partial' } as ListRow;
+    expect(rowTags(r, true).map((t) => t.kind)).toEqual(['years', 'missing', 'codility']);
+    expect(rowTags({ ...base, flags: ['bench'] } as ListRow, false).map((t) => t.kind)).toEqual(['years', 'internal']);
+    expect(rowFlag(r)?.kind).toBe('partial');
+    expect(rowFlag({ ...r, integrity: { status: 'flagged', findings: [] } })?.kind).toBe('manipulation');
+    expect(rowFlag({ ...base, answer: { action: 'Request Interview', reason: null, at: '' } })?.kind).toBe('interview');
+    expect(rowFlag(base)).toBeNull();
+  });
+  it('draws at most 50 rows of a long list', () => {
+    expect(windowOf(9, 38, 0, 600)).toMatchObject({ start: 0, end: 9, padTop: 0 });
+    const w = windowOf(400, 38, 3800, 600);
+    expect(w.end - w.start).toBe(50);
+    expect(w.start).toBeLessThanOrEqual(100);
+    expect(w.end).toBeGreaterThanOrEqual(116);
+    expect(w.padTop + w.padBottom + 50 * 38).toBe(400 * 38);
+  });
+});

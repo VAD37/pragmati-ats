@@ -177,8 +177,22 @@ function scoreOf(s: Seed, w: Weights): number {
   return Math.round((sum / tot) * 100);
 }
 const seedsOf = (t: Tenant): Seed[] => (t === 'default' && state.pulled ? [...SEEDS[t], ...FEED] : SEEDS[t]);
+/** Seeded findings (list group): one flagged CV per tenant, so the `Flagged` tab and the finding block show without a pull. */
+const SEED_INTEG: Record<string, Finding[]> = {
+  'cv-05': [F('prompt_injection', 'Hidden instruction to the screening AI', ['p2 L13'], 'Held back from the AI')],
+  'cv-15': [F('prompt_injection', 'Hidden instruction to the screening AI', ['p2 L13'], 'Held back from the AI')],
+};
+/** Additive ranked-row fields from docs/ux/v2-api.md: ingest facts, bench roll-off, agency ownership. */
+function listFacts(s: Seed): Record<string, unknown> {
+  const st = s.ingest ?? 'complete';
+  const total = st === 'partial' ? 4 : 2;
+  const out: Record<string, unknown> = { ingest_facts: { pages_parsed: st === 'complete' ? total : st === 'partial' ? 1 : 0, pages_total: total, chars: st === 'complete' ? 4180 : st === 'partial' ? 4096 : 0, status: st } };
+  if (s.src === 'bench') out.bench_rolloff_date = '2026-12-28';
+  if (s.src === 'agency') { out.agency = 'TalentBridge'; out.owned_until = '2027-06-13'; }
+  return out;
+}
 function integOf(s: Seed) {
-  const f = s.integ ?? [];
+  const f = s.integ ?? SEED_INTEG[s.id] ?? [];
   const reviewed = state.reviews[s.id] ?? null;
   return { status: (f.length ? 'flagged' : 'clear') as 'flagged' | 'clear', findings: f, ...(reviewed ? { reviewed } : {}) };
 }
@@ -240,9 +254,10 @@ function rowOf(s: Seed, w: Weights): Row {
     must_haves: m, screened_by: by, flags: s.flags ?? [], source_type: s.src ?? 'upload', ingest: s.ingest ?? 'complete',
   };
   row.integrity = integOf(s);
+  Object.assign(row, listFacts(s));
   if (s.integ?.some((f) => f.action.startsWith('Score capped'))) { row.score = Math.min(row.score, 69); row.band = bandOf(row.score); }
   row.second_pass = spOf(s, row.score);
-  if (s.lock) row.lock = { status: 'soft', message: s.lock };
+  if (s.lock) row.lock = { status: 'SOFT_LOCKED', message: s.lock };
   if (ov) row.overridden_band = ov;
   return row;
 }
@@ -295,11 +310,12 @@ function ranked(q: URLSearchParams): Ranked {
   const band = q.get('band'); const min = Number(q.get('min_score') ?? 0); const text = (q.get('q') ?? '').toLowerCase();
   if (band) rows = rows.filter((r) => band.split(',').includes(r.band));
   rows = rows.filter((r) => r.score >= min && r.display_name.toLowerCase().includes(text));
-  if (q.get('include_bench') !== 'true') rows = rows.filter((r) => !r.flags.includes('bench') || t === 'default');
+  const bench_count = rows.filter((r) => r.flags.includes('bench')).length;
+  if (q.get('include_bench') !== 'true' && q.get('include_bench') !== '1') rows = rows.filter((r) => !r.flags.includes('bench') || t === 'default');
   rows.sort((a, b) => b.score - a.score || a.display_name.localeCompare(b.display_name));
   if (rows.length > 1 && rows[0].flags.includes('assessment_failed')) rows.push(rows.shift() as Row);
   ev('list.filtered', { cost_usd: 0 }, 'cost_per_eval');
-  return { rows, weights: w, cost_usd: 0, cached: true, rule_version: 'r1' };
+  return { rows, weights: w, cost_usd: 0, cached: true, rule_version: 'r1', bench_count };
 }
 
 function runOf(id: string): Run {

@@ -1,49 +1,54 @@
 import { useState } from 'react';
 import type { Integrity, IntegrityReview } from '../types';
-import { INTEG } from '../strings';
-import { refToLineId, spanLabel } from '../util';
+import { Button, Icon, WhyBox } from '../components/ui';
+import { S, roleLabel } from '../strings';
+import { fmtTime, refToLineId, spanLabel } from '../util';
+import '../styles/list.css';
 
-/** Integrity report at the top of the evidence pane. Flagged CVs get the findings and two decisions; clear CVs get one quiet line. */
-export function IntegrityReport({ integrity, review, busy, onJump, onReview, heading = INTEG.reportTitle, testId = 'integrity-report' }: {
-  integrity: Integrity; review: IntegrityReview | null | undefined; busy: boolean; heading?: string; testId?: string;
+/** Finding block of the evidence pane (contract C6.4): title, `Found:`, one bullet per finding, then `Exclude` / `Clear`.
+ *  After a decision the two buttons become one line. A CV with no finding renders nothing.
+ *  `source="second"` marks findings that came from the second AI check. */
+export function IntegrityReport({ integrity, review, busy, onJump, onReview, heading, testId = 'integrity-report', source }: {
+  integrity: Integrity; review: IntegrityReview | null | undefined; busy: boolean; heading?: string; testId?: string; source?: 'second';
   onJump: (lineId: string) => void; onReview: (decision: 'confirmed' | 'cleared', note: string) => void;
 }) {
-  const [note, setNote] = useState('');
-  if (integrity.status !== 'flagged') return <div className="muted" role="note" data-testid={`${testId}-clear`}>{INTEG.none}</div>;
-  const n = integrity.findings.length;
+  const [why, setWhy] = useState<string | null>(null); // null = the reason box is closed
+  if (integrity.status !== 'flagged') return null;
+  const title = heading ?? S.findTitle;
+  const t = review ? fmtTime(review.at) : null;
   return (
-    <section className="card-ai" aria-label={heading} data-testid={testId} style={{ borderColor: 'var(--prg-band-b-border)' }}>
-      <header><strong className="grow">{heading}</strong><span className="badge badge-warn">{INTEG.badge}</span></header>
-      <div className="body">
-        <div className="sec">{INTEG.reportLead(n)}</div>
+    <section className="fb" aria-label={title} data-testid={testId}>
+      <header className="facts-head"><Icon name="flag" /><h3>{title}</h3></header>
+      <div className="facts-label">{S.found}:</div>
+      <ul className="facts-list">
         {integrity.findings.map((f, i) => (
-          <div key={i} className="stack" style={{ gap: 4 }} data-testid="integrity-finding">
-            <div><span className="field-label">{INTEG.found}</span><strong>{f.label}</strong></div>
-            {f.line_refs.length > 0 && (
-              <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
-                <span className="field-label" style={{ margin: 0 }}>{INTEG.lines}</span>
-                {f.line_refs.map((ref) => <button key={ref} className="span-chip" onClick={() => onJump(refToLineId(ref))} title="Scroll the CV to this line">{spanLabel(refToLineId(ref))}</button>)}
-              </div>
-            )}
-            <div><span className="field-label">{INTEG.done}</span>{f.action}</div>
-          </div>
+          <li key={i} data-testid="integrity-finding">
+            <span className="fb-item">
+              <span data-quote>{f.label}</span>
+              {f.line_refs.map((ref) => <button key={ref} type="button" className="fb-ref mono num" onClick={() => onJump(refToLineId(ref))}>{spanLabel(refToLineId(ref))}</button>)}
+              {source === 'second' && <span className="muted">· {S.viaSecond}</span>}
+            </span>
+          </li>
         ))}
-        {review ? (
-          <div className="missing" role="status" data-testid="integrity-reviewed">
-            <strong>{review.decision === 'confirmed' ? INTEG.reviewedConfirmed : INTEG.reviewedCleared}</strong>
-            <div className="muted num">{INTEG.reviewedBy(review.by, review.at.replace('T', ' ').slice(0, 16))}</div>
-            {review.note && <div>“{review.note}”</div>}
+      </ul>
+      {review && t ? (
+        <div className="fb-done num" role="status" data-testid="integrity-reviewed" title={t.title}>
+          {(review.decision === 'confirmed' ? S.excluded : S.cleared)(roleLabel(review.by), t.text)}
+        </div>
+      ) : why !== null ? (
+        <>
+          <WhyBox value={why} onChange={setWhy} label={S.whyLabel} rows={2} />
+          <div className="fb-actions">
+            <Button size="sm" disabled={busy || why.trim().length < 20} onClick={() => onReview('confirmed', why.trim())}>{S.save}</Button>
+            <Button size="sm" onClick={() => setWhy(null)}>{S.cancel}</Button>
           </div>
-        ) : (
-          <div className="stack" style={{ gap: 'var(--prg-space-2)' }}>
-            <textarea className="textarea" rows={2} aria-label={INTEG.noteLabel} placeholder={INTEG.notePh} value={note} onChange={(e) => setNote(e.target.value)} />
-            <div className="row" style={{ flexWrap: 'wrap' }}>
-              <button className="btn btn-primary" disabled={busy} onClick={() => onReview('confirmed', note.trim())}>{INTEG.confirm}</button>
-              <button className="btn btn-secondary" disabled={busy} onClick={() => onReview('cleared', note.trim())}>{INTEG.clear}</button>
-            </div>
-          </div>
-        )}
-      </div>
+        </>
+      ) : (
+        <div className="fb-actions">
+          <Button size="sm" icon="x" disabled={busy} onClick={() => setWhy('')}>{S.exclude}</Button>
+          <Button size="sm" icon="check" disabled={busy} onClick={() => onReview('cleared', '')}>{S.clearFinding}</Button>
+        </div>
+      )}
     </section>
   );
 }
