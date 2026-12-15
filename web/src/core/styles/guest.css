@@ -155,3 +155,8 @@
   .gp-trust { margin-left: 0; flex-wrap: wrap; }
   .gp-body { overflow-x: clip; }
 }
+
+/* X1: a reopened answer: one fact and the recruiter's note */
+.gp-reopened { display: flex; flex-direction: column; gap: var(--prg-space-1); padding: var(--prg-space-2) var(--prg-gutter); border-left: 3px solid var(--prg-band-b-border); }
+.gp-reopened-k { display: inline-flex; align-items: center; gap: var(--prg-space-2); font-weight: 600; }
+.gp-reopened-note { color: var(--prg-text-secondary); }

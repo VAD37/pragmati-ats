@@ -65,6 +65,30 @@ describe('hire steps (mock)', () => {
     await api.setRole('recruiter');
   }, 20000);
 
+  it('Carbon: the reviewer page shows a reopened answer as owed, with one fact, and takes the new answer (contract X1)', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: cfg.guest.reviewers ?? [] });
+    const ref = (await api.guest(String(sent.links[0].token))).profiles[0].ref;  // the alias the reviewer page answers with
+    for (const l of sent.links) await api.guestAnswer(String(l.token), ref, 'Approve Candidate', '');
+    const sub = (await flow.shortlist(sl.id)).items[0].submittal_id as number;
+    await flow.move(sub, 'INTERVIEW_FINAL', undefined, IV);
+    await flow.move(sub, 'OFFER_ACCEPTED', undefined, { offer: { amount: 42_000_000 } });
+    await flow.editOffer(sub, 44_000_000);
+    const risk = String(sent.links[1].token);
+    const g = await api.guest(risk);
+    expect(g.profiles[0].answer).toBeNull();
+    expect(g.profiles[0].reopened).toEqual({ kind: 'offer_changed' });
+    expect(JSON.stringify(g)).not.toMatch(/44[,.]?000[,.]?000/);
+    expect((await api.guest(String(sent.links[0].token))).profiles[0].reopened).toBeUndefined();  // only Risk reopens
+    mount(`/g/${risk}`);
+    expect((await screen.findByTestId('reopened', {}, { timeout: 3000 })).textContent).toBe('Offer changed');
+    expect(screen.getByText('0 of 1 answered')).toBeTruthy();
+    expect(screen.getByText('Approve Candidate', { selector: 'button *' })).toBeTruthy();
+    await expect(api.guestAnswer(risk, ref, 'Approve Candidate', '')).resolves.toMatchObject({ ok: true, revised: false });
+    expect((await flow.shortlist(sl.id)).items[0].frozen).toBe(false);
+  }, 20000);
+
   it('Carbon: a hold gets Ask again with a note; the line reads Asked again', async () => {
     const cfg = await api.tenant();
     const sl = await api.createShortlist('job-1', ['cv-01']);

@@ -164,9 +164,29 @@ def reviewer_text(text: str | None, names: list[str]) -> str | None:
     return mask_text(text, {k: 0 for k in KINDS}, _name_patterns(names))
 
 
+def resets_for(cur, link: dict) -> dict[str, dict]:
+    """{ref: newest answer_resets row} for this link's reviewer (its audience on its shortlist). A link with no audience: none."""
+    if not link.get("audience"):
+        return {}
+    cur.execute("SELECT DISTINCT ON (ref) ref, kind, note, created_at FROM answer_resets WHERE shortlist_id=%s AND lower(audience)=lower(%s)"
+                " ORDER BY ref, id DESC", (link["shortlist_id"], link["audience"]))
+    return {r["ref"]: r for r in cur.fetchall()}
+
+
+def live_answers(cur, link: dict) -> tuple[dict[str, dict], dict[str, dict]]:
+    """({ref: the link's newest answer still in force}, {ref: reset}) with flow.decisions' rule: an answer no newer than the newest
+    reset of this reviewer for that person (asked again after a hold, or the offer changed after approval) is pending again."""
+    cur.execute("SELECT DISTINCT ON (ref) ref, action, reason, created_at FROM guest_answers WHERE link_id=%s ORDER BY ref, id DESC", (link["id"],))
+    ans = {a["ref"]: a for a in cur.fetchall()}
+    resets = resets_for(cur, link)
+    reopened = {ref: rs for ref, rs in resets.items() if ref in ans and ans[ref]["created_at"] <= rs["created_at"]}
+    return {ref: a for ref, a in ans.items() if ref not in reopened}, reopened
+
+
 def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, keyword_ids: list[int] | None = None,
              link_id: int | None = None, live: dict[int, dict] | None = None) -> tuple[list[dict], dict]:
-    """`link_id`: the reviewer's own link; each profile then carries the answer that link already holds (`answer`).
+    """`link_id`: the reviewer's own link; each profile then carries the answer that link still holds (`answer`), or, when that
+    answer was reopened, `answer` None and `reopened` {kind, note?} (the note masked; never an amount).
     `live`: {cv_id: ranked row} the caller already has for these CVs (views.ranked with include_bench); read here when absent."""
     cur.execute(
         "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.detail, d.candidate_id, d.flags,"
@@ -174,10 +194,11 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
         " LEFT JOIN candidates c ON c.id=d.candidate_id WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
     rows = cur.fetchall()
-    own = {}
+    own, reopened = {}, {}
     if link_id is not None:
-        cur.execute("SELECT DISTINCT ON (ref) ref, action, reason, created_at FROM guest_answers WHERE link_id=%s ORDER BY ref, id DESC", (link_id,))
-        own = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
+        cur.execute("SELECT id, shortlist_id, audience FROM guest_links WHERE id=%s", (link_id,))
+        got, reopened = live_answers(cur, cur.fetchone())
+        own = {ref: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for ref, a in got.items()}
     named = not blind and names_shown(tenant)
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
     job_id = (cur.fetchone() or {}).get("job_id")
@@ -228,6 +249,9 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         f = ing.get(r["cv_id"]) or {}
         p.update(ingest=r["ingest"], ingest_pages=f.get("pages_parsed"), ingest_pages_total=f.get("pages_total"), ingest_chars=f.get("chars"),
                  answer=own.get(ref))
+        if ref in reopened:
+            rs = reopened[ref]
+            p["reopened"] = {"kind": rs["kind"], **({"note": reviewer_text(rs["note"], person_names(r))} if rs["kind"] == "ask_again" and rs["note"] else {})}
         if has_locks and r["source_type"] == "internal_bench":
             p["availability"] = "bench"
         elif has_locks and r["global_lock_status"] == "AVAILABLE":
@@ -378,8 +402,7 @@ def record_answer(cur, tenant, link: dict, body: dict) -> dict:
         raise AnswerError(400, "unknown action")
     if len(reason) < int(tenant.guest.get("reason_min", {}).get(action, 0)):
         raise AnswerError(422, "reason too short")
-    cur.execute("SELECT 1 FROM guest_answers WHERE link_id=%s AND ref=%s LIMIT 1", (link["id"], ref))
-    exists = cur.fetchone() is not None
+    exists = ref in live_answers(cur, link)[0]  # an answer reopened since (asked again, offer changed) is owed again: no revise needed
     if exists and body.get("revise") is not True:
         raise AnswerError(409, "already answered; send revise=true to change it")
     cur.execute("INSERT INTO guest_answers(link_id, ref, action, reason) VALUES (%s,%s,%s,%s)", (link["id"], ref, action, reason))

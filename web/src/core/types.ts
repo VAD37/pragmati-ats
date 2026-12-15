@@ -140,6 +140,8 @@ export interface GuestProfile extends GuestProfileExtra {
   held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean; band_note?: string; withdrawn?: boolean;
   ref: string; score: number | null; band: Band | null; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
+  /** The answer this link gave was reopened (offer changed after approval, or asked again after a hold): `answer` is null until the new one. */
+  reopened?: { kind: 'offer_changed' | 'ask_again'; note?: string } | null;
 }
 export interface Guest extends GuestExtra {
   job_title: string; unit?: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
