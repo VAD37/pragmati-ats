@@ -8,10 +8,11 @@ import * as evidence from './strings/evidence';
 import * as guest from './strings/guest';
 import * as inspector from './strings/inspector';
 import * as jobs from './strings/jobs';
+import * as imports from './strings/imports';
 import { byLang } from './strings/lang';
 
-const EN = { ...shell.en, ...list.en, ...evidence.en, ...guest.en, ...inspector.en, ...jobs.en };
-const VI: typeof EN = { ...shell.vi, ...list.vi, ...evidence.vi, ...guest.vi, ...inspector.vi, ...jobs.vi };
+const EN = { ...shell.en, ...list.en, ...evidence.en, ...guest.en, ...inspector.en, ...jobs.en, ...imports.en };
+const VI: typeof EN = { ...shell.vi, ...list.vi, ...evidence.vi, ...guest.vi, ...inspector.vi, ...jobs.vi, ...imports.vi };
 export const S = byLang(EN, VI);
 
 export { BAND_TEXT, FALLBACK_WORD, FALLBACK_LINE, ROLE_LABEL, roleLabel, DEG, DS } from './strings/shell';

@@ -1,0 +1,199 @@
+{
+ "tenant": "silico",
+ "source": "mailbox",
+ "note": "Demo mailbox source: synthetic, fictional people. Files are paths under fixtures/cvs/silico/; items repeat past the pool size (duplicates). The pool already holds a no-text scan, agency-owned seed CVs and injection attempts.",
+ "items": [
+  {
+   "key": "mb-si-001",
+   "file": "ha-minh-triet-appsec-engineer.pdf",
+   "received_at": "2026-12-15T09:00:00+07:00",
+   "display_name": "Hà Minh Triết"
+  },
+  {
+   "key": "mb-si-002",
+   "file": "lam-bao-chau-junior-java-developer.pdf",
+   "received_at": "2026-12-15T09:02:00+07:00",
+   "display_name": "Lâm Bảo Châu"
+  },
+  {
+   "key": "mb-si-003",
+   "file": "le-hoang-yen-frontend-react.pdf",
+   "received_at": "2026-12-15T09:04:00+07:00",
+   "display_name": "Lê Hoàng Yến"
+  },
+  {
+   "key": "mb-si-004",
+   "file": "ngo-thanh-long-java-tech-lead-bench.pdf",
+   "received_at": "2026-12-15T09:06:00+07:00",
+   "display_name": "Ngô Thành Long"
+  },
+  {
+   "key": "mb-si-005",
+   "file": "nguyen-duc-anh-senior-java-spring.pdf",
+   "received_at": "2026-12-15T09:08:00+07:00",
+   "display_name": "Nguyễn Đức Anh"
+  },
+  {
+   "key": "mb-si-006",
+   "file": "pham-quang-hai-backend-nodejs.txt",
+   "received_at": "2026-12-15T09:10:00+07:00",
+   "display_name": "Phạm Quang Hải"
+  },
+  {
+   "key": "mb-si-007",
+   "file": "ta-thi-my-linh-devops-aws.pdf",
+   "received_at": "2026-12-15T09:12:00+07:00",
+   "display_name": "Tạ Thị Mỹ Linh"
+  },
+  {
+   "key": "mb-si-008",
+   "file": "tran-quoc-khanh-principal-java-architect.pdf",
+   "received_at": "2026-12-15T09:14:00+07:00",
+   "display_name": "Trần Quốc Khánh"
+  },
+  {
+   "key": "mb-si-009",
+   "file": "trinh-van-son-java-spring-bench.pdf",
+   "received_at": "2026-12-15T09:16:00+07:00",
+   "display_name": "Trịnh Văn Sơn"
+  },
+  {
+   "key": "mb-si-010",
+   "file": "vu-thi-thanh-huyen-java-developer.pdf",
+   "received_at": "2026-12-15T09:18:00+07:00",
+   "display_name": "Vũ Thị Thanh Huyền"
+  },
+  {
+   "key": "mb-si-011",
+   "file": "intake/phan-thi-thu-ha-senior-java-payments.pdf",
+   "received_at": "2026-12-15T09:20:00+07:00",
+   "display_name": "Phan Thị Thu Hà"
+  },
+  {
+   "key": "mb-si-012",
+   "file": "intake/le-minh-duc-java-developer.docx",
+   "received_at": "2026-12-15T09:22:00+07:00",
+   "display_name": "Lê Minh Đức"
+  },
+  {
+   "key": "mb-si-013",
+   "file": "intake/trinh-hoang-phuc-php-web-developer.pdf",
+   "received_at": "2026-12-15T09:24:00+07:00",
+   "display_name": "Trịnh Hoàng Phúc"
+  },
+  {
+   "key": "mb-si-014",
+   "file": "intake/vo-thanh-tam-security-engineer-llm-testing.pdf",
+   "received_at": "2026-12-15T09:26:00+07:00",
+   "display_name": "Võ Thanh Tâm"
+  },
+  {
+   "key": "mb-si-015",
+   "file": "intake/dang-quoc-viet-java-backend.pdf",
+   "received_at": "2026-12-15T09:28:00+07:00",
+   "display_name": "Đặng Quốc Việt"
+  },
+  {
+   "key": "mb-si-016",
+   "file": "intake/nguyen-hai-dang-java-engineer.pdf",
+   "received_at": "2026-12-15T09:30:00+07:00",
+   "display_name": "Nguyễn Hải Đăng"
+  },
+  {
+   "key": "mb-si-017",
+   "file": "intake/ho-thi-kim-ngan-lap-trinh-vien-java.docx",
+   "received_at": "2026-12-15T09:32:00+07:00",
+   "display_name": "Hồ Thị Kim Ngân"
+  },
+  {
+   "key": "mb-si-018",
+   "file": "intake/mai-van-quang-backend-developer.pdf",
+   "received_at": "2026-12-15T09:34:00+07:00",
+   "display_name": "Mai Văn Quang"
+  },
+  {
+   "key": "mb-si-019",
+   "file": "intake/truong-gia-huy-it-support.pdf",
+   "received_at": "2026-12-15T09:36:00+07:00",
+   "display_name": "Trương Gia Huy"
+  },
+  {
+   "key": "mb-si-020",
+   "file": "intake/ly-thanh-son-senior-java-developer.pdf",
+   "received_at": "2026-12-15T09:38:00+07:00",
+   "display_name": "Lý Thành Sơn"
+  },
+  {
+   "key": "mb-si-021",
+   "file": "agency-vu-thi-thanh-huyen-java-developer.pdf",
+   "received_at": "2026-12-15T09:40:00+07:00",
+   "display_name": "Vũ Thị Thanh Huyền"
+  },
+  {
+   "key": "mb-si-022",
+   "file": "cao-thi-ngoc-anh-senior-java-fintech.txt",
+   "received_at": "2026-12-15T09:42:00+07:00",
+   "display_name": "Cao Thị Ngọc Ánh"
+  },
+  {
+   "key": "mb-si-023",
+   "file": "dao-minh-quan-go-kubernetes-engineer.pdf",
+   "received_at": "2026-12-15T09:44:00+07:00",
+   "display_name": "Đào Minh Quân"
+  },
+  {
+   "key": "mb-si-024",
+   "file": "dinh-cong-minh-backend-engineer-codility-failed.pdf",
+   "received_at": "2026-12-15T09:46:00+07:00",
+   "display_name": "Đinh Công Minh"
+  },
+  {
+   "key": "mb-si-025",
+   "file": "doan-van-tuan-sysadmin-linux.txt",
+   "received_at": "2026-12-15T09:48:00+07:00",
+   "display_name": "Đoàn Văn Tuấn"
+  },
+  {
+   "key": "mb-si-026",
+   "file": "ha-minh-triet-appsec-engineer.pdf",
+   "received_at": "2026-12-15T09:50:00+07:00",
+   "display_name": "Hà Minh Triết"
+  },
+  {
+   "key": "mb-si-027",
+   "file": "lam-bao-chau-junior-java-developer.pdf",
+   "received_at": "2026-12-15T09:52:00+07:00",
+   "display_name": "Lâm Bảo Châu"
+  },
+  {
+   "key": "mb-si-028",
+   "file": "le-hoang-yen-frontend-react.pdf",
+   "received_at": "2026-12-15T09:54:00+07:00",
+   "display_name": "Lê Hoàng Yến"
+  },
+  {
+   "key": "mb-si-029",
+   "file": "ngo-thanh-long-java-tech-lead-bench.pdf",
+   "received_at": "2026-12-15T09:56:00+07:00",
+   "display_name": "Ngô Thành Long"
+  },
+  {
+   "key": "mb-si-030",
+   "file": "nguyen-duc-anh-senior-java-spring.pdf",
+   "received_at": "2026-12-15T09:58:00+07:00",
+   "display_name": "Nguyễn Đức Anh"
+  },
+  {
+   "key": "mb-si-031",
+   "file": "pham-quang-hai-backend-nodejs.txt",
+   "received_at": "2026-12-15T10:00:00+07:00",
+   "display_name": "Phạm Quang Hải"
+  },
+  {
+   "key": "mb-si-032",
+   "file": "ta-thi-my-linh-devops-aws.pdf",
+   "received_at": "2026-12-15T10:02:00+07:00",
+   "display_name": "Tạ Thị Mỹ Linh"
+  }
+ ]
+}

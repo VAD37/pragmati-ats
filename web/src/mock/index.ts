@@ -1,5 +1,6 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
 import { jobsMock, resetJobs, type JobsCtx } from './jobs';
+import { importsMock } from './imports';
 import { poolMock } from './pool';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
@@ -511,6 +512,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   if (pathname === '/api/pool') return poolMock(t, q); // pool group: the shared talent pool
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
   if (jr !== undefined) return jr;
+  const im = importsMock(method, pathname, b, jobsCtx(t), CONFIG[t].intake); if (im !== undefined) return im; // Import CVs drawer: sources, import, batches
   if (pathname === '/api/jobs/job-1') {
     return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) }, ...(t === 'default' ? { position: { id: 'cb-cd', free: 1, slots: 1 } } : {}) };
     return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) }, ...(t === 'default' ? { position: { id: 'job-1', free: 1, slots: 1 } } : {}) };
