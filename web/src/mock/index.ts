@@ -46,7 +46,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
       guestActions: ['Request Interview', 'Hold / Keep in Pool', 'Pass'],
     },
     cost: { cold_batch_modal_usd: null, recruiter_cost_per_hour_usd: 40, build_vs_buy: { vendor_per_year_usd: 75000, internal_build_per_month_usd: 2000 } },
-    job_source: { name: 'Bench ERP' },
+    job_source: { name: 'ERP' },
     second_pass: { enabled: true, label: 'Second check', model: 'claude-sonnet-5-5', max_cvs: 20 },
   },
 };

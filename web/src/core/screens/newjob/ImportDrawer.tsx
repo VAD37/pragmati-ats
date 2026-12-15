@@ -13,7 +13,8 @@ export function ImportDrawer({ name, list, failed, busyRef, onPick, onRetry, onC
   name: string; list: SourceList | null; failed: boolean; busyRef: string | null; onPick: (ref: string) => void; onRetry: () => void; onClose: () => void;
 }) {
   const open = list?.items.filter((i) => !i.imported_job_id).length ?? 0;
-  const facts = (i: SourceItem) => [i.unit, S.njImportOpen(i.headcount), budgetText(i) ?? (i.start_date ? S.njStarts(i.start_date) : null)].filter(Boolean).join(' · ');
+  const facts = (i: SourceItem) => [i.ref, S.njImportOpen(i.headcount), budgetText(i) ?? (i.start_date ? S.njStarts(i.start_date) : null)].filter(Boolean).join(' · ');
+  const line = (i: SourceItem) => <span className="nj-src-facts">{facts(i)} · <span data-quote>{i.unit}</span></span>;
   return (
     <Drawer title={S.njImportTitle(name)} meta={list ? S.njImportCount(open) : undefined} onClose={onClose} testId="import-source" surface="import-source">
       {failed ? <ErrorState title={S.njImportErr(name)} onRetry={onRetry} />
@@ -25,11 +26,11 @@ export function ImportDrawer({ name, list, failed, busyRef, onPick, onRetry, onC
               <li key={i.ref}>
                 {i.imported_job_id
                   ? <Link className="nj-src-row is-done" to={jobPath(i.imported_job_id)} data-testid="source-row">
-                      <span className="grow"><strong data-quote>{i.title}</strong><span className="nj-src-facts">{i.ref} · {facts(i)}</span></span>
+                      <span className="grow"><strong data-quote>{i.title}</strong>{line(i)}</span>
                       <Tag>{S.njImported}</Tag>
                     </Link>
                   : <button type="button" className="nj-src-row" data-testid="source-row" aria-busy={busyRef === i.ref} disabled={busyRef != null} onClick={() => onPick(i.ref)}>
-                      <span className="grow"><strong data-quote>{i.title}</strong><span className="nj-src-facts">{i.ref} · {facts(i)}</span></span>
+                      <span className="grow"><strong data-quote>{i.title}</strong>{line(i)}</span>
                       {busyRef === i.ref && <i className="spin" aria-hidden="true" />}
                     </button>}
               </li>

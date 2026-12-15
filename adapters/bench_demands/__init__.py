@@ -7,4 +7,4 @@ from adapters.peoplecore_requisitions import FixtureJobSource
 
 
 def build(ctx: dict) -> dict:
-    return {"ports": {"JobSourcePort": FixtureJobSource(ctx["tenant"], "Bench ERP")}}
+    return {"ports": {"JobSourcePort": FixtureJobSource(ctx["tenant"], "ERP")}}

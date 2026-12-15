@@ -71,7 +71,7 @@ candidate_master:
   agency_ownership_days: 180
 adapters: [bench_erp, support_mock, jobboard_mock, mail_mock, agency_portal_mock, hr_mailbox_mock, bench_demands]
 job_source:
-  name: Bench ERP  # shown on `Import from {name}` and on imported jobs; the adapter in `adapters:` serves the list
+  name: ERP  # the Bench-Allocation ERP, as the nav says it (`ERP Webhooks`); one word keeps the new-job page in its word budget. Shown on `Import from {name}` and on imported jobs; the adapter in `adapters:` serves the list
 intake:
   enabled: true
   source_label: "Careers page and job board (demo)"  # shown on the pull button and in events; never a real job-board brand

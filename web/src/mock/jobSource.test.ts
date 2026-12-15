@@ -22,7 +22,7 @@ describe('job source (mock)', () => {
   it('silico: demands with a start date, no budget', async () => {
     localStorage.setItem('mock_tenant', 'silico');
     const l = await jobsApi.source();
-    expect(l.name).toBe('Bench ERP');
+    expect(l.name).toBe('ERP');
     expect(l.items.every((i) => !i.budget && i.start_date)).toBe(true);
   });
 });

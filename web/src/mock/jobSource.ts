@@ -22,7 +22,7 @@ const SEEDS: Record<Tenant, { name: string; items: Seed[] }> = {
     { ref: 'REQ-2026-0405', title: 'SME Credit Analyst', unit: 'Hanoi Central Branch', headcount: 1, budget: vnd(28), opened_at: '2026-11-10', hiring_manager: 'Branch Hiring Manager', seededJob: 'cb-sme-analyst',
       about: 'You appraise SME loan proposals for the branch.', must: ['3+ years in SME credit appraisal', 'Financial statement analysis'], nice: [] },
   ] },
-  silico: { name: 'Bench ERP', items: [
+  silico: { name: 'ERP', items: [
     { ref: 'DMD-2026-118', title: 'Senior Java Engineer, Payments Backend', unit: 'US FinTech Pod', headcount: 2, budget: null, start_date: '2027-01-11', hiring_manager: 'Client Engineering Lead',
       about: 'You build the client\'s card-payments authorization and settlement services.', must: ['6+ years of backend development in Java', 'Spring Boot microservices in production', 'PostgreSQL and data modelling', 'Kafka or another message broker'], nice: ['Payments or card-processing domain'] },
     { ref: 'DMD-2026-121', title: 'Senior Data Engineer, Streaming', unit: 'EU Retail Analytics Pod', headcount: 1, budget: null, start_date: '2027-01-18', hiring_manager: 'Client Engineering Lead',

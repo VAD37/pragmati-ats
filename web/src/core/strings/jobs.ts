@@ -38,7 +38,7 @@ export const en = {
   // Import from the job source (HCM requisitions, ERP demands); the name comes from tenant config
   njImportFrom: (name: string) => `Import from ${name}`,
   njImportTitle: (name: string) => `Open in ${name}`,
-  njImportCount: (n: number) => `${n} open`,
+  njImportCount: (n: number) => `${n} to import`,
   njImportOpen: (n: number) => `${n} open`,
   njImported: 'Imported',
   njImportEmpty: 'Nothing open',
@@ -112,7 +112,7 @@ export const vi: typeof en = {
   njUseSample: 'Dùng mẫu',
   njImportFrom: (name: string) => `Nhập từ ${name}`,
   njImportTitle: (name: string) => `Đang mở trong ${name}`,
-  njImportCount: (n: number) => `${n} đang mở`,
+  njImportCount: (n: number) => `${n} chưa nhập`,
   njImportOpen: (n: number) => `${n} vị trí`,
   njImported: 'Đã nhập',
   njImportEmpty: 'Không có yêu cầu mở',

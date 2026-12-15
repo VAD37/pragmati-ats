@@ -12,7 +12,7 @@ def fresh(app, role, ip):
 
 
 def test_list_and_item_on_both_tenants(hcm, sa):
-    for cl, name, prefix, budget in ((hcm, "PeopleCore", "REQ-2026-", True), (sa, "Bench ERP", "DMD-2026-", False)):
+    for cl, name, prefix, budget in ((hcm, "PeopleCore", "REQ-2026-", True), (sa, "ERP", "DMD-2026-", False)):
         c = fresh(cl.app, "recruiter", "203.0.113.1")
         r = c.get("/api/job-source").json()
         assert r["name"] == name and 6 <= len(r["items"]) <= 8
