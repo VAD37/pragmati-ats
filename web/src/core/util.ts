@@ -1,5 +1,5 @@
 import type { Band, Verdict } from './types';
-import { BAND_TEXT } from './strings';
+import { BAND_TEXT, getLang } from './strings';
 
 export function bandFromScore(score: number): Band {
   if (score >= 80) return 'A';
@@ -8,6 +8,10 @@ export function bandFromScore(score: number): Band {
   return 'D';
 }
 export const BAND_LABEL: Record<Band, string> = BAND_TEXT;
+
+const SRC_VI: [string, string][] = [['Agency portal', 'Cổng đại lý'], ['Job board feed', 'Nguồn bảng việc làm'], ['HR mailbox', 'Hộp thư HR'], ['(demo)', '(mẫu)']];
+/** A source name the server sends ("Agency portal · Name (demo)"): the generic words follow the language, the agency's own name stays. */
+export const srcName = (s: string): string => (getLang() === 'vi' ? SRC_VI.reduce((t, [a, b]) => t.split(a).join(b), s) : s);
 
 /** "p1.L14" -> "p.1 · L14" */
 export function spanLabel(lineId: string): string {

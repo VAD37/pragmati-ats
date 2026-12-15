@@ -4,6 +4,7 @@ import { getLang } from './lang';
 
 export const en = {
   jobsErr: 'Jobs did not load',
+  jobGone: (job: string) => `${job.charAt(0).toUpperCase()}${job.slice(1)} not found`,
   noJobs: 'No jobs yet',
   newJob: 'New job',
   cvCount: (n: number) => `${n} ${n === 1 ? 'CV' : 'CVs'}`,
@@ -79,6 +80,7 @@ export const en = {
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, DS literals stay English. */
 export const vi: typeof en = {
   jobsErr: 'Không tải được danh sách',
+  jobGone: (job: string) => `Không tìm thấy ${job}`,
   noJobs: 'Chưa có việc làm',
   newJob: 'Việc làm mới',
   cvCount: (n: number) => `${n} CV`,

@@ -209,8 +209,8 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
 export function MustMeter({ met, total, partial = 0, label = 'must-haves' }: { met: number; total: number; partial?: number; label?: string }) {
   const p = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   return (
-    <div className="meter-wrap" role="img" aria-label={`${met} of ${total} ${label}`}>
-      <div className="meter-text"><strong className="num">{met}</strong><span className="num"> of {total} {label}</span></div>
+    <div className="meter-wrap" role="img" aria-label={`${met} ${S.ofWord} ${total} ${label}`}>
+      <div className="meter-text"><strong className="num">{met}</strong><span className="num"> {S.ofWord} {total} {label}</span></div>
       <div className="meter"><i className="met" style={{ width: p(met) }} /><i className="part" style={{ width: p(partial) }} /></div>
     </div>
   );

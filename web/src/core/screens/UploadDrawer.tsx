@@ -9,7 +9,7 @@ import { useApp } from '../state';
 import { Button, Drawer, ErrorState, Icon, Modal } from '../components/ui';
 import { S } from '../strings';
 import { LIST_DS } from '../strings/list';
-import { fmtTime, usd } from '../util';
+import { fmtTime, srcName, usd } from '../util';
 import { useWindow } from '../util.list';
 import '../styles/list.css';
 import '../styles/imports.css';
@@ -135,7 +135,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   const quota = metrics ? Math.max(0, metrics.budget.cap_usd - metrics.budget.spent_usd) : null;
   const picking = picking0;
   const rows = [...(srcs ?? []).filter((x) => x.key !== 'upload'), ...(demo ? [{ key: 'demo', label: S.imDemo, waiting: null, last_pull_at: null }] : [])];
-  const srcLabel = (b: Batch) => (b.source === 'upload' ? S.imUpload : b.label || b.source);
+  const srcLabel = (b: Batch) => (b.source === 'upload' ? S.imUpload : srcName(b.label || b.source));
   const statusTone = run?.status === 'done' ? 'ok' : run?.status === 'partial' ? 'warn' : '';
   const time = fmtTime(startedAt.current);
   const close = () => { if (runId && !finished && !err) onLeave?.(runId, run?.total ?? 0); onClose(); };
@@ -179,7 +179,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
               <h3 className="field-label">{S.imSources}</h3>
               {rows.map((x) => (
                 <div key={x.key} className="im-row" data-testid="import-source">
-                  <span className="grow im-label">{x.label}</span>
+                  <span className="grow im-label">{srcName(x.label)}</span>
                   {x.waiting != null && <span className="num im-fact">{S.imWaiting(x.waiting)}</span>}
                   <Button size="sm" icon="download" busy={busy} disabled={x.waiting === 0} onClick={() => void fromSource(x.key)}>{S.imImport}</Button>
                 </div>

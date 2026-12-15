@@ -109,6 +109,13 @@ describe('Home and New job screens (mock api)', () => {
   beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'default'); await api.reset(); await api.setRole('recruiter'); });
   afterEach(cleanup);
 
+  it('an unknown job id shows the not-found state with a link to Jobs (contract W2)', async () => {
+    mount('/jobs/nope');
+    const gone = await screen.findByTestId('job-gone');
+    expect(gone.textContent).toContain('Job not found');
+    expect(gone.querySelector('a')?.getAttribute('href')).toBe('/');
+  });
+
   it('Home shows the tiles, a line per rule with one button, and the jobs table', async () => {
     mount('/');
     await waitFor(() => expect(screen.getByTestId('needs-you')).toBeTruthy(), { timeout: 3000 });

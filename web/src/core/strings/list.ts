@@ -204,7 +204,7 @@ export const vi: typeof en = {
   colTags: 'Nhãn',
   sortedHigh: 'Cao nhất trước',
   yrs: (n: number) => `${n} năm`,
-  missing: (n: number) => `Thiếu ${n} tiêu chí bắt buộc`,
+  missing: (n: number) => `Thiếu ${n} tiêu chí`,
   tagAgency: 'Thuộc đại lý',
   partlyRead: 'Đọc một phần',
   kwPlain: 'Khớp từ khóa',

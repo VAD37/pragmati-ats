@@ -5,7 +5,7 @@ import { AppProvider } from './state';
 import type { Session, TenantConfig } from './types';
 import { Shell } from './components/Shell';
 import { ErrorState, Skeleton } from './components/ui';
-import { RankedList } from './screens/RankedList';
+import { JobRoute } from './screens/JobRoute';
 import { CorePanel } from './screens/CorePanel';
 import { GuestPage } from './screens/Guest';
 import { ShortlistPage } from './screens/ShortlistPage';
@@ -28,7 +28,7 @@ function AppRoutes() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/jobs/new" element={<NewJob />} />
-            <Route path="/jobs/:id" element={<RankedList />} />
+            <Route path="/jobs/:id" element={<JobRoute />} />
             <Route path="/shortlist" element={<ShortlistPage />} />
             <Route path="/core" element={<CorePanel />} />
             <Route path="/pool" element={<Pool />} />
