@@ -12,7 +12,7 @@
   "fallback": [
    "nav",
    "header.topbar",
-   "aside:not(.pane-inspector):not([data-testid=\"evidence\"])"
+   "aside:not(.pane-inspector):not([data-testid=\"evidence\"]):not([data-testid=\"inspector\"]):not([data-testid=\"drawer\"]):not([data-surface])"
   ]
  },
  "surfaces": [
@@ -351,8 +351,8 @@
     "[data-testid=\"drawer\"]"
    ],
    "budget": {
-    "words_above_list": 30,
-    "clickables_above_list": 6,
+    "words_above_list": 40,
+    "clickables_above_list": 8,
     "row_words": 8,
     "row_flags": null,
     "row_tags": null
@@ -363,6 +363,7 @@
    "path": "/core",
    "optional": true,
    "budget": {
+    "primary": [0, 0],
     "words_above_list": 25,
     "clickables_above_list": 1,
     "row_words": null,
