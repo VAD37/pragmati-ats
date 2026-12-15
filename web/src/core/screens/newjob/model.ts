@@ -8,7 +8,11 @@ export interface Form {
   title: string; unit: string; years: string; roleFamily: string;
   must: Line[]; nice: Line[]; skills: string[];
   source: DraftSource; copiedTitle: string | null; jdText: string;
+  /** Position budget in VND, client-side only: `POST /api/jobs` has no budget field (docs/ux/v2-api.md). */
+  budgetVnd?: number;
 }
+/** Preset position-budget bands (DS 2.5 VND); shown only where the tenant names a `position_budget` term. */
+export const BUDGET_BANDS_VND = [850_000_000, 1_200_000_000, 1_450_000_000, 1_800_000_000];
 export interface Errors { must: Record<number, string>; nice: Record<number, string>; title?: string; years?: string; mustHead?: string; form?: string }
 export const NO_ERRORS: Errors = { must: {}, nice: {} };
 /** A refusal as one short line for its row. `what` = the protected attribute the server named, `empty` = a line with no text; else the server's first clause. The full reason stays in the row's title. */

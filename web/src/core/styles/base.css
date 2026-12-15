@@ -243,6 +243,8 @@ button.ingest { cursor: pointer; }
 .approval-approved .approval-mark { background: var(--prg-band-a-bg); border-color: var(--prg-band-a-border); color: var(--prg-band-a-text); }
 .approval-hold .approval-mark { background: var(--prg-band-b-bg); border-color: var(--prg-band-b-border); color: var(--prg-band-b-text); }
 .approval-declined .approval-mark { background: var(--prg-band-d-bg); border-color: var(--prg-band-d-border); color: var(--prg-band-d-text); }
+.approval-sla-escalated .approval-mark { background: var(--prg-band-c-bg); border-color: var(--prg-band-c-border); color: var(--prg-band-c-text); }
+.approval-auto-reminder-sent .approval-mark { background: var(--prg-info-bg); border-color: var(--prg-info-border); color: var(--prg-info-text); }
 .count-chip { min-width: 18px; height: 18px; padding: 0 5px; margin-left: auto; flex: none; border-radius: var(--prg-radius-pill); background: var(--prg-brand-primary); color: var(--prg-bg-surface); font-size: var(--prg-text-mono); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .rail.collapsed .count-chip { display: none; }
 .cached { display: inline-flex; align-items: center; gap: 6px; color: var(--prg-text-muted); font-size: var(--prg-text-label); font-weight: 500; white-space: nowrap; }

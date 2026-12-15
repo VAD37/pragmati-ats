@@ -35,6 +35,7 @@ const linkState = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked :
 const stageTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
 const nextTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evNextTipInterview : s === 'OFFER_ACCEPTED' ? S.evNextTipOffer : S.evNextTipPlaced);
 const slaWord = (s: string): string => (s === 'escalated' ? EV_DS.slaEscalated : EV_DS.slaReminder);
+const slaState = (s: string): ApprovalState => (s === 'escalated' ? 'SLA Escalated' : 'Auto-Reminder Sent');
 /** What happened to the mail for this link, from `delivery.status`. */
 export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.delivery?.status === 'queued' ? S.evQueued : l.delivery?.status === 'failed' ? S.evFailed : S.sent);
 
@@ -59,8 +60,8 @@ function reviewerNodes(d: FlowShortlist): { label: string; state: ApprovalState;
     const done = mine.filter((x) => x.action);
     const outs = done.map((x) => outcomeOf(x.action as string));
     const state: ApprovalState = mine.length > 0 && done.length === mine.length && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
-    // A waiting reviewer the system has chased shows the DS state instead of Pending (the kit's state type has no member for these two yet).
-    const chased = state === 'Pending' && l.sla ? slaWord(l.sla) as ApprovalState : state;
+    // A waiting reviewer the system has chased shows the DS state instead of Pending.
+    const chased: ApprovalState = state === 'Pending' && l.sla ? slaState(l.sla) : state;
     return { label: l.audience as string, state: chased, by: l.email ?? undefined };
   });
 }

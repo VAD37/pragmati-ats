@@ -83,7 +83,7 @@ export function NewJob() {
         ? <StepText w={w} mode={mode} onMode={(m) => { setMode(m); setDraftFailed(false); }} text={text} onText={(t) => { setText(t); setDraftFailed(false); }} copyId={copyId} onCopyId={setCopyId}
             jobs={jobs} busy={drafting} failed={draftFailed} sampleBusy={sampleBusy} onSample={useSample} onDraft={() => void draft()} />
         : <StepCriteria form={form} onForm={(f) => { setForm(f); if (errors.title || errors.years || errors.mustHead || errors.form) setErrors((e) => ({ must: e.must, nice: e.nice })); }}
-            unitLabel={term('unit', 'Unit')} units={units} errors={errors} onClearError={clearError} busy={creating} pool={pool} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}
+            unitLabel={term('unit', 'Unit')} budgetLabel={cfg.ui.terminology.position_budget ? term('position_budget', S.njBudget) : null} units={units} errors={errors} onClearError={clearError} busy={creating} pool={pool} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}
     </div>
   );
 }
