@@ -1559,6 +1559,12 @@
    "note": "talent pool: every person, where ranked, lock state, per the caller's row-level access"
   },
   {
+   "path": "web/src/core/poll.ts",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "polling helper: no overlapping rounds, backs off on a slow server, idle in a hidden tab"
+  },
+  {
    "path": "core/ats_core/readcache.py",
    "axis": "backend_ai_services",
    "class": "core",

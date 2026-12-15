@@ -2,11 +2,10 @@
 import asyncio
 
 import pytest
-from fastapi.testclient import TestClient
-from starlette.responses import Response
-
 from ats_core import readcache
 from conftest import as_role, drop, make_client
+from fastapi.testclient import TestClient
+from starlette.responses import Response
 
 
 @pytest.fixture(scope="module")
@@ -59,7 +58,7 @@ def test_reads_that_arrive_together_compute_once():
     class Req:
         method = "GET"
 
-        class url:  # noqa: N801
+        class url:
             path, query = "/api/jobs", ""
 
     calls = 0
