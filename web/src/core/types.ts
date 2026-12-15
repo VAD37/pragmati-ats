@@ -45,7 +45,11 @@ export interface InspectorHealth {
 export interface Session { role: string; roles: string[]; ops_roles?: string[]; ops_configured?: boolean; pod?: string | null; pod_roles?: string[]; pods?: { id: string; name: string }[] }
 export type UploadSource = 'external_direct' | 'external_agency' | 'internal_bench';
 export interface DeadLetter { id: number; kind: string; port: string; attempts: number; last_error: string | null; created_at: string; candidate_id: string | null }
-export interface JobSummary { id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number> }
+/** GET /api/jobs (docs/ux/v2-api.md). A missing optional field counts as 0. `decided` and `placed` are not in the API yet (Home rule 2b reads them when present). */
+export interface JobSummary {
+  id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number>;
+  created_at?: string; created_by?: string | null; flagged_open?: number; sent?: number; answered?: number; pool_ranked?: boolean; decided?: number; placed?: number;
+}
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
 export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply' | 'ai_unassessed' | 'truncated';
