@@ -1,0 +1,28 @@
+# Local demo (scripts/local-demo.sh): one port per tenant, same routing as deploy/Caddyfile.
+{
+	auto_https off
+	admin off
+}
+
+(site) {
+	handle /api/* {
+		reverse_proxy {args[0]}:8000
+	}
+	handle /mock/* {
+		reverse_proxy {args[0]}:8000
+	}
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		header /index.html Cache-Control no-cache
+		file_server
+	}
+}
+
+http://:5301 {
+	import site api-carbon
+}
+
+http://:5302 {
+	import site api-silico
+}

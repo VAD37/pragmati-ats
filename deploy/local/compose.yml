@@ -1,0 +1,42 @@
+# Local demo of both tenants on one PC (scripts/local-demo.sh). Mock AI, seeded data, no secrets.
+#   Carbon http://localhost:5301   Silico http://localhost:5302
+name: ats-local
+
+x-db: &db
+  image: postgres:16
+  environment: { POSTGRES_USER: ats, POSTGRES_PASSWORD: ats, POSTGRES_DB: ats }
+  healthcheck: { test: ["CMD-SHELL", "pg_isready -U ats -d ats"], interval: 3s, timeout: 3s, retries: 30 }
+
+x-api: &api
+  build: { context: ../.., dockerfile: Dockerfile.api, args: { GIT_COMMIT: "${GIT_COMMIT:-local}" } }
+  image: ats-local-api:latest
+
+x-api-env: &api-env
+  ATS_AI: mock
+  APP_SECRET_KEY: local-demo-secret
+
+services:
+  db-carbon:
+    <<: *db
+    volumes: [db-carbon:/var/lib/postgresql/data]
+  db-silico:
+    <<: *db
+    volumes: [db-silico:/var/lib/postgresql/data]
+  api-carbon:
+    <<: *api
+    environment: { <<: *api-env, ATS_TENANT: carbon, ATS_SIBLING_URL: "http://localhost:5302", DATABASE_URL: "postgresql://ats:ats@db-carbon:5432/ats" }
+    depends_on: { db-carbon: { condition: service_healthy } }
+  api-silico:
+    <<: *api
+    environment: { <<: *api-env, ATS_TENANT: silico, ATS_SIBLING_URL: "http://localhost:5301", DATABASE_URL: "postgresql://ats:ats@db-silico:5432/ats" }
+    depends_on: { db-silico: { condition: service_healthy } }
+  web:
+    build: { context: ../.., dockerfile: Dockerfile.web }
+    image: ats-local-web:latest
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    ports: ["5301:5301", "5302:5302"]
+    depends_on: [api-carbon, api-silico]
+
+volumes:
+  db-carbon:
+  db-silico:
