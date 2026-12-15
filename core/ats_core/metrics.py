@@ -81,6 +81,7 @@ def compute(cur, tenant) -> dict:
         "override_rate": _f(ovr),
         "budget": {"spent_usd": round(spent, 6), "cap_usd": allowance.cap(cur, tenant)},
         "second_pass": second_pass_spend(cur, tenant),
+        **real_spend(cur),
         **degraded.shares(cur),
         "roi": {"minutes_saved": round(minutes, 1), "usd_saved": round(minutes / 60 * rate, 2),
                 "rate_usd_per_hour": rate, "assumption": bool(cost.get("manual_minutes_assumption") or cost.get("recruiter_cost_assumption")),
@@ -99,3 +100,32 @@ def second_pass_spend(cur, tenant) -> dict:
     sp = tenant.second_pass
     return {"enabled": sp["enabled"], "model": sp["model"], "spent_usd": round(float(r["c"]), 6), "calls": int(r["calls"]), "cached": int(r["cached"]),
             "cvs": int(r["n"]), "est_per_cv_usd": round(tenant.est_second_pass_per_cv(), 6)}
+
+
+PURPOSES = ("first-pass scoring", "second check", "job draft", "pool ranking", "re-score", "other")
+
+
+def real_spend(cur) -> dict:
+    """What the AI provider actually billed: rows with billed = true (migration 117: provider 'anthropic' (or 'unrecorded', rows from
+    before 117), not a cache hit, cost or tokens > 0). Mock calls, cache replays and keyword fallbacks are never in it. All time."""
+    cur.execute("""SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n, COALESCE(sum(tokens_in),0) AS ti, COALESCE(sum(tokens_out),0) AS tout
+                   FROM ai_calls WHERE billed""")
+    r = cur.fetchone()
+    total, n = float(r["c"]), int(r["n"])
+    cur.execute("SELECT COALESCE(purpose,'other') AS p, COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE billed GROUP BY 1")
+    by = {p: {"usd": 0.0, "calls": 0} for p in PURPOSES}
+    for row in cur.fetchall():
+        b = by.setdefault(row["p"], {"usd": 0.0, "calls": 0})
+        b["usd"], b["calls"] = round(float(row["c"]), 6), int(row["n"])
+    # rows written before migration 117 (client not stored), backfilled as billed: the part of the total that is not tagged by fact
+    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c FROM ai_calls WHERE billed AND provider = 'unrecorded'")
+    unrec = float(cur.fetchone()["c"])
+    return {
+        "real_cost_usd_total": round(total, 6),
+        "billed_calls": n,
+        "billed_tokens_in": int(r["ti"]),
+        "billed_tokens_out": int(r["tout"]),
+        "cost_per_billed_call_usd": _f(total / n) if n else None,
+        "cost_by_purpose": by,
+        "unrecorded_cost_usd": round(unrec, 6),
+    }

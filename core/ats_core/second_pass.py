@@ -292,10 +292,10 @@ def one(engine, job: dict, cv_id: int, run_id: int, ai) -> dict:
                     (job["id"], cv_id, row["status"], sp["model"], sp["prompt"], sp["effort"], row["score"], row["band"], J(row["reasons"]),
                      J(row["findings"]), row["fallback_reason"], cost, ex.cache_hit, run_id))
         # the allowance counts this spend (ai_calls); screened_by marks it so first-pass metrics leave it out
-        cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason)"
-                    " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'second_pass',%s)",
+        cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason,"
+                    " provider) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'second_pass',%s,%s)",
                     (run_id, job["id"], cv_id, ex.model or (sp["model"] if ex.cache_hit else None), 0 if ex.cache_hit else ex.tokens_in,
-                     0 if ex.cache_hit else ex.tokens_out, cost, ex.cache_hit, latency, ex.fallback_reason))
+                     0 if ex.cache_hit else ex.tokens_out, cost, ex.cache_hit, latency, ex.fallback_reason, getattr(ai, "provider", None)))
         cur.execute("UPDATE run_items SET cv_id=%s, stage=%s, ingest='complete' WHERE run_id=%s AND filename=%s",
                     (cv_id, "scored" if row["status"] == "done" else "failed", run_id, f"cv-{cv_id}"))
         cur.execute("UPDATE runs SET done=done+1 WHERE id=%s", (run_id,))
