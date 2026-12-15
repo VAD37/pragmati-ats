@@ -3,11 +3,23 @@
 import asyncio
 import json
 
+import pytest
 from conftest import as_role, hcm, sa, wait_run  # noqa: F401
 
 OK = {"expiry_hours": 72, "blind": True, "confirm_keyword_only": True, "confirm_unchecked": True}
 BM = {"audience": "Branch Manager", "email": "branch.manager@carbonbank.example"}
 RC = {"audience": "Risk Committee", "email": "risk.committee@carbonbank.example"}
+
+
+def clear_desk(c):
+    """These tests send fresh people: drop the working desk a Carbon reset seeds (test_seed_desk.py covers it)."""
+    with c.app_.state.db.tx(None) as cur:
+        cur.execute("TRUNCATE submittals, guest_answers, guest_links, shortlist_items, shortlists RESTART IDENTITY CASCADE")
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _no_desk(hcm):
+    clear_desk(hcm)
 
 
 def shortlist(c, job, n=2, skip=0):
@@ -378,7 +390,9 @@ def test_guest_extras_are_masked_and_job_counts(sa):
 def test_reset_clears_the_flow(hcm):
     as_role(hcm, "fde")
     assert hcm.post("/api/admin/reset?wait=1").status_code == 200
-    assert hcm.get("/api/shortlists?all=1").json() == [] and mail(hcm).sent == []
+    # only the seeded desk is back (2 shortlists, 4 links, 5 submittals), and it sent no mail
+    assert sorted(s["job_id"] for s in hcm.get("/api/shortlists?all=1").json()) == ["cb-ccm", "cb-teller"] and mail(hcm).sent == []
     with hcm.app_.state.db.tx(None) as cur:
         cur.execute("SELECT (SELECT count(*) FROM submittals) AS s, (SELECT count(*) FROM guest_links) AS l, (SELECT count(*) FROM outbox) AS o")
-        assert cur.fetchone() == {"s": 0, "l": 0, "o": 0}
+        assert cur.fetchone() == {"s": 5, "l": 4, "o": 0}
+    clear_desk(hcm)
