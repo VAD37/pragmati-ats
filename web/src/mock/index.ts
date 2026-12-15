@@ -1,5 +1,6 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
 import { jobsMock, resetJobs, type JobsCtx } from './jobs';
+import { poolMock } from './pool';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
 import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
@@ -478,6 +479,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     if (method === 'POST') state.role = String(b.role ?? state.role);
     return { role: state.role, roles: CONFIG[t].roles, ops_roles: [] }; // v2-api: first visit = recruiter, no ops code
   }
+  if (pathname === '/api/pool') return poolMock(t, q); // pool group: the shared talent pool
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
   if (jr !== undefined) return jr;
   if (pathname === '/api/jobs/job-1') {
