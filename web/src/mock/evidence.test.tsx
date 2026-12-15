@@ -163,7 +163,8 @@ describe('evidence group screens (mock)', () => {
     localStorage.setItem('mock_tenant', 'silico');
     await api.reset(); await api.setRole('recruiter');
     mount('/shortlist?job=job-seed');
-    expect((await screen.findByTestId('sla', {}, { timeout: 3000 })).textContent).toBe('Auto-Reminder Sent');
+    expect((await screen.findByTestId('reminded', {}, { timeout: 3000 })).textContent).toMatch(/^Reminded /); // a person's reminder, not the DS "Auto-Reminder Sent"
+    expect(screen.queryByText('Auto-Reminder Sent')).toBeNull();
     expect(screen.getByTitle('decision_hash').textContent).toBe('mock-7c1e04a9');
     cleanup();
     localStorage.setItem('mock_tenant', 'default');
@@ -192,6 +193,9 @@ describe('evidence group screens (mock)', () => {
     // a reviewer who has answered nobody is Pending and still owes
     const none = decisionTrail({ items: items.map((it) => ({ ...it, decisions: it.decisions.map((x, k) => (k === 1 ? { ...x, action: null, at: null } : x)) })), links: d.links } as Pick<FlowShortlist, 'items' | 'links'>);
     expect([none.nodes[1].state, none.nodes[1].owes, none.nodes[0].owes]).toEqual(['Pending', true, false]);
+    // two reviewers, one answered: nobody is decided, so no chip says Approved
+    expect(none.tags).toEqual([]);
+    expect(none.people.map((p) => p.worst)).toEqual([null, null]);
   });
 
   it('shortlists: Remind chases a waiting reviewer once an hour; the trail leaves as CSV without an address', async () => {
@@ -205,7 +209,8 @@ describe('evidence group screens (mock)', () => {
     expect(lines.length).toBe(2);
     fireEvent.click(within(lines[1]).getByText('Remind'));
     await waitFor(() => expect(within(screen.getAllByTestId('link-line')[1]).getByTestId('reminded').textContent).toMatch(/^Reminded /), { timeout: 4000 });
-    expect(screen.getAllByText('Auto-Reminder Sent').length).toBe(1); // on the reviewer's graph node, not repeated on the line
+    expect(screen.queryByText('Auto-Reminder Sent')).toBeNull(); // a person clicked Remind: the node reads "Reminded {time}"
+    expect(document.querySelectorAll('.approval-text')[1].textContent).toMatch(/^Risk CommitteeReminded \d/);
     expect(within(screen.getAllByTestId('link-line')[1]).queryByText('Remind')).toBeNull(); // one reminder an hour
     expect(within(screen.getAllByTestId('link-line')[0]).getByText('Remind')).toBeTruthy();
     expect((await flow.shortlist(sl.id)).links.map((l) => l.sla?.state)).toEqual([null, 'Auto-Reminder Sent']);
@@ -214,7 +219,7 @@ describe('evidence group screens (mock)', () => {
     const rows = csv.trim().split('\n');
     expect(rows[0]).toBe('job,unit,person,name,reviewer,decision,reason,answered_at,stage,stage_reason');
     expect(rows.length).toBe(5);
-    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,SUBMITTED,$/);
+    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,Submitted,$/);
     expect(rows[2]).toContain(',Risk Committee,Pending,');
     expect(csv).not.toContain('@');
     expect(csv).not.toContain(String(rc.token));
@@ -228,7 +233,7 @@ describe('evidence group screens (mock)', () => {
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('exit-line').textContent).toBe('RejectedFailed the committee interview'), { timeout: 4000 });
     expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageRejected');
     expect(within(screen.getAllByTestId('person')[0]).queryByText('Reject…')).toBeNull();
-    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/,REJECTED,Failed the committee interview$/);
+    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/,Rejected,Failed the committee interview$/);
     await api.setRole('viewer');
     expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,,Branch Manager,/);
     await expect(flow.remind(sl.id, sent.links[1].id)).rejects.toMatchObject({ status: 403 });
@@ -240,7 +245,7 @@ describe('evidence group screens (mock)', () => {
     mount('/shortlist?job=job-seed');
     const row = await screen.findByTestId('row', {}, { timeout: 3000 });
     expect(row.textContent).toContain('Branch Credit Analyst');
-    expect(row.textContent).toContain('2 of 2 answered');
+    expect(row.textContent).toContain('2 of 2 decided');
     expect(within(row).getAllByTestId('tag').map((t) => t.textContent)).toEqual(['1 Approved', '1 Hold']);
     const people = await screen.findAllByTestId('person');
     expect(people[0].textContent).toContain('Candidate #01 · Le Hoang Nam');

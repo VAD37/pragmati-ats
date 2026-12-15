@@ -225,7 +225,7 @@ export function jobsMock(method: string, pathname: string, q: URLSearchParams, b
     const unit = b.unit ? String(b.unit) : null;
     const ref = typeof b.source_ref === 'string' ? b.source_ref : null;
     if (ref && !sourceItem(t, ref)) throw fail(404, { detail: 'no such open item in the job source' });
-    if (ref) { const had = claimRef(t, ref, id); if (had) throw fail(409, { detail: { detail: 'already imported', job_id: had, ref } }); c.emit('job.imported', { job_id: id, ref }, 'time_to_shortlist'); }
+    if (ref) { const had = claimRef(t, ref, id); if (had) throw fail(409, { detail: 'already imported', job_id: had, ref }); c.emit('job.imported', { job_id: id, ref }, 'time_to_shortlist'); }
     created[t].unshift({ id, title, unit: unit ?? '', created_at: new Date().toISOString(), created_by: c.role, pool: 'none', criteria });
     c.emit('job.created', { job_id: id }, 'time_to_shortlist');
     return { id, title, unit, source_ref: ref, __status: 201 };

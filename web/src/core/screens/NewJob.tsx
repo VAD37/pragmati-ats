@@ -89,7 +89,7 @@ export function NewJob() {
     } catch (e) {
       const no = refusal(e);
       if ((e as { status?: number }).status === 409 && form.sourceRef) {
-        const id = (() => { try { const d = JSON.parse(String((e as Error).message)) as { detail?: { job_id?: string } }; return d.detail?.job_id; } catch { return undefined; } })();
+        const id = (() => { try { const d = JSON.parse(String((e as Error).message)) as { job_id?: string }; return d.job_id; } catch { return undefined; } })();
         toast(S.njImported, 'ok');
         if (id) { nav(jobPath(id)); return; }
       }

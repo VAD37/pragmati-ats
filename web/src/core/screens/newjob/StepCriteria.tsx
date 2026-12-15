@@ -12,7 +12,7 @@ function Chips({ items, onChange, placeholder, label }: { items: string[]; onCha
   return (
     <div className="nj-chips">
       {items.map((it, i) => (
-        <span key={`${it}-${i}`} className="nj-chip"><span data-quote>{it}</span>
+        <span key={`${it}-${i}`} className="nj-chip"><span data-quote title={it}>{it}</span>
           <button type="button" title={S.njRemove} aria-label={`${S.njRemove}: ${it}`} onClick={() => onChange(items.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button>
         </span>
       ))}

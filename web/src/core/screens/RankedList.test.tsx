@@ -67,10 +67,10 @@ describe('ranked list (mock api)', () => {
     expect(row.textContent).toContain('11 waiting');
     fireEvent.click(within(row).getByText('Import'));
     const res = await within(drawer).findByTestId('pull-result', {}, { timeout: 9000 });
-    expect(res.textContent).toContain('10 new · 6 flagged');
+    expect(res.textContent).toContain('10 new · 6 needs review');
     expect(within(drawer).getByTestId('run-status').textContent).toBe('Completed');
     expect((within(drawer).getByText('View ranked list').closest('button') as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(within(res).getByText('Show flagged'));
+    fireEvent.click(within(res).getByText('Needs review'));
     await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(7), { timeout: 3000 });
     expect(screen.queryByTestId('drawer')).toBeNull();
   }, 20000);

@@ -84,7 +84,7 @@ def test_csv_trail_names_by_role_and_never_a_token_or_address(hcm):
     text, lines = trail(hcm, sl["id"])
     assert list(lines[0]) == ["job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason"]
     assert len(lines) == 4 and [l["reviewer"] for l in lines] == ["Branch Manager", "Risk Committee"] * 2
-    assert lines[0]["person"] == ref and lines[0]["name"] == rows[0]["display_name"] and lines[0]["decision"] == "Pending" and lines[0]["stage"] == "SUBMITTED"
+    assert lines[0]["person"] == ref and lines[0]["name"] == rows[0]["display_name"] and lines[0]["decision"] == "Pending" and lines[0]["stage"] == "Submitted"
     assert lines[1]["decision"] == "Decline" and lines[1]["reason"].startswith("'=HYPERLINK") and lines[1]["answered_at"]
     assert "@" not in text and bm["token"] not in text and rc["token"] not in text and "/g/" not in text
     # rejecting with a reason: the stage and its reason are on the shortlist item and in the trail
@@ -95,7 +95,7 @@ def test_csv_trail_names_by_role_and_never_a_token_or_address(hcm):
     item = hcm.get(f"/api/shortlists/{sl['id']}").json()["items"][0]
     assert item["status"] == "REJECTED" and item["exit_reason"] == "Failed the credit committee interview" and item["next_status"] is None
     _, after = trail(hcm, sl["id"])
-    assert after[0]["stage"] == "REJECTED" and after[0]["stage_reason"] == "Failed the credit committee interview" and after[2]["stage_reason"] == ""
+    assert after[0]["stage"] == "Rejected" and after[0]["stage_reason"] == "Failed the credit committee interview" and after[2]["stage_reason"] == ""
     # a viewer reads the same trail by alias only
     _, v = trail(as_role(hcm, "viewer"), sl["id"])
     assert all(l["name"] == "" for l in v) and v[1]["person"] == ref and v[1]["decision"] == "Decline"

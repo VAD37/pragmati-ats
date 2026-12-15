@@ -33,7 +33,9 @@ export interface TrailLine extends Decision { out: Outcome | null; word: string 
 export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
   const people = d.items.map((it) => {
     const lines: TrailLine[] = (it.decisions ?? []).map((x) => ({ ...x, out: x.action ? outcomeOf(x.action) : null, word: x.action ? answerWord(x.action) : S.ansPending }));
-    const worst = lines.filter((l) => l.out).sort((a, b) => RANK[b.out as Outcome] - RANK[a.out as Outcome])[0] ?? null;
+    // a person counts in the chips only once every reviewer answered (the header's "decided"): one approval and one pending is not "Approved"
+    const done = lines.length > 0 && lines.every((l) => l.out);
+    const worst = done ? lines.filter((l) => l.out).sort((a, b) => RANK[b.out as Outcome] - RANK[a.out as Outcome])[0] ?? null : null;
     return { it, lines, worst };
   });
   const counts = new Map<string, { n: number; out: Outcome }>();
@@ -43,8 +45,10 @@ export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
     const outs = people.flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
     const state: ApprovalState = outs.length > 0 && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
     const owes = outs.includes(null);
-    // A waiting reviewer the system has chased shows the DS state instead of Pending (the kit's state type has no member for these two yet).
-    return { label: l.audience as string, link_id: l.id, owes, state: state === 'Pending' && l.sla?.state ? l.sla.state as ApprovalState : state, by: l.email ?? undefined };
+    // A waiting reviewer past the SLA shows the DS state; one a person reminded reads "Reminded {time}" ("Auto-Reminder Sent" is for a system reminder, none today).
+    const escalated = state === 'Pending' && l.sla?.state === EV_DS.slaEscalated;
+    const text = state === 'Pending' && !escalated && l.sla?.reminded_at ? `${S.evReminded} ${fmtTime(l.sla.reminded_at).text}` : undefined;
+    return { label: l.audience as string, link_id: l.id, owes, state: escalated ? EV_DS.slaEscalated as ApprovalState : state, text, by: l.email ?? undefined };
   });
   return { people, tags, nodes };
 }
@@ -242,7 +246,7 @@ export function ShortlistPage() {
                     onClick={() => setOpen(isOpen ? null : s.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(isOpen ? null : s.id); } }}>
                     <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
                     <strong className="row-title sl-title" data-quote>{s.job_title}</strong>
-                    <span className="num">{S.answeredOf(s.answered, s.n_items)}</span>
+                    <span className="num">{S.decidedOf(s.decided, s.n_items)}</span>
                     <span className="row-tags grow">{(trail?.tags ?? []).map((t) => <span key={t.word} className={`tag ${CLS[t.out]} num`} data-testid="tag">{t.n} {t.word}</span>)}</span>
                     {!live && s.links[0] && <Flag tone="lock">{linkState(s.links[0])}</Flag>}
                   </div>
@@ -254,7 +258,7 @@ export function ShortlistPage() {
                         <Menu label={S.evExport} icon="download" items={[{ id: 'csv', label: 'CSV', icon: 'file', onSelect: () => void exportCsv(d) }, { id: 'print', label: S.evPrint, icon: 'list', onSelect: print }]} />
                       </div>
                       <div className="sl-top">
-                        {nodes.length > 1 && <ApprovalGraph nodes={nodes.map((n) => ({ label: n.label, state: n.state, by: n.by }))} />}
+                        {nodes.length > 1 && <ApprovalGraph nodes={nodes.map((n) => ({ label: n.label, state: n.state, text: n.text, by: n.by }))} />}
                         <ul className="sl-links">
                           {d.links.map((l) => {
                             const url = l.url || knownLink(l.id); const on = l.status === 'active' && hoursLeft(l.expires_at) > 0;
@@ -268,7 +272,7 @@ export function ShortlistPage() {
                                   {l.status !== 'revoked' && !on && <span className="muted">{S.expired}</span>}
                                   {l.sla?.reminded_at && <span data-testid="reminded">{S.evReminded} <time data-quote className="num" {...fmtTime(l.sla.reminded_at)} /></span>}
                                 </span>
-                                {l.sla?.state && nodes.length < 2 && <span className={`tag ${l.sla.state === EV_DS.slaEscalated ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{l.sla.state}</span>}
+                                {l.sla?.state === EV_DS.slaEscalated && nodes.length < 2 && <span className={`tag ${l.sla.state === EV_DS.slaEscalated ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{l.sla.state}</span>}
                                 <span className="grow" />
                                 {on && !viewer && !remindedLately(l) && nodes.find((n) => String(n.link_id) === String(l.id))?.owes && <Button size="sm" icon="send" title={S.evRemindTip} busy={chasing === String(l.id)} onClick={() => void remind(d.id, l)}>{S.evRemind}</Button>}
                                 {on && <LinkActions url={url} onCopy={() => url && copy(url)} onRevoke={viewer ? undefined : () => void revoke(l)} />}

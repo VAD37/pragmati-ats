@@ -67,7 +67,7 @@ export function RankedList() {
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setJob(null); setData(null); setPicked(null); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
+    setJob(null); setData(null); setPicked(null); setMine(new Set()); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
     listApi.job(id).then(setJob).catch(() => undefined);
     api.jobs().then((j) => setSummary(j.find((x) => x.id === id) ?? null)).catch(() => undefined);
   }, [id]);
@@ -102,12 +102,18 @@ export function RankedList() {
   }, [all, bands, view]);
 
   const sel = useMemo(() => picked ?? new Set(all.filter(preTick).map((r) => r.cv_id)), [picked, all]);
-  const tick = useCallback((cv: string, on: boolean) => setPicked((cur) => {
-    const n = new Set(cur ?? all.filter(preTick).map((r) => r.cv_id));
-    if (on) n.add(cv); else n.delete(cv);
-    return n;
-  }), [all]);
+  // the second check counts only rows ticked in this visit, not the ones that load pre-ticked
+  const [mine, setMine] = useState<Set<string>>(new Set());
+  const tick = useCallback((cv: string, on: boolean) => {
+    setMine((m) => { const n = new Set(m); if (on) n.add(cv); else n.delete(cv); return n; });
+    setPicked((cur) => {
+      const n = new Set(cur ?? all.filter(preTick).map((r) => r.cv_id));
+      if (on) n.add(cv); else n.delete(cv);
+      return n;
+    });
+  }, [all]);
   const sendRows = all.filter((r) => sel.has(r.cv_id));
+  const mineN = [...sel].filter((x) => mine.has(x)).length;
   const keywordPicked = sendRows.filter(isKw);
   const codilityRow = sendRows.find(codilityFail);
   const send = useCallback(() => { if (keywordPicked.length && !confirmed) setConfirmAsk(true); else setShortlisting(true); }, [keywordPicked.length, confirmed]);
@@ -154,7 +160,7 @@ export function RankedList() {
   const anyPending = all.some((r) => r.second_pass?.status === 'pending');
   useEffect(() => { if (!anyPending) return; const t = setTimeout(load, 1000); return () => clearTimeout(t); }, [anyPending, data, load]);
   const askSecond = async () => {
-    const ids = [...sel];
+    const ids = [...sel].filter((x) => mine.has(x));
     try { setSecondAsk({ ids, est: await api.secondPass(id, ids, true) }); } catch { toast(S.secStartErr, 'err'); }
   };
   const runSecond = async () => {
@@ -257,7 +263,7 @@ export function RankedList() {
         }
         primary={<>
           {viewOnly && <Tag icon="eye">{S.viewOnly}</Tag>}
-          {secondOn && secondRole && sel.size > 0 && <Button icon="shield" data-testid="second-run" disabled={sel.size > secondMax} title={sel.size > secondMax ? S.secMax(secondMax) : S.secTitle} onClick={() => void askSecond()}>{S.secondMenu(sel.size)}</Button>}
+          {secondOn && secondRole && mineN > 0 && <Button icon="shield" data-testid="second-run" disabled={mineN > secondMax} title={mineN > secondMax ? S.secMax(secondMax) : S.secTitle} onClick={() => void askSecond()}>{S.secondMenu(mineN)}</Button>}
           <Button variant="primary" data-primary icon="send" disabled={!sel.size || viewOnly} title={viewOnly ? S.viewOnly : undefined} onClick={send}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</Button>
         </>} />
 
@@ -350,7 +356,9 @@ function ScoreChip({ r }: { r: ListRow }) {
   const band = bandOf(r);
   if (noText(r)) return <span className="score score-d" data-testid="band-chip" data-band="D" title={S.tipNoText} aria-label={`Band D · ${BAND_TEXT.D}`}>{S.noText}</span>;
   if (isKw(r)) return <span className="score score-kw" data-testid="band-chip" data-band={band} data-ds="keyword" title={`${LIST_DS.keywordChip} · ${S.tipKeyword}`} aria-label={`Band ${band} · ${BAND_TEXT[band]} · ${Math.round(r.score)}`}>{S.kwPlain}</span>;
-  return <BandChip band={band} score={r.score} />;
+  // a must-have not met caps the band below what the score alone would give: the title says why (the list order is unchanged)
+  const capped = band !== 'A' && r.must_haves.some((v) => v !== 'met');
+  return <BandChip band={band} score={r.score} why={capped ? S.cappedWhy(r.reason || S.cappedMust) : undefined} />;
 }
 
 /** Parse state of the CV in a fixed last column (DS 6.3: a state on every row). Quiet when the CV was read in full, marked when it was not. */
