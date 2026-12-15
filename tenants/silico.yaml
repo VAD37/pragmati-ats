@@ -65,6 +65,29 @@ guest:
   reason_min: {Pass: 1}
   reviewers:  # the `Send to` rows of a send: one review link per reviewer. Demo address on a reserved example domain; no real mail is sent
     - {audience: Client lead, email: client.lead@client-pod.example}
+review_mail:  # the review email (core/ats_core/mailtpl.py): white label, blind only. A line shows only when every {value} in it is known
+  brand: SILICO TALENT
+  accent: "#2563eb"
+  sender: "Silico Talent, {unit} delivery team"
+  tz: {offset_hours: 0, label: UTC}
+  labels: {person: Engineer, people: engineers, people_title: Engineers, job: Role, open: Open shortlist, open_one: Open, must: must-haves, answer_by: Answer by, expires: Link expires}
+  flags: {held: "Held back: privacy check", erased: "Removed at the engineer's request", withdrawn: "No longer available", assessment_failed: "Codility: failed", needs_ocr: "Profile partly read", keyword_only: "Keyword match only"}
+  job_facts:
+    - "{role_title} · {years}+ years"
+    - "Demand {source_ref}"
+    - "Must-haves: {must_list}"
+  note: "Blind profiles: no names, contact details or employer names. Opening a link records nothing; an answer is saved when you choose it on the page."
+  footer: ["Silico Talent Platform"]
+  templates:
+    Client lead: &client
+      subject: "{count} for {job_title}"
+      lead: ["{count} for {job_title}, {unit}. Profiles are blind."]
+      ask: "For each engineer: request an interview, hold, or pass."
+      facts: ["Headcount {headcount}", "Start {start_date}"]
+    default: *client  # any other client reviewer gets the same email
+  reminder:
+    subject: "Reminder: {job_title}, {waiting_count} still to answer"
+    lead: ["{waiting} of {n} engineers for {job_title} still need your answer.", "Use the Open shortlist button in the first email."]
 submittal_locks:
   message: "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
 candidate_master:

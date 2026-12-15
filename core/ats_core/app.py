@@ -27,6 +27,7 @@ from ats_core import (
     imports,
     integrity,
     locks,
+    mailtpl,
     metrics,
     outbox,
     security,
@@ -959,7 +960,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                                        "keyword_only_count": len(kw), "n_items": len(ids)}
                  | ({"link_ids": [m["id"] for m in made], "audiences": [m["audience"] for m in made]} if recips else {}))
             if recips:
-                keys = [flow.queue_mail(cur, m, job_row, len(ids), base_url) for m in made]
+                keys = [flow.queue_mail(cur, m, job_row, len(ids), base_url, tenant, s.ports) for m in made]
             subs = flow.submit_shortlist(cur, sid, job_row, held_cvs)  # the next step needs something to act on (pod lock, status route)
             common = {"keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"]),
                       "submittals": subs}
@@ -1212,6 +1213,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     export.register(app)
     chase.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), shortlist_view=shortlist_view)
+    mailtpl.register(app, tenant, st=st, reader=need(), writer=writer)  # review email: preview before send, the sent copy per reviewer
     __import__("ats_core.pool", fromlist=["register"]).register(app, tenant, st=st, need=need, limited=limited, rate=security.RateLimit(60, 60))  # GET /api/pool
 
     # ---- inspector -------------------------------------------------------------------------

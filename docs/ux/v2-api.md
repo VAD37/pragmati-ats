@@ -278,3 +278,38 @@ Storage: `cv_files(raw_sha256 PK, mime, size ≤ 10 MB, bytes, created_at)`, one
 - `lock {status, pod, since}`: status from `candidates.global_lock_status`; `pod` and `since` (the submittal's `created_at`) from the strongest locking submittal; both `null` when that submittal belongs to a pod the caller may not see.
 - `seen_in [{job_id, job_title, pod, score, band}]`: the visible jobs whose ranked list holds the person (same score and band as that list, overrides included), best score first, at most 5.
 - Roles: every internal role of the tenant; `viewer` (no cookie) gets 403. Rate limit 60 a minute per caller.
+
+## Review email (ux3-mail)
+
+The email a reviewer receives, from the tenant's template for that audience (`review_mail` in `tenants/*.yaml`; engine `core/ats_core/mailtpl.py`). One code path; Carbon and Silico differ in config only. Screens: contract Q.
+
+### What the email holds
+- Subject per audience. Carbon `Branch Manager`: `Approve for interview: {job}, {unit}`; `Risk Committee`: `Risk decision: {job} · {n} candidates · SL-0012`; Silico `Client lead`: `{n} engineers for {job}`.
+- Lead, what this audience decides, `Answer by {time} · Link expires {time}` (answer-by = the reviewer SLA `chase.py` escalates on, `guest.escalate_after_hours`, never after expiry; tenant time zone `review_mail.tz`).
+- Button `Open shortlist` = the reviewer's own link `/g/{token}`. One deep link per person `/g/{token}?c={ref}` (URL-encoded, `Candidate%20%2303`); the guest page opens on that person. **No GET records an answer** (mail scanners prefetch links).
+- Job block: role · years asked, the job's `source_ref` when it has one, the must-haves (from the job criteria). Template facts (`Headcount`, `Position Budget`, `Audit ref SL-0012`) show only when the value is known.
+- One line per person, from the guest payload: alias on a blind link, name on a named link · score · `must-haves k of n` · at most one flag (`Held back: privacy check`, `Assessment failed`, `Scanned CV, partly read`, `Keyword match only`, withdrawn, erased). A blind email holds no name, email, phone or employer; the lines go through the residual PII scan again.
+- A reminder (`POST .../remind`) uses the tenant's reminder template and carries no link.
+
+### Preview before send
+`POST /api/shortlists/{sid}/mail-preview` (writer roles) `{"audience": "Risk Committee", "blind": false, "expiry_hours": 72}` -> `200`
+```json
+{"subject": "Risk decision: Corporate Credit Manager · 3 candidates · SL-0012", "text": "Risk Committee,\n\n...", "html": "<div ...>...</div>",
+ "audience": "Risk Committee", "blind": false}
+```
+- The links carry the placeholder key `preview` (`/g/preview`, `/g/preview?c=...`); no link is made, nothing is queued, no AI call. `blind` is forced on where the tenant is always blind.
+- `400` `expiry_hours` not 24/48/72 · `403` viewer · `404` unknown shortlist. An audience with no template of its own gets the tenant's `default` template.
+
+### The email as sent
+`GET /api/shortlists/{sid}/links/{link_id}/mail` (every role) -> `200`
+```json
+{"link_id": 8, "audience": "Risk Committee", "subject": "Risk decision: ...", "text": "...https://host/g/3fJ…?c=Candidate%20%2301...", "html": "<div ...>",
+ "mask": "3fJ…", "stored": true, "delivery": {"status": "sent", "at": "2026-12-15T09:00:01+00:00"}}
+```
+- The key is cut to its first 3 characters and `…` everywhere (`mask`). A browser that kept the link from the send reply swaps `/g/{mask}` for `/g/{token}`; otherwise the links stay inert.
+- `stored: true`: the copy kept on the outbox row at send time (`payload.view`; `url`, `body` and `html` are dropped after delivery). `stored: false`: a link made without mail (seeded desk), rendered again from today's data with `mask: "…"`.
+- `404` unknown link, another shortlist's link, or a link with no reviewer.
+
+### Mock mail
+- `GET /mock/mail/messages` (unchanged): `[{id, at, to: "r***@domain", audience, subject, link_id}]`, never the link.
+- `GET /mock/mail/messages/{id}` (new): `{id, at, to, audience, subject, link_id, text, html}` with the key masked (`/g/3fJ…`). `404` unknown id.
