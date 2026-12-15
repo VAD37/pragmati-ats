@@ -18,6 +18,7 @@ import { UploadDrawer } from './UploadDrawer';
 import { EvidencePane } from './EvidencePane';
 import { ShortlistModal } from './ShortlistModal';
 import { SECOND_ROLES, SecondCheckConfirm } from './SecondCheck';
+import { SecondChip } from './listSecond';
 import '../styles/list.css';
 
 const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
@@ -89,6 +90,7 @@ export function RankedList() {
   const all = useMemo(() => data?.rows ?? [], [data]);
   const counts = useMemo(() => bandCounts(all), [all]);
   const flaggedN = all.filter(isFlagged).length;
+  const hasSecond = all.some((r) => r.second_pass?.status === 'done' || r.second_pass?.status === 'pending');
   const benchN = data?.bench_count ?? all.filter(isBench).length;
   const kwCount = all.filter(isKw).length;
   const outageKw = all.filter(isOutageKw).length; // a low-confidence keyword row on a healthy day is no outage: no "AI scoring is back" banner
@@ -227,10 +229,6 @@ export function RankedList() {
     ...(cfg.intake?.enabled ? [{ id: 'pull', label: S.pullFrom(cfg.intake.source_label), icon: 'download' as const, disabled: viewOnly, onSelect: () => setAdd({ kind: 'pull' }) }] : []),
     ...(summary?.demo_batch_size !== 0 ? [{ id: 'demo', label: S.demoBatch, icon: 'layers' as const, disabled: viewOnly, onSelect: () => setAdd({ kind: 'demo' }) }] : []),
   ];
-  const moreItems: MenuItem[] = [
-    { id: 'weights', label: S.weights, icon: 'sliders', onSelect: () => setWOpen(true) },
-    ...(secondOn ? [{ id: 'second', label: S.secondMenu(sel.size), icon: 'shield' as const, disabled: !secondRole || !sel.size || sel.size > secondMax, onSelect: () => void askSecond() }] : []),
-  ];
   const WL: [keyof Weights, string][] = [['must_haves', S.wMust], ['years', S.wYears], ['skills', S.wSkills], ['nice', S.wNice]];
 
   const meta = (
@@ -248,7 +246,6 @@ export function RankedList() {
         secondary={
           <div className="jl-actions" ref={actionsRef}>
             <Menu label={S.addCvs} icon="upload" items={addItems} />
-            <Menu label={S.more} icon="more" items={moreItems} />
             {wOpen && (
               <div className="jl-pop" role="dialog" aria-label={S.weights} data-testid="weights">
                 <div className="jl-pop-head"><span>{S.weights}</span><Button size="sm" icon="refresh" disabled={!touched} onClick={resetWeights}>{S.resetWeights}</Button></div>
@@ -265,6 +262,7 @@ export function RankedList() {
         }
         primary={<>
           {viewOnly && <Tag icon="eye">{S.viewOnly}</Tag>}
+          {secondOn && secondRole && sel.size > 0 && <Button icon="shield" data-testid="second-run" disabled={sel.size > secondMax} title={sel.size > secondMax ? S.secMax(secondMax) : S.secTitle} onClick={() => void askSecond()}>{S.secondMenu(sel.size)}</Button>}
           <Button variant="primary" data-primary icon="send" disabled={!sel.size || viewOnly} title={viewOnly ? S.viewOnly : undefined} onClick={send}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</Button>
         </>} />
 
@@ -287,12 +285,12 @@ export function RankedList() {
           )}
 
           <Card flush className="jl-card">
-            <div className={cx('jl-list', kwCount > 0 && 'jl-kw')} data-testid="list" role="table" aria-busy={!data && !err}>
+            <div className={cx('jl-list', kwCount > 0 && 'jl-kw', hasSecond && 'jl-sec')} data-testid="list" role="table" aria-busy={!data && !err}>
               {view === 'flagged' && <FlaggedPanel n={rows.length} onBack={() => setView('all')} />}
               <div className={cx('jl-head', aiOff && 'muted-score')} role="row">
                 <span className="jl-c-tick num" role="columnheader">{S.colShortlist(sel.size)}</span>
                 <span className="jl-c-name" role="columnheader">{term('person', bench ? S.colEngineer : S.colCandidate)}</span>
-                <span className="jl-c-score" role="columnheader" aria-sort="descending" title={S.sortedHigh}>{S.colScore}<Icon name="chevron-down" size={12} /></span>
+                <span className="jl-c-score" role="columnheader" aria-sort="descending"><button type="button" className="jl-wbtn" data-testid="weights-open" title={`${S.sortedHigh} · ${S.weights}`} aria-label={S.weights} onClick={() => setWOpen(true)}>{S.colScore}<Icon name="sliders" size={12} /></button></span>
                 <span role="columnheader">{S.colTags}</span>
               </div>
               <div className="jl-body" onScroll={win.onScroll}>
@@ -344,11 +342,11 @@ const TAG_TIP = (t: RowTag, r: ListRow): string => ({
   bench: r.bench_rolloff_date ? S.tipBenchFrom(day(r.bench_rolloff_date)) : S.tipBench, locked: S.tipLocked, codility: S.tipCodility,
 })[t.kind];
 const FLAG_TEXT = (f: RowFlag): string => ({
-  manipulation: S.flagManip, partial: LIST_DS.partial, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
+  manipulation: S.flagManip, scores_differ: S.scoresDiffer, partial: LIST_DS.partial, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
   declined: S.ansDeclined, interview: S.ansInterview, pass: S.ansPass, sent: S.ansSent,
 })[f.kind];
 const FLAG_TIP = (f: RowFlag): string => ({
-  manipulation: S.tipManip, partial: S.tipPartial, duplicate: S.tipDuplicate, band_changed: S.tipBandChanged, approved: S.tipApproved, hold: S.tipHold,
+  manipulation: S.tipManip, scores_differ: S.tipScoresDiffer, partial: S.tipPartial, duplicate: S.tipDuplicate, band_changed: S.tipBandChanged, approved: S.tipApproved, hold: S.tipHold,
   declined: S.tipDeclined, interview: S.tipInterview, pass: S.tipPass, sent: S.tipSent,
 })[f.kind];
 
@@ -381,10 +379,10 @@ function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; 
         <input type="checkbox" className="check" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={S.tickAria(r.display_name)} />
       </span>
       <strong className="row-title jl-c-name" data-quote>{r.display_name}</strong>
-      <span className="jl-c-score"><ScoreChip r={r} /></span>
+      <span className="jl-c-score"><ScoreChip r={r} /><SecondChip sp={r.second_pass} /></span>
       <span className="jl-c-tags">
         <span className="row-tags">{tags.map((t) => <Tag key={t.kind} title={TAG_TIP(t, r)}>{TAG_TEXT(t)}</Tag>)}</span>
-        {flag && <Flag tone={flag.tone} title={flag.title && flag.kind === 'band_changed' ? `${FLAG_TIP(flag)} · ${flag.title}` : FLAG_TIP(flag)}>{flag.kind === 'partial' ? <span data-ds="ingest">{FLAG_TEXT(flag)}</span> : FLAG_TEXT(flag)}</Flag>}
+        {flag && <Flag tone={flag.tone} title={flag.title && (flag.kind === 'band_changed' || flag.kind === 'scores_differ') ? `${FLAG_TIP(flag)} · ${flag.title}` : FLAG_TIP(flag)}>{flag.kind === 'partial' ? <span data-ds="ingest">{FLAG_TEXT(flag)}</span> : FLAG_TEXT(flag)}</Flag>}
       </span>
       <IngestGlyph r={r} />
     </div>

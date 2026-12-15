@@ -12,6 +12,7 @@ import { BAND_TEXT, DS, S, SECOND, roleLabel } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { IntegrityReport } from './IntegrityReport';
 import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection } from './SecondCheck';
+import { SecondChip } from './listSecond';
 import '../styles/evidence.css';
 
 type Tab = 'evidence' | 'masked';
@@ -213,6 +214,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
         <header className="ev-card-head">
           <div className="ev-card-score">
             <BandChip band={current} score={manual ? null : ev.score.score} keyword={kw && !manual} />
+            <SecondChip sp={sp} size="md" />
             <strong data-ds="band-label">{BAND_TEXT[current]}</strong>
             <span className="grow" />
             <Menu label={S.more} icon="more" iconOnly items={menu} />

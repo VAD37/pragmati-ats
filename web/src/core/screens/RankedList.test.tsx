@@ -28,7 +28,7 @@ describe('ranked list (mock api)', () => {
     expect(within(rowOf('Do Quoc Bao')).getByTestId('flag').textContent).toBe('Possible manipulation');
     expect(within(rowOf('Scan_Teller_0412.pdf')).getByTestId('band-chip').textContent).toBe('No text');
     expect(screen.getByText('Shortlist · 2')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /\(2\)$/ }).hasAttribute('data-primary')).toBe(true);
+    expect(screen.getByRole('button', { name: /^Send.*\(2\)$/ }).hasAttribute('data-primary')).toBe(true);
     fireEvent.click(screen.getByLabelText('Shortlist Le Hoang Nam'));
     expect(screen.getByText('Shortlist · 3')).toBeTruthy();
     expect(rowOf('Le Hoang Nam').className).toContain('ticked');
@@ -101,7 +101,7 @@ describe('ranked list (mock api)', () => {
     await waitFor(() => expect(screen.getAllByText('Keyword Match (BM25)').length).toBeGreaterThan(0), { timeout: 3000 });
     expect(screen.getByText('Shortlist · 0')).toBeTruthy();
     fireEvent.click(screen.getAllByLabelText(/^Shortlist /)[0]);
-    fireEvent.click(screen.getByRole('button', { name: /\(1\)$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Send.*\(1\)$/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Keyword scores only' });
     expect(dlg.textContent).toContain('1 of 1 ranked by keyword rules');
     await api.kill(true, 'restore');

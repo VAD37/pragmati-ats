@@ -225,7 +225,7 @@ function integOf(s: Seed) {
 /** Seeded second checks. A CV not listed here shows status none until a run is started. */
 const SP_SEED: Record<string, { score?: number; unavailable?: string }> = {
   'cv-01': { score: 78 }, 'cv-02': { score: 88 }, 'cv-05': { score: 41 }, 'cv-09': { unavailable: 'ai_off' },
-  'cv-11': { score: 90 }, 'cv-16': { unavailable: 'ai_off' },
+  'cv-11': { score: 74 }, 'cv-12': { score: 90 }, 'cv-16': { unavailable: 'ai_off' },
 };
 const spFlag = (s: Seed): Finding[] => (s.flags?.includes('prompt_injection') ? [F('prompt_injection', 'Hidden instruction to the screening AI', ['p2 L13'], 'Held back from the AI')]
   : s.integ?.some((f) => f.kind === 'hidden_text') ? [F('hidden_text', 'Text hidden from a person reading the page (white on white)', ['p1 L4'], 'Held back from the AI')] : []);

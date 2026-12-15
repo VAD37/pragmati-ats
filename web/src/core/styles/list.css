@@ -22,6 +22,13 @@
 /* one grid for the head and every row: tick, name, score, tags (flag last), parse state */
 .jl-list { --jl-name: 180px; --jl-score: 64px; }
 .jl-list.jl-kw { --jl-score: 164px; } /* room for the keyword chip */
+.jl-list.jl-sec { --jl-score: 124px; } /* first score, then the second-check chip */
+.jl-list.jl-kw.jl-sec { --jl-score: 224px; }
+.jl-c-score { gap: 4px; }
+.jl-wbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.jl-wbtn:hover { color: var(--prg-brand-primary); }
+.score-2nd { opacity: .92; font-weight: 500; }
+.score-pending { background: var(--prg-bg-muted); border-color: var(--prg-border-default); color: var(--prg-text-muted); }
 .jl-split-open .jl-list { --jl-name: 156px; }
 .jl-list .jl-head, .jl-list .jl-row { display: grid; grid-template-columns: 84px var(--jl-name) var(--jl-score) minmax(0, 1fr) 20px; column-gap: var(--prg-space-3); align-items: center; }
 .jl-list .jl-row > * { min-width: 0; }
