@@ -1,7 +1,8 @@
 // Copy for the guest screen group. One owner per file. en and vi carry the same keys; ../strings.ts merges them into S.
 // DS literal strings (strip, band label, trust chips, Codility and English pills, action names) are not here: they stay English.
 export const en = {
-  gPrepared: 'Prepared for',
+  gFrom: 'From',
+  gFor: 'for',
   gScope: 'Guest link',
   gAnswered: (k: number, n: number) => `${k} of ${n} answered`,
   gAllAnswered: (n: number) => `All ${n} answered`,
@@ -11,9 +12,11 @@ export const en = {
   gPeople: 'Shortlist',
   gMustHaves: 'must-haves',
   gMissing: 'Missing',
+  gPartial: 'Partial',
   gMet: (n: number) => `${n} met`,
   gYears: 'Years',
   gAsked: 'asked',
+  gYrs: 'yrs',
   gSkills: 'Skills',
   gNice: 'Nice-to-haves',
   gOf: 'of',
@@ -36,10 +39,16 @@ export const en = {
   gAvailable: 'Available',
   gBench: 'Bench',
   gCited: 'Cited line',
+  gCiteTitle: (page: string, line: string) => `Page ${page}, line ${line} of the CV`,
+  gHoldHint: 'Returns to sender',
+  gAssessFail: 'Assessment failed',
+  /** Short past-tense word for an answer in the stepper and the list. Keyed by the DS action literal, then by tone. */
+  gDone: (action: string, tone: 'yes' | 'hold' | 'no') => ({ 'Approve Candidate': 'Approved', 'Request Interview': 'Interview', Decline: 'Declined', Pass: 'Passed' } as Record<string, string>)[action] ?? (tone === 'yes' ? 'Approved' : tone === 'no' ? 'Declined' : 'On hold'),
 };
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case. */
 export const vi: typeof en = {
-  gPrepared: 'Gửi tới',
+  gFrom: 'Từ',
+  gFor: 'gửi',
   gScope: 'Liên kết khách',
   gAnswered: (k, n) => `Đã trả lời ${k} trên ${n}`,
   gAllAnswered: (n) => `Đã trả lời cả ${n}`,
@@ -49,9 +58,11 @@ export const vi: typeof en = {
   gPeople: 'Danh sách rút gọn',
   gMustHaves: 'tiêu chí bắt buộc',
   gMissing: 'Còn thiếu',
+  gPartial: 'Đạt một phần',
   gMet: (n) => `${n} đạt`,
   gYears: 'Số năm',
   gAsked: 'yêu cầu',
+  gYrs: 'năm',
   gSkills: 'Kỹ năng',
   gNice: 'Điểm cộng',
   gOf: 'trên',
@@ -74,4 +85,8 @@ export const vi: typeof en = {
   gAvailable: 'Sẵn sàng',
   gBench: 'Nội bộ sắp rảnh',
   gCited: 'Dòng được trích',
+  gCiteTitle: (page, line) => `Trang ${page}, dòng ${line} của CV`,
+  gHoldHint: 'Trả về người gửi',
+  gAssessFail: 'Chưa qua bài kiểm tra',
+  gDone: (action, tone) => ({ 'Approve Candidate': 'Đã duyệt', 'Request Interview': 'Phỏng vấn', Decline: 'Đã từ chối', Pass: 'Đã loại' } as Record<string, string>)[action] ?? (tone === 'yes' ? 'Đã duyệt' : tone === 'no' ? 'Đã từ chối' : 'Tạm giữ'),
 };

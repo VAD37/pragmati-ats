@@ -19,7 +19,7 @@ describe('guest page (mock api)', () => {
     mount('/g/demo');
     await ready();
     expect(text()).toContain('Read-Only Scoped Review · Expires in 71h');
-    expect(screen.getByTestId('page-title').textContent).toContain('Risk Committee');
+    expect(screen.getByTestId('page-title').textContent).toBe('FromHR, Hanoi Central BranchforRisk CommitteeCredit Director');
     expect(screen.getByText('Candidate 1 of 3')).toBeTruthy();
     expect(screen.getByText('96% · Strong Criteria Match')).toBeTruthy();
     expect(screen.getByText('PII Redacted Pre-Inference')).toBeTruthy();
@@ -35,7 +35,7 @@ describe('guest page (mock api)', () => {
   it('a citation chip highlights the CV line', async () => {
     mount('/g/demo');
     await ready();
-    fireEvent.click(screen.getAllByTitle('Cited line')[1]);
+    fireEvent.click(document.querySelector('button.gp-cite[title="Page 1, line 3 of the CV"]') as HTMLElement);
     await waitFor(() => expect(document.querySelector('.gp-line.hit')?.getAttribute('data-line')).toBe('p1.L3'));
   });
 
@@ -51,7 +51,7 @@ describe('guest page (mock api)', () => {
     fireEvent.click(send());
     await waitFor(() => expect(screen.getByText('Candidate 2 of 3')).toBeTruthy());
     expect(screen.getByText('1 of 3 answered')).toBeTruthy();
-    expect(within(document.querySelector('.gp-pips') as HTMLElement).getByText('Decline')).toBeTruthy();
+    expect(within(document.querySelector('.gp-pips') as HTMLElement).getByText('Declined')).toBeTruthy();
     expect(localStorage.getItem('ats_guide_v2_default')).toContain('answer');
   });
 
@@ -63,6 +63,8 @@ describe('guest page (mock api)', () => {
       await waitFor(() => expect(text()).toContain(n < 3 ? `${n} of 3 answered` : 'All 3 answered'));
     }
     expect(primary().length).toBe(0);
+    expect((document.querySelector('.gp-bar') as HTMLElement).textContent).toBe('All 3 answeredChange');
+    expect(within(document.querySelector('.gp-pips') as HTMLElement).getAllByText('Approved').length).toBe(3);
     fireEvent.click(screen.getByText('Change'));
     expect(primary()[0].textContent).toBe('Approve Candidate');
   });
@@ -70,7 +72,11 @@ describe('guest page (mock api)', () => {
   it('15 must-haves: Missing first, met ones folded', async () => {
     mount('/g/demo15');
     await ready();
-    expect(screen.getByText('Missing')).toBeTruthy();
+    const heads = [...document.querySelectorAll('.gp-group-h')].map((h) => h.textContent);
+    expect(heads).toEqual(['Missing', 'Partial']);
+    const groups = [...document.querySelectorAll('.gp-group')];
+    expect(groups[0].querySelectorAll('.gp-cite').length).toBe(0); // nothing with evidence sits under Missing
+    expect(groups[1].querySelectorAll('.gp-cite').length).toBe(2);
     expect(screen.getAllByTestId('musthave').length).toBe(6);
     fireEvent.click(screen.getByText('9 met'));
     expect(screen.getAllByTestId('musthave').length).toBe(15);
@@ -84,6 +90,11 @@ describe('guest page (mock api)', () => {
     expect(pips[4].disabled).toBe(true);
     expect(pips[4].textContent).toContain('Held back');
     fireEvent.click(pips[3]);
+    // the line behind the met must-have failed the PII scan and was dropped: the row stays, without quote or citation
+    const met = [...document.querySelectorAll('.crit-met')];
+    expect(met.length).toBe(1);
+    expect(met[0].querySelector('.gp-cite, .gp-crit-quote')).toBeNull();
+    expect(screen.getByText(/5 yrs · 7 asked|\d+ yrs · 7 asked/)).toBeTruthy();
     fireEvent.click(primary()[0]);
     expect(screen.getByLabelText(/Why \(20\+ characters\)/)).toBeTruthy();
   });
@@ -104,13 +115,26 @@ describe('guest page (mock api)', () => {
     await ready();
     expect(document.querySelector('.gp-split [data-testid="list"]')).toBeTruthy();
     expect(screen.getAllByTestId('row').length).toBe(3);
-    expect(screen.getByText('Codility: 92/100 (PASS)')).toBeTruthy();
-    expect(screen.getByText('English: C1 Client-Ready')).toBeTruthy();
+    expect(screen.getByTestId('page-title').textContent).toBe('FromSilico TalentforClient leadSenior Go/K8s Engineers');
+    expect(document.querySelector('[data-ds="codility"], [data-ds="english"]')).toBeNull(); // the API sends no score and no level: no pills
+    expect(screen.getAllByText('Bench').length).toBe(2); // list row and profile head
+    expect(document.querySelectorAll('[data-testid="row"] .gp-pill').length).toBe(2); // the locked engineer has no availability
     expect(primary()[0].textContent).toBe('Request Interview');
     expect(text()).toContain('Silico Talent Platform');
     expect(text()).not.toMatch(/Pragmati|TalentFlow|HCM|\$/);
     fireEvent.click(screen.getByText('Pass'));
     expect(screen.getByPlaceholderText('1-line tech reason')).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText('1-line tech reason'), { target: { value: 'No Kubernetes in production' } });
+    fireEvent.click(screen.getByText('Send'));
+    await waitFor(() => expect(within(document.querySelector('[data-testid="list"]') as HTMLElement).getByText('Passed')).toBeTruthy());
+  });
+
+  it('Silico: the quality pills show only when the payload carries them', async () => {
+    localStorage.setItem('mock_tenant', 'silico');
+    mount('/g/demo-signals');
+    await ready();
+    expect(screen.getByText('Codility: 92/100 (PASS)')).toBeTruthy();
+    expect(screen.getByText('English: C1 Client-Ready')).toBeTruthy();
   });
 
   it('a failed save shows Answer not saved and Retry sends it again', async () => {
@@ -144,7 +168,7 @@ describe('guest page (mock api)', () => {
     try {
       mount('/g/demo');
       await ready();
-      expect(screen.getByText('Gửi tới')).toBeTruthy();
+      expect(screen.getByText('Từ')).toBeTruthy();
       expect(screen.getByText('Đã trả lời 0 trên 3')).toBeTruthy();
       expect(screen.getByText('96% · Strong Criteria Match')).toBeTruthy();
       expect(primary()[0].textContent).toBe('Approve Candidate');

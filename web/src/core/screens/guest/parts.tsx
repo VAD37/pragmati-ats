@@ -28,7 +28,7 @@ export function viewOf(p: GuestProfile): PersonView {
   const pts = (k: string) => { const x = part(k); return x ? `${num1(x.points)} ${S.gOf} ${x.max}` : null; };
   const facts: FactLine[] = [];
   const add = (key: string, label: string, value: string | null) => { if (value) facts.push({ key, label, value, spans: spans(key) }); };
-  add('years', S.gYears, f.years ? `${f.years.have}${f.years.asked != null ? ` · ${f.years.asked} ${S.gAsked}` : ''}` : pts('years'));
+  add('years', S.gYears, f.years ? `${num1(f.years.have)} ${S.gYrs}${f.years.asked != null ? ` · ${num1(f.years.asked)} ${S.gAsked}` : ''}` : pts('years'));
   add('skills', S.gSkills, f.skills ? `${f.skills.met} ${S.gOf} ${f.skills.total}` : pts('skills'));
   add('nice', S.gNice, f.nice ? `${f.nice.met} ${S.gOf} ${f.nice.total}` : pts('nice'));
   // CV: the redacted lines when sent; else every line the evidence cites, once.
@@ -43,7 +43,7 @@ export function viewOf(p: GuestProfile): PersonView {
 /* ---------- small marks ---------- */
 /** Masked tokens such as [EMAIL] show as chips, so a cleaned line reads as cleaned, not blurred. */
 export function Masked({ text }: { text: string }) {
-  return <>{text.split(/(\[[^\]\n]{2,40}\])/).map((t, i) => (/^\[.+\]$/.test(t) ? <span key={i} className="gp-mask">{t.slice(1, -1)}</span> : t))}</>;
+  return <>{text.split(/(\[[A-Z][A-Z _]{1,24}\])/).map((t, i) => (/^\[[A-Z][A-Z _]{1,24}\]$/.test(t) ? <span key={i} className="gp-mask">{t.slice(1, -1)}</span> : t))}</>;
 }
 
 /** Evidence card badge (DS 5.3.3): the one place the band label is spelled out. */
@@ -52,18 +52,29 @@ export function BandBadge({ band, score, keyword }: { band: Band; score: number 
   return <span className={`score score-${band.toLowerCase()} gp-badge`} data-testid="band-chip" data-band={band} data-ds="band">{score == null ? band : `${Math.round(score)}%`} · {BAND_TEXT[band]}</span>;
 }
 
-/** An answer as a tag. The action name is a DS literal. */
-export function AnswerTag({ action, tone }: { action: string; tone: 'yes' | 'hold' | 'no' }) {
-  return <span className={`gp-ans gp-ans-${tone}`} data-ds="answer"><Icon name={tone === 'yes' ? 'check' : tone === 'hold' ? 'clock' : 'x'} size={12} />{action}</span>;
+/** An answer as a tag. Full = the DS action literal (feedback card, reason box). `short` = one past-tense word (stepper, list). */
+export function AnswerTag({ action, tone, short }: { action: string; tone: 'yes' | 'hold' | 'no'; short?: boolean }) {
+  const icon = <Icon name={tone === 'yes' ? 'check' : tone === 'hold' ? 'clock' : 'x'} size={12} />;
+  return short
+    ? <span className={`gp-ans gp-ans-${tone}`} title={action}>{icon}{S.gDone(action, tone)}</span>
+    : <span className={`gp-ans gp-ans-${tone}`} data-ds="answer">{icon}{action}</span>;
+}
+
+/** "p1.L2" -> title "Page 1, line 2 of the CV". */
+export function citeTitle(lineId: string): string {
+  const m = /^p(\d+)\.L(\d+)$/i.exec(lineId);
+  return m ? S.gCiteTitle(m[1], m[2]) : S.gCited;
 }
 
 /** SIL 4.4 quality pills and the availability mark. Render nothing when the payload has none. */
 export function Signals({ p, short }: { p: GuestProfile; short?: boolean }) {
   const c = p.codility; const e = p.english; const a = p.availability;
-  if (!c && !e && !a) return null;
+  const failed = !c && !!p.flags?.includes('assessment_failed');
+  if (!c && !e && !a && !failed) return null;
   return (
     <span className="gp-signals">
       {c && <span className={cx('gp-pill', c.passed ? 'gp-pill-ok' : 'gp-pill-bad')} data-ds="codility">{short ? `Codility ${c.score}` : `Codility: ${c.score}/100 (${c.passed ? 'PASS' : 'FAIL'})`}</span>}
+      {failed && <span className="gp-pill gp-pill-bad">{S.gAssessFail}</span>}
       {e && <span className="gp-pill" data-ds="english">{short ? e.split(' ')[0] : `English: ${e}`}</span>}
       {a && <span className={cx('gp-pill', a === 'bench' ? 'gp-pill-info' : 'gp-pill-ok')}>{a === 'bench' ? S.gBench : S.gAvailable}</span>}
     </span>
@@ -83,7 +94,7 @@ function MustItem({ m, onCite }: { m: GuestMustHave; onCite: (lineId: string) =>
           <span className="gp-crit-text" data-quote>{m.text}</span>
           {quote && !open && <span className="gp-crit-quote" data-quote><Masked text={quote} /></span>}
         </button>
-        {m.line_id && <button type="button" className="gp-cite mono num" data-quote title={S.gCited} onClick={() => onCite(m.line_id as string)}>{spanLabel(m.line_id)}</button>}
+        {m.line_id && <button type="button" className="gp-cite mono num" data-quote title={citeTitle(m.line_id)} onClick={() => onCite(m.line_id as string)}>{spanLabel(m.line_id)}</button>}
       </div>
       {open && quote && <div className="crit-quote" data-quote><Masked text={quote} /></div>}
     </li>
@@ -101,7 +112,7 @@ function FactItem({ f, onCite }: { f: FactLine; onCite: (lineId: string) => void
       </button>
       {open && f.spans.map((e, i) => (
         <div key={i} className="crit-quote gp-fact-quote" data-quote>
-          <button type="button" className="gp-cite mono num" title={S.gCited} onClick={() => onCite(e.line_id)}>{spanLabel(e.line_id)}</button><Masked text={e.quote} />
+          <button type="button" className="gp-cite mono num" title={citeTitle(e.line_id)} onClick={() => onCite(e.line_id)}>{spanLabel(e.line_id)}</button><Masked text={e.quote} />
         </div>
       ))}
     </li>
@@ -111,8 +122,9 @@ function FactItem({ f, onCite }: { f: FactLine; onCite: (lineId: string) => void
 /** AI-EvidenceCard (DS 5.3.3): badge and trust chips in the header band, then must-haves and the three fact lines. */
 export function EvidenceCard({ p, v, onCite, note }: { p: GuestProfile; v: PersonView; onCite: (lineId: string) => void; note?: ReactNode }) {
   const [showMet, setShowMet] = useState(false);
-  const unmet = v.must.filter((m) => m.verdict !== 'met');
+  const partial = v.must.filter((m) => m.verdict === 'partial');
   const met = v.must.filter((m) => m.verdict === 'met');
+  const missing = v.must.filter((m) => m.verdict !== 'met' && m.verdict !== 'partial');
   const fold = v.must.length > 6;
   return (
     <section className="gp-card gp-ai">
@@ -122,10 +134,16 @@ export function EvidenceCard({ p, v, onCite, note }: { p: GuestProfile; v: Perso
       </header>
       <div className="gp-card-body" data-testid="musthaves">
         {v.total > 0 && <MustMeter met={v.met} total={v.total} partial={v.partial} label={S.gMustHaves} />}
-        {unmet.length > 0 && (
+        {missing.length > 0 && (
           <div className="gp-group">
             <h3 className="gp-group-h gp-miss">{S.gMissing}</h3>
-            <ul className="crit-list">{unmet.map((m) => <MustItem key={m.id} m={m} onCite={onCite} />)}</ul>
+            <ul className="crit-list">{missing.map((m) => <MustItem key={m.id} m={m} onCite={onCite} />)}</ul>
+          </div>
+        )}
+        {partial.length > 0 && (
+          <div className="gp-group">
+            <h3 className="gp-group-h gp-part">{S.gPartial}</h3>
+            <ul className="crit-list">{partial.map((m) => <MustItem key={m.id} m={m} onCite={onCite} />)}</ul>
           </div>
         )}
         {met.length > 0 && fold && (
@@ -165,7 +183,7 @@ export function CvCard({ p, v, cite, title, collapsible }: { p: GuestProfile; v:
         <ol className="gp-lines" ref={box} data-quote>
           {v.lines.map((l) => (
             <li key={l.id} data-line={l.id} className={cx('gp-line', cite?.id === l.id && 'hit')}>
-              <span className="gp-line-ref mono num">{spanLabel(l.id)}</span><span className="gp-line-text"><Masked text={l.text} /></span>
+              <span className="gp-line-ref mono num" title={citeTitle(l.id)}>{spanLabel(l.id)}</span><span className="gp-line-text"><Masked text={l.text} /></span>
             </li>
           ))}
         </ol>
