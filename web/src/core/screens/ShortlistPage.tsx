@@ -1,5 +1,6 @@
 // Shortlists (contract C8 as amended by H5, H10, K2, K3, K5): who has answered, who decided what, and the one next step per person.
 import { Link, useSearchParams } from 'react-router-dom';
+import { poll } from '../poll';
 import { useCallback, useEffect, useState } from 'react';
 import { flow } from '../api.flow';
 import type { Decision, FlowItem, FlowLink, FlowShortlist, ShortlistSummary, SubmittalStatus } from '../types.flow';
@@ -102,9 +103,13 @@ export function ShortlistPage() {
     return all;
   }).catch(() => { setErr(true); return null; }), []);
   useEffect(() => {
-    void load().then((all) => { const hit = wantJob && all?.find((s) => s.sent_at && s.job_id === wantJob); if (hit) setOpen(hit.id); });
-    const t = setInterval(() => void load(), 5000);
-    return () => clearInterval(t);
+    let first = true;
+    return poll(() => load().then((all) => {
+      if (!first) return;
+      first = false;
+      const hit = wantJob && all?.find((s) => s.sent_at && s.job_id === wantJob);
+      if (hit) setOpen(hit.id);
+    }), 15_000);
   }, [load, wantJob]);
 
   const title = term('nav_3', S.navLinks);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { poll } from '../poll';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Wordmark } from '../tenantSlot';
 import { useApp } from '../state';
@@ -125,10 +126,9 @@ function useUnreadAnswers(): number {
   useEffect(() => {
     let live = true;
     // the real API counts sent shortlists still waiting on someone: that is the badge, no 'seen' arithmetic
-    const tick = () => { api.jobs().then((j) => { if (!live) return; setTotal(j.reduce((n, x) => n + (x.answered ?? 0), 0)); setWaiting(j.some((x) => x.waiting_shortlists != null) ? j.reduce((n, x) => n + (x.waiting_shortlists ?? 0), 0) : null); }).catch(() => undefined); };
-    tick();
-    const t = setInterval(tick, 8000);
-    return () => { live = false; clearInterval(t); };
+    const tick = () => api.jobs().then((j) => { if (!live) return; setTotal(j.reduce((n, x) => n + (x.answered ?? 0), 0)); setWaiting(j.some((x) => x.waiting_shortlists != null) ? j.reduce((n, x) => n + (x.waiting_shortlists ?? 0), 0) : null); }).catch(() => undefined);
+    const stop = poll(tick, 20_000);
+    return () => { live = false; stop(); };
   }, [session.role, pathname]);
   useEffect(() => {
     if (pathname.startsWith('/shortlist') && total !== seen) { localStorage.setItem('ats_answers_seen', String(total)); setSeen(total); }

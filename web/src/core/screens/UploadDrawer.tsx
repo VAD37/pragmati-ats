@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { poll } from '../poll';
 import { api, fire } from '../api';
 import type { Estimate, Run, UploadSource } from '../types';
 import type { AddStart, ListRunItem } from '../types.list';
@@ -101,16 +102,12 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   useEffect(() => {
     if (!runId) return;
     let live = true; let finished = false;
-    const tick = () => {
-      api.run(runId).then((r) => {
-        if (!live) return;
-        setRun(r); setErr(false);
-        if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; clearInterval(t); doneRef.current(r); }
-      }).catch(() => { if (live) { last.current = null; setErr(true); } });
-    };
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => { live = false; clearInterval(t); };
+    const stop = poll(() => api.run(runId).then((r) => {
+      if (!live) return;
+      setRun(r); setErr(false);
+      if ((r.status === 'done' || r.status === 'partial') && !finished) { finished = true; stop(); doneRef.current(r); }
+    }).catch(() => { if (live) { last.current = null; setErr(true); } }), 1500);
+    return () => { live = false; stop(); };
   }, [runId]);
 
   const picking0 = !runId && start.kind === 'upload';
@@ -121,9 +118,9 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
     let live = true;
     const load = () => Promise.all([importsApi.sources(jobId), importsApi.batches(jobId)])
       .then(([s, b]) => { if (live) { setSrcs(s); setBatches(b); setSrcErr(false); } }).catch(() => { if (live) setSrcErr(true); });
-    void load();
-    const t = setInterval(() => { if (runningRef.current) void load(); }, 1500);
-    return () => { live = false; clearInterval(t); };
+    let first = true;
+    const stop = poll(() => { const go = first || runningRef.current; first = false; return go ? load() : null; }, 2000);
+    return () => { live = false; stop(); };
   }, [jobId, picking0]);
 
   const onFiles = (fl: FileList | null) => { if (fl && fl.length && !(source === 'external_agency' && !agency.trim())) void begin(Array.from(fl)); };

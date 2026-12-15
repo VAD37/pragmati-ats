@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { poll } from '../poll';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
 import { listApi } from '../api.list';
@@ -139,17 +140,13 @@ export function RankedList() {
   useEffect(() => {
     if (!poolRun) return;
     let live = true;
-    const poll = () => {
-      api.run(poolRun).then((r) => {
-        if (!live) return;
-        setPool({ runId: poolRun, done: r.done, n: r.total });
-        if (r.status === 'done' || r.status === 'partial') { clearInterval(t); setPool(null); afterRun.current(); }
-        else if (r.done > 0) load();
-      }).catch(() => { if (live) { clearInterval(t); setPool(null); setPoolErr(true); } });
-    };
-    const t = setInterval(poll, 1000);
-    poll();
-    return () => { live = false; clearInterval(t); };
+    const stop = poll(() => api.run(poolRun).then((r) => {
+      if (!live) return;
+      setPool({ runId: poolRun, done: r.done, n: r.total });
+      if (r.status === 'done' || r.status === 'partial') { stop(); setPool(null); afterRun.current(); }
+      else if (r.done > 0) load();
+    }).catch(() => { if (live) { stop(); setPool(null); setPoolErr(true); } }), 1500);
+    return () => { live = false; stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poolRun]);
 

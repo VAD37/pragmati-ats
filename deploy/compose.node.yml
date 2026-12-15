@@ -88,16 +88,18 @@ services:
       dockerfile: Dockerfile.web
       args: { GIT_COMMIT: "${GIT_COMMIT:-dev}" }
     restart: unless-stopped
-    mem_limit: 64m
-    memswap_limit: 64m
+    # 64m took the node down on 15 Dec 2026: Caddy sat at the cap with no swap, so the kernel kept dropping and re-reading
+    # its pages (180k blocks/s, 80% I/O wait) and every site on the Pi hung. Queued slow API replies are what filled it.
+    mem_limit: 256m
+    memswap_limit: 256m
     networks: [internal, edge]
 
   cloudflared:
     image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
     command: tunnel --no-autoupdate run
-    mem_limit: 64m
-    memswap_limit: 64m
+    mem_limit: 128m
+    memswap_limit: 128m
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
     networks: [edge]

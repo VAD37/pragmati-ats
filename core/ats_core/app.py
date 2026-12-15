@@ -29,6 +29,7 @@ from ats_core import (
     locks,
     metrics,
     outbox,
+    readcache,
     security,
     submittals,
     support,
@@ -167,6 +168,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         # the session's pod rides a contextvar into db.tx(), which sets app.pod per transaction (RLS does the rest)
         CURRENT_POD.set(await asyncio.to_thread(pod_of, request) if pod_roles else None)
         return await call_next(request)
+
+    read_cache = readcache.ReadCache()
+
+    @app.middleware("http")
+    async def polled_reads(request: Request, call_next):
+        # outermost: a kept answer returns before any DB work. Keyed by role and pod, emptied by every write (readcache.py)
+        return await read_cache.serve(request, call_next, (role_of(request), request.cookies.get("ats_pod") if pod_roles else None))
 
     def need(*roles):
         def dep(request: Request) -> str:

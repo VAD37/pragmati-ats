@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { poll } from './poll';
 import { api, fire } from './api';
 import type { Allowance, Degraded, Health, Metrics, Session, TenantConfig } from './types';
 import { useLang, type Lang } from './strings/lang';
@@ -68,15 +69,14 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   const refresh = useRef<() => void>(() => undefined);
   useEffect(() => {
     let live = true;
-    const tick = () => {
-      api.health().then((h) => { if (live) { setHealth(h); setAiOverride(null); } }).catch(() => undefined);
-      if (!location.pathname.startsWith('/g/') && (session.role === 'admin' || session.role === 'fde')) api.allowance().then((a) => live && setAllowance(a)).catch(() => undefined);
-      if (!location.pathname.startsWith('/g/')) api.metrics().then((m) => live && setMetrics(m)).catch(() => undefined); // guests never call staff endpoints
-    };
-    refresh.current = tick;
-    tick();
-    const t = setInterval(tick, 4000);
-    return () => { live = false; clearInterval(t); };
+    const tick = () => Promise.all([
+      api.health().then((h) => { if (live) { setHealth(h); setAiOverride(null); } }).catch(() => undefined),
+      !location.pathname.startsWith('/g/') && (session.role === 'admin' || session.role === 'fde') ? api.allowance().then((a) => live && setAllowance(a)).catch(() => undefined) : null,
+      !location.pathname.startsWith('/g/') ? api.metrics().then((m) => live && setMetrics(m)).catch(() => undefined) : null, // guests never call staff endpoints
+    ]);
+    refresh.current = () => void tick();
+    const stop = poll(tick, 10_000);
+    return () => { live = false; stop(); };
   }, [session.role]);
 
   const refreshAllowance = useCallback(() => { api.allowance().then(setAllowance).catch(() => undefined); }, []);

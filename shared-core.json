@@ -1517,6 +1517,12 @@
    "note": "talent pool: every person, where ranked, lock state, per the caller's row-level access"
   },
   {
+   "path": "core/ats_core/readcache.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "short cache for the polled read routes: one compute per role and pod until a write"
+  },
+  {
    "path": "core/ats_core/flow.py",
    "axis": "core_workflows",
    "class": "core",

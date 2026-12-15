@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 
+from ats_core import readcache
 from ats_core.db import DB, J
 from ats_core.ports import port_by_name
 from ats_core.telemetry import emit
@@ -93,6 +94,7 @@ class Outbox:
                             ("dead" if dead else "pending", n, wait, err, it["id"]))
                 emit(cur, "outbox.retry", {"outbox_id": it["id"], "kind": it["kind"], "attempts": n, "error": err, "dead": dead,
                                         "max": MAX_ATTEMPTS, "next_s": round(wait)})
+        readcache.bump()  # after the commit: delivery state (sent, held, failed) shows on the next read
 
     async def loop(self):
         while True:

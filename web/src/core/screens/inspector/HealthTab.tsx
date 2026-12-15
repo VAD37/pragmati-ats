@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { poll } from '../../poll';
 import { api } from '../../api';
 import type { Allowance, DeadLetter, InspectorHealth, Metrics } from '../../types';
 import { Button, Disclosure, Flag, Icon, Tag } from '../../components/ui';
@@ -23,13 +24,12 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
   const [note, setNote] = useState('');
   useEffect(() => {
     let live = true;
-    const tick = () => {
-      api.deadLetters().then((d) => live && setDead(d.items)).catch(() => undefined);
-      api.inspectorHealth().then((x) => live && setH(x)).catch(() => undefined);
-    };
-    tick();
-    const t = setInterval(tick, 3000);
-    return () => { live = false; clearInterval(t); };
+    const tick = () => Promise.all([
+      api.deadLetters().then((d) => live && setDead(d.items)).catch(() => undefined),
+      api.inspectorHealth().then((x) => live && setH(x)).catch(() => undefined),
+    ]);
+    const stop = poll(tick, 6000);
+    return () => { live = false; stop(); };
   }, []);
   const cur = h?.current ?? degraded;
   const open = (h?.windows ?? []).find((w) => !w.ended_at);

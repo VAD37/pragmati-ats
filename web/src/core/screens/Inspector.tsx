@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { poll } from '../poll';
 import { api, fire } from '../api';
 import type { InspectorEvent, InspectorRun, Metrics } from '../types';
 import { S } from '../strings';
@@ -53,16 +54,16 @@ export function Inspector() {
   useEffect(() => { if (health && health.fault !== undefined) setFaultState(health.fault ?? null); }, [health]);
 
   const tick = useCallback(() => {
-    api.events(last.current).then((ev) => {
+    return Promise.all([api.events(last.current).then((ev) => {
       setEvErr(false);
       if (!ev.length) return;
       last.current = Math.max(last.current, ...ev.map((e) => e.id));
       setEvents((cur) => { const seen = new Set(cur.map((e) => e.id)); return [...ev.filter((e) => !seen.has(e.id)).reverse(), ...cur].slice(0, 300); });
-    }).catch(() => setEvErr(true));
-    api.metrics().then(setM).catch(() => undefined);
-    api.runs().then(setRuns).catch(() => undefined);
+    }).catch(() => setEvErr(true)),
+    api.metrics().then(setM).catch(() => undefined),
+    api.runs().then(setRuns).catch(() => undefined)]);
   }, []);
-  useEffect(() => { tick(); const t = setInterval(tick, 2000); return () => clearInterval(t); }, [tick]);
+  useEffect(() => poll(tick, 5000), [tick]);
 
   const realRun = health?.ai_mode && health.ai_mode !== 'mock' ? runs[0]?.run_id : undefined;
   useEffect(() => {
