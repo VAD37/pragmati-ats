@@ -38,7 +38,7 @@ const INSP_EN = {
   statusReal: 'AI on · real calls',
   statusMock: 'AI on · demo replies',
   statusModel: (model: string) => `AI on · ${model}`,
-  statusOff: (since: string) => `AI off${since ? ` since ${since} ICT` : ''} · keyword rules`,
+  statusOff: (since: string) => `AI off${since ? ` since ${since}` : ''} · keyword rules`,
   statusPaused: (cause: string) => `AI paused · ${cause}`,
   tts: 'Time to shortlist',
   ttsHint: 'target ≤ 15 min',
@@ -120,7 +120,7 @@ const INSP_VI: typeof INSP_EN = {
   statusReal: 'AI bật · gọi thật',
   statusMock: 'AI bật · trả lời demo',
   statusModel: (model: string) => `AI bật · ${model}`,
-  statusOff: (since: string) => `AI tắt${since ? ` từ ${since} ICT` : ''} · quy tắc từ khóa`,
+  statusOff: (since: string) => `AI tắt${since ? ` từ ${since}` : ''} · quy tắc từ khóa`,
   statusPaused: (cause: string) => `AI tạm dừng · ${cause}`,
   tts: 'Thời gian ra danh sách',
   ttsHint: 'mục tiêu ≤ 15 phút',
@@ -246,3 +246,28 @@ const CORE_VI: typeof CORE_EN = {
   only: (t: string) => `Riêng ${t}`,
 };
 export const CORE = byLang(CORE_EN, CORE_VI);
+
+/** One-line event facts (screens/inspector/eventFacts.ts), EN | VI. Mono event names stay untranslated. */
+const FACT_EN = {
+  cvs: (n: string) => `${n} CVs`, newN: (n: string) => `${n} new`, cachedFree: 'Cached · $0.00',
+  injection: 'Injection blocked', pii: 'PII masked', unreadable: 'Unreadable scan held', caught: (k: string) => `${k} caught`,
+  flagged: (id: string) => `${id} flagged`, excluded: 'excluded', cleared: 'cleared', band: (b: string) => `Band → ${b}`,
+  added: (n: string) => `${n} added`, flaggedBlocked: (n: string) => `${n} flagged · blocked`, unchecked: (n: string) => `${n} unchecked`,
+  linkCreated: 'Link created', linkOpened: 'Link opened', answered: 'Answered', to: (a: string) => `To ${a}`, reviewer: 'reviewer',
+  linkRevoked: 'Link revoked', newJob: 'New job', decided: 'Decided', ofN: 'of', engineer: 'Engineer', placed: 'placed', cv: 'CV',
+  kwOn: 'Keyword rules on', aiBack: 'AI scoring back', toKw: 'keyword rules', limit: 'Provider limit hit', faultCleared: 'Cleared',
+  approved: 'approved', declined: 'declined', ticket: 'Ticket updated', rescored: (n: string) => `${n} re-scored`,
+  colCv: 'CV', colModel: 'Model', colTokens: 'Tokens',
+};
+const FACT_VI: typeof FACT_EN = {
+  cvs: (n) => `${n} CV`, newN: (n) => `${n} mới`, cachedFree: 'Đã lưu · $0.00',
+  injection: 'Đã chặn lệnh ẩn', pii: 'Đã che thông tin', unreadable: 'Giữ bản scan khó đọc', caught: (k) => `Đã bắt ${k}`,
+  flagged: (id) => `${id} bị gắn cờ`, excluded: 'đã loại', cleared: 'đã bỏ cờ', band: (b) => `Nhóm → ${b}`,
+  added: (n) => `Đã thêm ${n}`, flaggedBlocked: (n) => `${n} gắn cờ · chặn gửi`, unchecked: (n) => `${n} chưa kiểm`,
+  linkCreated: 'Đã tạo liên kết', linkOpened: 'Đã mở liên kết', answered: 'Đã trả lời', to: (a) => `Gửi ${a}`, reviewer: 'người duyệt',
+  linkRevoked: 'Đã thu hồi liên kết', newJob: 'Việc mới', decided: 'Đã quyết định', ofN: 'trên', engineer: 'Kỹ sư', placed: 'đã nhận việc', cv: 'CV',
+  kwOn: 'Bật quy tắc từ khóa', aiBack: 'AI chấm lại', toKw: 'quy tắc từ khóa', limit: 'Hết hạn mức nhà cung cấp', faultCleared: 'Đã xóa',
+  approved: 'đã duyệt', declined: 'đã từ chối', ticket: 'Đã cập nhật phiếu', rescored: (n) => `Đã chấm lại ${n}`,
+  colCv: 'CV', colModel: 'Mô hình', colTokens: 'Token',
+};
+export const FACT = byLang(FACT_EN, FACT_VI);

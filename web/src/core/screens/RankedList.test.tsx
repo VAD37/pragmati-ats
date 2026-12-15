@@ -91,13 +91,13 @@ describe('ranked list (mock api)', () => {
     expect(drawer.querySelectorAll('[data-primary]').length).toBe(1);
   });
 
-  it('a job with no ranked CVs offers Rank the CV pool and shows the progress', async () => {
+  it('a job with no ranked CVs offers Rank pool and shows the progress', async () => {
     vi.spyOn(api, 'ranked').mockResolvedValue({ rows: [], weights: { must_haves: 50, years: 20, skills: 20, nice: 10 }, cost_usd: 0, cached: true, rule_version: 'r1' });
     const pool = vi.spyOn(listApi, 'scorePool').mockResolvedValue({ run_id: 42, n: 18, already: 0, est_cost_usd: 0 });
     vi.spyOn(api, 'run').mockResolvedValue({ id: '42', status: 'running', total: 18, done: 5, cost_usd: 0, items: [] });
     mount();
     await screen.findByText('No CVs ranked yet', {}, { timeout: 3000 });
-    fireEvent.click(screen.getByText('Rank the CV pool'));
+    fireEvent.click(screen.getByText('Rank pool'));
     await waitFor(() => expect(pool).toHaveBeenCalledWith('job-1'));
     await waitFor(() => expect(screen.getByTestId('rank-progress').textContent).toBe('5 / 18 ranked'), { timeout: 4000 });
   });
@@ -111,7 +111,7 @@ describe('ranked list (mock api)', () => {
     fireEvent.click(screen.getAllByLabelText(/^Shortlist /)[0]);
     fireEvent.click(screen.getByRole('button', { name: /^Send.*\(1\)$/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Keyword scores only' });
-    expect(dlg.textContent).toContain('1 of 1 ranked by keyword rules');
+    expect(dlg.textContent).toContain('Keyword only · 1 of 1');
     await api.kill(true, 'restore');
   });
 });

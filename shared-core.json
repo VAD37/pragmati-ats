@@ -1481,16 +1481,10 @@
    "note": "keyword-only send confirm"
   },
   {
-   "path": "web/src/core/tiles.ts",
-   "axis": "core_workflows",
-   "class": "core",
-   "note": "inspector KPI tile text"
-  },
-  {
    "path": "web/src/core/components/**",
    "axis": "base_ui_components",
    "class": "core",
-   "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner"
+   "note": "kit (ui, primitives, overlays, criteria, Icon, banner), Shell + shellCtx, Guide, DegradedBanner"
   },
   {
    "path": "web/src/core/strings/**",
@@ -1509,6 +1503,12 @@
    "axis": "base_ui_components",
    "class": "core",
    "note": "talent pool page: every person, where ranked, lock state"
+  },
+  {
+   "path": "web/src/core/screens/JobRoute.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "unknown job id shows the not-found state"
   },
   {
    "path": "web/src/core/screens/Soon.tsx",

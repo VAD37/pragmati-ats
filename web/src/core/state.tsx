@@ -40,7 +40,6 @@ export interface Ctx {
   term: (key: string, fallback: string) => string;
   isFde: boolean;
   canInspect: boolean;
-  showCost: boolean;
 }
 const C = createContext<Ctx | null>(null);
 export const POD_KEY = 'ats_pod_filter';
@@ -112,7 +111,6 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
       term: (k, f) => (lang === 'vi' ? TERMS_VI[cfg.tenant_mode]?.[k] : undefined) ?? cfg.ui.terminology[k] ?? f,
       isFde: role === 'fde',
       canInspect: role === 'fde' || role === 'admin' || role === 'viewer',
-      showCost: cfg.ui.showRecruiterFinOpsPopups || (cfg.permissions.show_cost ?? []).includes(role),
     };
   }, [lang, cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast, podPick, setPodFilter]);
 

@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hiddenSummary, bandFromScore, countdown, spanLabel, pct, usd, plural, num1, money } from './util';
+import { bandFromScore, countdown, spanLabel, pct, usd, plural, num1, money } from './util';
 
 describe('util', () => {
-  it('hiddenSummary uses plain words, no field names', () => {
-    const t = hiddenSummary({ injection_lines: 1, header_footer_lines: 2, pdf_meta_fields: 3, employers: 2 });
-    expect(t).toContain('tried to instruct the screening AI'); expect(t).not.toMatch(/_|injection lines|pdf meta/);
-  });
   it('maps score to band per D1', () => {
     expect([100, 80, 79, 55, 54, 30, 29, 0].map(bandFromScore)).toEqual(['A', 'A', 'B', 'B', 'C', 'C', 'D', 'D']);
   });

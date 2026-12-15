@@ -15,7 +15,7 @@ const EN = { ...shell.en, ...list.en, ...evidence.en, ...guest.en, ...inspector.
 const VI: typeof EN = { ...shell.vi, ...list.vi, ...evidence.vi, ...guest.vi, ...inspector.vi, ...jobs.vi, ...imports.vi };
 export const S = byLang(EN, VI);
 
-export { BAND_TEXT, FALLBACK_WORD, FALLBACK_LINE, ROLE_LABEL, roleLabel, DEG, DS } from './strings/shell';
+export { BAND_TEXT, ROLE_LABEL, roleLabel, DEG, DS } from './strings/shell';
 export { INTEG, SECOND } from './strings/list';
 export { FAULT_WORD, INSPECTOR } from './strings/inspector';
 export { GUIDE, guideSteps, type GuideStep, type GuideKey } from './strings/guide';

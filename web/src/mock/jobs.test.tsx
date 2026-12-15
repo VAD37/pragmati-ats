@@ -109,6 +109,13 @@ describe('Home and New job screens (mock api)', () => {
   beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'default'); await api.reset(); await api.setRole('recruiter'); });
   afterEach(cleanup);
 
+  it('an unknown job id shows the not-found state with a link to Jobs (contract W2)', async () => {
+    mount('/jobs/nope');
+    const gone = await screen.findByTestId('job-gone');
+    expect(gone.textContent).toContain('Job not found');
+    expect(gone.querySelector('a')?.getAttribute('href')).toBe('/');
+  });
+
   it('Home shows the tiles, a line per rule with one button, and the jobs table', async () => {
     mount('/');
     await waitFor(() => expect(screen.getByTestId('needs-you')).toBeTruthy(), { timeout: 3000 });
@@ -118,7 +125,7 @@ describe('Home and New job screens (mock api)', () => {
     expect(needs.querySelectorAll('[data-testid="row"]').length).toBe(5);
     expect((screen.getByText('Review 1').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/jobs/job-1?flagged=1');
     expect((screen.getByText('Read 2 answers').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/shortlist?job=cb-ccm');
-    expect((screen.getByText('Send to Risk Committee').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/jobs/cb-teller?send=1');
+    expect((screen.getAllByText('Send to Risk').map((x) => x.closest('a')).find((a) => a?.getAttribute('href')?.includes('send=1')) as HTMLAnchorElement).getAttribute('href')).toBe('/jobs/cb-teller?send=1');
     expect(screen.getByText('Set next step')).toBeTruthy();
     const rows = screen.getByTestId('list').querySelectorAll('[data-testid="row"]');
     expect(rows.length).toBe(5);

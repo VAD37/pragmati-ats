@@ -72,10 +72,10 @@ Updated: 14 Dec 2026 17:40 GMT+7. Next updates: 15 Dec 12:00 and 20:00 (freeze).
   - The account hit its $66 limit on 14 Dec at 13:19. Every dev run now goes through the ledger.
 
 ## Shared core
-- **70.5% core** by capability units (data room v2.0 method), 10.3% adapter, 19.2% config.
-- **Per axis:** modules 71.4, workflows 56.2, backend/AI 78.6, API 76.5, UI 70.6.
-- **Lines of code:** 95.3% core.
-- **Gate:** 60-75% on capabilities, hard fail.
+- **66.7% core** of 102 capability units (data room v2.0 method), 12.7% adapter, 20.6% config (`shared-core.report.json`, from `scripts/shared_core.py`).
+- **Per axis:** modules 60.9, workflows 48.0, backend/AI 80.0, API 80.0, UI 73.7. Workflows is under 60% (half of it is tenant config); modules is 0.9 points above it. The gate is on the total, not on each axis.
+- **Lines of code:** 96.2% core (19,464 lines).
+- **Gate:** 60-75% on the total capability share, hard fail.
 
 ## Known gaps (honest list)
 - **One Carbon demo CV shows "Keyword match only".** The model gave a low-confidence reply for the treasury dealer CV (cb-ccm) in both cache builds, so the fallback rules scored it. Since 15 Dec the fixture cache records that outcome (`unassessed`), so a reset replays it as "the AI could not assess this CV": score capped at 54, flagged for review, and no longer reported as a stale cache. It is expected to be weak anyway (bad_fit).
@@ -85,7 +85,7 @@ Updated: 14 Dec 2026 17:40 GMT+7. Next updates: 15 Dec 12:00 and 20:00 (freeze).
 - **Pi platform:** no autoheal, no scheduled DB backup.
 
 ## For the owner
-- **The deck quotes stale numbers:** 63.4% shared core, and 49 CVs in 87 s. Use 70.5% (capabilities) and the scorer and cost figures above.
+- **The deck quotes stale numbers:** 63.4% shared core, and 49 CVs in 87 s. Use 66.7% (capabilities) and the scorer and cost figures above.
 - **Freeze plan, 15 Dec:**
   - final resilience synthesis
   - the architect's cold recount of shared core

@@ -144,7 +144,7 @@ export function StatRow({ children }: { children: ReactNode }) { return <div cla
 
 export function Stepper({ steps, current }: { steps: string[]; current: number }) {
   return (
-    <ol className="stepper" aria-label="Steps">
+    <ol className="stepper" aria-label={S.stepsLabel}>
       {steps.map((s, i) => (
         <li key={s} className={cx('step', i < current && 'done', i === current && 'now')} aria-current={i === current ? 'step' : undefined}>
           <span className="step-n num">{i < current ? <Icon name="check" size={12} /> : i + 1}</span><span>{s}</span>
@@ -164,7 +164,7 @@ export function PageHead({ title, meta, primary, secondary, crumb, children }: {
   return (
     <header className="page-head">
       {/* Back link for the top-nav shell (the rail shell shows the crumb in its top bar and hides this). Shell for the gate: same left edge as the h1. */}
-      {back && <nav className="crumb page-back" aria-label="Breadcrumb" data-testid="shell-nav"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav>}
+      {back && <nav className="crumb page-back" aria-label={S.crumbLabel} data-testid="shell-nav"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav>}
       <div className="page-head-row">
         <div className="grow">
           <h1 className="prg-display-title" data-testid="page-title">{title}</h1>
@@ -209,8 +209,8 @@ export function Skeleton({ rows = 5 }: { rows?: number }) {
 export function MustMeter({ met, total, partial = 0, label = 'must-haves' }: { met: number; total: number; partial?: number; label?: string }) {
   const p = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   return (
-    <div className="meter-wrap" role="img" aria-label={`${met} of ${total} ${label}`}>
-      <div className="meter-text"><strong className="num">{met}</strong><span className="num"> of {total} {label}</span></div>
+    <div className="meter-wrap" role="img" aria-label={`${met} ${S.ofWord} ${total} ${label}`}>
+      <div className="meter-text"><strong className="num">{met}</strong><span className="num"> {S.ofWord} {total} {label}</span></div>
       <div className="meter"><i className="met" style={{ width: p(met) }} /><i className="part" style={{ width: p(partial) }} /></div>
     </div>
   );
@@ -222,7 +222,7 @@ export function BandBar({ counts, legend }: { counts: Partial<Record<Band, numbe
   const total = bands.reduce((n, b) => n + (counts[b] ?? 0), 0);
   const title = bands.map((b) => `${b} ${counts[b] ?? 0}`).join(' · ');
   return (
-    <div className="bandbar-wrap" title={title} role="img" aria-label={`Bands: ${title}`}>
+    <div className="bandbar-wrap" title={title} role="img" aria-label={`${S.bandsLabel}: ${title}`}>
       <div className="bandbar">{total > 0 && bands.map((b) => (counts[b] ?? 0) > 0 && <i key={b} className={`bb-${b.toLowerCase()}`} style={{ flexGrow: counts[b] }} />)}</div>
       {legend && <div className="bandbar-legend num">{bands.map((b) => <span key={b}><i className={`bb-${b.toLowerCase()}`} />{b} {counts[b] ?? 0}</span>)}</div>}
     </div>

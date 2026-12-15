@@ -24,9 +24,9 @@ ui:
     nav_3: Shortlists & Review Links
     nav_4: Payroll Handoff
     isolation: Demo host · AI via Anthropic API · PII masked before every call
-    send_shortlist: Send to Risk Committee
+    send_shortlist: Send to Risk
     create_link: Create review link
-    shortlist_title: Send {n} candidates to Risk Committee
+    shortlist_title: Send {n} to Risk
     guest_strip: Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13
     guest_sender: "HR, {unit}"  # guest page header: who sent the link
     guest_prepared: Prepared for Risk Committee · {unit} · {n} candidates

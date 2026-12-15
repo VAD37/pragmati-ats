@@ -30,10 +30,11 @@ const BLOCKING = ['assessment_failed', 'pod_lock', 'needs_ocr', 'duplicate'];
 export const preTick = (r: ListRow): boolean =>
   !isKw(r) && bandOf(r) === 'A' && !isFlagged(r) && !isLocked(r) && !r.held && !r.flags.some((f) => BLOCKING.includes(f));
 
+/** Years in the role, one figure everywhere: the scorer's relevant years from "16.4 years Java (8 asked)", one decimal (same as the evidence line and the reviewer page). */
+export const yearsRe = /(\d+(?:\.\d+)?)\s*years?\b[^·(]*\(\s*(\d+(?:\.\d+)?)\s*asked\)/i;
 export function yearsOf(r: ListRow): number | null {
-  if (r.years_check?.dated != null) return r.years_check.dated;
-  const m = /(\d+(?:\.\d+)?)\s*(?:years|yrs)/i.exec(r.reason ?? '');
-  return m ? Math.round(Number(m[1])) : null;
+  const m = yearsRe.exec(r.reason ?? '');
+  return m ? Math.round(Number(m[1]) * 10) / 10 : null;
 }
 export const missingOf = (r: ListRow): number => r.must_haves.filter((v) => v !== 'met').length;
 

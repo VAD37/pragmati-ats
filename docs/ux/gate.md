@@ -20,6 +20,17 @@ When time is short, cut features. Never cut a gate.
 - A row is: name, one score chip, at most 3 tags, at most 1 flag. Reasons and must-haves live in the evidence pane.
 - No login, password, ops code or settings page in the demo path.
 
+## Amendments binding on this gate
+
+The contract (`v2-contract.md`) was amended after this file was written. These are the only exceptions to sections 1 and 2; a gate run reads them as allowed. Each is named once here and owned by its contract section.
+
+- **I2, guest page body.** "One layout for both tenants" has one exception: the guest page body is `packet` (Carbon, DS 3.2) or `split` (Silico, SIL 3.2), chosen by tenant config. Why: the two specs name two different bodies. The shared parts (strip, header, score badge, evidence card, must-haves, action bar) still match, and the metrics script exempts only the body (`shape_exempt: guest-body`).
+- **I3, chrome chips and role menu.** The top bar carries the specs' visible chips (security chip, `Pod Isolation Active`, the `Bench ERP` pill on Silico) and an avatar role menu (`Viewing as`). Why: the design system lists them as mandatory. The role menu is not a login; no password or code exists. The chips are `data-ds` literals, shown once.
+- **I4, coming-soon nav.** Not-built nav items (`PeopleCore`, `VN-PaySync`, `TimeGrid`, `PerfCycle 360`, `ERP Webhooks`) stay in the nav and open `/soon/:key`: the item's name and one tag, `Coming soon`. Why: the specs name them. This overrules "no `/soon/*`" for nav only; there is still no settings surface. `/pool` (section O) is a normal route.
+- **P2, second score chip.** A row may show a second chip `2nd {n}%` (test id `second-chip`) once a second check exists, plus the one flag `Scores differ`. Why: the owner asked for the second AI score to be visible on the list, not only in the pane. The first chip stays the only `band-chip`; the metrics script counts the second one apart.
+- **P5, human reject.** `Reject…` (with a required one-line reason) is allowed on Shortlists. Why: a person closing out a finalist is an action, not a recommendation. The banned `reject\w*` pattern still applies to every other string, and `Rejected` reads only as a stage word.
+- **J, ingest glyph.** Every row ends with an icon-only ingest glyph (`CV-INGEST-BADGE`, DS 6.3); the DS literal is its `aria-label`. Why: the design system requires it on every row, and the owner's four-part row (name, chip, tags, flag) predates it. It adds no visible words.
+
 ## 3. Before merge to `main`
 
 All of these, logged in `docs/ux/rounds.md` as before → after per round:

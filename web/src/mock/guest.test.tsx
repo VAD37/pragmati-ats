@@ -35,7 +35,7 @@ describe('guest page (mock api)', () => {
   it('a citation chip highlights the CV line', async () => {
     mount('/g/demo');
     await ready();
-    fireEvent.click(document.querySelector('button.gp-cite[title="Page 1, line 3 of the CV"]') as HTMLElement);
+    fireEvent.click(document.querySelector('button.gp-cite[title="Page 1 · line 3"]') as HTMLElement);
     await waitFor(() => expect(document.querySelector('.gp-line.hit')?.getAttribute('data-line')).toBe('p1.L3'));
   });
 

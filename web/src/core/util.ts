@@ -1,5 +1,5 @@
 import type { Band, Verdict } from './types';
-import { BAND_TEXT } from './strings';
+import { BAND_TEXT, getLang } from './strings';
 
 export function bandFromScore(score: number): Band {
   if (score >= 80) return 'A';
@@ -8,6 +8,10 @@ export function bandFromScore(score: number): Band {
   return 'D';
 }
 export const BAND_LABEL: Record<Band, string> = BAND_TEXT;
+
+const SRC_VI: [string, string][] = [['Agency portal', 'Cổng đại lý'], ['Job board feed', 'Nguồn bảng việc làm'], ['HR mailbox', 'Hộp thư HR'], ['(demo)', '(mẫu)']];
+/** A source name the server sends ("Agency portal · Name (demo)"): the generic words follow the language, the agency's own name stays. */
+export const srcName = (s: string): string => (getLang() === 'vi' ? SRC_VI.reduce((t, [a, b]) => t.split(a).join(b), s) : s);
 
 /** "p1.L14" -> "p.1 · L14" */
 export function spanLabel(lineId: string): string {
@@ -61,15 +65,6 @@ export const isOutageKw = (r: { keyword_only?: boolean; screened_by?: string; fa
   isKw(r) && ['ai_off', 'ai_timeout', 'ai_error', 'ai_quota', 'budget'].includes(r.fallback_reason ?? '');
 /** Evidence pane only: keyword points rounded to the nearest 5. */
 export const round5 = (n: number): number => Math.round(n / 5) * 5;
-
-/** Plain-words summary of what a blind profile hid, for the person who receives the link. */
-export function hiddenSummary(removed: Record<string, number>): string {
-  const out = ['Names, contact details and pay are hidden.'];
-  if ((removed.employers ?? 0) > 0) out.push('Past employers are shown under a generic name.');
-  if ((removed.injection_lines ?? 0) > 0) out.push('Text in the CV that tried to instruct the screening AI was removed.');
-  if ((removed.header_footer_lines ?? 0) > 0 || (removed.pdf_meta_fields ?? 0) > 0) out.push('Page headers, footers and file properties were removed.');
-  return out.join(' ');
-}
 
 /** Finding line ref "p1 L12" (or "p1.L12") -> CV line id "p1.L12". */
 export function refToLineId(ref: string): string {

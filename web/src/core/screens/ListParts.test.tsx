@@ -102,12 +102,11 @@ describe('second AI check', () => {
 
 describe('keyword confirm', () => {
   afterEach(cleanup);
-  it('title and two facts; the primary waits', () => {
+  it('title and one fact; the primary waits', () => {
     let waited = 0; let sent = 0;
     render(<KeywordConfirm k={2} n={3} onWait={() => { waited++; }} onSend={() => { sent++; }} />);
     const dlg = screen.getByRole('dialog', { name: 'Keyword scores only' });
-    expect(dlg.textContent).toContain('2 of 3 ranked by keyword rules');
-    expect(dlg.textContent).toContain('Band match vs reference: 63% (AI 83%)');
+    expect(dlg.textContent).toContain('Keyword only · 2 of 3');
     expect(within(dlg).getByText('Wait for AI').closest('button')?.hasAttribute('data-primary')).toBe(true);
     fireEvent.click(within(dlg).getByText('Send anyway'));
     fireEvent.click(within(dlg).getByText('Wait for AI'));

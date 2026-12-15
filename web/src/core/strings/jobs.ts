@@ -4,6 +4,7 @@ import { getLang } from './lang';
 
 export const en = {
   jobsErr: 'Jobs did not load',
+  jobGone: (job: string) => `${job.charAt(0).toUpperCase()}${job.slice(1)} not found`,
   noJobs: 'No jobs yet',
   newJob: 'New job',
   cvCount: (n: number) => `${n} ${n === 1 ? 'CV' : 'CVs'}`,
@@ -19,7 +20,7 @@ export const en = {
   homeReview: (n: number) => `Review ${n}`,
   homeAnswers: (n: number) => `Read ${n} ${n === 1 ? 'answer' : 'answers'}`,
   homeNext: 'Set next step',
-  homeRank: 'Rank the CV pool',
+  homeRank: 'Rank pool',
   homeRankFailed: 'Ranking not started',
   homeColCvs: 'CVs',
   homeColBands: 'Fit',
@@ -79,6 +80,7 @@ export const en = {
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, DS literals stay English. */
 export const vi: typeof en = {
   jobsErr: 'Không tải được danh sách',
+  jobGone: (job: string) => `Không tìm thấy ${job}`,
   noJobs: 'Chưa có việc làm',
   newJob: 'Việc làm mới',
   cvCount: (n: number) => `${n} CV`,
@@ -93,7 +95,7 @@ export const vi: typeof en = {
   homeReview: (n: number) => `Xem ${n}`,
   homeAnswers: (n: number) => `Đọc ${n} câu trả lời`,
   homeNext: 'Đặt bước tiếp theo',
-  homeRank: 'Xếp hạng kho CV',
+  homeRank: 'Xếp hạng kho',
   homeRankFailed: 'Chưa bắt đầu xếp hạng',
   homeColCvs: 'CV',
   homeColBands: 'Mức phù hợp',

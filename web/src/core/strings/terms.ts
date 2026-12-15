@@ -5,7 +5,7 @@ export const TERMS_VI: Record<'with_hcm' | 'standalone', Record<string, string>>
     job: 'Yêu cầu tuyển dụng', job_plural: 'Yêu cầu tuyển dụng', nav_1: 'Yêu cầu tuyển dụng', nav_3: 'Danh sách rút gọn',
     unit: 'Chi nhánh', hiring_manager: 'Quản lý tuyển dụng chi nhánh', reviewer: 'Hội đồng rủi ro vận hành',
     approver_gate: 'Chi nhánh và Hội đồng rủi ro', internal: 'Điều chuyển nội bộ', downstream: 'Chuyển giao trước kỳ lương VN-PaySync',
-    send_shortlist: 'Gửi Hội đồng rủi ro', create_link: 'Tạo liên kết duyệt', shortlist_title: 'Gửi {n} ứng viên cho Hội đồng rủi ro',
+    send_shortlist: 'Gửi Hội đồng', create_link: 'Tạo liên kết duyệt', shortlist_title: 'Gửi {n} cho Hội đồng',
     position_budget: 'Ngân sách vị trí', new_job: 'Việc làm mới', job_word: 'việc làm', job_word_plural: 'việc làm', person: 'Ứng viên', crumb_root: 'TalentFlow ATS', guest_reason_hint: 'Lý do, một dòng', guest_hold_hint: 'Trả về người gửi',
   },
   standalone: {

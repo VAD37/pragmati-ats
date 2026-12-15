@@ -14,18 +14,18 @@ Live state, commits served and measured numbers: `STATUS.md`. One line per decis
 
 ## 1. Demo path (6 steps)
 
-Both tenants follow the same path. The walk step ids in `tests/e2e/README.md` prove each one.
+Both tenants follow the same six guide steps (the Guide card in the top bar lists them; `web/src/core/strings/guide.ts`). The app opens on Home.
 
 | # | Step | Screen |
 |---|---|---|
-| 1 | Open a job whose criteria are already confirmed | Ranked list for `cb-ccm` (Carbon) or `si-java` (Silico) |
-| 2 | Drop the demo batch. Carbon shows a cost modal first; Silico starts at once | Upload, cost modal (Carbon only), run progress |
-| 3 | Read the ranking: score, band A to D, one-line reason | Ranked list, top 3 |
-| 4 | Open a row: quotes tied to CV lines, and "What the AI saw" (masked text) | Evidence pane |
-| 5 | Change a weight; the list re-sorts for $0 from cached facts | Ranked list, Inspector shows the `$0.00` event |
-| 6 | Tick 3 rows, send a link (72 h, revocable). The guest opens it with no login and answers; revoke it | Shortlist dialog, guest page |
+| 1 | Open a job (Carbon) or a demand (Silico) | Ranked list: name, one score chip, at most three tags |
+| 2 | Read one person's evidence: quotes tied to CV lines, and the masked text the AI saw | Evidence pane |
+| 3 | Tick people and send: Send to Risk (Carbon) or Send blind shortlist (Silico). The step opens the send dialog; sending is the user's click | Send dialog |
+| 4 | Answer as the reviewer on the guest link, no login | Guest page |
+| 5 | Create a job from pasted text | New job |
+| 6 | See guardrails and cost, as the FDE | Inspector |
 
-The Inspector drawer (events, metrics, kill switch, fault injection, shared-core panel) is open to the `fde` role, which is the default sign-in.
+The Inspector drawer (events, metrics, kill switch, fault injection, shared-core panel) is open to the `fde` role. A fresh browser signs in as `recruiter`; the role menu switches to `fde`.
 
 ## 2. Architecture
 
@@ -52,20 +52,22 @@ Core calls ports and never imports `adapters/`. A port no tenant fills gets a nu
 
 ### Shared-core split
 
-Method: data room v2.0 counts capability units on five axes, "not raw LOC". The gate is 60 to 75% core, a hard fail outside it. Output of `uv run python scripts/shared_core.py`, 78 units:
+Method: data room v2.0 counts capability units on five axes, "not raw LOC". The gate is 60 to 75% core, a hard fail outside it. Output of `uv run python scripts/shared_core.py`, 102 capability units:
 
 | Axis | Units | Core % | Adapter % | Config % |
 |---|---|---|---|---|
-| Functional modules | 14 | 71.4 | 28.6 | 0.0 |
-| Core workflows | 16 | 56.2 | 0.0 | 43.8 |
-| Backend and AI services | 14 | 78.6 | 0.0 | 21.4 |
-| API contracts | 17 | 76.5 | 23.5 | 0.0 |
-| Base UI components | 17 | 70.6 | 0.0 | 29.4 |
-| Total | 78 | 70.5 | 10.3 | 19.2 |
+| Functional modules | 23 | 60.9 | 39.1 | 0.0 |
+| Core workflows | 25 | 48.0 | 0.0 | 52.0 |
+| Backend and AI services | 15 | 80.0 | 0.0 | 20.0 |
+| API contracts | 20 | 80.0 | 20.0 | 0.0 |
+| Base UI components | 19 | 73.7 | 0.0 | 26.3 |
+| Total | 102 | 66.7 | 12.7 | 20.6 |
 
-By client, 15.4% of units are Carbon-only and 14.1% Silico-only. The classification lives in `shared-core.json`; the tables in `docs/architecture.md` §8 say what counts as core, adapter and config.
+The gate applies to the total (66.7%, inside 60 to 75). By axis, core workflows is under 60% (48.0%): 52.0% of its units are tenant config. Functional modules sits just above (60.9%) because the client systems are adapters. We report both as they are and have not moved units to lift them.
 
-Secondary view, lines of code: 6,057 lines, 93.4% core, 2.3% adapter, 4.4% config. Core is large because it is built once and the adapters are thin mocks, so this view says little about reuse and is not the gate.
+By client, 15.7% of units are Carbon-only and 14.7% Silico-only. The classification lives in `shared-core.json`; the tables in `docs/architecture.md` §8 say what counts as core, adapter and config.
+
+Secondary view, lines of code: 19,464 lines, 96.2% core, 1.7% adapter, 2.2% config. Core is large because it is built once and the adapters are thin mocks, so this view says little about reuse and is not the gate.
 
 CI job `shared-core` runs the script on every push and pull request. It also fails on a client name in core and on a branch on the tenant id in a core file. The UI shows the same numbers in the Inspector (`GET /api/core/manifest`).
 
@@ -90,7 +92,7 @@ JSON over HTTP, cookie session `ats_role`. Full shapes in `docs/contract.md`; th
 
 Assumptions:
 
-- **Auth.** There is no login. Mock sign-in picks a role only; the default is `fde` (recruiter rights plus Inspector). Role names are data in the tenant config; core asks `can(role, capability)`.
+- **Auth.** There is no login. Mock sign-in picks a role only; a fresh browser is `recruiter`; `fde` adds the Inspector. Role names are data in the tenant config; core asks `can(role, capability)`.
 - **Tenant.** Chosen at boot by `ATS_TENANT`. Sign-in never picks a client. The browser gets only the public part of the config from `/api/tenant`.
 - **Guest tokens.** Only the SHA-256 of the token is stored. The URL (`/g/<token>`) is shown once at creation. Expiry 24, 48 or 72 h; revoke returns 410 to the guest. Silico links are always blind.
 - **Costs.** Re-sorts cost $0 because scores are recomputed from stored facts. Cold reads cost the model price from the tenant file (Haiku: $1 in and $5 out per million tokens). Carbon shows a blocking cost modal before every cold batch with the $0.25 ceiling beside it; Silico never does.
@@ -149,8 +151,10 @@ Tests and checks:
 |---|---|
 | Core and API (pytest, needs Postgres, `ATS_AI=mock`) | `uv sync --frozen && uv run pytest -q` |
 | Web (types, vitest, build) | `cd web && npm ci && npx tsc --noEmit && npx vitest run && npm run build` |
-| End-to-end walks, local (builds a one-tenant stack, removes it by name) | `scripts/e2e.sh local carbon` / `silico` / `all` |
-| End-to-end walks, live | `scripts/e2e.sh live all` |
+| UI gate: every screen state on both tenants, in the mock UI | `uv run --no-project --with playwright python -I tests/ux/metrics.py --strict` (see `tests/ux/README.md`) |
+| Live smoke (GETs only, no AI) | `scripts/e2e.sh live all` |
+
+The Playwright walks were deleted: they asserted the pre-v2 UI (`tests/e2e/README.md` says what replaced them).
 | Shared-core check | `uv run python scripts/shared_core.py` |
 | Fixtures check (33 CVs, page counts, injection and scan present) | `uv run python fixtures/check.py` |
 | Fixtures through the pipeline against expected bands | `uv run python fixtures/pipeline_check.py` |
@@ -216,7 +220,7 @@ Every event goes through `emit()` once: a row in `events` (one Postgres per tena
 | Injection catch | `guard.py` scans lines and hidden PDF spans. A flagged CV is still scored, the instruction never reaches the prompt as an instruction, and the row carries a `prompt_injection` flag. |
 | Fallback | See section 6. The row shows when a CV was not read by the model. |
 | Kill switch | `POST /api/inspector/kill {"ai_on": false}` turns AI off; scoring continues with rules only and a banner says so. |
-| Fault injection | `POST /api/inspector/fault {"fault": "ai_timeout" or "low_confidence"}` forces the fallback path on the next upload; used by the e2e walks. |
+| Fault injection | `POST /api/inspector/fault {"fault": "ai_timeout" or "low_confidence"}` forces the fallback path on the next upload; used by the backend tests. |
 | Row-level security | Every request runs as `SET LOCAL ROLE ats_app` with `app.role` set; `FORCE ROW LEVEL SECURITY` on jobs and job-linked tables. On Carbon, `cb-cro` (tier `exec_band_L9`) is invisible to a branch manager: not listed, 403 or 404 on its routes. |
 | Budget cap | AI spend is summed against `AI_BUDGET_USD`; at the cap the run is held (`budget.held`) and falls back to rules. |
 | Residual-PII check | Every blind profile carries `residual_pii_scan` PASS or FAIL after two redaction passes. The Silico walk checks the guest page and payload for names, emails, phones, `github.com`, `linkedin.com` and the other pod's client name. |

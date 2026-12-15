@@ -1,3 +1,4 @@
+import { byLang } from './lang';
 // Copy for the shell screen group. One owner per file. en and vi carry the same keys; ../strings.ts merges them into S.
 export const en = {
   back: 'Back',
@@ -10,10 +11,6 @@ export const en = {
   kill: 'AI Scoring Paused',
   killRest: 'Deterministic Keyword Triage Active',
   turnAiOn: 'Turn AI on',
-  budget: 'AI budget reached',
-  budgetRest: 'New CVs use keyword rules · Cached results still work',
-  roleLabel: 'Role',
-  nothingLost: 'Nothing was lost.',
   // shell v2 (contract C1, I3, I4)
   navJobs: 'Jobs',
   navLinks: 'Shortlists',
@@ -39,6 +36,14 @@ export const en = {
   dismiss: 'Dismiss',
   more: 'More',
   newAnswers: (n: number) => `${n} new ${n === 1 ? 'answer' : 'answers'}`,
+  degBack: (k: number) => `AI is back · ${k} keyword-only`,
+  degProgress: (done: number, k: number) => `${done} / ${k} re-scored`,
+  degRescore: 'Re-score with AI',
+  degRescored: (n: number) => `${n} re-scored`,
+  ofWord: 'of',
+  stepsLabel: 'Steps',
+  crumbLabel: 'Breadcrumb',
+  bandsLabel: 'Bands',
 };
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, no uppercase words. */
 export const vi: typeof en = {
@@ -52,10 +57,6 @@ export const vi: typeof en = {
   kill: 'AI Scoring Paused',
   killRest: 'Deterministic Keyword Triage Active',
   turnAiOn: 'Bật AI',
-  budget: 'Đã hết ngân sách AI',
-  budgetRest: 'CV mới dùng quy tắc từ khóa · Kết quả đã lưu vẫn dùng được',
-  roleLabel: 'Vai trò',
-  nothingLost: 'Không mất dữ liệu.',
   navJobs: 'Việc làm',
   navLinks: 'Danh sách rút gọn',
   navPool: 'Nguồn ứng viên chung',
@@ -80,6 +81,14 @@ export const vi: typeof en = {
   dismiss: 'Bỏ qua',
   more: 'Thêm',
   newAnswers: (n: number) => `${n} câu trả lời mới`,
+  degBack: (k: number) => `AI đã chạy lại · ${k} chỉ từ khóa`,
+  degProgress: (done: number, k: number) => `${done} / ${k} đã chấm lại`,
+  degRescore: 'Chấm lại bằng AI',
+  degRescored: (n: number) => `Đã chấm lại ${n}`,
+  ofWord: 'trên',
+  stepsLabel: 'Các bước',
+  crumbLabel: 'Đường dẫn',
+  bandsLabel: 'Nhóm điểm',
 };
 
 /** DS literal strings: English in both languages, each shown once with data-ds. */
@@ -111,17 +120,10 @@ export const BAND_TEXT: Record<'A' | 'B' | 'C' | 'D', string> = {
   D: 'Manual Review Required',
 };
 
-export const FALLBACK_WORD: Record<string, string> = {
-  ai_off: 'AI paused', ai_quota: 'AI paused', budget: 'AI paused', ai_timeout: 'AI timeout', ai_error: 'AI timeout', low_confidence: 'AI unsure', refusal: 'AI declined', no_text: 'No text',
-};
-
-export const FALLBACK_LINE: Record<string, string> = {
-  ai_off: 'AI is paused', budget: 'AI is paused', ai_timeout: 'the AI timed out', ai_error: 'the AI returned an error', ai_quota: 'AI is paused', low_confidence: 'the AI was unsure', refusal: 'the AI declined to assess this CV', no_text: 'there was no readable text',
-};
-
-export const ROLE_LABEL: Record<string, string> = {
-  recruiter: 'Recruiter', fde: 'FDE', admin: 'Admin',
-};
+export const ROLE_LABEL: Record<string, string> = byLang<Record<string, string>>(
+  { recruiter: 'Recruiter', fde: 'FDE', admin: 'Admin' },
+  { recruiter: 'Chuyên viên tuyển dụng', fde: 'FDE', admin: 'Quản trị' },
+);
 
 export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -129,32 +131,6 @@ export const roleLabel = (r: string) => ROLE_LABEL[r] ?? r.replace(/_/g, ' ').re
 export const DEG = {
   killLine: 'AI Scoring Paused — Deterministic Keyword Triage Active',
   budgetLine: 'AI budget reached — Keyword Triage Active',
-  backLine: (k: number) => `AI scoring is back · ${k} keyword-only`,
-  progress: (done: number, k: number) => `${done} / ${k} re-scored`,
-  pausedBatch: 'AI scoring is paused: these CVs will be keyword-screened (lower confidence). Continue?',
-  keywordScreened: 'Keyword-screened',
-  pill: 'Keyword Match · lower confidence',
-  pillShort: 'Keyword',
-  tooltip: 'Keyword match only: misses wrong-role CVs about half the time; order is rough. Bands match our reference 63% of the time (AI: 83%).',
   chip: 'Keyword Match',
-  dropLine: 'AI scoring is paused. New CVs get keyword scores now; re-score them later.',
-  confirmTitle: 'Scores are keyword-only',
-  confirmBody: (k: number, n: number) => `${k} of ${n} were scored by keyword rules, which are rougher and may rank people from another role too high. Send anyway, or wait for AI?`,
-  wait: 'Wait for AI',
-  sendAnyway: 'Send anyway',
-  waited: 'Waiting for AI. Your ticks are kept.',
-  tickedLine: (n: number, k: number) => `Band A ticked by default (${n}). ${k} keyword-only rows left for you to check.`,
-  allKeyword: 'Keyword scores only: nothing ticked. Check the quotes, then tick.',
-  evidenceTop: (pts: number) => `Scored by keyword rules: AI is paused. About ${pts} of 100 keyword points, rounded: treat the band as rough.`,
-  back: 'AI scoring is back',
-  rescore: 'Re-score with AI',
-  rescoring: (n: number) => `${n} CVs are being re-scored`,
-  rescored: (n: number) => `${n} CVs re-scored`,
-  seeChanged: 'See what changed',
-  listCount: (k: number, n: number) => `${k} of ${n} ${n === 1 ? 'CV' : 'CVs'} keyword-screened`,
-  askAdmin: 'Ask admin to re-score',
-  requestMore: 'Request more allowance',
-  turnedOffBy: (role: string, at: string, why: string) => `Turned off by ${role} at ${at}: "${why}"`,
-  noText: 'opening a support ticket…',
   perCv: 0.00052,
 } as const;
