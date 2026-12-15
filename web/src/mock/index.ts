@@ -1,7 +1,8 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
 import { jobsMock, resetJobs, type JobsCtx } from './jobs';
+import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
-import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
+import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
 function tenantId(): Tenant {
@@ -167,7 +168,7 @@ ev('job.created', { job_id: 'job-1' }, 'time_to_shortlist');
 ev('run.finished', { run_id: 'r-seed', cvs: 120, cost_usd: 0.031 }, 'cost_per_run');
 ev('guardrail.shown', { kind: 'injection' }, 'guardrail_catch_rate');
 ev('link.delivered', { audience: tenantId() === 'silico' ? 'Client lead' : 'Risk Committee' }, 'time_to_shortlist');
-ev('decision.logged', { decision: 'Approved', reviewers: tenantId() === 'silico' ? 1 : 2 }, 'time_to_shortlist');
+ev('decision.logged', { decision: 'Approved', reviewers: tenantId() === 'silico' ? 1 : 2 }, 'time_to_decision');
 ev('submittal.moved', { status: 'Interview' }, 'time_to_placement');
 if (tenantId() === 'silico') ev('erp.placement_webhook', { alias: 'Engineer #04', status: 'Placed' }, 'time_to_placement');
 
@@ -330,47 +331,8 @@ function runOf(id: string): Run {
   return { id, status: done >= r.total ? 'done' : done > 0 ? 'running' : 'queued', total: r.total, done, cost_usd: intake ? 0 : Math.round(done * 0.031 * 100) / 100, items, ...(intake ? { flagged: done >= r.total ? FEED_FLAGGED : 0 } : {}) };
 }
 
-const MANIFEST: Manifest = {
-  axes: [
-    { axis: 'Functional modules', core_pct: 70, adapter_pct: 15, config_pct: 15 }, { axis: 'Core workflows', core_pct: 72, adapter_pct: 14, config_pct: 14 },
-    { axis: 'Backend and AI services', core_pct: 68, adapter_pct: 16, config_pct: 16 }, { axis: 'API contracts', core_pct: 66, adapter_pct: 17, config_pct: 17 },
-    { axis: 'Base UI components', core_pct: 65, adapter_pct: 17, config_pct: 18 },
-  ],
-  total_core_pct: 68.2,
-  units: [
-    { path: 'core/ats_core/pipeline/parse.py', axis: 'Backend and AI services', class: 'core' },
-    { path: 'core/ats_core/pipeline/scorer.py', axis: 'Backend and AI services', class: 'core' },
-    { path: 'adapters/peoplecore.py', axis: 'Functional modules', class: 'adapter' },
-    { path: 'adapters/bench_erp.py', axis: 'Functional modules', class: 'adapter' },
-    { path: 'tenants/default.yaml', axis: 'Core workflows', class: 'config' },
-    { path: 'web/src/core/screens/RankedList.tsx', axis: 'Base UI components', class: 'core' },
-  ],
-};
 
-/** Shared-core report in the shape of scripts/shared_core.py: capability units per axis, shared vs tenant-only. */
-function coreReport() {
-  const plan: [string, number, number, number, number][] = [
-    // axis, shared, carbon-only, silico-only, other (config)
-    ['functional_modules', 11, 3, 2, 0], ['core_workflows', 13, 3, 3, 1], ['backend_ai_services', 16, 2, 2, 1], ['api_contracts', 12, 2, 2, 1], ['base_ui_components', 9, 3, 3, 1],
-  ];
-  const capabilities: { id: string; name: string; axis: string; class: 'core' | 'adapter' | 'config'; tenant: string | null; evidence: string[] }[] = [];
-  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 1000) / 10;
-  const axes = plan.map(([axis, sh, ca, si, ot], k) => {
-    const add = (n: number, cls: 'core' | 'adapter' | 'config', tenant: string | null) => { for (let i = 0; i < n; i++) capabilities.push({ id: `${axis[0].toUpperCase()}${k}${capabilities.length}`, name: `${axis.split('_')[0]}-${capabilities.length}`, axis, class: cls, tenant, evidence: [`core/${axis}/${capabilities.length}.py`] }); };
-    add(sh, 'core', null); add(ca, 'adapter', 'carbon'); add(si, 'adapter', 'silico'); add(ot, 'config', null);
-    const n = sh + ca + si + ot;
-    return { axis, capabilities: n, core_pct: pct(sh, n), adapter_pct: pct(ca + si, n), config_pct: pct(ot, n), carbon_pct: pct(ca, n), silico_pct: pct(si, n) };
-  });
-  const n = capabilities.length; const cnt = (f: (c: typeof capabilities[number]) => boolean) => capabilities.filter(f).length;
-  return {
-    method: 'capability', axes, total_capabilities: n,
-    total_core_pct: pct(cnt((c) => c.class === 'core'), n), total_adapter_pct: pct(cnt((c) => c.class === 'adapter'), n), total_config_pct: pct(cnt((c) => c.class === 'config'), n),
-    total_carbon_pct: pct(cnt((c) => c.tenant === 'carbon'), n), total_silico_pct: pct(cnt((c) => c.tenant === 'silico'), n),
-    capabilities, units: MANIFEST.units,
-    loc_view: { axes: axes.map((a) => ({ axis: a.axis, loc: 900 + a.capabilities * 40, core_pct: 57, adapter_pct: 20, config_pct: 23 })), total_loc: 6200, total_core_pct: 57.4 },
-    target: { low: 60, high: 75, in_range: true },
-  };
-}
+function coreReport() { return JSON.parse(JSON.stringify(CORE_REPORT)) as unknown; }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -517,7 +479,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     return Array.from({ length: n }, (_, i) => ({ model: 'mock-extractor-1', tokens_in: 1800 + i * 210, tokens_out: 240 + i * 17, cost_usd: i % 3 === 2 ? 0 : 0.0041, latency_ms: 620 + i * 85, cache_hit: i % 3 === 2, cv_id: `cv-${i + 1}` }));
   }
   if (pathname === '/api/inspector/metrics') {
-    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.031, cost_per_eval_cached_usd: 0.0005, cost_per_eval_blended_usd: 0.0005, cost_per_cv_cold_usd: 0.0041, guardrail_caught: 3, guardrail_seeded: 3, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
+    const mt: Metrics = { time_to_shortlist_s: 412, time_to_decision_s: 5280, cache_hit_rate: 0.92, cost_per_run_usd: 0.031, cost_per_eval_cached_usd: 0.0005, cost_per_eval_blended_usd: 0.0005, cost_per_cv_cold_usd: 0.0041, guardrail_caught: 3, guardrail_seeded: 3, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
     return mt;
   }
   if (pathname === '/api/inspector/kill') {

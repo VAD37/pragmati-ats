@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../../api';
 import type { Allowance, DeadLetter, InspectorHealth, Metrics } from '../../types';
-import { Button, Disclosure, Flag, Tag } from '../../components/ui';
+import { Button, Disclosure, Flag, Icon, Tag } from '../../components/ui';
+import { secs } from '../Inspector';
 import { FAULT_ERP_LOCK, FAULT_PAYROLL_LOCK } from '../../components/Shell';
 import { useApp } from '../../state';
 import { DS } from '../../strings';
@@ -43,10 +44,14 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
   return (
     <div className="stack insp-health">
       <dl className="insp-dl">
-        <Row k={I.cause}>{cur?.cause ? (I.causeWord[cur.cause] ?? cur.cause) : I.causeNone}</Row>
-        <Row k={I.since}>{cur?.since ? `${ictTime(cur.since).slice(0, 5)} ICT` : I.none}</Row>
-        <Row k={I.cvsAffected}>{open?.cvs_affected ?? 0}</Row>
-        <Row k={I.fallbackShare}>{share(h?.fallback_share)}</Row>
+        {cur?.cause ? (
+          <>
+            <Row k={I.cause}>{I.causeWord[cur.cause] ?? cur.cause}</Row>
+            <Row k={I.since}>{cur.since ? `${ictTime(cur.since).slice(0, 5)} ICT` : I.none}</Row>
+            <Row k={I.cvsAffected}>{open?.cvs_affected ?? 0}</Row>
+            <Row k={I.fallbackShare}>{share(h?.fallback_share)}</Row>
+          </>
+        ) : <div className="insp-kv insp-ok"><Icon name="check" size={14} /><span>{I.noFault}</span></div>}
         <Row k={downstream}>
           {hcm
             ? (fault === FAULT_PAYROLL_LOCK ? <Flag tone="lock"><span data-ds="payroll-lock">{DS.payrollLock}</span></Flag> : <Tag icon="check">{I.synced}</Tag>)
@@ -102,6 +107,7 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
           <Row k={I.cacheHit}>{pct(m?.cache_hit_rate)}</Row>
           <Row k={I.overrideRate}>{pct(m?.override_rate)}</Row>
           <Row k={I.guards}>{m?.guardrail_seeded ? `${m.guardrail_caught} / ${m.guardrail_seeded}` : pct(m?.guardrail_catch_rate)}</Row>
+          <Row k={I.ttd}>{m?.time_to_decision_s != null ? secs(m.time_to_decision_s) : I.none}</Row>
           <Row k={I.coldCv}>{m?.cost_per_cv_cold_usd != null ? money(m.cost_per_cv_cold_usd) : I.none}</Row>
           <Row k={I.roi}>{m?.roi.rate_usd_per_hour ? `$${m.roi.rate_usd_per_hour}/h` : I.none}{blended != null ? ` · ${money(blended)}` : ''}</Row>
           <Row k={I.budget}>{m ? `${usd(m.budget.spent_usd)} / ${usd(m.budget.cap_usd)}` : I.none}</Row>

@@ -5,6 +5,9 @@ import { App } from '../../App';
 import { api } from '../../api';
 import { eventFacts, eventMetric, matches } from './eventFacts';
 import { quotaText, secs } from '../Inspector';
+import { classMix } from '../CorePanel';
+import { CORE_REPORT } from '../../../mock/coreReport';
+import type { CoreReport } from '../../types.insp';
 import type { InspectorEvent } from '../../types';
 
 const ev = (name: string, props: Record<string, unknown> = {}): InspectorEvent => ({ id: 1, ts: '2026-12-15T07:02:00Z', name, props });
@@ -26,9 +29,19 @@ describe('inspector event lines', () => {
     expect(matches(ev('guest.answered'), 'Guards')).toBe(false);
   });
   it('formats tiles and the quota pill', () => {
-    expect(secs(412)).toBe('412 s');
+    expect(secs(412)).toBe('6.9 min');
+    expect(secs(42)).toBe('42 s');
     expect(quotaText(4.2, 25)).toEqual({ text: 'AI Quota: $4.20 / $25 (17%)', warn: false });
     expect(quotaText(21, 25).text).toBe('AI Quota: 84% Used — Tier-1 Pre-Filter Active');
+  });
+});
+
+describe('shared core numbers', () => {
+  it('headline, bar and table come from one count and add up', () => {
+    const mix = classMix(CORE_REPORT as unknown as CoreReport);
+    expect(mix.n).toBe(94);
+    expect(mix.core + mix.adapter + mix.config).toBe(mix.n);
+    expect(((mix.core / mix.n) * 100).toFixed(1)).toBe('69.1');
   });
 });
 
