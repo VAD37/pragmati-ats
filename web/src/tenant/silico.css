@@ -101,4 +101,6 @@
   --prg-redacted-bg: var(--sil-redacted-bg);
   --prg-redacted-text: var(--sil-redacted-text);
   --prg-redacted-border: var(--sil-redacted-border);
+  --prg-font-display: var(--sil-font-display);
+  --prg-text-page-title: 1.375rem; /* SIL 2.3: page titles 22px / 600 */
 }

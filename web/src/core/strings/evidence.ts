@@ -1,0 +1,38 @@
+// Copy for the evidence screen group. One owner per file. en and vi carry the same keys; ../strings.ts merges them into S.
+export const en = {
+  closeEvidence: 'Close',
+  saveBand: 'Save band change',
+  changeBand: 'Change band',
+  whyPlaceholder: 'Why (at least 20 characters)',
+  addToShortlist: 'Add to shortlist',
+  onShortlist: 'On shortlist',
+  remove: 'Remove',
+  createLink: 'Create review link',
+  copyLink: 'Copy link',
+  revokeLink: 'Revoke link',
+  fitLabel: 'Fit',
+  fitNote: 'The AI read the whole CV against the job. A person decides.',
+  fitCapGaming: 'Capped at 69: the CV shows a copy-the-job or inflated-years signal.',
+  fitCapEvidence: 'Capped at 50: no CV line backs this fit.',
+  checklistScore: (n: number) => `Checklist score ${n}`,
+  viewerCantSend: 'You are viewing only, so you cannot send a shortlist yet.',
+  viewerSwitch: (r: string) => `Switch to ${r}`,
+  bandDNote: "Scored low against this job's must-haves. You can still add this person; check the evidence first.",
+  evidenceErr: 'Evidence did not load.',
+  eraseAction: 'Erase candidate',
+  eraseTitle: 'Erase this candidate?',
+  eraseBody: 'Candidate asked to be removed (Decree 13). Text, name and file are deleted; the score and the log stay.',
+  eraseConfirm: 'This deletes the CV text, name, file and contact for this person in every job. Scores and the log stay against a tombstone. It cannot be undone.',
+  eraseDone: 'Erased',
+  eraseReceipt: 'Receipt for the candidate:',
+  maskedBefore: 'Personal details hidden before the AI read it',
+  piiRedacted: 'Personal details hidden before the AI read it',
+  noQuote: 'No quote in the CV for this part, so it scored 0.',
+  manualBody: 'No readable text. Needs OCR or a person to read the file. This is not a score of 0.',
+  injectedBanner: (span: string) => `Instruction hidden in the CV (${span}) was ignored. Scored on the CV text only.`,
+  nothingMasked: 'Nothing personal found to mask.',
+  removedServer: 'Removed on the server',
+};
+/** Vietnamese: same keys as en (type-checked). Starts as a copy; the owner of this file translates it. Full diacritics, sentence case, DS literals stay English. */
+export const vi: typeof en = { ...en };
+

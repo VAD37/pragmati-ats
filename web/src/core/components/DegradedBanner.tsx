@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useApp } from '../state';
 import { api } from '../api';
 import { DEG, S } from '../strings';
-import { ictTime, plural, usd } from '../util';
-import { Banner, Modal } from './ui';
-
-const hhmm = (iso: string | undefined | null) => (iso ? ictTime(iso).slice(0, 5) : '');
+import { Banner } from './legacy';
+import { Modal } from './overlays';
+import { Icon } from './Icon';
 
 /** "Request more allowance" (560 modal, admin). */
 export function AllowanceModal({ onClose }: { onClose: () => void }) {
@@ -37,75 +35,30 @@ export function AllowanceModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** One Level 1 banner at a time: K > P > B > SLOW, then B-BACK. Wording per persona (docs/ux/degraded.md 2.1). */
-export function DegradedBanner({ openHealth, openControls }: { openHealth: () => void; openControls: () => void }) {
-  const { degraded: d, persona, term, cfg, allowance, metrics, kw, canInspect, toast, setRequestOpen, refreshAllowance } = useApp();
+/** The shell's one banner slot (contract C12). Kill switch and budget hold until the state clears; "back" can be dismissed. Slow AI shows nothing. */
+export function DegradedBanner({ openControls }: { openHealth: () => void; openControls: () => void }) {
+  const { degraded: d, kw, isFde } = useApp();
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('ats_back_dismissed') === '1');
+  const [running, setRunning] = useState(false);
   if (d && dismissed) { sessionStorage.removeItem('ats_back_dismissed'); setDismissed(false); }
-  const support = term('support_name', 'Support');
-  const supportInline = term('support_inline', 'support');
-  const finops = cfg.ui.showRecruiterFinOpsPopups; // tenants that tell recruiters who approves allowance
-  const since = hhmm(d?.since);
-  const tk = d?.ticket ?? null;
-  const spent = allowance?.spent_usd ?? metrics?.budget.spent_usd ?? 0;
-  const cap = allowance?.cap_usd ?? metrics?.budget.cap_usd ?? 0;
-  const pending = allowance?.requests.find((r) => r.status === 'pending') ?? null;
-  const last = allowance?.requests.length ? allowance.requests[0] : null;
-  const btn = (label: string, on: () => void) => <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={on}>{label}</button>;
+  const side = (label: string, on: () => void) => <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={on}>{label}</button>;
 
-  if (d?.cause === 'kill_switch') {
-    return <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest}{since ? ` · since ${since} ICT` : ''}{canInspect && btn(S.turnAiOn, openControls)}</Banner>;
-  }
-  if (d?.cause === 'provider_limit') {
-    const text = persona === 'recruiter'
-      ? `AI scoring paused — keyword triage active · ${supportInline} is restoring it${since ? ` · since ${since}` : ''}`
-      : persona === 'admin'
-        ? `AI provider limit reached — ${support} is on it · ${tk ? `ticket ${tk.id}, opened ${hhmm(tk.opened_at)}` : DEG.noText}`
-        : `Provider usage limit (HTTP 400 usage limits) · since ${since}${kw ? ` · ${kw.count} CVs on keywords` : ''}${tk ? ` · ${tk.id}` : ''}`;
-    return <Banner kind="lock">{text}{persona === 'admin' && btn('View status', openHealth)}{persona === 'fde' && btn('Open runbook', openHealth)}</Banner>;
-  }
-  if (d?.cause === 'tenant_budget') {
-    if (persona === 'recruiter') {
-      return <Banner kind="lock">AI scoring paused — {finops ? (tk ? 'your admin has been asked to approve more' : 'ask your admin to approve more') : 'keyword triage active'}</Banner>;
-    }
-    const sent = pending ?? (last?.status === 'declined' ? last : null);
-    const text = pending
-      ? `Request ${pending.ticket?.id ?? ''} sent · reply within 4 business hours`.replace('  ', ' ')
-      : sent ? `Request ${sent.ticket?.id ?? ''} declined` : `Monthly AI allowance used: ${usd(spent)} of ${usd(cap)} · new CVs use keyword rules`;
-    return (
-      <>
-        <Banner kind="lock"><span className="num">{text}</span>
-          {!pending && persona === 'admin' && btn(DEG.requestMore, () => setRequestOpen(true))}
-          {persona === 'fde' && pending && btn('Approve request', () => { void api.decideAllowance(pending.id, true).then(() => { toast('Request approved'); refreshAllowance(); }); })}
-          {persona === 'fde' && !pending && btn(DEG.requestMore, () => setRequestOpen(true))}
-        </Banner>
-      </>
-    );
-  }
-  if (d?.cause === 'slow_ai') {
-    return <Banner kind="warn">{persona === 'fde' ? 'AI errors: 3 in 2 min (timeout) · keyword fallback on' : 'AI is slow right now — new CVs use keyword rules · retrying'}</Banner>;
-  }
-  if (!d && kw && !dismissed) {
-    const peak = Number(sessionStorage.getItem('ats_kw_peak') ?? 0);
-    if (kw.count > 0) {
-      sessionStorage.setItem('ats_kw_peak', String(Math.max(peak, kw.count)));
-      const est = kw.count * DEG.perCv;
-      const dismiss = <button className="btn btn-ghost btn-sm" aria-label="Dismiss" onClick={() => { sessionStorage.setItem('ats_back_dismissed', '1'); setDismissed(true); }}>x</button>;
-      if (persona === 'recruiter') return <Banner kind="info"><strong>{DEG.back}</strong> — {finops ? `${plural(kw.count, 'CV')} still keyword-screened; your admin can re-score ${kw.count === 1 ? 'it' : 'them'}` : `${plural(kw.count, 'CV')} ${kw.count === 1 ? 'is' : 'are'} still keyword-screened`}{dismiss}</Banner>;
-      return (
-        <Banner kind="info"><strong>{DEG.back}</strong> · {plural(kw.count, 'CV')} still {kw.count === 1 ? 'has a keyword score' : 'have keyword scores'}
-          {btn(`${DEG.rescore} · est. ${usd(est, est < 0.1 ? 4 : 2)}`, () => void kw.rescore())}{dismiss}
-        </Banner>
-      );
-    }
-    if (peak > 0) {
-      return (
-        <Banner kind="info"><strong>{DEG.back}</strong> — {DEG.rescored(peak)}
-          <Link className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} to={`/jobs/${kw.jobId}?changed=1`}>{DEG.seeChanged}</Link>
-          <button className="btn btn-ghost btn-sm" aria-label="Dismiss" onClick={() => { sessionStorage.setItem('ats_back_dismissed', '1'); sessionStorage.removeItem('ats_kw_peak'); setDismissed(true); }}>x</button>
-        </Banner>
-      );
-    }
-  }
-  return null;
+  if (d?.cause === 'kill_switch') return <Banner kind="warn"><span data-ds="kill-switch">{DEG.killLine}</span>{isFde && side(S.turnAiOn, openControls)}</Banner>;
+  if (d?.cause === 'provider_limit' || d?.cause === 'tenant_budget') return <Banner kind="lock">{DEG.budgetLine}</Banner>;
+  if (d || !kw || dismissed) return null;
+
+  const peak = Math.max(Number(sessionStorage.getItem('ats_kw_peak') ?? 0), kw.count);
+  if (peak === 0) return null;
+  sessionStorage.setItem('ats_kw_peak', String(peak));
+  const done = peak - kw.count;
+  const close = () => { sessionStorage.setItem('ats_back_dismissed', '1'); sessionStorage.removeItem('ats_kw_peak'); setDismissed(true); };
+  return (
+    <Banner kind="info">
+      <span className="num">{running || done > 0 ? DEG.progress(done, peak) : DEG.backLine(kw.count)}</span>
+      <span style={{ marginLeft: 'auto' }} className="row">
+        {isFde && kw.count > 0 && !running && <button className="btn btn-ghost btn-sm" onClick={() => { setRunning(true); void kw.rescore().finally(() => setRunning(false)); }}>{DEG.rescore}</button>}
+        <button className="btn btn-icon btn-sm" title={S.dismiss} aria-label="Dismiss" onClick={close}><Icon name="x" size={14} /></button>
+      </span>
+    </Banner>
+  );
 }
