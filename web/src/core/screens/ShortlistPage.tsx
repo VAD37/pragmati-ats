@@ -139,6 +139,7 @@ export function ShortlistPage() {
   };
 
   return (
+    <>
     <div className="page">
       <PageHead title={title} />
       {unsent && (
@@ -198,7 +199,8 @@ export function ShortlistPage() {
           </ul>
         </Card>
       )}
-      {sending && <ShortlistModal jobId={sending.job_id} jobTitle={sending.job_title ?? ''} rows={sending.items} shortlistId={sending.id} onClose={() => { setSending(null); void load(); }} />}
     </div>
+    {sending && <ShortlistModal jobId={sending.job_id} jobTitle={sending.job_title ?? ''} rows={sending.items} shortlistId={sending.id} onClose={() => { setSending(null); void load(); }} />}
+    </>
   );
 }

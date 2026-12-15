@@ -92,9 +92,31 @@ describe('evidence group screens (mock)', () => {
     fireEvent.click(await screen.findByText('Vo Thanh Tam', {}, { timeout: 3000 }));
     const pane = await screen.findByTestId('evidence');
     const add = (await within(pane).findByText('Add to shortlist')).closest('button') as HTMLButtonElement;
+    fireEvent.click(add);
     expect(add.disabled).toBe(true);
+    expect((screen.getByLabelText('Select Vo Thanh Tam') as HTMLInputElement).checked).toBe(false);
     fireEvent.change(within(pane).getByLabelText(/Why \(20\+ characters\)/), { target: { value: 'Strong referral from the branch head' } });
     expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    await within(pane).findByText('On shortlist');
+  });
+
+  it('standalone tenant: pills in the card header, More opens the blind CV drawer with its one primary', async () => {
+    localStorage.setItem('mock_tenant', 'silico');
+    await api.reset(); await api.setRole('recruiter');
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Engineer #04', {}, { timeout: 3000 }));
+    const pane = await screen.findByTestId('evidence');
+    await within(pane).findByText('Codility: 92/100 (PASS)');
+    expect(within(pane).getByText('English: C1 Client-Ready')).toBeTruthy();
+    expect(within(pane).getByText(/^Agency: TalentBridge · Owned until 13 Jun 2027$/)).toBeTruthy();
+    fireEvent.click(within(pane).getByLabelText('More'));
+    fireEvent.click(await screen.findByText('Blind CV'));
+    const drawer = await screen.findByTestId('drawer');
+    expect(within(drawer).getByText('Residual PII Scan: PASS (5 tokens stripped)')).toBeTruthy();
+    expect(drawer.querySelectorAll('[data-primary]').length).toBe(1);
+    fireEvent.click(within(drawer).getByText('Add to Client Guest Shortlist'));
+    await within(pane).findByText('On shortlist');
   });
 
   it('send: reviewers prefilled, Send link off while an email is empty, one sent line per reviewer', async () => {

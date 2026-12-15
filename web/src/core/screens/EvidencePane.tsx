@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
 import type { Band, Evidence, Integrity, IntegrityReview, MustHave, ScorePart, SecondPassEstimate } from '../types';
 import { useApp } from '../state';
-import { BandChip, Button, Disclosure, ErrorState, Facts, Flag, Icon, IngestBadge, Menu, Modal, MustMeter, Segmented, Skeleton, SlideOver, Tag, TrustChip, WhyBox, type MenuItem } from '../components/ui';
+import { BandChip, Button, Disclosure, Drawer, ErrorState, Facts, Flag, Icon, IngestBadge, Menu, Modal, MustMeter, Segmented, Skeleton, SlideOver, Tag, TrustChip, WhyBox, type MenuItem } from '../components/ui';
 import { guideDone } from '../components/Guide';
 import { useRailCollapse } from '../components/Shell';
 import { fmtTime, isKw, num1, shortModel, spanLabel } from '../util';
@@ -81,10 +81,13 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const [rev, setRev] = useState<IntegrityReview | null>(null);
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState('');
+  const [whyOpen, setWhyOpen] = useState(false);
   const [bandOpen, setBandOpen] = useState(false);
   const [band, setBand] = useState<Band>('B');
   const [bandWhy, setBandWhy] = useState('');
   const [eraseOpen, setEraseOpen] = useState(false);
+  const [blindOpen, setBlindOpen] = useState(false);
+  const [blindText, setBlindText] = useState('');
   const [excludeWhy, setExcludeWhy] = useState<string | null>(null);
   const [secondAsk, setSecondAsk] = useState<SecondPassEstimate | null>(null);
   const [secondBusy, setSecondBusy] = useState(false);
@@ -100,7 +103,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       else if (e.integrity?.status === 'flagged' || e.second_pass?.integrity?.status === 'flagged') api.integrity(jobId).then((r) => setRev(r.flagged.find((x) => x.cv_id === cvId)?.reviewed ?? null)).catch(() => undefined);
     }).catch(() => setErr(true));
   }, [cvId, jobId]);
-  useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setWhy(''); setExcludeWhy(null); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
+  useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setWhy(''); setWhyOpen(false); setExcludeWhy(null); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
   useEffect(() => { collapseRail(true); return () => collapseRail(false); }, [collapseRail]);
 
   const pendingSecond = ev?.second_pass?.status === 'pending';
@@ -137,9 +140,11 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     catch { toast(S.saveFailed, 'err'); }
     setBusy(false);
   };
+  // Band C or D: the first press opens the justification box (DS 5.3.3); the second, with 20+ characters, adds the person.
   const add = () => {
+    if (needWhy && !whyOpen) { setWhyOpen(true); return; }
     if (needWhy) fire('shortlist.justified', { cv_id: cvId, band: current, reason: why.trim() });
-    onShortlist(true); setWhy('');
+    onShortlist(true); setWhy(''); setWhyOpen(false);
   };
   const saveBand = async () => {
     setBusy(true);
@@ -162,8 +167,11 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     setSecondBusy(false);
   };
 
+  /** Blind summary draft (SIL 4.1): the criteria the CV meets, in the job's own words. The recruiter edits it before the client sees it. */
+  const blindSummary = () => ev.score.must_haves.filter((m) => m.verdict === 'met').map((m) => `• ${m.text}`).join('\n');
   const menu: MenuItem[] = [
     { id: 'band', label: S.changeBand, icon: 'sliders', onSelect: () => { setBand(current); setBandWhy(''); setBandOpen(true); } },
+    ...(cfg.guest.always_blind ? [{ id: 'blind', label: S.blindCv, icon: 'eye' as const, onSelect: () => { setBlindText(blindSummary()); setBlindOpen(true); } }] : []),
     ...(canErase ? [{ id: 'erase', label: S.eraseAction, icon: 'trash' as const, danger: true, onSelect: () => setEraseOpen(true) }] : []),
   ];
 
@@ -186,13 +194,14 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const benchDays = ev.bench_rolloff_date ? Math.max(0, Math.ceil((new Date(`${ev.bench_rolloff_date}T00:00:00+07:00`).getTime() - Date.now()) / 86_400_000)) : 0;
 
   return (
+    <>
     <SlideOver title={ev.display_name} onClose={onClose}
       footer={<>
-        {needWhy && !blockCause && <div className="ev-foot-why"><WhyBox label={S.whyLabel} value={why} onChange={setWhy} rows={2} /></div>}
+        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.whyLabel} value={why} onChange={setWhy} rows={2} /></div>}
         {blockCause}
         {shortlisted
           ? <Button variant="primary" icon="check" className="ev-on" data-primary="" aria-pressed="true" disabled={viewer} onClick={() => onShortlist(false)}>{S.onShortlist}</Button>
-          : <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause || (needWhy && why.trim().length < 20)} onClick={add}>{S.addToShortlist}</Button>}
+          : <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause || (needWhy && whyOpen && why.trim().length < 20)} onClick={add}>{S.addToShortlist}</Button>}
       </>}>
       <section className="ev-card" aria-label={S.tabEvidence}>
         <header className="ev-card-head">
@@ -292,6 +301,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           </Disclosure>
         )}
       </div>
+    </SlideOver>
       {bandOpen && (
         <Modal title={S.changeBand} onClose={() => setBandOpen(false)}
           footer={<><Button onClick={() => setBandOpen(false)}>{S.cancel}</Button><Button variant="primary" data-primary="" disabled={busy || band === current || bandWhy.trim().length < 20} onClick={() => void saveBand()}>{S.save}</Button></>}>
@@ -308,6 +318,24 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
         </Modal>
       )}
       {secondAsk && <SecondCheckConfirm n={1} est={secondAsk} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
-    </SlideOver>
+      {blindOpen && (
+        <Drawer title={`${S.blindCv} · ${ev.display_name}`} width={960} testId="drawer" onClose={() => setBlindOpen(false)}
+          footer={<>
+            <Button icon="refresh" onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate}</span></Button>
+            <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { fire('blind_cv.saved', { cv_id: cvId, chars: blindText.length }); if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
+          </>}>
+          <div className="ev-blind-strip">
+            <span className="trust" data-ds="scan"><Icon name="shield" size={12} />{EV_DS.scanPass(masked)}</span>
+            <span className="sm-chips" data-ds="masked">{EV_DS.maskedBlind.map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}</span>
+          </div>
+          <div className="ev-blind">
+            <div className="ev-cv mono" data-quote aria-label={S.tabMasked}>
+              {ev.masked_lines.map((l) => <div key={l.id} className="ev-cv-line"><span className="ev-ln num">{spanLabel(l.id)}</span><span><Masked text={l.text} /></span></div>)}
+            </div>
+            <textarea className="textarea ev-blind-text" aria-label={S.blindCv} value={blindText} onChange={(e) => setBlindText(e.target.value)} />
+          </div>
+        </Drawer>
+      )}
+    </>
   );
 }

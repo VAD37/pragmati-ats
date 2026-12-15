@@ -43,7 +43,7 @@
 
 /* ---- send modal (DS Guest-ReviewTokenModal) ---- */
 .sm-names { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
-.sm-name-warn { gap: 6px; border-color: var(--prg-band-b-border); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); }
+.sm-name.sm-name-warn { gap: 6px; border-color: var(--prg-band-b-border); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); }
 .sm-name { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 2px 0 var(--prg-space-2); border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-sm); background: var(--prg-bg-surface); font-weight: 600; font-size: var(--prg-text-table); white-space: nowrap; }
 .sm-name .btn { width: 22px; height: 22px; }
 .sm-grid { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: var(--prg-space-2) var(--prg-space-4); }
@@ -90,3 +90,9 @@
 
 .ev-second { position: relative; }
 .ev-second-tag { position: absolute; right: 0; top: 5px; }
+
+/* ---- SIL-BlindCVRedactor (960 drawer): masked CV | editable blind summary ---- */
+.ev-blind-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--prg-space-2); }
+.ev-blind { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prg-gutter); flex: 1 1 auto; min-height: 0; }
+.ev-blind > .ev-cv { overflow: auto; }
+.ev-blind-text { min-height: 320px; height: 100%; resize: none; }

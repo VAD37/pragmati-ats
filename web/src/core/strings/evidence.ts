@@ -246,5 +246,7 @@ export const EV_DS = {
   english: (tier: string) => `English: ${tier}`,
   bench: (days: number, date: string) => `Internal Bench · Rolling Off in ${days}d (${date})`,
   agency: (name: string, date: string) => `Agency: ${name} · Owned until ${date}`,
+  blindAdd: 'Add to Client Guest Shortlist',
+  blindRegenerate: 'Regenerate Blind PDF (Silico Template)',
   auditKeys: ['embedding_model_version', 'prompt_hash', 'citation_span_id', 'sha256(cv_bytes)'],
 } as const;
