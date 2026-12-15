@@ -11,10 +11,10 @@ def _f(v):
 
 def compute(cur, tenant) -> dict:
     cost = tenant.cost
-    # time to shortlist: first cvs.uploaded or intake.pulled -> first later guest.link_sent, per job; mean over jobs
+    # time to shortlist: first job.created, cvs.uploaded or intake.pulled -> first later guest.link_sent, per job; mean over jobs
     cur.execute(
         """SELECT avg(extract(epoch FROM (l.ts - u.ts))) AS s FROM
-           (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name IN ('cvs.uploaded', 'intake.pulled') GROUP BY 1) u
+           (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name IN ('job.created', 'cvs.uploaded', 'intake.pulled') GROUP BY 1) u
            JOIN (SELECT props->>'job_id' AS j, min(ts) AS ts FROM events WHERE name='guest.link_sent' GROUP BY 1) l
            ON l.j = u.j AND l.ts >= u.ts""")
     tts = cur.fetchone()["s"]
@@ -25,7 +25,7 @@ def compute(cur, tenant) -> dict:
     r = cur.fetchone()
     cost_run = float(r["c"]) if r else None
     cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE (screened_by='ai' OR cost_usd>0) AND NOT cache_hit"
-                " AND screened_by IS DISTINCT FROM 'second_pass'")  # first pass only; the second check has its own tile
+                " AND screened_by IS DISTINCT FROM 'second_pass' AND screened_by IS DISTINCT FROM 'job_draft'")  # first pass only; the second check has its own tile
     r = cur.fetchone()
     cold_cv = (float(r["c"]) / r["n"]) if r["n"] else None
     cold_n = int(r["n"])
@@ -33,7 +33,7 @@ def compute(cur, tenant) -> dict:
     shortlists = int(cur.fetchone()["n"])
     cur.execute("SELECT COALESCE(sum((props->>'n')::numeric),0) AS n FROM events WHERE name='list.filtered'")
     resorts = float(cur.fetchone()["n"])
-    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE screened_by IS DISTINCT FROM 'second_pass'")
+    cur.execute("SELECT COALESCE(sum(cost_usd),0) AS c, count(*) AS n FROM ai_calls WHERE screened_by IS DISTINCT FROM 'second_pass' AND screened_by IS DISTINCT FROM 'job_draft'")
     r = cur.fetchone()
     evals = float(r["n"]) + resorts
     blended = (float(r["c"]) / evals) if evals else None

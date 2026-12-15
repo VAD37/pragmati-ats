@@ -161,13 +161,13 @@ def test_monthly_allowance_request_flow(env):
         assert c.get("/api/health").json()["degraded"]["cause"] == "tenant_budget"
         assert c.get("/api/allowance").json()["cap_usd"] == 0
         assert c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "too short"}).status_code in (403, 422)
-        c.post("/api/session", json={"role": "admin", "ops_code": "test-ops"})
+        c.post("/api/session", json={"role": "admin", })
         assert c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "too short"}).status_code == 422
         r = c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "Need more allowance for the hiring push"})
         assert r.status_code == 201 and r.json()["ticket"]["id"].startswith("SUP-") and r.json()["ticket"]["target_minutes"] == 240
         rid = r.json()["id"]
         assert c.post(f"/api/allowance/requests/{rid}/approve").status_code == 403  # admin is not the approver
-        c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+        c.post("/api/session", json={"role": "fde", })
         a = c.post(f"/api/allowance/requests/{rid}/approve").json()
         assert a["status"] == "approved"
         al = c.get("/api/allowance").json()
@@ -176,9 +176,9 @@ def test_monthly_allowance_request_flow(env):
         upload(c, jid, ["b2"])
         assert c.get("/api/health").json()["degraded"] is None
         r2 = c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "Another request long enough"})
-        c.post("/api/session", json={"role": "admin", "ops_code": "test-ops"})
+        c.post("/api/session", json={"role": "admin", })
         r2 = c.post("/api/allowance/requests", json={"amount_usd": 5, "reason": "Another request long enough"}).json()
-        c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+        c.post("/api/session", json={"role": "fde", })
         assert c.post(f"/api/allowance/requests/{r2['id']}/decline", json={"note": "later"}).json()["status"] == "declined"
         names = [e["name"] for e in c.get("/api/inspector/events").json()]
         assert {"allowance.requested", "allowance.approved", "allowance.declined"} <= set(names)
@@ -205,7 +205,7 @@ def test_core_has_no_client_names():
 
 def test_allowance_cap_hook_absent_without_env(env, monkeypatch):
     monkeypatch.delenv("ATS_TEST_HOOKS", raising=False)
-    env.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+    env.post("/api/session", json={"role": "fde", })
     assert env.post("/api/admin/test/allowance-cap", json={"cap_usd": 0}).status_code == 404
 
 
@@ -216,13 +216,13 @@ def test_allowance_cap_hook_with_env():
     try:
         app, _url, name = make_client("with_hcm")
         with TestClient(app) as c:
-            c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+            c.post("/api/session", json={"role": "fde", })
             c.post("/api/admin/reset?wait=1")
             assert c.post("/api/admin/test/allowance-cap", json={"cap_usd": 0.0001}).status_code == 200
             assert c.get("/api/allowance").json()["cap_usd"] == 0.0001
-            c.post("/api/session", json={"role": "admin", "ops_code": "test-ops"})
+            c.post("/api/session", json={"role": "admin", })
             assert c.post("/api/admin/test/allowance-cap", json={"cap_usd": 5}).status_code == 403  # fde only
-            c.post("/api/session", json={"role": "fde", "ops_code": "test-ops"})
+            c.post("/api/session", json={"role": "fde", })
             c.post("/api/admin/test/allowance-cap", json={"cap_usd": None})
             assert c.get("/api/allowance").json()["cap_usd"] > 0.0001
         drop(name)

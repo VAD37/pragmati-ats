@@ -1,6 +1,8 @@
 """Tenant AI allowance: spend per calendar month (credited re-scores excluded), approved requests raise this month's cap."""
 from __future__ import annotations
 
+import os
+
 from ats_core import support
 from ats_core.db import set_setting, setting
 from ats_core.telemetry import emit
@@ -50,7 +52,11 @@ def credited_left(cur, tenant) -> float:
 def cap(cur, tenant) -> float:
     ov = setting(cur, "test_cap_usd", None)  # only ever set by the ATS_TEST_HOOKS route; replaces the tenant base, approvals still add
     base = tenant.budget_usd if ov is None else float(ov)
-    return round(base + approved_this_month(cur), 6)
+    # Open role switching (15 Dec): anyone may play the approver, so approvals never lift real spend above AI_BUDGET_USD
+    # (or AI_HARD_CAP_USD when set). Undo: return base + approved_this_month(cur).
+    hard = os.environ.get("AI_HARD_CAP_USD")
+    ceiling = float(hard) if hard not in (None, "") else max(tenant.budget_usd, base)
+    return round(min(base + approved_this_month(cur), ceiling), 6)
 
 
 def approved_this_month(cur) -> float:

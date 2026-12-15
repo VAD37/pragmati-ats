@@ -20,11 +20,13 @@ from ats_core.pipeline import (  # noqa: F401  (contract signatures)
     PipelineCtx,
     assess,
     assess_key,
+    jobdraft,
     mask,
     parse_file,
     scan_injection,
     score,
 )
+from ats_core.pipeline.extract import AINotAllowed, AIQuota, AITimeout
 from ats_core.pipeline.mask import find_names
 from ats_core.pipeline.parse import UNREADABLE_REASONS
 from ats_core.run_budget import screening_run
@@ -514,3 +516,144 @@ class Engine:
 
     async def rescore_async(self, run_id: int, job: dict, rows: list[dict], actor: str | None = None):
         await asyncio.to_thread(self.rescore_run, run_id, job, rows, actor)
+
+
+    # ---- new jobs: draft criteria from a job text, rank the existing pool ------------------------
+    def draft_job(self, text: str, names: list[str] | None = None, actor: str | None = None) -> dict:
+        """Masked job text -> draft criteria. AI (one small call, or a recorded reply from the cache at $0) when allowed; otherwise
+        the keyword draft. Never raises for an AI problem: `fallback_reason` says why the AI was not used."""
+        cleaned, dropped = jobdraft.clean(text, names)
+        model = self.tenant.model
+        key = jobdraft.draft_key(cleaned, model)
+        ctx = self.make_ctx()
+        raw, reason, cost, hit, usage = None, None, 0.0, False, {}
+        cached = self.cache.get(key) if ctx.ai_enabled else None
+        if cached and isinstance(cached.get("draft"), dict):
+            raw, hit = cached["draft"], True
+        elif not ctx.ai_enabled:
+            reason = "ai_off"
+        elif ctx.fault:
+            reason = {"budget": "budget", "provider_limit": "ai_quota"}.get(ctx.fault, "fault")
+        elif getattr(ctx.ai, "draft_criteria", None) is None:
+            reason = "no_ai"
+        else:
+            try:
+                got = ctx.ai.draft_criteria(cleaned)
+                usage = got.pop("usage", {}) or {}
+                raw = got
+                self.cache.put(key, {"draft": raw, "model": model, "cost_usd": usage.get("cost_usd", 0)})
+            except AINotAllowed:
+                reason = "ai_off"
+            except AIQuota:
+                reason = "ai_quota"
+                with self.db.tx() as cur:
+                    degraded.open_provider(cur)
+            except AITimeout as e:
+                reason, usage = "ai_timeout", getattr(e, "usage", None) or {}
+            except Exception as e:  # noqa: BLE001  any AI failure falls back to keywords
+                log.warning("job draft AI call failed: %s", type(e).__name__)
+                reason, usage = "ai_error", getattr(e, "usage", None) or {}
+            cost = float(usage.get("cost_usd") or 0)
+        source = "ai" if raw is not None else "keywords"
+        crit = jobdraft.normalize(raw) if raw is not None else None
+        if crit is None or not jobdraft.enough(crit):
+            if crit is not None:
+                reason = "ai_thin"
+            crit, source = jobdraft.normalize(jobdraft.keywords_draft(cleaned)), "keywords"
+        with self.db.tx() as cur:
+            if usage or hit:
+                cur.execute("INSERT INTO ai_calls(model, tokens_in, tokens_out, cost_usd, cache_hit, screened_by, fallback_reason)"
+                            " VALUES (%s,%s,%s,%s,%s,'job_draft',%s)", (model, usage.get("tokens_in", 0), usage.get("tokens_out", 0), cost, hit, reason))
+            emit(cur, "job.drafted", {"source": source, "cost_usd": cost, "cached": hit, "masked": dropped, "reason": reason}, actor=actor)
+        return {"title": crit["title"], "criteria": crit, "source": source, "fallback_reason": None if source == "ai" else reason,
+                "cost_usd": round(cost, 6), "cached": hit, "masked": dropped, "cleaned": cleaned}
+
+    def pool_plan(self, cur, job: dict) -> tuple[list[dict], int]:
+        """(source CVs to copy, candidates already in this job). Source = the latest scored CV per candidate in the jobs the caller sees."""
+        cur.execute("SELECT candidate_id FROM cv_documents WHERE job_id=%s AND candidate_id IS NOT NULL", (job["id"],))
+        have = {r["candidate_id"] for r in cur.fetchall()}
+        cur.execute("SELECT DISTINCT ON (candidate_id) id, candidate_id FROM cv_documents WHERE job_id<>%s AND candidate_id IS NOT NULL"
+                    " AND extraction IS NOT NULL AND NOT flags ? 'erased' ORDER BY candidate_id, created_at DESC, id DESC", (job["id"],))
+        src = [r for r in cur.fetchall() if r["candidate_id"] not in have]
+        return src, len(have)
+
+    def pool_copy(self, cur, job: dict, src_ids: list[int], run_id: int) -> list[int]:
+        """Copy CVs (document + lines, no score) into the job. The unique pool index makes a second copy of one candidate a no-op."""
+        out = []
+        for sid in src_ids:
+            cur.execute(
+                "INSERT INTO cv_documents(job_id, candidate_id, filename, raw_sha256, display_name, source_type, agency, ingest, flags, extraction,"
+                " parsed_meta, pii_counts, run_id) SELECT %s, candidate_id, filename, raw_sha256, display_name, source_type, agency, ingest,"
+                " flags - 'duplicate' - 'possible_duplicate', NULL, parsed_meta || jsonb_build_object('pool_from', id), pii_counts, %s"
+                " FROM cv_documents WHERE id=%s ON CONFLICT DO NOTHING RETURNING id", (job["id"], run_id, sid))
+            r = cur.fetchone()
+            if not r:
+                continue
+            cur.execute("INSERT INTO cv_lines(cv_id, line_id, page, n, zone, raw_text, masked_text)"
+                        " SELECT %s, line_id, page, n, zone, raw_text, masked_text FROM cv_lines WHERE cv_id=%s", (r["id"], sid))
+            cur.execute("UPDATE run_items SET cv_id=%s WHERE run_id=%s AND filename=%s", (r["id"], run_id, f"cv-{sid}"))
+            out.append(r["id"])
+        return out
+
+    def score_pool_cv(self, job: dict, cv_id: int, run_id: int) -> None:
+        """Assess + score one copied CV for this job (as ingest_cv does, from the stored masked lines)."""
+        from ats_core import views
+
+        crit = criteria_of(job["criteria"])
+        with self.db.tx() as cur:
+            cur.execute("SELECT parsed_meta, pii_counts, flags FROM cv_documents WHERE id=%s", (cv_id,))
+            d = cur.fetchone()
+            lines = views.lines_for(cur, [cv_id])[cv_id]
+        pm = d["parsed_meta"] or {}
+        masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=bool(pm.get("needs_ocr")) and not lines,
+                           pages=pm.get("pages", 1), names=pm.get("names", []))
+        ctx = self.make_ctx()
+        with screening_run(self.db, run_id):
+            ex = assess(masked, crit, ctx)
+        flags = list(d["flags"] or [])
+        sc = score(ex, crit, lines, sort_by=self.tenant.sort_by, doc_flags=[*flags, *(["hidden_text"] if pm.get("hidden_spans") else [])])
+        integ = integrity.report(pm.get("integrity_scan"), sc, lines, crit, flags)
+        with self.db.tx() as cur:
+            cur.execute("UPDATE cv_documents SET extraction=%s, parsed_meta=parsed_meta || %s WHERE id=%s",
+                        (J(to_dict(ex)), J({"integrity_status": integ["status"]}), cv_id))
+            cur.execute(
+                "INSERT INTO scores(cv_id, job_id, score, band, bucket, reason, rule_version, detail, screened_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)"
+                " ON CONFLICT (cv_id, job_id) DO UPDATE SET score=EXCLUDED.score, band=EXCLUDED.band, bucket=EXCLUDED.bucket, reason=EXCLUDED.reason,"
+                " rule_version=EXCLUDED.rule_version, detail=EXCLUDED.detail, screened_by=EXCLUDED.screened_by",
+                (cv_id, job["id"], sc.score, sc.band, sc.bucket, sc.reason, sc.rule_version, J(to_dict(sc)), sc.screened_by))
+            cur.execute(
+                "INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd, ex.cache_hit,
+                 getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason))
+            base = {"job_id": job["id"], "run_id": run_id, "cv_id": cv_id}
+            if ex.cache_hit:
+                emit(cur, "extraction.cached", {**base, "cost_usd": 0, "cached": True, "model": ex.model})
+            elif ex.screened_by == "ai":
+                emit(cur, "ai.call", {**base, "model": ex.model, "tokens_in": ex.tokens_in, "tokens_out": ex.tokens_out, "cost_usd": ex.cost_usd,
+                                      "latency_ms": getattr(ex, "latency_ms", 0), "screened_by": ex.screened_by})
+            if ex.fallback_reason:
+                emit(cur, "ai.fallback", {**base, "reason": ex.fallback_reason, "cost_usd": ex.cost_usd})
+            if integ["status"] == "flagged":
+                kinds = integrity.summary_kinds(integ)
+                emit(cur, "cv.integrity_flagged", {**base, "kinds": kinds, "n": len(integ["findings"]), "what": integrity.short(kinds)})
+
+    def score_pool_run(self, run_id: int, job: dict, cv_ids: list[int]) -> None:
+        self.start_run(run_id)
+        for cid in cv_ids:
+            try:
+                self.score_pool_cv(job, cid, run_id)
+                with self.db.tx() as cur:
+                    cur.execute("UPDATE run_items SET stage='scored', ingest='complete' WHERE run_id=%s AND cv_id=%s", (run_id, cid))
+            except Exception as e:
+                log.exception("pool scoring failed for cv-%s", cid)
+                with self.db.tx() as cur:
+                    cur.execute("UPDATE run_items SET stage='failed', ingest='failed' WHERE run_id=%s AND cv_id=%s", (run_id, cid))
+                    emit(cur, "error.shown", {"run_id": run_id, "job_id": job["id"], "where": "ingest", "error": str(e)[:200], "detail": type(e).__name__})
+            finally:
+                with self.db.tx() as cur:
+                    cur.execute("UPDATE runs SET done=done+1, status='running' WHERE id=%s", (run_id,))
+        self.finish_run(run_id)
+
+    async def score_pool_async(self, run_id: int, job: dict, cv_ids: list[int]):
+        await asyncio.to_thread(self.score_pool_run, run_id, job, cv_ids)

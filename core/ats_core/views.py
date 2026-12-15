@@ -188,13 +188,30 @@ def band_counts(cur, tenant, job: dict) -> dict:
 
 
 def jobs_list(cur, tenant=None) -> list[dict]:
-    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size FROM jobs ORDER BY id")
+    """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
+    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by FROM jobs"
+                " ORDER BY (created_by IS NOT NULL), CASE WHEN created_by IS NULL THEN id END, created_at DESC")
     out = []
     for j in cur.fetchall():
         cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s AND source_type<>'internal_bench'", (j["id"],))
         n = cur.fetchone()["n"]
-        bc = band_counts(cur, tenant, get_job(cur, j["id"])) if tenant else _stored_counts(cur, j["id"])
-        out.append({**j, "cv_count": n, "band_counts": bc})
+        flagged_open = 0
+        if tenant:
+            bc = {"A": 0, "B": 0, "C": 0, "D": 0}
+            for r in ranked(cur, tenant, get_job(cur, j["id"]), emit_event=False)["rows"]:
+                bc[r["band"]] += 1
+                flagged_open += r["integrity"]["status"] == "flagged" and not r["integrity"].get("reviewed")
+        else:
+            bc = _stored_counts(cur, j["id"])
+        cur.execute("SELECT count(DISTINCT si.cv_id) AS n FROM shortlist_items si JOIN shortlists s ON s.id=si.shortlist_id"
+                    " JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s AND NOT l.revoked AND l.expires_at > now()", (j["id"],))
+        sent = cur.fetchone()["n"]
+        cur.execute("SELECT count(DISTINCT (a.link_id, a.ref)) AS n FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
+                    " JOIN shortlists s ON s.id=l.shortlist_id WHERE s.job_id=%s", (j["id"],))
+        answered = cur.fetchone()["n"]
+        cur.execute("SELECT EXISTS (SELECT 1 FROM scores WHERE job_id=%s) AS x", (j["id"],))
+        out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n, "band_counts": bc,
+                    "flagged_open": int(flagged_open), "sent": sent, "answered": answered, "pool_ranked": cur.fetchone()["x"]})
     return out
 
 
