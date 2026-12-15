@@ -100,6 +100,9 @@ def test_two_reviewers_do_not_overwrite_each_other(hcm):
     assert all(x["action"] is None for x in v["items"][1]["decisions"]) and len(v["items"][1]["decisions"]) == 2
     log = events(hcm, "decision.logged")
     assert len(log) == n0 + 1 and log[-1]["props"]["ref"] == ref1 and log[-1]["props"]["reviewers"] == 2
+    as_role(hcm, "fde")
+    assert hcm.get("/api/inspector/metrics").json()["time_to_decision_s"] >= 0
+    as_role(hcm, "recruiter")
     assert "2 of 2 reviewers answered" in log[-1]["summary"] and why not in json.dumps(log[-1]["props"])  # reasons are for staff only
     # a revised answer is the reviewer's latest; the decision is logged once
     assert hcm.post(f"/api/guest/{bm['token']}/answer", json={"ref": ref1, "action": "Request Changes / Hold", "reason": "wait", "revise": True}).status_code == 200
