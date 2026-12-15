@@ -6,6 +6,13 @@ import json
 from datetime import UTC, datetime
 
 TARGETS = {"provider_limit": 15, "allowance": 240}  # minutes; placeholders, not contracted SLAs
+KEEP, NOTES = 500, 50  # tickets and notes per ticket kept in memory (newest)
+_DESKS: list = []  # every desk built, so the demo reset can empty them (clear)
+
+
+def clear() -> None:
+    for d in _DESKS:
+        d.tickets.clear()
 
 
 class MockSupport:
@@ -27,11 +34,14 @@ class MockSupport:
         t = {"id": f"SUP-{self._next():04d}", "received_at": datetime.now(UTC).isoformat(), "target_response_min": TARGETS.get(kind, 240),
              "status": "open", "severity": severity, "summary": summary, "notes": []}
         self.tickets[t["id"]] = t
+        while len(self.tickets) > KEEP:
+            self.tickets.pop(next(iter(self.tickets)))
         return {k: t[k] for k in ("id", "received_at", "target_response_min", "status")}
 
     def post_update(self, ticket_id: str, note: str) -> dict:
         t = self.tickets.setdefault(ticket_id, {"id": ticket_id, "notes": [], "status": "open"})
         t["notes"].append(note)
+        del t["notes"][:-NOTES]
         return {"id": ticket_id, "status": "updated"}
 
     def close(self, ticket_id: str, note: str) -> dict:
@@ -51,4 +61,6 @@ class MockSupport:
 
 
 def build(ctx: dict) -> dict:
-    return {"ports": {"SupportPort": MockSupport(ctx.get("get_app"))}}
+    desk = MockSupport(ctx.get("get_app"))
+    _DESKS[:] = [*_DESKS[-3:], desk]  # one per app built (tests build many); the newest few are enough to clear
+    return {"ports": {"SupportPort": desk}}

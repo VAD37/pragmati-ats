@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from ats_core import security
 from ats_core.config import Tenant, automated_ai
 from ats_core.pipeline.extract import NoAutomatedAI
+from ats_core.pipeline.parse import screen
 from ats_core.telemetry import emit
 
 FIELDS = ("ref", "title", "unit", "headcount", "budget", "opened_at", "start_date", "hiring_manager")
@@ -285,7 +286,20 @@ async def unpack(ups, tenant: Tenant) -> tuple[list[tuple[str, bytes]], list[dic
         files += got
         skipped += skip
         room_bytes -= sum(len(b) for _n, b in got)
-    return files, skipped
+    return await asyncio.to_thread(screened, files, skipped)
+
+
+def screened(files: list[tuple[str, bytes]], skipped: list[dict]) -> tuple[list[tuple[str, bytes]], list[dict]]:
+    """M4 upload gate (pipeline.parse.screen): a text file that is not a CV, a file that is not what its name says, or one past an
+    unpack or time cap goes on the skipped list with its reason, never into a run. Everything else goes on as before."""
+    keep = []
+    for name, data in files:
+        why = screen(name, data)
+        if why:
+            skipped.append({"file": name[:200], "reason": why})
+        else:
+            keep.append((name, data))
+    return keep, skipped
 
 
 def none_left(skipped: list[dict]):

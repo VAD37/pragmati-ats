@@ -58,28 +58,28 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2057,
-        "core_pct": 60.6,
-        "adapter_pct": 23.6,
-        "config_pct": 15.8
+        "loc": 2154,
+        "core_pct": 60.8,
+        "adapter_pct": 24.1,
+        "config_pct": 15.1
       },
       {
         "axis": "core_workflows",
-        "loc": 6997,
+        "loc": 7029,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3980,
+        "loc": 4177,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2697,
+        "loc": 2864,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,10 +92,10 @@
         "config_pct": 2.0
       }
     ],
-    "total_loc": 20781,
-    "total_core_pct": 95.6,
-    "total_adapter_pct": 2.3,
-    "total_config_pct": 2.1
+    "total_loc": 21274,
+    "total_core_pct": 95.5,
+    "total_adapter_pct": 2.4,
+    "total_config_pct": 2.0
   },
   "capabilities": [
     {
@@ -1204,7 +1204,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2585
+      "loc": 2760
     },
     {
       "path": "core/ats_core/cache.py",
@@ -1225,7 +1225,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 544
+      "loc": 566
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1260,14 +1260,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 234
+      "loc": 239
     },
     {
       "path": "core/ats_core/outbox.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "outbox",
-      "loc": 103
+      "loc": 106
     },
     {
       "path": "core/ats_core/handoff.py",
@@ -1309,7 +1309,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1313
+      "loc": 1375
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1386,21 +1386,21 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "job import and bulk CV import: sources, zip upload, batches",
-      "loc": 253
+      "loc": 265
     },
     {
       "path": "adapters/bench_erp/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 135
+      "loc": 143
     },
     {
       "path": "adapters/matrix_approval/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 31
+      "loc": 52
     },
     {
       "path": "adapters/peoplecore_budget/**",
@@ -1414,14 +1414,14 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 64
+      "loc": 67
     },
     {
       "path": "adapters/support_mock/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "shared-infra support desk mock behind SupportPort (counts like the AI vendor adapter)",
-      "loc": 43
+      "loc": 53
     },
     {
       "path": "core/ats_core/integrity.py",
@@ -1617,14 +1617,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 296
+      "loc": 304
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 424
+      "loc": 465
     },
     {
       "path": "adapters/__init__.py",
@@ -1645,7 +1645,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 93
+      "loc": 114
     },
     {
       "path": "core/ats_core/prices.py",
@@ -1659,7 +1659,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "roles, signed cookie, rate limits",
-      "loc": 85
+      "loc": 182
     },
     {
       "path": "core/ats_core/submittals.py",
@@ -1757,7 +1757,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "original CV file: stored at ingest, served to internal roles, erased with the candidate",
-      "loc": 88
+      "loc": 91
     },
     {
       "path": "web/src/core/screens/evidence/OriginalFile.tsx",
@@ -1834,7 +1834,7 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "mock mail behind MailPort (records, sends nothing)",
-      "loc": 79
+      "loc": 81
     },
     {
       "path": "core/ats_core/mailtpl.py",

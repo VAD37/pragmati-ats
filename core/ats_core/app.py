@@ -53,6 +53,7 @@ from ats_core.telemetry import emit
 from ats_core.telemetry import events as tevents
 
 STAGE: dict[str, str] = {}  # run_items.stage already uses the contract names (plus "queued" before parsing)
+OVERRIDE_REASON_MAX = 1000  # a band change's reason: long enough for a paragraph, never a pasted CV
 
 
 def make_ai(tenant: Tenant):
@@ -93,6 +94,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     tevents.TENANT["role_labels"] = tenant.role_labels
     tevents.TENANT["support_name"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("support_name") or "Support"
     tevents.TENANT["hiring_manager"] = ((tenant.get("ui") or {}).get("terminology") or {}).get("hiring_manager") or "Hiring manager"
+    tevents.TENANT.setdefault("audiences", set()).update(  # reviewer labels a summary may name (one tenant per process; a union in tests)
+        r.get("audience") for r in tenant.guest.get("reviewers") or [] if isinstance(r, dict) and isinstance(r.get("audience"), str))
     ai_mode = os.environ.get("ATS_AI", "mock")
     criteria_lint.assert_rules(tenant.rules)  # a rule that caps a candidate may only read whitelisted fact kinds
     pod_roles = frozenset((tenant.get("pod_isolation") or {}).get("roles") or [])  # roles limited to one pod, in the DB (app.pod)
@@ -180,6 +183,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         # outermost: a kept answer returns before any DB work. Keyed by role and pod, emptied by every write (readcache.py)
         return await read_cache.serve(request, call_next, (role_of(request), request.cookies.get("ats_pod") if pod_roles else None))
 
+    # H1: body caps before anything reads a body (outermost; the proxy has the same caps). 413 past the route's cap.
+    app.add_middleware(security.BodyLimit, limit_for=security.body_caps(imports.max_total_bytes(tenant)))
+
+    @app.exception_handler(json.JSONDecodeError)
+    async def bad_json(request: Request, exc: json.JSONDecodeError):
+        return JSONResponse({"detail": "bad json"}, status_code=400)
+
     def need(*roles):
         def dep(request: Request) -> str:
             r = role_of(request)
@@ -216,10 +226,35 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     upload_limit, batch_limit, intake_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
     link_limit, MAX_UPLOAD_FILES = security.RateLimit(20, 600), int((tenant.raw.get("uploads") or {}).get("max_files") or 25)
     guard = linksec.Guard()  # guest routes: unknown-token flood -> 429, and a cap on all guest calls per IP
+    # M3: one shared limiter for the writing routes that had none (shortlist, second check, band change, integrity review,
+    # submittal move, shortlist item delete, revoke), 60 a minute per IP. Reads that log an event per hit (ranked list, CV
+    # evidence) keep answering past their own 60 a minute, but stop writing events: a curl loop cannot grow `events`.
+    write_limit, event_limit = security.RateLimit(60, 60), security.RateLimit(60, 60)
 
     def limited(lim, request: Request, key: str = ""):
         if not lim.allow(key or security.client_ip(request)):
             raise HTTPException(429, "too many requests: wait a few minutes")
+
+    def write_limited(request: Request):
+        limited(write_limit, request)
+
+    def log_this_read(request: Request) -> bool:
+        return event_limit.allow(security.client_ip(request))
+
+    def for_viewer(cur, role: str, jid, rows: list[dict]) -> list[dict]:
+        """M2: a visitor with no role (`viewer`) reads aliases, never names or file names (masked CV lines are applied in cv())."""
+        if role != security.VIEWER:
+            return rows
+        refs = guestmod.job_refs(cur, tenant, jid) if jid else {}
+        for r in rows:
+            if "display_name" in r:
+                r["display_name"] = refs.get(r.get("cv_id")) or f"cv-{r.get('cv_id')}"
+            if "filename" in r:
+                r["filename"] = ""
+            if isinstance(r.get("override"), dict):  # the recruiter's typed reason stays with the roles that work the list
+                r["override"] = {**r["override"], "reason": None, "note": f"Band changed by {r['override'].get('by_role')}"}
+            r.pop("duplicate_note", None)
+        return rows
 
     def ops_limited(request: Request):
         limited(ops_limit, request)
@@ -258,13 +293,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         """A browser with no valid role cookie gets the tenant's demo role here (the demo works on the first click, no sign-in)."""
         if security.verify_role(request.cookies.get("ats_role")) is None:
             r = security.demo_role(tenant)
-            response.set_cookie("ats_role", security.sign_role(r), httponly=True, samesite="lax", path="/", secure=security.is_https(request))
+            security.set_cookie(response, request, "ats_role", security.sign_role(r))
             pod = None
             if r in pod_roles:
                 pods_ = [p["id"] for p in pod_list()]
                 pod = pods_[0] if pods_ else None
                 if pod:
-                    response.set_cookie("ats_pod", pod, httponly=True, samesite="lax", path="/")
+                    security.set_cookie(response, request, "ats_pod", pod)
             return session_view(r, pod)
         return session_view(role_of(request), pod_of(request))
 
@@ -277,7 +312,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.post("/api/session")
     async def post_session(request: Request, response: Response):
         body = await request.json()
-        r = body.get("role")
+        r = body.get("role") if isinstance(body, dict) else None
         if r not in tenant.roles and r != security.VIEWER:
             raise HTTPException(400, "unknown role")
         if not session_limit.allow(security.client_ip(request)):
@@ -288,8 +323,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             pod = body.get("pod") or request.cookies.get("ats_pod") or (pods_[0] if pods_ else None)
             if pod not in pods_:
                 raise HTTPException(400, "unknown pod")
-            response.set_cookie("ats_pod", pod, httponly=True, samesite="lax", path="/")
-        response.set_cookie("ats_role", security.sign_role(r), httponly=True, samesite="lax", path="/", secure=security.is_https(request))
+            security.set_cookie(response, request, "ats_pod", pod)
+        security.set_cookie(response, request, "ats_role", security.sign_role(r))
         return session_view(r, pod)
 
     @app.get("/api/core/manifest")
@@ -493,11 +528,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/jobs/{job_id}/ranked")
     def ranked(job_id: str, request: Request, role: str = Depends(need())):
         q = dict(request.query_params)
+        try:
+            ms = float(q["min_score"]) if q.get("min_score") else None
+        except ValueError:
+            raise HTTPException(400, "min_score must be a number") from None
         with st(request).db.tx(role) as cur:
             j = job_or_404(cur, job_id)
-            ms = q.get("min_score")
-            return views.ranked(cur, tenant, j, views.weights_from(q), q.get("band"), float(ms) if ms else None, q.get("q"),
-                                q.get("include_bench") in ("1", "true", "True"))
+            out = views.ranked(cur, tenant, j, views.weights_from(q), q.get("band"), ms,
+                               None if role == security.VIEWER else q.get("q"),  # a viewer cannot probe names by search
+                               q.get("include_bench") in ("1", "true", "True"), emit_event=log_this_read(request))
+            for_viewer(cur, role, j["id"], out.get("rows") or [])
+            return out
 
     @app.post("/api/jobs/{job_id}/estimate")
     async def estimate(job_id: str, request: Request, role: str = Depends(need())):
@@ -541,7 +582,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     async def upload(job_id: str, request: Request, role: str = Depends(writer)):
         limited(upload_limit, request)
         s = st(request)
-        form = await request.form()
+        form = await request.form(max_files=MAX_UPLOAD_FILES + 1, max_fields=20)  # the body cap (BodyLimit) ran before any byte was spooled
         ups = form.getlist("files[]") + form.getlist("files")
         if not ups:
             raise HTTPException(400, "no files")
@@ -636,12 +677,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             integ = integrity.report((d["parsed_meta"] or {}).get("integrity_scan"), sc["detail"] or {}, views.lines_for(cur, [cv_id])[cv_id], crit, flags)
             integ["reviewed"] = views.reviews_for(cur, jid).get(cv_id)
             sp_row = secondpass.latest(cur, jid).get(cv_id)
-            emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
-            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"],
+            if log_this_read(request):
+                emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
+            anon = role == security.VIEWER  # M2: no role picked: masked lines and the alias only, never the raw text or the name
+            name = (guestmod.job_refs(cur, tenant, jid).get(cv_id) or f"cv-{cv_id}") if anon else d["display_name"]
+            if anon and o:
+                o = {**o, "reason": None}
+            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": name,
                     "alias": views.aliases(cur, tenant, jid).get(cv_id), "score": sc["detail"],
                     "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
                                    "cost_usd": ex.get("cost_usd"), "fallback_reason": ex.get("fallback_reason")},
-                    "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
+                    "lines": [{"id": l["id"], "text": l["masked_text"] if anon else l["text"]} for l in ls],
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
                     "ingest": d["ingest"], "ingest_facts": views.ingest_facts(cur, [d]).get(cv_id),
@@ -716,6 +762,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/cvs/{cv_id}/integrity/review")
     async def integrity_review(cv_id: int, request: Request, role: str = Depends(need(*tenant.permission("integrity", ("recruiter", "fde", "admin"))))):
+        write_limited(request)
         body = {}
         with contextlib.suppress(Exception):
             body = await request.json()
@@ -754,12 +801,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/cvs/{cv_id}/override")
     async def override(cv_id: int, request: Request, role: str = Depends(writer)):
+        write_limited(request)
         body = await request.json()
-        if body.get("band") not in ("A", "B", "C", "D"):
+        if not isinstance(body, dict) or body.get("band") not in ("A", "B", "C", "D"):
             raise HTTPException(400, "band must be A-D")
         reason = (body.get("reason") or "").strip() if isinstance(body.get("reason"), str) else ""
         if len(reason) < 10:
             raise HTTPException(400, "reason is required (at least 10 characters)")
+        if len(reason) > OVERRIDE_REASON_MAX:
+            raise HTTPException(400, f"reason is at most {OVERRIDE_REASON_MAX} characters")
         with st(request).db.tx(role) as cur:
             cur.execute("SELECT s.band FROM scores s WHERE s.cv_id=%s AND s.job_id=%s", (cv_id, body.get("job_id")))
             sc = cur.fetchone()
@@ -767,7 +817,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(404, "cv not found for job")
             cur.execute("INSERT INTO overrides(cv_id, job_id, band, original_band, reason, role) VALUES (%s,%s,%s,%s,%s,%s)",
                         (cv_id, body["job_id"], body["band"], sc["band"], reason, role))
-            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": reason[:500]})
+            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": reason})
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
@@ -807,11 +857,16 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/shortlists")
     async def make_shortlist(request: Request, role: str = Depends(writer)):
+        write_limited(request)
         body = await request.json()
-        ids = list(dict.fromkeys(body.get("cv_ids", [])))
+        if not isinstance(body, dict) or not isinstance(body.get("job_id"), str) or not isinstance(body.get("cv_ids", []), list):
+            raise HTTPException(400, "job_id and cv_ids are required")
+        ids = list(dict.fromkeys(int(i) for i in body.get("cv_ids", [])
+                                 if (isinstance(i, int) and not isinstance(i, bool)) or (isinstance(i, str) and i.isdigit() and len(i) < 12)))
         s = st(request)
         with s.db.tx(role) as cur:
             j = job_or_404(cur, body["job_id"])
+            ids = job_cv_ids(cur, j["id"], ids)  # only CVs of this job: another job's CV never lands on the shortlist
             cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (body["job_id"],))
             sid = cur.fetchone()["id"]
             for pos, cid in enumerate(ids, 1):
@@ -858,6 +913,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     async def run_second_pass(job_id: str, request: Request, role: str = Depends(need(*tenant.second_pass["roles"]))):
         """A person asks for the second check on one CV or a batch. dry_run: the estimate only. Live (ATS_AUTOMATED_AI=off): cache replay only."""
         second_pass_on()
+        write_limited(request)
         body = {}
         with contextlib.suppress(Exception):
             body = await request.json()
@@ -887,6 +943,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def remove_shortlist_item(sid: int, cv_id: int, request: Request, role: str = Depends(writer)):
         """Take a CV off a shortlist (the way through a `confirmed` manipulation finding). Refused once a review link exists:
         guest answers are keyed by position, and a sent link must not change under the guest."""
+        write_limited(request)
         with st(request).db.tx(role) as cur:
             cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
             if not cur.fetchone():
@@ -911,7 +968,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/shortlists/{sid}")
     def get_shortlist(sid: int, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
-            return shortlist_view(cur, sid)
+            view = shortlist_view(cur, sid)
+            if role == security.VIEWER:  # no role picked: aliases, and reviewer addresses masked (the sending team reads them)
+                for_viewer(cur, role, view["job_id"], view["items"])
+                for l in view.get("links") or []:
+                    l["email"] = security.mask_email(l.get("email"))
+            return view
 
     def send_notices(request: Request, job_id: str) -> list[dict]:
         """What the downstream systems say about this send, asked through their ports. Empty when no such adapter is loaded."""
@@ -1005,6 +1067,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/links/{lid}/revoke")
     def revoke(lid: int, request: Request, role: str = Depends(writer)):
+        write_limited(request)
         with st(request).db.tx(role) as cur:
             cur.execute("UPDATE guest_links SET revoked=true WHERE id=%s RETURNING *", (lid,))
             l = cur.fetchone()
@@ -1076,6 +1139,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/submittals/{sid}/status")
     async def submittal_status(sid: int, request: Request, role: str = Depends(need(*tenant.permission("submittal_status")))):
+        write_limited(request)
         body = await request.json()
         body = body if isinstance(body, dict) else {}
         status = body.get("status")
@@ -1281,6 +1345,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx(role) as cur:
             cur.execute("SELECT id, ts, name, props, metric, summary, cost_usd, cached, level, actor, run_id, cv_id FROM events WHERE id>%s ORDER BY id LIMIT 500", (after,))
             rows = export.visible(cur, cur.fetchall())  # events of jobs this role cannot see (restricted tier) stay out
+            if role == security.VIEWER:  # typed reasons, notes and audiences are for the ops roles' Inspector only
+                rows = [{**r, "props": tevents.public_props(r["name"], r["props"] or {})} for r in rows]
             return [{**r, "ts": r["ts"].isoformat(), "cost_usd": None if r["cost_usd"] is None else float(r["cost_usd"])} for r in rows]
 
     @app.get("/api/inspector/runs")
@@ -1298,7 +1364,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def insp_ai_calls(request: Request, run_id: int | None = None, role: str = Depends(need("fde", "admin", "viewer"))):
         with st(request).db.tx(role) as cur:
             cur.execute("""SELECT id, ts, run_id, cv_id, job_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason
-                 FROM ai_calls WHERE screened_by='ai' AND (%s::bigint IS NULL OR run_id=%s) ORDER BY id DESC LIMIT 500""", (run_id, run_id))
+                 FROM ai_calls WHERE screened_by='ai' AND (job_id IS NULL OR job_id IN (SELECT id FROM jobs))
+                 AND (%s::bigint IS NULL OR run_id=%s) ORDER BY id DESC LIMIT 500""", (run_id, run_id))  # jobs this role cannot see stay out
             return [{**r, "ts": r["ts"].isoformat(), "cost_usd": float(r["cost_usd"])} for r in cur.fetchall()]
 
     @app.get("/api/inspector/metrics")

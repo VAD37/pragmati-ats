@@ -32,6 +32,11 @@ def left_s() -> int:
     return max(int((since + timedelta(hours=WINDOW_H) - datetime.now(UTC)).total_seconds()), 30)
 
 
+def clear() -> None:
+    """Demo reset: the payroll lock is off again for everyone."""
+    STATE["locked"] = False
+
+
 def build(ctx: dict) -> dict:
     router = APIRouter(prefix="/mock/vn-paysync")
 

@@ -2,6 +2,7 @@
 
 Deleted: raw and masked CV lines, display name, file name, file hash, contact hash (dedupe), cached AI facts, quotes in score detail.
 Kept: scores (number, band), events, guest answers and shortlist rows, now pointing at a tombstone (`cand-<id>`, "Erased (ER-0001)").
+Typed words about the person (band-change reasons, integrity notes, reviewers' reasons, the reason props of their events) are removed.
 The receipt stores a SHA-256 of the erased record (text + name + file hash), so we can prove what was erased without keeping it.
 """
 from __future__ import annotations
@@ -52,6 +53,7 @@ def erase(cur, tenant, engine, cid: int, role: str, confirm_name: str | None = N
     tomb = f"Erased ({receipt})"
     _drop_cache(cur, tenant, engine, docs, lines)
     files.erase(cur, [d["raw_sha256"] for d in docs])  # the original PDF goes too: erasure that leaves the file behind is not erasure
+    _drop_typed_text(cur, tenant, docs)
     cur.execute("DELETE FROM cv_lines WHERE cv_id = ANY(%s)", (ids,))
     for d in docs:
         ex = d["extraction"] or {}
@@ -78,6 +80,28 @@ def erase(cur, tenant, engine, cid: int, role: str, confirm_name: str | None = N
     at = cur.fetchone()["erased_at"]
     emit(cur, "candidate.erased", {"ref": ref, "receipt": receipt, "n_docs": len(docs), "sha256": digest}, actor=role)
     return {"receipt": receipt, "candidate_ref": ref, "erased_at": at.isoformat(), "erased_by": role, "record_sha256": digest, "n_docs": len(docs)}
+
+
+def _drop_typed_text(cur, tenant, docs) -> None:
+    """Words people typed about this person go too (they can hold a name): band-change reasons, integrity notes, reviewers'
+    reasons on the person's guest ref, the feed's file name, and the reason/note props of the person's events. The decision itself
+    (band, action, cleared/confirmed) stays, so the trail is still complete."""
+    from ats_core.guest import job_refs
+    from ats_core.telemetry.events import FREE_TEXT
+
+    ids = [d["id"] for d in docs]
+    if not ids:
+        return
+    cur.execute("UPDATE overrides SET reason=%s WHERE cv_id = ANY(%s) AND reason IS NOT NULL", (REMOVED_TEXT, ids))
+    cur.execute("UPDATE integrity_reviews SET note=NULL WHERE cv_id = ANY(%s)", (ids,))
+    for d in docs:
+        cur.execute("UPDATE intake_items SET filename='erased' WHERE job_id=%s AND filename=%s", (d["job_id"], d["filename"]))
+        ref = job_refs(cur, tenant, d["job_id"]).get(d["id"])
+        if ref:
+            cur.execute("UPDATE guest_answers a SET reason=NULL FROM guest_links l, shortlist_items i WHERE a.link_id=l.id"
+                        " AND i.shortlist_id=l.shortlist_id AND i.cv_id=%s AND a.ref=%s AND a.reason IS NOT NULL", (d["id"], ref))
+    keys = sorted({k for ks in FREE_TEXT.values() for k in ks})
+    cur.execute("UPDATE events SET props = props - %s::text[] WHERE cv_id = ANY(%s) AND name = ANY(%s)", (keys, ids, list(FREE_TEXT)))
 
 
 def _drop_cache(cur, tenant, engine, docs, lines) -> None:

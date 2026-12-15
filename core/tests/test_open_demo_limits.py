@@ -1,5 +1,5 @@
 """Open demo (no login, any role): per-IP limits on routes that spend AI or send mail, an upload file cap, a reset that one IP
-cannot lock, masked mock-mail addresses, and full override/allowance reasons in the stored events."""
+cannot lock, masked mock-mail addresses, and full override/allowance reasons in the stored props (never in summaries)."""
 # ruff: noqa: F811
 import asyncio
 import json
@@ -43,20 +43,21 @@ def test_mock_mail_masks_addresses_and_keeps_newest():
     assert pub[-1]["to"] == "r***@bank.example" and "reviewer" not in json.dumps(pub) and "secret" not in json.dumps(pub)
 
 
-def test_long_reasons_reach_the_export(sa):
+def test_long_reasons_stay_in_props_not_in_summaries(sa):
     reason = ("Reviewed by hand against the role: strong treasury background, the keyword rules missed the ALM work. " * 2)[:120]
     j = next(j for j in sa.get("/api/jobs").json() if j["confidentiality"] == "standard")["id"]
     row = sa.get(f"/api/jobs/{j}/ranked").json()["rows"][0]
     assert sa.post(f"/api/cvs/{row['cv_id']}/override", json={"job_id": j, "band": "A", "reason": reason}).json() == {"ok": True}
     admin = as_role(TestClient(sa.app), "admin")
     assert admin.post("/api/allowance/requests", json={"amount_usd": 1, "reason": reason}).status_code == 201
-    # stored in full and readable in the Inspector's event props; the one-line summary (90 chars) is the display layer
+    # stored in full and readable in the ops Inspector's event props; never in the summary (export, Grafana, stdout) (review 3, M1)
     insp = sa.get("/api/inspector/events").json()
     ev = sa.get("/api/telemetry/export?what=events&format=json").json()
     for name in ("band.overridden", "allowance.requested"):
-        assert [e for e in insp if e["name"] == name][-1]["props"]["reason"] == reason
+        mine = [e for e in insp if e["name"] == name][-1]
+        assert mine["props"]["reason"] == reason and reason[:20] not in mine["summary"] and mine["summary"].endswith("with a reason")
         got = [e for e in ev if e["name"] == name][-1]
-        assert reason[:20] in got["summary"] and "reason" not in got["props"]  # the public export never carries free text
+        assert reason[:20] not in got["summary"] and "reason" not in got["props"]  # the public export never carries free text
 
 
 def test_one_ip_cannot_lock_the_reset(monkeypatch):

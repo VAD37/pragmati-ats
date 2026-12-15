@@ -30,8 +30,11 @@ def rolloffs_data() -> list[dict]:
             for b in seed.get("bench_rolloffs", [])]
 
 
+KEEP = 1000  # placements and idempotency keys the mock remembers (newest)
+
+
 class State:
-    seen: ClassVar[set[str]] = set()
+    seen: ClassVar[dict[str, None]] = {}  # insertion-ordered set: the oldest key goes first past KEEP
     now_override: datetime | None = None
     placements: ClassVar[list[dict]] = []
     locked: bool = False  # demo lock (Inspector fault): behaves like the maintenance window
@@ -45,6 +48,12 @@ def clear_state() -> None:
     State.filled.clear()
     State.placed.clear()
     State.locked = False
+
+
+def clear() -> None:
+    """Demo reset: no clock override, no remembered event ids, placements, filled demands or lock."""
+    clear_state()
+    State.now_override = None
 
 
 def now_ict() -> datetime:
@@ -116,7 +125,7 @@ def build(ctx: dict) -> dict:
         if eid in State.seen:
             first = next((p for p in State.placements if p.get("event_id") == eid), None)
             return JSONResponse({"error": "duplicate event id", "event_id": eid, **({"ref": first["ref"]} if first else {})}, status_code=409)
-        State.seen.add(eid)
+        State.seen[eid] = None
         ref = f"ERP-PL-{len(State.placements) + 1:04d}"
         dref = ev.get("requisition_id") or ev.get("job_id")
         if dref:
@@ -125,6 +134,9 @@ def build(ctx: dict) -> dict:
         if ev.get("engineer_ref"):
             State.placed[ev["engineer_ref"]] = {"ref": ref, "demand": dref, "at": rec["received_at"]}
         State.placements.append(rec)
+        while len(State.seen) > KEEP:
+            State.seen.pop(next(iter(State.seen)))
+        del State.placements[:-KEEP]
         return {"ok": True, "event_id": eid, "ref": ref, "demand": rec["demand"]}
 
     class Hire:

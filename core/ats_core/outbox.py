@@ -17,7 +17,11 @@ MAX_DELAY_S = 3600
 
 
 def secret() -> bytes:
-    return (os.environ.get("APP_SECRET_KEY") or "dev-only-secret").encode()
+    """The webhook HMAC key: derived from APP_SECRET_KEY with its own label (never the cookie key itself). With no APP_SECRET_KEY
+    it derives from the per-process random key, so a forged placement can never be signed with a known constant."""
+    from ats_core.security import derived_key
+
+    return derived_key("webhook")
 
 
 def sign(body: bytes) -> str:
