@@ -22,7 +22,7 @@ export interface TenantConfig {
   };
   roles: string[];
   role_labels?: Record<string, string>;
-  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number> };
+  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number>; ref_prefix?: string; reviewers?: { audience: string; email: string }[] };
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
   intake?: { enabled: boolean; source_label: string };
@@ -97,6 +97,12 @@ export interface Evidence {
   integrity?: Integrity; second_pass?: SecondPass;
   original_band: Band; overridden_band: Band | null; injection_span?: string | null;
   override?: { band: Band; reason: string | null; by_role: string; at: string } | null;
+  /** Parse state and its facts (v2-api "Position and ingest facts"). */
+  ingest?: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
+  ingest_facts?: { pages_parsed: number; pages_total: number; chars: number; status: string };
+  /** Standalone-tenant signals, when true. `codility` and `english` are not in the API doc yet (mock only). */
+  lock?: { status: string; message: string }; bench_rolloff_date?: string; agency?: string; owned_until?: string;
+  codility?: { score: number; pass: boolean; age_days?: number }; english?: string;
 }
 export interface ErasureReceipt { receipt: string; candidate_ref: string; erased_at: string; erased_by: string; record_sha256: string; n_docs: number }
 export interface GuestAnswer { action: string; reason: string | null; at: string }

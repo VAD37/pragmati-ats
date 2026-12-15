@@ -1,164 +1,216 @@
+// Send modal (contract C7 as amended by H1, H12, I5, K1, K4): who gets it, what is masked, expiry, scope. One primary: Send link.
 import { useCallback, useEffect, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { api, linkBlock, needsConfirm } from '../api';
-import type { Link, Row, SendNotice, Shortlist } from '../types';
+import { flow } from '../api.flow';
+import type { Row, SendNotice } from '../types';
+import type { FlowLink, FlowShortlist, Position, Reviewer } from '../types.flow';
 import { useApp } from '../state';
-import { Modal } from '../components/ui';
-import { absUrl, countdown, isKw } from '../util';
-import { S, SECOND, roleLabel } from '../strings';
+import { Button, ErrorState, Icon, Modal, Skeleton, Tag } from '../components/ui';
+import { guideDone, setGuideGuestUrl } from '../components/Guide';
+import { absUrl, fmtTime, isKw } from '../util';
+import { S } from '../strings';
+import { EV_DS } from '../strings/evidence';
 import { KeywordConfirm } from './KeywordConfirm';
-import { LAST_SHORTLIST, rememberLink } from './ShortlistPage';
+import { rememberLink } from './ShortlistPage';
 import { CheckBanner, SECOND_ROLES, uncheckedCount } from './SecondCheck';
+import '../styles/evidence.css';
 
 const POLL_MS = 800;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** Guest-ReviewTokenModal (560). */
-export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '' }: { jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string }) {
-  const { cfg, toast, term, session, setRole } = useApp();
-  // The server refuses writes from a read-only viewer. Say so here; switch only when the person clicks.
-  const readOnly = session.role === 'viewer';
-  const sendRole = (session.roles.length ? session.roles : cfg.roles).find((r) => !(session.ops_roles ?? []).includes(r));
-  const sendRoleLabel = sendRole ? (cfg.role_labels?.[sendRole] ?? roleLabel(sendRole)) : '';
+/** DS Guest-ReviewTokenModal (560). `shortlistId` reuses a shortlist that already exists (Shortlists › Not sent). */
+export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '', onUntick, shortlistId }: {
+  jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string; onUntick?: (cvId: string) => void; shortlistId?: string;
+}) {
+  const { cfg, toast, term, session } = useApp();
+  const viewer = session.role === 'viewer';
   const alwaysBlind = cfg.guest.always_blind;
+  const [gone, setGone] = useState<string[]>([]);
+  const people = rows.filter((r) => !gone.includes(r.cv_id));
+  const [to, setTo] = useState<Reviewer[]>(() => (cfg.guest.reviewers ?? []).map((r) => ({ ...r })));
   const [hours, setHours] = useState<24 | 48 | 72>(72);
-  const [blind, setBlind] = useState(false);
-  const [include, setInclude] = useState<Record<string, boolean>>(() => Object.fromEntries(rows.map((r) => [r.cv_id, !r.flags.includes('pod_lock')])));
-  const [link, setLink] = useState<Link | null>(null);
-  const [notices, setNotices] = useState<SendNotice[]>([]);
+  const [blind, setBlind] = useState(alwaysBlind);
+  const [sl, setSl] = useState<FlowShortlist | null>(null);
+  const [prepErr, setPrepErr] = useState(false);
+  const [position, setPosition] = useState<Position | null>(null);
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<number | null>(null);
-  const [ok, setOk] = useState(confirmed);
-  const held = rows.filter((r) => r.flags.includes('pod_lock'));
-  const failed = rows.filter((r) => r.flags.includes('assessment_failed'));
-  const baseIds = rows.filter((r) => include[r.cv_id]).map((r) => r.cv_id);
-  const key = baseIds.join(',');
-  const [sl, setSl] = useState<Shortlist | null>(null);
-  const [prepErr, setPrepErr] = useState(false);
-  const [askUnchecked, setAskUnchecked] = useState<number | null>(null);
-  const [okU, setOkU] = useState(false);
-  const blindOn = alwaysBlind || blind;
+  const [links, setLinks] = useState<FlowLink[] | null>(null);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [notices, setNotices] = useState<SendNotice[]>([]);
+  const [stripped, setStripped] = useState<number | null>(null);
   const check = sl?.check;
-  const ids = sl ? sl.items.map((r) => r.cv_id) : baseIds;
+  const n = people.length;
 
-  // The shortlist exists as soon as the modal opens, so the check can run and show before Send.
-  useEffect(() => {
-    setSl(null); setPrepErr(false);
-    if (!baseIds.length || readOnly) return;
+  // The shortlist exists as soon as the modal opens, so its checks run before Send.
+  const prepare = useCallback(() => {
+    setPrepErr(false);
+    if (viewer || !rows.length) return;
     let live = true;
-    api.createShortlist(jobId, baseIds)
-      .then(async (c) => { localStorage.setItem(LAST_SHORTLIST, c.id); const full = await api.shortlist(c.id); if (live) setSl(full); })
-      .catch(() => live && setPrepErr(true));
+    (shortlistId ? Promise.resolve(shortlistId) : api.createShortlist(jobId, rows.map((r) => r.cv_id)).then((c) => c.id))
+      .then((id) => flow.shortlist(id)).then((full) => { if (live) setSl(full); }).catch(() => live && setPrepErr(true));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, readOnly, jobId]);
-  const refresh = useCallback(() => { if (sl) api.shortlist(sl.id).then(setSl).catch(() => undefined); }, [sl?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (check?.status !== 'pending') return; const t = setTimeout(refresh, POLL_MS); return () => clearTimeout(t); }, [check?.status, sl, refresh]);
+  }, [jobId, shortlistId, viewer]);
+  useEffect(() => prepare(), [prepare]);
+  useEffect(() => { flow.job(jobId).then((j) => setPosition(j.position ?? null)).catch(() => undefined); }, [jobId]);
+  const refresh = useCallback(() => { if (sl) flow.shortlist(sl.id).then(setSl).catch(() => undefined); }, [sl?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (check?.status !== 'pending' || links) return; const t = setTimeout(refresh, POLL_MS); return () => clearTimeout(t); }, [check?.status, sl, links, refresh]);
 
-  const create = async (conf = ok, unchecked = okU) => {
+  const untick = (cv: string) => {
+    setGone((g) => [...g, cv]); onUntick?.(cv);
+    if (sl) void api.removeFromShortlist(sl.id, cv).then(refresh).catch(() => undefined);
+    if (n <= 1) onClose(false);
+  };
+
+  const send = async (confirmKw = confirmed) => {
     if (!sl) return;
     setBusy(true);
     try {
-      const l = await api.createLink(sl.id, hours, blindOn, conf, unchecked);
-      const kwIds = rows.filter((r) => ids.includes(r.cv_id) && isKw(r)).map((r) => r.cv_id);
+      const r = await flow.send(sl.id, { expiry_hours: hours, blind: alwaysBlind || blind, recipients: to, ...(confirmKw ? { confirm_keyword_only: true } : {}), ...(check?.status === 'unavailable' ? { confirm_unchecked: true } : {}) });
+      const known: Record<string, string> = {};
+      r.links.forEach((l) => { const u = l.url || (l.token ? `/g/${l.token}` : ''); if (u) { known[String(l.id)] = absUrl(u); rememberLink(l.id, u); } });
+      const kwIds = people.filter((p) => isKw(p)).map((p) => p.cv_id);
       if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
-      rememberLink(l.id, l.url || `/g/${l.token}`);
-      setLink(l);
-      setNotices(l.notices ?? []);
+      setUrls(known); setLinks(r.links); setNotices(r.notices ?? []);
+      const newest = r.links[r.links.length - 1];
+      guideDone('send');
+      if (newest && known[String(newest.id)]) setGuideGuestUrl(known[String(newest.id)]);
+      if (r.links.some((l) => l.blind)) {
+        void Promise.all(people.map((p) => api.evidence(p.cv_id, jobId))).then((evs) => setStripped(evs.reduce((a, e) => a + Object.values(e.pii_counts).reduce((x, y) => x + y, 0), 0))).catch(() => undefined);
+      }
     } catch (e) {
       const lb = linkBlock(e);
       const nc = needsConfirm(e);
-      if (lb?.needs_review) { if (lb.check) setSl({ ...sl, check: lb.check }); else refresh(); toast(SECOND.needReview, 'err'); }
-      else if (lb?.pending) { refresh(); toast(SECOND.stillRunning); }
-      else if (lb?.needs_confirm_unchecked) setAskUnchecked(lb.n ?? uncheckedCount(sl.items));
+      if (lb?.needs_review) { if (lb.check) setSl({ ...sl, check: lb.check }); else refresh(); }
+      else if (lb?.pending) refresh();
       else if (nc) setAsk(nc.keyword_only_count);
-      else toast(SECOND.sendErr, 'err');
+      else toast(S.linkErr, 'err');
     }
     setBusy(false);
   };
-  const url = link ? absUrl(link.url || `/g/${link.token}`) : '';
-  const [copied, setCopied] = useState(false);
-  const copy = () => { void navigator.clipboard?.writeText(url); setCopied(true); toast('Link copied'); };
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const revoke = async () => { if (link) { setConfirmRevoke(false); setLink(await api.revokeLink(link.id)); toast('Link revoked'); } };
+  const copy = (l: FlowLink) => { void navigator.clipboard?.writeText(urls[String(l.id)]); toast(S.linkCopied); };
+  const revoke = async (l: FlowLink) => {
+    try { const r = await flow.revoke(l.id); setLinks((cur) => (cur ?? []).map((x) => (x.id === l.id ? { ...x, status: r?.status ?? 'revoked' } : x))); toast(S.linkRevoked); }
+    catch { toast(S.saveFailed, 'err'); }
+  };
+
+  const sendWord = term('send_shortlist', 'Send to Risk');
+  const flagged = check?.status === 'failed' ? [...new Map(check.reasons.map((r) => [r.cv_id, r])).values()] : [];
+  const held = (sl?.items ?? []).some((i) => i.held);
+
+  // Facts, only when true.
+  const facts: { text: string; ok?: boolean; title?: string }[] = [];
+  const unchecked = uncheckedCount(sl?.items ?? []);
+  if (unchecked > 0) facts.push({ text: S.notChecked(unchecked) });
+  people.filter((p) => p.flags.includes('assessment_failed')).forEach((p) => facts.push({ text: S.codilityFail(p.display_name) }));
+  people.filter((p) => p.flags.includes('pod_lock')).forEach((p) => facts.push({ text: S.softLocked(p.display_name), title: p.lock?.message }));
+  const kwN = people.filter((p) => isKw(p)).length;
+  if (kwN > 0) facts.push({ text: S.kwOnly(kwN) });
+  if (position) facts.push(position.free > 0 ? { text: S.positionFree(position.free), ok: true } : { text: S.noPosition });
+  const after: { text: string; title?: string }[] = [];
+  notices.forEach((x) => {
+    if (x.kind === 'sync_locked') after.push({ text: S.payrollHeld(x.window_hours ?? 48), title: EV_DS.payrollLock });
+    else if (x.kind === 'budget' && !position) after.push({ text: S.noPosition });
+  });
+
+  const emailsOk = to.length > 0 && to.every((r) => EMAIL.test(r.email.trim()));
+  const title = links ? S.sendTitle(S.sent, links.length) : flagged.length ? S.blockedTitle(flagged.length) : S.sendTitle(sendWord, n);
+
+  if (flagged.length && !links) {
+    return (
+      <Modal width={560} title={title} onClose={() => onClose(false)}
+        footer={<><Button onClick={() => onClose(false)}>{S.cancel}</Button><RouterLink className="btn btn-primary" data-primary="" data-testid="primary-action" to={`/jobs/${jobId}?flagged=1`} onClick={() => onClose(false)}><Icon name="flag" />{S.openFlagged(flagged.length)}</RouterLink></>}>
+        <ul className="sm-names" data-testid="send-blocked">
+          {flagged.map((r) => (
+            <li key={r.cv_id} className="sm-name sm-name-warn" title={r.label}>
+              <Icon name="flag" size={12} /><RouterLink data-quote to={`/jobs/${jobId}?flagged=1`} onClick={() => onClose(false)}>{r.display_name}</RouterLink>
+              {!viewer && <Button variant="icon" size="sm" icon="x" title={S.removeName(r.display_name)} onClick={() => untick(r.cv_id)} />}
+            </li>
+          ))}
+        </ul>
+      </Modal>
+    );
+  }
 
   return (
-    <Modal width={560} title={link ? 'Link ready' : term('shortlist_title', 'Send {n} shortlisted').replace('{n}', String(ids.length))} onClose={() => onClose(!!link)}
-      footer={link
-        ? <button className="btn btn-primary" onClick={() => onClose(true)}>{S.done}</button>
-        : <><button className="btn btn-secondary" onClick={() => onClose(false)}>{S.cancel}</button><button className="btn btn-primary" disabled={busy || !sl || !ids.length || readOnly || check?.status === 'failed' || check?.status === 'pending'} onClick={() => (check?.status === 'unavailable' ? setAskUnchecked(uncheckedCount(sl?.items ?? [])) : void create())}>{term('create_link', S.createLink)}</button></>}>
-      {!link ? (
+    <Modal width={560} title={title} onClose={() => onClose(!!links)}
+      footer={links
+        ? <Button variant="primary" data-primary="" onClick={() => onClose(true)}>{S.done}</Button>
+        : <>
+          <Button onClick={() => onClose(false)}>{S.cancel}</Button>
+          {viewer && <Tag>{S.viewOnly}</Tag>}
+          <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || !emailsOk || check?.status === 'pending'} onClick={() => void send()}>{S.sendLink}</Button>
+        </>}>
+      {links ? (
         <>
-          {readOnly && (
-            <div className="missing" role="alert">{S.viewerCantSend}
-              {sendRole && <button className="btn btn-secondary btn-sm" style={{ marginLeft: 8 }} onClick={() => void setRole(sendRole).then(() => toast(`Role set to ${sendRoleLabel}`)).catch(() => toast('Could not change role', 'err'))}>{S.viewerSwitch(sendRoleLabel)}</button>}
-            </div>
-          )}
-          {prepErr && <div className="missing" role="alert">{SECOND.sendErr}</div>}
-          {sl && check && <CheckBanner sid={sl.id} check={check} items={sl.items} canWrite={SECOND_ROLES.includes(session.role)} onChanged={refresh} />}
-          {held.length > 0 && (
-            <div className="missing" role="note">
-              {held.map((h) => (
-                <div key={h.cv_id}>{h.display_name} is interviewing in another pod. Left off this link.
-                  <label className="row" style={{ marginTop: 4 }}><input type="checkbox" checked={!!include[h.cv_id]} onChange={(e) => setInclude({ ...include, [h.cv_id]: e.target.checked })} /> Include anyway</label>
-                </div>
-              ))}
-            </div>
-          )}
-          {failed.length > 0 && (
-            <div className="missing" role="note">{failed.map((f) => <div key={f.cv_id}>{f.display_name} failed the coding assessment. Untick to leave off.</div>)}</div>
-          )}
-          <div>
-            <span className="field-label">Link expires after</span>
-            <div className="row" role="radiogroup" aria-label="Expiry">
-              {([24, 48, 72] as const).map((h) => <button key={h} role="radio" aria-checked={hours === h} aria-pressed={hours === h} className="chip" onClick={() => setHours(h)}>{h}h{h === 72 ? ' (default)' : ''}</button>)}
-            </div>
-          </div>
-          {alwaysBlind
-            ? <span className="badge badge-redacted">Blind profile · always on</span>
-            : <label className="row"><input type="checkbox" checked={blind} onChange={(e) => setBlind(e.target.checked)} /><span>Also hide employers and profile links</span></label>}
-          <div className="card" style={{ padding: 'var(--prg-space-3)' }}>
-            <span className="field-label">Hidden before the link exists</span>
-            <ul className="check-list">
-              <li>Legal name</li><li>National ID</li><li>Phone and email</li><li>Compensation</li>
-              {blindOn && <><li>GitHub and LinkedIn links</li><li>Past employers, shown as aliases</li><li>Header and footer text</li><li>PDF metadata</li></>}
-            </ul>
-          </div>
+          <ul className="sm-sent">
+            {links.map((l) => {
+              const live = l.status === 'active'; const url = urls[String(l.id)];
+              return (
+                <li key={l.id} className={live ? '' : 'off'} title={S.demoMail} data-testid="sent-line">
+                  <Icon name={live ? 'check' : 'x'} size={14} />
+                  <span className="ev-dots">
+                    <strong data-quote>{l.audience}</strong>
+                    <span>{live ? S.sent : S.revoked}</span>
+                    <time data-quote className="num" {...fmtTime(l.delivery?.at ?? new Date().toISOString())} />
+                  </span>
+                  <span className="grow" />
+                  {live && url && !held && <>
+                    <Button variant="icon" icon="copy" title={S.copyLink} onClick={() => copy(l)} />
+                    <a className="btn btn-icon" href={url} target="_blank" rel="noopener noreferrer" title={S.openGuest} aria-label={S.openGuest}><Icon name="external" /></a>
+                    <Button variant="icon" icon="trash" title={EV_DS.revokeLink} onClick={() => void revoke(l)} />
+                  </>}
+                </li>
+              );
+            })}
+          </ul>
+          {held && <span className="ingest ingest-lock mono" data-ds="scan">{EV_DS.scanFail}</span>}
+          {!held && stripped !== null && links.some((l) => l.blind) && <div><span className="trust" data-ds="scan"><Icon name="shield" size={12} />{EV_DS.scanPass(stripped)}</span></div>}
+          {after.length > 0 && <ul className="sm-facts">{after.map((f) => <li key={f.text} title={f.title}>{f.text}</li>)}</ul>}
         </>
+      ) : prepErr ? (
+        <ErrorState title={S.linkErr} onRetry={() => { prepare(); }} />
       ) : (
         <>
-          {link.status === 'active' && (
-            <div className="link-bar">
-              <textarea className="input" readOnly rows={2} value={url} aria-label="Guest link" style={{ resize: 'none', wordBreak: 'break-all' }} onFocus={(e) => e.currentTarget.select()} />
-              <button className="btn btn-secondary" onClick={copy}>{copied ? 'Copied ✓' : S.copyLink}</button>
+          <ul className="sm-names" aria-label={sendWord}>
+            {people.map((p) => (
+              <li key={p.cv_id} className="sm-name"><span data-quote>{p.display_name}</span><Button variant="icon" size="sm" icon="x" title={S.removeName(p.display_name)} onClick={() => untick(p.cv_id)} /></li>
+            ))}
+          </ul>
+          {!viewer && !sl && <Skeleton rows={2} />}
+          {sl && check?.status === 'pending' && <CheckBanner sid={sl.id} check={check} items={sl.items} canWrite={SECOND_ROLES.includes(session.role)} onChanged={refresh} />}
+          <div className="field">
+            <span className="field-label">{S.sendTo}</span>
+            <div className="sm-to">
+              {to.map((r, i) => (
+                <label key={r.audience} style={{ display: 'contents' }}>
+                  <span data-quote>{r.audience}</span>
+                  <input className="input" type="email" value={r.email} aria-label={S.emailFor(r.audience)} aria-invalid={!EMAIL.test(r.email.trim())} onChange={(e) => setTo(to.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
+                </label>
+              ))}
             </div>
-          )}
-          <div className="row">
-            <span className={`badge ${link.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{link.status === 'active' ? 'Active' : link.status === 'revoked' ? 'Revoked' : 'Expired'}</span>
-            {link.status === 'active' && <span className="num muted">Expires in {countdown(link.expires_at)}</span>}
-            {link.blind && <span className="badge badge-redacted">Identity hidden</span>}
-            <span className="grow" />
-            {link.status === 'active' && (confirmRevoke
-              ? <><span className="muted">Revoke for everyone?</span><button className="btn btn-danger btn-sm" onClick={revoke}>Yes, revoke</button><button className="btn btn-ghost btn-sm" onClick={() => setConfirmRevoke(false)}>{S.cancel}</button></>
-              : <button className="btn btn-ghost btn-sm" onClick={() => setConfirmRevoke(true)}>{S.revokeLink}</button>)}
           </div>
-          {notices.map((n) => (
-            <div key={n.kind} className="banner banner-warn" role="status">
-              {n.kind === 'sync_locked'
-                ? `${term('downstream_sync', 'The downstream system')} is locked for ${n.window_hours ?? 48} h. Hires are held and retried.`
-                : n.kind === 'budget'
-                  ? `${term('position_budget', 'Budget')}: ${n.reason ?? 'no free slot for this role'}.`
-                  : String(n.kind)}
+          <div className="sm-grid">
+            <span className="field-label">{S.expires}</span>
+            <select className="select" aria-label={S.expires} value={hours} onChange={(e) => setHours(Number(e.target.value) as 24 | 48 | 72)}>
+              {([24, 48, 72] as const).map((h) => <option key={h} value={h}>{h}h</option>)}
+            </select>
+            <span className="field-label">{S.scope}</span>
+            <select className="select" aria-label={S.scope} data-ds="scope" disabled={alwaysBlind} value={alwaysBlind || blind ? 'shortlist' : 'single'} onChange={(e) => setBlind(e.target.value === 'shortlist')}>
+              <option value="single">{EV_DS.scopeSingle}</option>
+              <option value="shortlist">{EV_DS.scopeShortlist}</option>
+            </select>
+            <span className="field-label">{S.masked}</span>
+            <div className="sm-chips" data-ds="masked">
+              {(alwaysBlind || blind ? EV_DS.maskedBlind : EV_DS.maskedCarbon).map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}
             </div>
-          ))}
-          <span className="muted">No login needed. Every open is logged.</span>
+          </div>
+          {facts.length > 0 && <ul className="sm-facts">{facts.map((f) => <li key={f.text} className={f.ok ? 'ok' : ''} title={f.title}>{f.text}</li>)}</ul>}
         </>
       )}
-      {askUnchecked !== null && (
-        <Modal title={SECOND.uncheckedTitle} onClose={() => setAskUnchecked(null)}
-          footer={<><button className="btn btn-secondary" onClick={() => setAskUnchecked(null)}>{SECOND.uncheckedWait}</button><button className="btn btn-primary" onClick={() => { setAskUnchecked(null); setOkU(true); void create(ok, true); }}>{SECOND.uncheckedSend}</button></>}>
-          <p>{SECOND.uncheckedBody(askUnchecked)}</p>
-        </Modal>
-      )}
-      {ask !== null && <KeywordConfirm k={ask} n={ids.length} onWait={() => { setAsk(null); onClose(false); }} onSend={() => { setAsk(null); setOk(true); void create(true); }} />}
+      {ask !== null && <KeywordConfirm k={ask} n={n} onWait={() => { setAsk(null); onClose(false); }} onSend={() => { setAsk(null); void send(true); }} />}
     </Modal>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../core/App';
 import { api } from '../core/api';
@@ -17,10 +17,12 @@ describe('screens (mock api)', () => {
     await waitFor(() => expect(screen.getByText('Nguyen Thi Lan')).toBeTruthy(), { timeout: 3000 });
     expect(screen.getByText(/Cached \(\$0\.00\)/)).toBeTruthy();
     fireEvent.click(screen.getByText('Nguyen Thi Lan'));
-    await waitFor(() => expect(screen.getByLabelText('CV evidence')).toBeTruthy());
-    await waitFor(() => expect(screen.getAllByText('Source Span').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByText('What the AI saw'));
-    expect(screen.getAllByText('Personal details hidden before the AI read it').length).toBeGreaterThan(0);
+    const pane = await screen.findByTestId('evidence');
+    await within(pane).findByText('Strong Criteria Match');
+    expect(within(pane).getByText('PII Redacted Pre-Inference')).toBeTruthy();
+    expect(within(pane).getAllByTestId('musthave').length).toBe(5);
+    fireEvent.click(within(pane).getByText('Masked CV'));
+    expect(within(pane).getByText('5 details masked')).toBeTruthy();
   });
 
   it('shows manual review for scanned CVs', async () => {

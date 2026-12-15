@@ -1,0 +1,136 @@
+// Evidence group (E): pane, send modal, Shortlists with the decision log and the next step. Mock api.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { App } from '../core/App';
+import { api } from '../core/api';
+import { flow } from '../core/api.flow';
+import * as evidence from '../core/strings/evidence';
+import { mockSetMustCount } from './index';
+
+const mount = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+
+describe('evidence group strings', () => {
+  it('vi carries every en key, translated', () => {
+    expect(Object.keys(evidence.vi).sort()).toEqual(Object.keys(evidence.en).sort());
+    expect(evidence.vi.addToShortlist).not.toBe(evidence.en.addToShortlist);
+    expect(evidence.vi.sendLink).toMatch(/[ửê]/);
+  });
+  it('no en string runs past 8 words or ends in a full stop', () => {
+    const texts = Object.values(evidence.en).flatMap((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v : []));
+    for (const t of texts) { expect(t.split(/\s+/).length, t).toBeLessThanOrEqual(8); expect(t, t).not.toMatch(/[a-z]{3,}\.$/); }
+  });
+});
+
+describe('flow api (mock)', () => {
+  beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'default'); await api.reset(); await api.setRole('recruiter'); });
+
+  it('tenant config names the reviewers; one link per reviewer; answers land per reviewer; decided when all answered', async () => {
+    const cfg = await api.tenant();
+    expect(cfg.guest.reviewers?.map((r) => r.audience)).toEqual(['Branch Manager', 'Risk Committee']);
+    const sl = await api.createShortlist('job-1', ['cv-01', 'cv-02']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: cfg.guest.reviewers ?? [] });
+    expect(sent.links.map((l) => l.audience)).toEqual(['Branch Manager', 'Risk Committee']);
+    expect(sent.links.every((l) => l.token && l.delivery?.status === 'sent')).toBe(true);
+    expect(sent.submittals?.every((s) => s.status === 'SUBMITTED')).toBe(true);
+    const [bm, rc] = sent.links;
+    expect((await api.guest(String(bm.token)) as unknown as { audience: string }).audience).toBe('Branch Manager');
+    await api.guestAnswer(String(bm.token), 'Nguyen Thi Lan', 'Approve Candidate', '');
+    let d = await flow.shortlist(sl.id);
+    expect(d.links.every((l) => l.url === null && l.token === null)).toBe(true);
+    const lan = () => d.items.find((i) => i.cv_id === 'cv-01');
+    expect(lan()?.decisions?.map((x) => x.action)).toEqual(['Approve Candidate', null]);
+    expect(lan()?.decided).toBe(false);
+    await api.guestAnswer(String(rc.token), 'Nguyen Thi Lan', 'Approve Candidate', '');
+    d = await flow.shortlist(sl.id);
+    expect(lan()?.decided).toBe(true);
+    expect(lan()?.next_status).toBe('INTERVIEW_FINAL');
+    const sum = (await flow.shortlists()).find((s) => s.id === sl.id);
+    expect(sum).toMatchObject({ n_items: 2, answered: 1, decided: 1, placed: 0 });
+    const moved = await flow.move(lan()?.submittal_id as number, 'INTERVIEW_FINAL');
+    expect(moved).toMatchObject({ status: 'INTERVIEW_FINAL', next_status: 'OFFER_ACCEPTED' });
+    await expect(flow.move(lan()?.submittal_id as number, 'PLACED')).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('a send without a usable email is refused', async () => {
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    await expect(flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: [{ audience: 'Risk Committee', email: 'nope' }] })).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe('evidence group screens (mock)', () => {
+  beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'default'); mockSetMustCount(0); await api.reset(); await api.setRole('recruiter'); });
+  afterEach(cleanup);
+
+  it('pane: one primary in the footer toggles the shortlist; missing must-haves come first', async () => {
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Le Hoang Nam', {}, { timeout: 3000 }));
+    const pane = await screen.findByTestId('evidence');
+    await within(pane).findByText('Partial Match — Verify Gaps');
+    expect(within(pane).getByText('RLS Context Verified')).toBeTruthy();
+    const items = within(pane).getAllByTestId('musthave');
+    expect(items[0].className).toContain('crit-miss');
+    expect(within(pane).getByText('Missing')).toBeTruthy();
+    expect(pane.querySelectorAll('[data-primary]').length).toBe(1);
+    fireEvent.click(within(pane).getByText('Add to shortlist'));
+    await within(pane).findByText('On shortlist');
+    expect((screen.getByLabelText('Select Le Hoang Nam') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('pane: 15 must-haves keep one line each and a met group that can fold', async () => {
+    mockSetMustCount(15);
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 }));
+    const pane = await screen.findByTestId('evidence');
+    await waitFor(() => expect(within(pane).getAllByTestId('musthave').length).toBe(15));
+    fireEvent.click(within(pane).getByText('11 met'));
+    expect(within(pane).getAllByTestId('musthave').length).toBe(4);
+  });
+
+  it('pane: band C needs 20+ characters before the shortlist button works', async () => {
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Vo Thanh Tam', {}, { timeout: 3000 }));
+    const pane = await screen.findByTestId('evidence');
+    const add = (await within(pane).findByText('Add to shortlist')).closest('button') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(within(pane).getByLabelText(/Why \(20\+ characters\)/), { target: { value: 'Strong referral from the branch head' } });
+    expect(add.disabled).toBe(false);
+  });
+
+  it('send: reviewers prefilled, Send link off while an email is empty, one sent line per reviewer', async () => {
+    mount('/jobs/job-1');
+    await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
+    fireEvent.click(screen.getByText('Send to Risk Committee (2)'));
+    const dlg = await screen.findByRole('dialog', { name: 'Send to Risk Committee · 2' });
+    const mail = within(dlg).getByLabelText('Email, Risk Committee') as HTMLInputElement;
+    expect(mail.value).toBe('risk.committee@carbonbank.example');
+    const send = within(dlg).getByText('Send link').closest('button') as HTMLButtonElement;
+    await waitFor(() => expect(send.disabled).toBe(false), { timeout: 4000 });
+    expect(within(dlg).getByText('Position: 1 free')).toBeTruthy();
+    fireEvent.change(mail, { target: { value: '' } });
+    expect(send.disabled).toBe(true);
+    fireEvent.change(mail, { target: { value: 'risk@carbonbank.example' } });
+    fireEvent.click(send);
+    const done = await screen.findByRole('dialog', { name: 'Sent · 2' }, { timeout: 3000 });
+    expect(within(done).getAllByTestId('sent-line').map((l) => l.textContent)).toEqual([expect.stringContaining('Branch Manager'), expect.stringContaining('Risk Committee')]);
+    expect(within(done).getAllByTitle('Open as guest').every((a) => a.getAttribute('target') === '_blank')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('ats_guide_v2_default') ?? '{}').done).toContain('send');
+  }, 15000);
+
+  it('shortlists: answers on the row, decision log per reviewer, one next step', async () => {
+    mount('/shortlist?job=job-seed');
+    const row = await screen.findByTestId('row', {}, { timeout: 3000 });
+    expect(row.textContent).toContain('Branch Credit Analyst');
+    expect(row.textContent).toContain('2 of 2 answered');
+    expect(within(row).getAllByTestId('tag').map((t) => t.textContent)).toEqual(['1 Approved', '1 Hold']);
+    const people = await screen.findAllByTestId('person');
+    expect(people[0].textContent).toContain('Candidate #01 · Le Hoang Nam');
+    expect(within(people[0]).getAllByTestId('decision').map((d) => d.textContent)).toEqual([expect.stringMatching(/^Branch ManagerApproved/), expect.stringMatching(/^Risk CommitteeApproved/)]);
+    expect(within(people[0]).getByText('Decided')).toBeTruthy();
+    expect(within(people[1]).queryByText('Set interview')).toBeNull();
+    expect(people[1].textContent).toContain('Ask for the 2024 loan book');
+    fireEvent.click(within(people[0]).getByText('Set interview'));
+    await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy(), { timeout: 3000 });
+    expect(within(screen.getAllByTestId('person')[0]).getByText('Interview')).toBeTruthy();
+  }, 15000);
+});
