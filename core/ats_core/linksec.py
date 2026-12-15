@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 
-from ats_core import flow, security
+from ats_core import flow, readcache, security
 from ats_core import guest as guestmod
 from ats_core.db import J
 from ats_core.telemetry import emit
@@ -76,6 +76,7 @@ def record(cur, link_id: int, kind: str, result: str, request: Request | None, r
     ip = security.client_ip(request) if request is not None else None
     cur.execute("INSERT INTO link_access(link_id, kind, result, client, ip_tag, ref) VALUES (%s,%s,%s,%s,%s,%s)",
                 (link_id, kind, result, client_label(ua), ip_tag(ip), ref if isinstance(ref, str) else None))
+    readcache.bump()  # opens and blocked tries show on the next Shortlists read
 
 
 def record_apart(db, link_id: int, kind: str, result: str, request: Request | None, ref: str | None = None) -> None:
@@ -187,7 +188,7 @@ def public_base(request: Request) -> str:
 # ---- revoke and reissue --------------------------------------------------------------------------------
 def scrub_mail(cur, link_id: int) -> int:
     """A dead link's mail that has not gone out never goes out, and its key leaves the outbox row."""
-    cur.execute("UPDATE outbox SET payload = payload - 'url' - 'body', status='dead', last_error='link revoked'"
+    cur.execute("UPDATE outbox SET payload = payload - 'url' - 'body' - 'html', status='dead', last_error='link revoked'"
                 " WHERE kind=%s AND status <> 'sent' AND payload->>'link_id' = %s", (flow.MAIL_KIND, str(link_id)))
     return cur.rowcount
 

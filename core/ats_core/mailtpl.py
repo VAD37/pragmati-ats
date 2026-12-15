@@ -15,7 +15,6 @@ one template per audience, one reminder template); this module only fills them a
 """
 from __future__ import annotations
 
-import os
 import re
 import string
 from datetime import UTC, datetime, timedelta
@@ -301,6 +300,13 @@ def render_reminder(tenant, *, audience: str | None, job: dict, waiting: int, n:
 
 
 # ---- routes --------------------------------------------------------------------------------------------
+def _base(request) -> str:
+    """The host a preview shows is the host the mail will carry (linksec.public_base): never one the client picked."""
+    from ats_core import linksec
+
+    return linksec.public_base(request)
+
+
 def sent_view(cur, tenant, ports, link: dict, base_url: str) -> dict:
     """The first email of a link as its reviewer got it, key masked. From the outbox copy; a link made without mail (a seeded desk)
     is rendered again from today's data with a masked key."""
@@ -335,7 +341,7 @@ def register(app: FastAPI, tenant, *, st, reader, writer) -> None:
                 raise HTTPException(404, "shortlist not found")
             now = datetime.now(UTC)
             m = render(cur, tenant, s.ports, sid, audience=aud, blind=blind, created_at=now, expires_at=now + timedelta(hours=hours),
-                       base_url=os.environ.get("PUBLIC_URL") or request.headers.get("origin") or str(request.base_url), token=PREVIEW_TOKEN)
+                       base_url=_base(request), token=PREVIEW_TOKEN)
         return {"subject": m["subject"], "text": m["text"], "html": m["html"], "audience": aud, "blind": blind}
 
     @app.get("/api/shortlists/{sid}/links/{link_id}/mail")
@@ -347,7 +353,7 @@ def register(app: FastAPI, tenant, *, st, reader, writer) -> None:
             link = cur.fetchone()
             if not link or not link.get("audience"):
                 raise HTTPException(404, "no review email for this link")
-            v = sent_view(cur, tenant, s.ports, link, os.environ.get("PUBLIC_URL") or request.headers.get("origin") or str(request.base_url))
+            v = sent_view(cur, tenant, s.ports, link, _base(request))
             dv = flow.delivery(cur, [link])[link["id"]]
         return {"link_id": link_id, "audience": link["audience"], "subject": v["subject"], "text": v["text"], "html": v["html"],
                 "mask": v.get("mask"), "stored": v["stored"], "delivery": dv}

@@ -137,16 +137,18 @@ def test_hash_is_compared_in_constant_time(hcm, monkeypatch):
 
     as_role(hcm, "recruiter")
     _, _, (rc,) = send(hcm, "cb-ccm", [RC], n=1, skip=15)
+    import types
+
     seen, real = [], guestmod.hmac.compare_digest
 
     def spy(x, y):
         seen.append((x, y))
         return real(x, y)
 
-    monkeypatch.setattr(guestmod.hmac, "compare_digest", spy)
+    monkeypatch.setattr(guestmod, "hmac", types.SimpleNamespace(compare_digest=spy))  # the guest lookup only, not the role cookie check
     assert hcm.get(f"/api/guest/{rc['token']}", headers=who("10.3.0.1")).status_code == 200
     assert seen and all(x == y == guestmod.thash(rc["token"]) for x, y in seen)
-    monkeypatch.setattr(guestmod.hmac, "compare_digest", lambda x, y: False)  # the comparison decides, not the SQL match alone
+    monkeypatch.setattr(guestmod, "hmac", types.SimpleNamespace(compare_digest=lambda x, y: False))  # the comparison decides, not the SQL match alone
     assert hcm.get(f"/api/guest/{rc['token']}", headers=who("10.3.0.1")).status_code == 404
     with hcm.app_.state.db.tx() as cur:  # the database holds the hash only
         cur.execute("SELECT count(*) AS n FROM guest_links WHERE token_hash=%s", (rc["token"],))

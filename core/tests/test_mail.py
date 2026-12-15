@@ -8,7 +8,7 @@ from conftest import as_role, hcm, sa  # noqa: F401
 from test_flow import BM, OK, RC, events, mail, shortlist
 
 CL = {"audience": "Client lead", "email": "client.lead@client-pod.example"}
-ORIGIN = {"origin": "https://demo.test"}
+ORIGIN = {"origin": "https://demo.test", "host": "demo.test"}  # an Origin counts only when it names this host
 
 
 def send(c, job, recips, n=2, skip=0, blind=True):
