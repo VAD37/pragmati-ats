@@ -58,28 +58,28 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 992,
-        "core_pct": 53.4,
-        "adapter_pct": 22.1,
-        "config_pct": 24.5
+        "loc": 1054,
+        "core_pct": 54.9,
+        "adapter_pct": 22.0,
+        "config_pct": 23.1
       },
       {
         "axis": "core_workflows",
-        "loc": 4978,
+        "loc": 4983,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3780,
+        "loc": 3808,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2315,
+        "loc": 2325,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,9 +92,9 @@
         "config_pct": 2.2
       }
     ],
-    "total_loc": 16672,
+    "total_loc": 16777,
     "total_core_pct": 96.6,
-    "total_adapter_pct": 1.3,
+    "total_adapter_pct": 1.4,
     "total_config_pct": 2.1
   },
   "capabilities": [
@@ -1094,7 +1094,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2581
+      "loc": 2583
     },
     {
       "path": "core/ats_core/cache.py",
@@ -1108,7 +1108,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "metrics",
-      "loc": 93
+      "loc": 119
     },
     {
       "path": "core/ats_core/telemetry/**",
@@ -1122,7 +1122,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 605
+      "loc": 610
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1192,7 +1192,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1194
+      "loc": 1204
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1465,7 +1465,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 288
+      "loc": 337
     },
     {
       "path": "adapters/__init__.py",
@@ -1598,7 +1598,7 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "mock mail behind MailPort (records, sends nothing)",
-      "loc": 44
+      "loc": 57
     }
   ],
   "warnings": [],
