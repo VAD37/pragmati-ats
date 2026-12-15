@@ -1,4 +1,5 @@
 """PeopleCore position-budget mock: budgeted headcount slots per position; blocks offers 15% above band; binds each hire to its position.
+`check()` says the highest monthly offer it accepts (`max_offer`, band plus the 15% tolerance): the one place that limit lives.
 The band is a monthly amount in VND: the requisition's own budget when the ref is one of PeopleCore's open requisitions
 (fixtures/job_source/carbon.json), else the default band.
 
@@ -17,6 +18,12 @@ from fastapi import APIRouter, HTTPException
 from adapters.peoplecore_requisitions import FixtureJobSource
 
 BUDGET = {"default": {"band_max": 40_000_000, "currency": "VND", "slots": 1, "filled": 0}}
+TOLERANCE_PCT = 15  # an offer up to this much above the band still passes
+
+
+def max_offer(band: int) -> int:
+    """The highest whole monthly amount accepted on a band."""
+    return band * (100 + TOLERANCE_PCT) // 100
 
 
 def band_of(requisition_id: str) -> tuple[int, str]:
@@ -54,10 +61,11 @@ def build(ctx: dict) -> dict:
             b = BUDGET.get(requisition_id, BUDGET["default"])
             slots = slots_of(requisition_id)
             filled = int(b.get("filled") or 0) + len(Held.binds.get(requisition_id, []))
-            band, cur = band_of(requisition_id) if amount is not None else (b["band_max"], b["currency"])
-            over = amount is not None and amount > band * 1.15
-            return {"requisition_id": requisition_id, "band_max": band, "currency": cur, "slots": slots,
-                    "slots_free": max(slots - filled, 0), "blocked": bool(over), "reason": "offer 15% above budget" if over else None}
+            band, cur = band_of(requisition_id)
+            top = max_offer(band)
+            over = amount is not None and amount > top
+            return {"requisition_id": requisition_id, "band_max": band, "max_offer": top, "currency": cur, "slots": slots,
+                    "slots_free": max(slots - filled, 0), "blocked": bool(over), "reason": f"offer {TOLERANCE_PCT}% above budget" if over else None}
 
         def bind(self, position_id: str, hire: dict) -> dict:
             """Bind a placed hire to its position. Idempotent on the hire's event id; a full position still records the hire."""

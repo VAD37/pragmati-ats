@@ -141,3 +141,7 @@
   .sl-print .sl-detail { break-inside: auto; }
   .sl-print .sl-person { break-inside: avoid; }
 }
+
+/* X2: the offer limit beside the amount field */
+.sl-offer-max { color: var(--prg-text-muted); font-size: var(--prg-text-label); white-space: nowrap; }
+.sl-offer-over { color: var(--prg-lock-text); font-weight: 600; }

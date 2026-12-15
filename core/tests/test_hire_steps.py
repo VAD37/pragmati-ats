@@ -101,7 +101,11 @@ def test_salary_relock_and_masking(hcm):
     assert move(hcm, sub, "INTERVIEW_FINAL", **IV).status_code == 200
     assert move(hcm, sub, "OFFER_ACCEPTED", offer={"start_date": "2027-01-04"}).status_code == 400  # Carbon's offer takes an amount
     over = move(hcm, sub, "OFFER_ACCEPTED", offer={"amount": 99_000_000})  # default band 40M VND, 15% cap: blocked by the budget port
-    assert over.status_code == 409 and over.json() == {"detail": "the offer is above the position budget", "reason": "over_budget"}
+    top = {"amount": 46_000_000, "currency": "VND"}  # the port's own limit (band + its tolerance), never computed in core
+    assert over.status_code == 409 and over.json() == {"detail": "the offer is above the position budget", "reason": "over_budget", "max": top}
+    assert hcm.get(f"/api/shortlists/{sid}").json()["offer_max"] == top
+    assert hcm.app_.state.ports.budget.check("cb-ccm")["max_offer"] == top["amount"]
+    assert move(hcm, sub, "OFFER_ACCEPTED", offer={"amount": top["amount"] + 1}).json()["reason"] == "over_budget"  # one above the max: refused
     r = move(hcm, sub, "OFFER_ACCEPTED", offer={"amount": 42_000_000, "start_date": "2027-01-04"})
     assert r.status_code == 200 and r.json()["offer"] == {"start_date": "2027-01-04", "amount": 42_000_000, "currency": "VND", "period": "month"}
     # same amount again: nothing reopens
@@ -137,6 +141,7 @@ def test_salary_relock_and_masking(hcm):
     as_role(hcm, "branch_manager")
     hidden = item(hcm, sid, ref)["offer"]
     assert hidden == {"start_date": "2027-01-04", "amount_hidden": True}
+    assert hcm.get(f"/api/shortlists/{sid}").json()["offer_max"] is None  # no limit for a role that may not see amounts
     assert hcm.post(f"/api/submittals/{sub}/offer", json={"amount": 1}).status_code == 403
     as_role(hcm, "recruiter")
     # no amount in events, the CSV, mail or the guest page
@@ -212,3 +217,4 @@ def test_silico_has_no_amount(sa):
     assert sa.post(f"/api/submittals/{sub}/offer", json={"amount": 5000}).status_code == 404
     it = item(sa, sid, ref)
     assert it["offer"] == {"start_date": "2027-01-04"} and "amount" not in json.dumps(it["offer"])
+    assert sa.get(f"/api/shortlists/{sid}").json()["offer_max"] is None  # no amount, no limit

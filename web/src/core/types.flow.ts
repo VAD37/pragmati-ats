@@ -42,6 +42,8 @@ export interface FlowItem extends Row {
 export interface FlowShortlist {
   id: string; job_id: string; job_title?: string; unit?: string; created_at?: string; sent_at?: string | null; decided_count?: number;
   links: FlowLink[]; items: FlowItem[]; check?: ShortlistCheck;
+  /** The highest monthly offer the position-budget port accepts (roles that may see amounts; null otherwise). */
+  offer_max?: { amount: number; currency: string } | null;
 }
 export interface ShortlistSummary {
   id: string; job_id: string; job_title: string; unit?: string; created_at?: string; sent_at: string | null;

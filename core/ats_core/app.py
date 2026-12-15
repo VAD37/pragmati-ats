@@ -852,7 +852,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         n_decided = flow.item_fields(cur, tenant, ports, j, sid, items, link_rows)
         return {"id": sid, "job_id": sl["job_id"], "job_title": j["title"], "unit": j["unit"], "created_at": sl["created_at"].isoformat(),
                 "sent_at": min(l["created_at"] for l in link_rows).isoformat() if link_rows else None, "decided_count": n_decided,
-                "items": items, "links": links,
+                "items": items, "links": links, "offer_max": steps.offer_max(cur, tenant, ports, sl["job_id"], steps.role_of(cur)),
                 "answers": [{"ref": k, **v} for k, v in latest.items()], "check": secondpass.check(items, tenant)}
 
     @app.post("/api/shortlists")
@@ -1162,7 +1162,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     raise HTTPException(e.status, e.msg) from None
                 if blk := steps.gate(cur, tenant, s):
                     return JSONResponse(blk, status_code=409)
-                if blk := steps.budget_refusal(cur, st(request).ports, s["job_id"], cols.get("offer_amount")):
+                if blk := steps.budget_refusal(cur, tenant, st(request).ports, s["job_id"], cols.get("offer_amount"), role):
                     return JSONResponse(blk, status_code=409)
             if why == "ok" and (blk := locks.move_blocked(cur, s, status, tenant)):
                 return JSONResponse(blk, status_code=409)

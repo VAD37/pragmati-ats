@@ -547,6 +547,10 @@ function reviewOf(job: string, cv: string) {
   return sid && item ? { sid, item } : null;
 }
 const BAND_VND = 40_000_000;  // the PeopleCore mock's default band (adapters/peoplecore_budget)
+const MAX_OFFER = Math.floor((BAND_VND * 115) / 100);  // as the port's `max_offer`: band plus its 15% tolerance
+/** As steps.offer_max: the limit for roles that may see amounts, on a tenant whose offer takes an amount. */
+const offerMax = () => (CONFIG[tenantId()].hire_steps?.offer.field === 'amount' && SALARY_ROLES.includes(state.role) ? { amount: MAX_OFFER, currency: 'VND' } : null);
+const overBudget = () => Object.assign(new Error(JSON.stringify({ detail: 'the offer is above the position budget', reason: 'over_budget', ...(offerMax() ? { max: offerMax() } : {}) })), { status: 409 });
 /** As the status route with steps.py: the step's data, every reviewer's approval, the position budget. Returns the fields to store. */
 function mockStep(t: Tenant, to: string, b: Record<string, unknown>, job: string, cv: string): Partial<(typeof state.submittals)[string]> {
   const out: Partial<(typeof state.submittals)[string]> = {};
@@ -570,7 +574,7 @@ function mockStep(t: Tenant, to: string, b: Record<string, unknown>, job: string
       throw Object.assign(new Error(JSON.stringify({ detail: owed.length ? `waiting for ${owed.join(', ')}` : 'not approved', reason: 'not_approved', waiting: owed, frozen: r.item.frozen })), { status: 409 });
     }
   }
-  if (out.amount != null && out.amount > BAND_VND * 1.15) throw Object.assign(new Error(JSON.stringify({ detail: 'the offer is above the position budget', reason: 'over_budget' })), { status: 409 });
+  if (out.amount != null && out.amount > MAX_OFFER) throw overBudget();
   return out;
 }
 
@@ -781,7 +785,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   if ((m = /^\/api\/shortlists\/([^/]+)$/.exec(pathname))) {
     if (!state.shortlists[m[1]]) throw fail(404, 'not found');
     const c = checkOf(m[1]); const sum = flowSummary(m[1]); const items = flowItems(m[1]);
-    return { id: m[1], job_id: sum.job_id, job_title: sum.job_title, unit: sum.unit, created_at: sum.created_at, sent_at: sum.sent_at, decided_count: sum.decided, links: sum.links, items,
+    return { id: m[1], job_id: sum.job_id, job_title: sum.job_title, unit: sum.unit, created_at: sum.created_at, sent_at: sum.sent_at, decided_count: sum.decided, links: sum.links, items, offer_max: offerMax(),
       answers: items.filter((i) => i.answer).map((i) => ({ ref: i.alias, ...i.answer })), check: c.check };
   }
   if ((m = /^\/api\/shortlists\/([^/]+)\/links\/([^/]+)\/remind$/.exec(pathname))) {
@@ -828,7 +832,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     if (!SALARY_ROLES.includes(state.role)) throw fail(403, 'this role may not see the offer amount');
     if (s.status !== 'OFFER_ACCEPTED') throw fail(409, 'the amount can change only while the offer is accepted');
     const amount = Number(b.amount); if (!(amount > 0)) throw fail(400, 'offer.amount must be a whole positive number');
-    if (amount > BAND_VND * 1.15) throw Object.assign(new Error(JSON.stringify({ detail: 'the offer is above the position budget', reason: 'over_budget' })), { status: 409 });
+    if (amount > MAX_OFFER) throw overBudget();
     const changed = amount !== s.amount; let relocked: string | null = null;
     if (changed) {
       s.amount = amount;

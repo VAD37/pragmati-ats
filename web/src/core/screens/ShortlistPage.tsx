@@ -104,6 +104,7 @@ export function ShortlistPage() {
   const downTerm = term('downstream', downstream);
   const [chasing, setChasing] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<{ id: number; why: string } | null>(null);
+  const [over, setOver] = useState<number | null>(null);  // the submittal whose last offer the budget port refused (contract X2)
 
   const seen = useRef<Record<string, string>>({}); // the summary each kept detail was read with
   const openRef = useRef(open); openRef.current = open;
@@ -173,6 +174,7 @@ export function ShortlistPage() {
       const r = await flow.move(it.submittal_id, it.next_status, undefined, step);
       // the reply is the new truth for this row: show it now, then let the poll confirm (a poll already in flight could still carry the old stage)
       patch(it.submittal_id, { status: r.status, next_status: r.next_status, sync: r.sync, ...(r.interview !== undefined ? { interview: r.interview, offer: r.offer } : {}) });
+      setOver(null);
       toast(it.next_status === 'INTERVIEW_FINAL' ? HIRE.interviewSet : it.next_status === 'OFFER_ACCEPTED' ? HIRE.offerSaved : S.stepSaved);
       setTimeout(() => void load(), 1300);
     }
@@ -180,6 +182,7 @@ export function ShortlistPage() {
       const msg = (e as { status?: number } | null)?.status === 409 ? String((e as Error | null)?.message ?? '') : '';
       const elsewhere = /locked_elsewhere/.test(msg);
       // another pod made them finalist first (contract Q4); a reviewer still owes an approval; the position budget said no (contract T1)
+      if (/over_budget/.test(msg)) setOver(it.submittal_id);
       toast(elsewhere ? S.lockedElsewhere : /not_approved/.test(msg) ? HIRE.notApproved : /over_budget/.test(msg) ? HIRE.overBudget : S.stepFailed, 'err');
       if (msg) void load();
     }
@@ -192,9 +195,13 @@ export function ShortlistPage() {
     try {
       const r = await flow.editOffer(it.submittal_id, amount);
       patch(it.submittal_id, { offer: r.offer, frozen: r.frozen, waiting: r.waiting });
-      toast(HIRE.offerSaved); done = true;
+      toast(HIRE.offerSaved); done = true; setOver(null);
       void load();
-    } catch (e) { toast(/over_budget/.test(String((e as Error | null)?.message ?? '')) ? HIRE.overBudget : S.saveFailed, 'err'); }
+    } catch (e) {
+      const ob = /over_budget/.test(String((e as Error | null)?.message ?? ''));
+      if (ob) setOver(it.submittal_id);
+      toast(ob ? HIRE.overBudget : S.saveFailed, 'err');
+    }
     setBusy(null);
     return done;
   };
@@ -212,7 +219,7 @@ export function ShortlistPage() {
     );
   }
 
-  const person = ({ it, lines }: ReturnType<typeof decisionTrail>['people'][number], sid: string) => {
+  const person = ({ it, lines }: ReturnType<typeof decisionTrail>['people'][number], sid: string, max?: FlowShortlist['offer_max']) => {
     const alias = it.alias ?? it.ref ?? '';
     const go = !!it.decided && lines.every((x) => x.out === 'ok');
     const moved = !!it.status && it.status !== 'SUBMITTED';
@@ -232,8 +239,8 @@ export function ShortlistPage() {
           {canStep && it.next_status === 'PLACED' && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></Button>}
           {it.next_status && it.submittal_id != null && canMove && rejecting?.id !== it.submittal_id && <Button size="sm" variant="ghost" onClick={() => setRejecting({ id: it.submittal_id as number, why: '' })}>{S.evReject}</Button>}
         </div>
-        <StepFacts it={it} canEdit={canMove && it.status === 'OFFER_ACCEPTED'} busy={busy === it.submittal_id} onEdit={(n) => editOffer(it, n)} />
-        {canStep && it.next_status !== 'PLACED' && rejecting?.id !== it.submittal_id && <StepRow key={`${it.submittal_id}-${it.next_status}`} it={it} offer={cfg.hire_steps?.offer} busy={busy === it.submittal_id} onSend={(b) => void move(it, b)} />}
+        <StepFacts it={it} canEdit={canMove && it.status === 'OFFER_ACCEPTED'} busy={busy === it.submittal_id} onEdit={(n) => editOffer(it, n)} max={max} over={over === it.submittal_id} />
+        {canStep && it.next_status !== 'PLACED' && rejecting?.id !== it.submittal_id && <StepRow key={`${it.submittal_id}-${it.next_status}`} it={it} offer={cfg.hire_steps?.offer} busy={busy === it.submittal_id} onSend={(b) => void move(it, b)} max={max} over={over === it.submittal_id} />}
         {rejecting && rejecting.id === it.submittal_id && (
           <form className="sl-reject" data-testid="reject" onSubmit={(e) => { e.preventDefault(); void reject(); }}>
             <input className="input" autoFocus required maxLength={200} aria-label={S.evRejectWhy} placeholder={S.evRejectWhy} value={rejecting.why} onChange={(e) => setRejecting({ id: rejecting.id, why: e.target.value })} />
@@ -332,7 +339,7 @@ export function ShortlistPage() {
                           })}
                         </ul>
                       </div>
-                      <ul className="sl-people">{trail.people.map((p) => person(p, d.id))}</ul>
+                      <ul className="sl-people">{trail.people.map((p) => person(p, d.id, d.offer_max))}</ul>
                     </div>
                   )}
                 </li>
