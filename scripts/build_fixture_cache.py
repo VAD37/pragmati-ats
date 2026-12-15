@@ -4,6 +4,10 @@
 Run LOCALLY, never on the node:
     ATS_DEV_AI_CAP_USD=0.50 ANTHROPIC_API_KEY=... uv run python scripts/build_fixture_cache.py [carbon|silico|all] [--second-pass] --confirm-spend
 
+--new-job records the "Use sample" path of the new-job flow: the draft for fixtures/sample_jd/<tenant>.json (one small call, keyed by
+the masked job text + job_draft_v1 + model) and the first-pass scores of every pool CV against the criteria that draft gives, so on live
+"Use sample" -> Confirm -> "Rank the pool" replays at $0. If the person edits the criteria, the pool is scored fresh (inside AI_BUDGET_USD).
+
 --second-pass records the tenant's second check instead (`second_pass` block: Sonnet 5.5, effort low, assess_v2) for the same pairs,
 so a second check on live replays them at $0. Its keys carry that model and prompt, so both kinds live in one file.
 Only misses are sent: a pair whose key (or recorded unassessed outcome) is already in the file costs nothing and is not re-called.
@@ -55,6 +59,18 @@ class LedgerAI:
         r.commit(u.get("tokens_in", 0), u.get("tokens_out", 0), u.get("cost_usd", 0.0))
         return out
 
+    def draft_criteria(self, cleaned: str):
+        r = ai_ledger.reserve(ai_ledger.estimate_usd(self.model, len(cleaned) + 1200, 600), tool="build_fixture_cache", model=self.model,
+                              purpose="fixture cache job draft")
+        try:
+            out = self.inner.draft_criteria(cleaned)
+        except BaseException:
+            r.release()
+            raise
+        u = out.get("usage", {}) if isinstance(out, dict) else {}
+        r.commit(u.get("tokens_in", 0), u.get("tokens_out", 0), u.get("cost_usd", 0.0))
+        return out
+
 
 def pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
     """(job id, file, bytes, criteria) for every preloaded file, the bench roll-off CVs the reset ingests for standard jobs, and the intake feed."""
@@ -93,6 +109,47 @@ def intake_pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
     return out
 
 
+def sample_draft(tenant: Tenant, out_dir: Path | None = None) -> tuple[str, str, dict | None]:
+    """(cleaned sample text, draft cache key, recorded draft or None). Cleaned exactly as POST /api/jobs/draft cleans it."""
+    from ats_core.config import fixtures_dir
+    from ats_core.pipeline import jobdraft
+
+    d = json.loads((fixtures_dir() / "sample_jd" / f"{tenant.name}.json").read_text(encoding="utf-8"))
+    names = [p["client_name"] for p in read_seed(tenant).get("pods", [])] + list(tenant.employer_aliases)
+    cleaned, _ = jobdraft.clean(d["text"], names)
+    key = jobdraft.draft_key(cleaned, tenant.model)
+    p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)
+    old = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    hit = (old.get("entries") or {}).get(key)
+    return cleaned, key, (hit or {}).get("draft")
+
+
+def new_job_criteria(cleaned: str, raw: dict | None) -> dict:
+    """The criteria the app stores when the person confirms the sample draft unchanged (engine.draft_job, then POST /api/jobs)."""
+    from ats_core.pipeline import jobdraft
+
+    c = jobdraft.normalize(raw) if raw is not None else None
+    if c is None or not jobdraft.enough(c):
+        c = jobdraft.normalize(jobdraft.keywords_draft(cleaned))
+    return jobdraft.normalize({**c, "title": c["title"]})
+
+
+def record_draft(tenant: Tenant, ai, out_dir: Path | None = None) -> dict:
+    """Record the sample draft (if missing) into the fixture file; returns the draft."""
+    cleaned, key, raw = sample_draft(tenant, out_dir)
+    if raw is not None:
+        return raw
+    got = LedgerAI(ai, tenant.model).draft_criteria(cleaned)
+    usage = got.pop("usage", {}) or {}
+    p = (out_dir / f"{tenant.name}.json") if out_dir else cache_path(tenant)
+    old = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"tenant": tenant.name, "entries": {}, "unassessed": {}}
+    old.setdefault("entries", {})[key] = {"draft": got, "model": tenant.model, "cost_usd": usage.get("cost_usd", 0)}
+    old["entries"] = dict(sorted(old["entries"].items()))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(old, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return got
+
+
 def masked_for(eng: Engine, name: str, data: bytes):
     doc = parse_file(name, data)
     for ln in doc.lines:
@@ -116,12 +173,15 @@ def recorded(tenant: Tenant, out_dir: Path | None = None) -> set[str]:
     return set(old.get("entries") or {}) | set(old.get("unassessed") or {})
 
 
-def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None) -> tuple[int, list[tuple]]:
-    """(pairs in all, [(job, name, data, crit, masked, key)] for the pairs whose key is not in the file yet)."""
+def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None, new_job: dict | None = None) -> tuple[int, list[tuple]]:
+    """(pairs in all, [(job, name, data, crit, masked, key)] for the pairs whose key is not in the file yet).
+    new_job: criteria of the sample new job; every pool CV is paired with it instead of its own job."""
     eng = Engine(tenant, None)
     model, prompt = mode_of(tenant, second)
     have = recorded(tenant, out_dir)
     ps = pairs(tenant)
+    if new_job is not None:
+        ps = list({name: ("new-job", name, data, new_job) for _j, name, data, _c in ps}.values())
     out = []
     for job_id, name, data, crit in ps:
         m = masked_for(eng, name, data)
@@ -133,17 +193,17 @@ def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None) ->
     return len(ps), out
 
 
-def estimate(tenant: Tenant, second: bool = False, out_dir: Path | None = None) -> tuple[int, int, float]:
+def estimate(tenant: Tenant, second: bool = False, out_dir: Path | None = None, new_job: dict | None = None) -> tuple[int, int, float]:
     """(pairs in all, misses, dollars for the misses only)."""
     model, _ = mode_of(tenant, second)
-    n, todo = misses(tenant, second, out_dir)
+    n, todo = misses(tenant, second, out_dir, new_job)
     out_tokens = OUT_TOKENS_EST_SECOND if second else OUT_TOKENS_EST
     usd = sum(ai_ledger.estimate_usd(model, sum(len(ln.text) for ln in m.lines) + 1500 + 200 * len(crit.get("skills", [])), out_tokens)
               for _, _, _, crit, m, _ in todo)
     return n, len(todo), usd
 
 
-def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False) -> dict:
+def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False, new_job: dict | None = None) -> dict:
     """Run the real assess path for every pair and MERGE into the existing file: earlier entries are kept, a pair that came back as a good
     AI answer is overwritten, a failed call (quota, timeout, error) changes nothing. A pair the model read and could not assess
     (low confidence, refusal) is recorded under `unassessed`, so a live reset replays that outcome instead of reporting a stale cache."""
@@ -154,7 +214,7 @@ def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False)
     old = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     entries, unassessed = dict(old.get("entries") or {}), dict(old.get("unassessed") or {})
     ok, bad, kept = 0, [], len(entries)
-    _, todo = misses(tenant, second, out_dir)  # a pair already in the file is never re-called
+    _, todo = misses(tenant, second, out_dir, new_job)  # a pair already in the file is never re-called
     for job_id, name, _data, crit, masked, key in todo:
         c = criteria_of(crit)
         ex = assess(masked, c, ctx)
@@ -185,15 +245,26 @@ def main(argv: list[str]) -> int:
     ap.add_argument("tenant", nargs="?", default="all", choices=["carbon", "silico", "all"])
     ap.add_argument("--confirm-spend", action="store_true", help="actually call the model (the estimate is printed either way)")
     ap.add_argument("--second-pass", action="store_true", help="record the tenant's second check (second_pass block) instead of the first pass")
+    ap.add_argument("--new-job", action="store_true", help="record the sample-JD draft and the pool scored against its criteria (first pass)")
     a = ap.parse_args(argv[1:])
+    if a.new_job and a.second_pass:
+        print("--new-job records the first pass only", file=sys.stderr)
+        return 2
     if not os.environ.get("ATS_DEV_AI_CAP_USD"):
         print("set ATS_DEV_AI_CAP_USD (the ledger cap for this run), e.g. ATS_DEV_AI_CAP_USD=0.50", file=sys.stderr)
         return 2
     names = ["carbon", "silico"] if a.tenant == "all" else [a.tenant]
     tenants = [load_tenant(n) for n in names]
     total = 0.0
+    crits: dict[str, dict | None] = {}
     for t in tenants:
-        n, miss, usd = estimate(t, a.second_pass)
+        if a.new_job:
+            cleaned, _key, raw = sample_draft(t)
+            if raw is None:
+                print(f"{t.name}: sample draft not recorded yet: 1 call (~${ai_ledger.estimate_usd(t.model, len(cleaned) + 1200, 600):.4f}); "
+                      "the pool estimate below uses the keyword draft, the real one follows the recorded draft")
+            crits[t.name] = new_job_criteria(cleaned, raw)
+        n, miss, usd = estimate(t, a.second_pass, new_job=crits.get(t.name))
         total += usd
         model, prompt = mode_of(t, a.second_pass)
         print(f"{t.name}: {n} CV x job pairs, {miss} not in the file yet (only these are sent), model {model} {prompt}, estimate ${usd:.4f}")
@@ -210,7 +281,11 @@ def main(argv: list[str]) -> int:
             ai = AnthropicAI(model=sp["model"], effort=sp["effort"], max_tokens=sp["max_tokens"], timeout=90.0)
         else:
             ai = AnthropicAI(model=t.model)
-        rep = build(t, ai, second=a.second_pass)
+        nj = None
+        if a.new_job:
+            cleaned, _key, _raw = sample_draft(t)
+            nj = new_job_criteria(cleaned, record_draft(t, ai))
+        rep = build(t, ai, second=a.second_pass, new_job=nj)
         print(f"{t.name}: {rep['sent']} sent, {rep['ok']} fresh, {rep['entries']} entries in all ({rep['kept']} before) -> {rep['path']}")
         for f in rep["failed"]:
             print(f"  NOT cached {f}")

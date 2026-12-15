@@ -13,7 +13,6 @@ Entries with "historical": true are listed but never count against the cap (silv
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import sys
@@ -23,6 +22,21 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
+
+try:  # POSIX
+    import fcntl
+except ImportError:  # Windows: msvcrt byte-range lock on the ledger file (same check + append guarantee)
+    fcntl = None
+    import msvcrt
+
+
+def _flock(f, on: bool) -> None:
+    if fcntl is not None:
+        fcntl.flock(f, fcntl.LOCK_EX if on else fcntl.LOCK_UN)
+        return
+    f.seek(0)
+    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK if on else msvcrt.LK_UNLCK, 1)  # LK_LOCK retries for about 10 s, then raises
+
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_PATH = ROOT / ".agents/local/ai-ledger.jsonl"
@@ -148,8 +162,9 @@ def reserve(est_usd: float, tool: str = "unknown", model: str = "", purpose: str
     p = path()
     with _lock:
         p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "a+", encoding="utf-8") as lockf:  # cross-process: hold the file lock over check + append
-            fcntl.flock(lockf, fcntl.LOCK_EX)
+        lp = p if fcntl is not None else p.with_name(p.name + ".lock")  # Windows locks are mandatory: lock a side file, not the ledger
+        with open(lp, "a+", encoding="utf-8") as lockf:  # cross-process: hold the file lock over check + append
+            _flock(lockf, True)
             try:
                 spent, cap = total_usd(), cap_usd()
                 if spent + est_usd > cap:
@@ -161,7 +176,7 @@ def reserve(est_usd: float, tool: str = "unknown", model: str = "", purpose: str
                 _append({"kind": "reserve", "id": rid, "ts": int(time.time()), "tool": tool, "model": model,
                          "est_usd": round(est_usd, 6), "purpose": purpose})
             finally:
-                fcntl.flock(lockf, fcntl.LOCK_UN)
+                _flock(lockf, False)
     return Reservation(rid, est_usd, tool, model)
 
 

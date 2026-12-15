@@ -175,6 +175,15 @@ class MockAI:
         tout = 25 * len(d["items"]) + 40
         return {**d, "confidence": self.confidence, "usage": {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}}
 
+    def draft_criteria(self, cleaned: str) -> dict:
+        """Deterministic job draft (the keyword draft in the model's JSON shape)."""
+        from .jobdraft import keywords_draft
+
+        self.calls += 1
+        d = keywords_draft(cleaned)
+        tin, tout = len(cleaned) // 4 + 300, 300
+        return {**d, "usage": {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}}
+
 
 _FACT_FIELDS = ["name", "title", "org", "start", "end", "level", "status"]
 SCHEMA = {
@@ -306,6 +315,27 @@ class AnthropicAI:
             data = json.loads(text)
         except ValueError:
             return {"_partial": True, "usage": usage}
+        return {**data, "usage": usage}
+
+    def draft_criteria(self, cleaned: str) -> dict:
+        """One small call: masked job text -> draft criteria JSON (jobdraft.DRAFT_SCHEMA)."""
+        from .jobdraft import DRAFT_SCHEMA, DRAFT_SYSTEM, render_user
+
+        resp = self._create(model=self.model, max_tokens=1500, system=DRAFT_SYSTEM, messages=[{"role": "user", "content": render_user(cleaned)}],
+                            output_config={"effort": "low", "format": {"type": "json_schema", "schema": DRAFT_SCHEMA}})
+        tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
+        usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
+        if resp.stop_reason == "refusal":
+            err = AIRefusal("refusal")
+            err.usage = usage
+            raise err
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        try:
+            data = json.loads(text)
+        except ValueError:
+            err = AIError("unparsable draft")
+            err.usage = usage
+            raise err from None
         return {**data, "usage": usage}
 
 

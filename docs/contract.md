@@ -90,8 +90,12 @@ Fields: `id` (theme id used for `data-tenant`; carbon has none → `default`), `
 | GET `/api/health` | | `{ok, tenant_theme, commit, ai_mode}` |
 | GET `/api/tenant` | | tenant UI config (no secrets): `{theme, tenant_mode, ui, cost, roles, adapters}` |
 | GET `/api/tenant.js` | | JS that sets `document.documentElement.dataset.tenant` before paint (no attr for default) |
-| GET/POST `/api/session` | `{role}` | `{role, roles}`; mock sign-in picks a role only. Default role `fde` |
-| GET `/api/jobs` | | `[{id, title, unit, confidentiality, cv_count, band_counts:{A,B,C,D}}]` (RLS filtered) |
+| GET/POST `/api/session` | `{role}` | `{role, roles, ops_roles: []}`; any role, no code (15 Dec). GET with no valid cookie sets the demo role `recruiter` |
+| GET `/api/jobs` | | `[{id, title, unit, confidentiality, cv_count, band_counts:{A,B,C,D}, created_at, created_by, flagged_open, sent, answered, pool_ranked}]` (RLS filtered; full shapes in docs/ux/v2-api.md) |
+| GET `/api/jobs/sample-jd` | | `{title, unit, text}` (fixtures/sample_jd) |
+| POST `/api/jobs/draft` | `{text}` | `{title, unit, criteria, source: ai|keywords|similar, similar_job_id, cost_usd, masked, fallback_reason}` |
+| POST `/api/jobs` | `{title, unit?, criteria, jd_text?}` | 201 `{id, title, unit}`; 422 `{detail, reasons}` |
+| POST `/api/jobs/{id}/score-pool` | | 202 `{run_id, n, already, est_cost_usd}`; 200 `{run_id: null, n: 0, ...}` when nothing is left |
 | GET `/api/jobs/{id}` | | `{id, title, unit, criteria, confirmed: true}` |
 | GET `/api/jobs/{id}/ranked` | `?w_must=&w_years=&w_skills=&w_nice=&band=&min_score=&q=&include_bench=` | `{rows:[Row], weights, cost_usd: 0, cached: true, rule_version}` |
 | POST `/api/jobs/{id}/estimate` | `{n_files}` | `{est_cost_usd, cold: bool, modal: bool}` |
