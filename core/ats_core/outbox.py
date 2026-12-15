@@ -76,6 +76,9 @@ class Outbox:
                 if it["port"] == "SupportPort" and isinstance(answer, dict):
                     from ats_core import support
                     support.apply_result(cur, it["payload"], answer)
+                if it["kind"] == "review_link":
+                    from ats_core import flow
+                    flow.mark_delivered(cur, it)
                 cur.execute("UPDATE outbox SET status='sent', attempts=attempts+1, last_error=NULL WHERE id=%s", (it["id"],))
                 emit(cur, "outbox.sent", {"outbox_id": it["id"], "kind": it["kind"], "attempts": it["attempts"] + 1, "duplicate": dup,
                                         "candidate_id": (it["payload"] or {}).get("candidate_id")})

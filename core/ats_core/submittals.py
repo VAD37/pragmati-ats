@@ -19,3 +19,10 @@ def verdict(cur: str, new: str) -> str:
     if new in FLOW and FLOW.index(new) > FLOW.index(cur):
         return "ok"
     return f"{cur} to {new} is not a legal move (forward only)"
+
+
+def next_of(cur: str | None) -> str | None:
+    """The one forward step from `cur`, or None when the submittal is final (or does not exist yet)."""
+    if cur not in FLOW or cur in TERMINAL:
+        return None
+    return FLOW[FLOW.index(cur) + 1]

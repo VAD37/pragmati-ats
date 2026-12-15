@@ -19,6 +19,7 @@ from ats_core import (
     degraded,
     erasure,
     export,
+    flow,
     integrity,
     locks,
     metrics,
@@ -280,8 +281,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def job(job_id: str, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
             j = job_or_404(cur, job_id)
+            pos = flow.position(st(request).ports, j["id"])  # only where a position-budget adapter is loaded
             return {"id": j["id"], "title": j["title"], "unit": j["unit"], "criteria": j["criteria"], "confirmed": j["confirmed"],
-                    "confidentiality": j["confidentiality"]}
+                    "confidentiality": j["confidentiality"]} | ({"position": pos} if pos else {})
 
     @app.get("/api/jobs/{job_id}/ranked")
     def ranked(job_id: str, request: Request, role: str = Depends(need())):
@@ -429,6 +431,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
+                    "ingest": d["ingest"], "ingest_facts": views.ingest_facts(cur, [d]).get(cv_id),
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
                     "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
@@ -550,18 +553,19 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
-    def shortlist_view(cur, sid):
+    def shortlist_view(cur, sid, ports=None):
         cur.execute("SELECT * FROM shortlists WHERE id=%s", (sid,))
         sl = cur.fetchone()
         if not sl:
             raise HTTPException(404, "shortlist not found")
+        ports = ports if ports is not None else app.state.ports
         j = views.get_job(cur, sl["job_id"])
         rk = views.ranked(cur, tenant, j, emit_event=False, include_bench=True)["rows"]
         cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
         ids = [r["cv_id"] for r in cur.fetchall()]
         by = {r["cv_id"]: r for r in rk}
-        cur.execute("SELECT * FROM guest_links WHERE shortlist_id=%s ORDER BY id", (sid,))
-        links = [guestmod.public_link(l) for l in cur.fetchall()]
+        link_rows = flow.link_rows(cur, sid)
+        links = flow.public_links(cur, link_rows)
         # guest answers by ref ("<prefix> #NN" = position in the shortlist); latest wins
         cur.execute("SELECT a.ref, a.action, a.reason, a.created_at FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
@@ -574,7 +578,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 ref = f"{prefix} #{pos:02d}"
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
-        return {"id": sid, "job_id": sl["job_id"], "items": items, "links": links,
+        # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
+        n_decided = flow.item_fields(cur, tenant, ports, j, sid, items, link_rows)
+        return {"id": sid, "job_id": sl["job_id"], "job_title": j["title"], "unit": j["unit"], "created_at": sl["created_at"].isoformat(),
+                "sent_at": min(l["created_at"] for l in link_rows).isoformat() if link_rows else None, "decided_count": n_decided,
+                "items": items, "links": links,
                 "answers": [{"ref": k, **v} for k, v in latest.items()], "check": secondpass.check(items, tenant)}
 
     @app.post("/api/shortlists")
@@ -674,6 +682,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("UPDATE shortlist_items SET position=position-1 WHERE shortlist_id=%s AND position>%s", (sid, gone["position"]))
             return shortlist_view(cur, sid)
 
+    @app.get("/api/shortlists")
+    def list_shortlists(request: Request, all: int = 0, role: str = Depends(need())):
+        """Sent shortlists the caller can see, newest first, with reviewers and counts (?all=1: also the ones with no link yet)."""
+        with st(request).db.tx(role) as cur:
+            return flow.list_shortlists(cur, tenant, include_unsent=bool(all))
+
     @app.get("/api/shortlists/{sid}")
     def get_shortlist(sid: int, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
@@ -698,14 +712,24 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         if hours not in (24, 48, 72):
             raise HTTPException(400, "expiry_hours must be 24, 48 or 72")
         blind = bool(body.get("blind")) or bool(tenant.guest.get("always_blind"))
-        with st(request).db.tx(role) as cur:
+        s, recips, keys = st(request), None, []
+        if body.get("recipients") is not None:  # one link per named reviewer, delivered through the outbox to the mail port
+            try:
+                recips = flow.clean_recipients(body["recipients"])
+            except flow.RecipientError as e:
+                raise HTTPException(400, str(e)) from None
+            if s.ports.mail is None:
+                raise HTTPException(503, "mail delivery is not set up")
+        base_url = os.environ.get("PUBLIC_URL") or request.headers.get("origin") or str(request.base_url)
+        with s.db.tx(role) as cur:
             cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
             sl = cur.fetchone()
             if not sl:
                 raise HTTPException(404, "shortlist not found")
+            job_row = views.get_job(cur, sl["job_id"])
             cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             ids = [r["cv_id"] for r in cur.fetchall()]
-            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, views.get_job(cur, sl["job_id"]), emit_event=False, include_bench=True)["rows"]}
+            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True)["rows"]}
             chk = secondpass.check([rk[i] for i in ids if i in rk], tenant)  # the integrity gate: no override flag for a failed check
             if chk["status"] == "failed":
                 secondpass.emit_check(cur, tenant, sid, sl["job_id"], chk, actor=role, blocked=True)
@@ -718,11 +742,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             kw = [i for i in ids if rk.get(i, {}).get("keyword_only")]
             if kw and body.get("confirm_keyword_only") is not True:
                 return JSONResponse({"needs_confirm": True, "keyword_only_count": len(kw)}, status_code=409)
-            link = guestmod.new_link(cur, sid, hours, blind, kw)
+            # every gate above ran once for the whole send; from here one link per reviewer (or the one old-style link)
+            made = [guestmod.new_link(cur, sid, hours, blind, kw, rc and rc["audience"], rc and rc["email"]) for rc in (recips or [None])]
+            link, held_cvs = made[0], set()
             if kw:
                 emit(cur, "shortlist.keyword_confirm", {"job_id": sl["job_id"], "k": len(kw), "n": len(ids), "choice": "send"})
             if blind:
                 profs, comp = guestmod.profiles(cur, tenant, sid, True)
+                by_ref = {flow.ref_of(tenant, n): i for n, i in enumerate(ids, 1)}
+                held_cvs = {by_ref[p_["ref"]] for p_ in profs if p_.get("held") and p_["ref"] in by_ref}  # held back: not sent, so not submitted
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
             if chk["status"] == "passed":
@@ -731,8 +759,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 emit(cur, "shortlist.sent_unchecked", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "n": unchecked,
                                                        "reasons": sorted({r["kind"] for r in chk["reasons"]})}, actor=role)
             emit(cur, "guest.link_sent", {"job_id": sl["job_id"], "shortlist_id": sid, "link_id": link["id"], "blind": blind, "expiry_hours": hours,
-                                       "keyword_only_count": len(kw), "n_items": len(ids)})
-            return {**link, "keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"])}
+                                       "keyword_only_count": len(kw), "n_items": len(ids)}
+                 | ({"link_ids": [m["id"] for m in made], "audiences": [m["audience"] for m in made]} if recips else {}))
+            if recips:
+                keys = [flow.queue_mail(cur, m, job_row, len(ids), base_url) for m in made]
+            subs = flow.submit_shortlist(cur, sid, job_row, held_cvs)  # the next step needs something to act on (pod lock, status route)
+            common = {"keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"]),
+                      "submittals": subs}
+        if not recips:
+            link.pop("shortlist_id", None)
+            return {**link, "delivery": {"status": "none", "at": None}, **common}
+        await flow.deliver_now(s.outbox, keys)  # the reply already says whether the mail port took each link
+        with s.db.tx(role) as cur:
+            dv = flow.delivery(cur, flow.link_rows(cur, sid))
+        for m in made:
+            m.pop("shortlist_id", None)
+        return {"links": [{**m, "delivery": dv.get(m["id"], {"status": "queued", "at": None})} for m in made], **common}
 
     @app.post("/api/links/{lid}/revoke")
     def revoke(lid: int, request: Request, role: str = Depends(writer)):
@@ -742,7 +784,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if not l:
                 raise HTTPException(404, "link not found")
             emit(cur, "link.revoked", {"link_id": lid, "shortlist_id": l["shortlist_id"]})
-            return guestmod.public_link(l)
+            return flow.public_links(cur, [l])[0]
 
     def live_link(cur, token):
         l = guestmod.find(cur, token)
@@ -763,6 +805,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             disclosure = {"keyword_only_count": l["keyword_only_count"], "text_key": "keyword_screened"} if l["keyword_only_count"] else None
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
             return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
+                    "audience": l.get("audience"),  # who this link was prepared for; never the address, never another reviewer's answers
                     "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp, "disclosure": disclosure}
 
     @app.post("/api/guest/{token}/answer")
@@ -771,9 +814,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with st(request).db.tx("admin") as cur:
             l = live_link(cur, token)
             try:
-                return guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
+                out = guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
             except guestmod.AnswerError as e:
                 raise HTTPException(e.status, e.msg) from None
+            flow.after_answer(cur, tenant, l, body["ref"])  # decision.logged, once, when every live reviewer has answered
+            return out
 
     # ---- pod locks, submittals -------------------------------------------------------------
     @app.get("/api/candidates/{cid}/locks")
@@ -805,12 +850,18 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     raise HTTPException(409, "already placed with another pod")
             if why == "ok":
                 cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (status, sid))
+                emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
+                                              "from": s["status"], "to": status})
+            key = flow.placement_key(s["candidate_id"], sid)
             if status == "PLACED":  # a repeat of PLACED re-runs the cancel and the keyed enqueue: both no-ops the second time
                 cur.execute("SELECT cancel_other_submittals(%s, %s)", (s["candidate_id"], sid))
                 outbox.enqueue(cur, "placement", "HireEventPort",
                                {"candidate_id": s["candidate_id"], "requisition_id": s["job_id"], "pod_id": s["pod_id"]},
-                               f"placement-{s['candidate_id']}-{sid}")
-            return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"])}
+                               key)
+            # sync: what the downstream system did with the hire event (queued, or held while it is locked); null before PLACED
+            sync = flow.sync_states(cur, st(request).ports, [key]).get(key) if status == "PLACED" else None
+            return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"]),
+                    "next_status": submittals.next_of(status), "moved": why == "ok", "sync": sync}
 
     # ---- degraded mode: health, probe, allowance, re-score ---------------------------------------
     @app.get("/api/inspector/health")

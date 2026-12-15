@@ -33,6 +33,7 @@ ui:
     job_plural: Job Requisitions
     support_inline: Pragmati support
     keyword_screened: "{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV."
+  sibling: {name: Silico Talent, url: "https://ats-silico.vad37.com"}  # the other demo deployment, for the guide link; ATS_SIBLING_URL overrides the url
   brand:
     productName: Pragmati TalentFlow
     wordmark: PRAGMATI
@@ -45,11 +46,15 @@ guest:
   default_hours: 72
   always_blind: false
   wordmark_header: false
+  layout: packet  # guest page layout: packet (one profile after another) or split (list left, profile right)
   ref_prefix: Candidate
   reason_min: {Decline: 20, Request Changes / Hold: 1}
+  reviewers:  # the `Send to` rows of a send: one review link per reviewer. Demo addresses on a reserved example domain; no real mail is sent
+    - {audience: Branch Manager, email: branch.manager@carbonbank.example}
+    - {audience: Risk Committee, email: risk.committee@carbonbank.example}
 candidate_master:
   agency_ownership_days: 180
-adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock, jobboard_mock]
+adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock, jobboard_mock, mail_mock]
 intake:
   enabled: true
   source_label: "Job board feed (demo)"  # shown on the pull button and in events; never a real job-board brand

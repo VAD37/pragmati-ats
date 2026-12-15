@@ -29,6 +29,8 @@ FAULT = {"ai_timeout": "AI timeout", "low_confidence": "low confidence", "provid
 CAUSE = {"ai_off": "AI paused", "ai_quota": "AI provider limit", "budget": "AI allowance used", "ai_timeout": "AI timeout", "ai_error": "AI error",
          "low_confidence": "AI unsure", "refusal": "AI declined", "mixed": "AI unavailable"}
 KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget", "cost_modal": "Cold-batch cost", "ai_off": "AI-paused"}
+SUBMITTAL = {"SUBMITTED": "Submitted", "INTERVIEW_FINAL": "Interview", "OFFER_ACCEPTED": "Offer accepted", "PLACED": "Placed",
+             "WITHDRAWN": "Withdrawn", "REJECTED": "Rejected", "CANCELLED": "Cancelled"}
 WHERE = {"ingest": "Reading", "parse": "Reading", "score": "Scoring", "export": "Export", "save": "Saving"}
 
 
@@ -77,6 +79,8 @@ def plain_cause(err) -> str:
 
 
 def port_label(p) -> str:
+    if p.get("kind") == "review_link":
+        return "Mail"
     return "HCM hire sync" if TENANT.get("hcm", True) else "ERP sync"
 
 
@@ -188,8 +192,20 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"Guest {'revised the answer to' if x.get('revised') else 'chose'} {x.get('action')} for profile {x.get('ref')}"
         if name == "link.revoked":
             return f"{a} revoked the guest link for {job()}"
+        if name == "link.delivered":
+            return f"Review link for {job()} delivered to {str(x.get('audience') or 'the reviewer')[:30]}"
+        if name == "decision.logged":
+            k = int(x.get("reviewers") or 1)
+            return f"{x.get('ref') or 'A profile'} decided for {job()}: {k} of {k} reviewer{'s' if k != 1 else ''} answered"
+        if name == "submittal.moved":
+            to = SUBMITTAL.get(x.get("to"), str(x.get("to") or "").replace("_", " ").capitalize())
+            if not x.get("from") or x.get("from") not in SUBMITTAL:
+                return f"cand-{x.get('candidate_id')} {to.lower()} for {job()}" if x.get("to") == "SUBMITTED" else f"{a} moved cand-{x.get('candidate_id')} to {to} for {job()}"
+            return f"{a} moved cand-{x.get('candidate_id')} from {SUBMITTAL[x['from']]} to {to} for {job()}"
         if name == "outbox.sent":
             what = f"cand-{x['candidate_id']} placed" if x.get("candidate_id") is not None else "message sent"
+            if x.get("kind") == "review_link":
+                what = "review link sent"
             return f"{port_label(x)} delivered: {what}" + (" (already had it, ignored)" if x.get("duplicate") else "")
         if name == "outbox.retry":
             cause = x.get("cause") or x.get("error") or "unknown cause"

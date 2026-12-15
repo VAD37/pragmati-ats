@@ -22,14 +22,17 @@ def thash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_link(cur, shortlist_id: int, hours: int, blind: bool, keyword_cv_ids: list[int] | None = None) -> dict:
+def new_link(cur, shortlist_id: int, hours: int, blind: bool, keyword_cv_ids: list[int] | None = None,
+             audience: str | None = None, email: str | None = None) -> dict:
+    """`audience` and `email` name the one reviewer this link is for (None: the old link anybody may be handed)."""
     token = secrets.token_urlsafe(24)
     exp = datetime.now(UTC) + timedelta(hours=hours)
     kw = list(keyword_cv_ids or [])
-    cur.execute("INSERT INTO guest_links(shortlist_id, token_hash, expires_at, blind, keyword_only_count, keyword_cv_ids) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
-                (shortlist_id, thash(token), exp, blind, len(kw), J(kw)))
+    cur.execute("INSERT INTO guest_links(shortlist_id, token_hash, expires_at, blind, keyword_only_count, keyword_cv_ids, audience, email)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id", (shortlist_id, thash(token), exp, blind, len(kw), J(kw), audience, email))
     lid = cur.fetchone()["id"]
-    return {"id": lid, "url": f"/g/{token}", "token": token, "expires_at": exp.isoformat(), "blind": blind, "status": "active"}
+    return {"id": lid, "shortlist_id": shortlist_id, "url": f"/g/{token}", "token": token, "expires_at": exp.isoformat(), "blind": blind,
+            "status": "active", "audience": audience, "email": email}
 
 
 def link_status(row: dict) -> str:
@@ -42,7 +45,7 @@ def link_status(row: dict) -> str:
 
 def public_link(row: dict) -> dict:
     return {"id": row["id"], "url": None, "token": None, "expires_at": row["expires_at"].isoformat(), "blind": row["blind"], "status": link_status(row),
-            "keyword_only_count": row.get("keyword_only_count", 0), "rescored_note": row.get("rescored_note")}
+            "audience": row.get("audience"), "email": row.get("email"), "keyword_only_count": row.get("keyword_only_count", 0), "rescored_note": row.get("rescored_note")}
 
 
 def gone_info(cur, row: dict) -> dict:
@@ -53,7 +56,8 @@ def gone_info(cur, row: dict) -> dict:
         cur.execute("SELECT ts FROM events WHERE name='link.revoked' AND props->>'link_id'=%s ORDER BY id DESC LIMIT 1", (str(row["id"]),))
         ev = cur.fetchone()
         at = ev["ts"] if ev else at
-    cur.execute("SELECT actor FROM events WHERE name='guest.link_sent' AND props->>'link_id'=%s ORDER BY id LIMIT 1", (str(row["id"]),))
+    cur.execute("SELECT actor FROM events WHERE name='guest.link_sent' AND (props->>'link_id'=%s OR props->'link_ids' @> %s::jsonb) ORDER BY id LIMIT 1",
+                (str(row["id"]), json.dumps([row["id"]])))
     who = cur.fetchone()
     cur.execute("SELECT j.unit, j.title FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (row["shortlist_id"],))
     j = cur.fetchone() or {}
