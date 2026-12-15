@@ -554,3 +554,36 @@ Cut order when time runs out, decided by the orchestrator only: K10 contact, K4 
 - `data-primary` on the one primary button of each surface. `data-surface` on every drawer and modal root (modals also carry `role="dialog"`).
 - `data-quote` on text that comes from data (CV lines, criteria, names, job titles, guest reasons). `data-ds` on design-system literal strings. Both are exempt from word, duplicate and banned-pattern checks, so never put your own copy inside them.
 - Budgets live in `tests/ux/screens.json`. A builder who needs a budget raised says so in the report; only the orchestrator edits that file.
+
+## N. Screen files
+
+The gate checks that every file under `web/src/core/screens/` is named here before it merges (contract before code).
+
+| File | Contract |
+|---|---|
+| `Home` | C2, E, H4, K5, K9 |
+| `NewJob`, `newjob/StepText`, `newjob/StepCriteria`, `newjob/model` | C3, H7, H11, H12, K8 |
+| `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7 |
+| `RankedList.test`, `ListParts.test` | tests of the row above |
+| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5 |
+| `Guest`, `guest/parts` | C9, I2, I3, K2 |
+| `Inspector`, `inspector/EventsTab`, `inspector/ControlsTab`, `inspector/HealthTab`, `inspector/eventFacts`, `inspector/inspector.test` | C10, K11 |
+| `CorePanel` | C11 |
+| `Soon` | I4 (`Coming soon` for nav items not built) |
+| `Kit` | dev-only reference of the kit, not gated |
+| `Pool` and files under `pool/` | O |
+
+## O. Talent pool (owner feedback, 15 Dec 16:10)
+
+Owner: "Silico missing massive mock pods to show real shared CV database" and "where is module to show what exist?". The nav item `Unified Talent Pool` (Silico `nav_2`) stops being `Coming soon`.
+
+- Persona: P-SR. Question in five seconds: how many engineers exist, how many are free, is this person already taken in another pod.
+- Route `/pool`. h1 = the nav label. Facts line `{n} engineers · {n} pods`. No primary button: the page reads.
+- Tiles, each a filter: `Available`, `Soft-locked`, `Hard-locked`, `Placed`, `Bench`.
+- Filters: pod chips with counts (`All pods` first), search by role or skill.
+- Row, same grid as the ranked list: ref · role · `{n} yrs` · ≤ 3 skill tags · ≤ 1 lock flag (`Soft lock · {pod}`, `Hard lock`, `Placed`) · where ranked, as ≤ 3 percent chips with the demand and pod in the title. ≤ 10 words.
+- Row opens a slide-over: facts, every demand the person was ranked for (demand, pod, percent), lock with pod and time, agency ownership. Titles and facts only.
+- A pod-scoped role never sees another pod's client or demand: the lock shows without the pod name.
+- Lock rules across pods (backend, `docs/silico-locks.md`): a soft lock warns; a hard lock or placement blocks new sends in other pods, and on links already sent the guest sees a withdrawn placeholder and cannot answer for that person.
+- Data: `GET /api/pool` (`docs/ux/v2-api.md`, Talent pool).
+- Budgets: ≤ 30 words and ≤ 14 clickables above the list (5 tiles, up to 7 pod chips, search), 0 primaries.
