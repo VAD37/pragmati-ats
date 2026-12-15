@@ -36,3 +36,22 @@ Decisions:
 - All other findings sent to the builders as classes of problem.
 
 Gate config changes this round (`tests/ux/screens.json`, orchestrator only): Inspector budget 40 words and 8 clickables; ranked list 10 clickables (Flagged and Bench chips on Silico); shared core has no primary; drawers are not shell; list rows behind a pane or modal are exempt from the tenant shape check.
+
+## Round 2 (15 Dec 2026, 16:20)
+
+Build: `ux-v2` at `71d35dd` (all five screen groups, both backends, round-1 fixes merged).
+
+Metrics (`tests/ux/metrics.py --strict`, both tenants): PASS on all 11 gated states (home, jobs-new, ranked, evidence, send-modal, link-created, shortlist, shortlist-with-link, guest, inspector, core). Same page shape on both tenants.
+
+Cold persona walks on the screens that had none in round 1 (evidence pane, send modal, link sent, Shortlists, blind CV drawer):
+- Carbon recruiter: 7 of 7 pass.
+- Silico recruiter: 7 of 7 pass.
+- Guessed: whether `Send link` emails anyone and to which address; the three icon-only buttons on a sent line; `Decided` vs `Submitted`; what `Set interview` does; `p.1 · L2`; `Residual PII Scan`.
+- Found: the mock approval graph disagreed with the decision lines under it.
+
+Decisions:
+- Sent line carries the address and the delivery state; the demo mailbox is named in its title.
+- `Copy link` and `Open as guest` get visible labels; revoke stays an icon with a confirm.
+- Stage and next-step button sit together; the graph derives from the decisions.
+
+Gate config changes this round: send flow clicks `Send link` and waits for the sent line; the second-check section is exempt from the tenant shape check (its tag shows only when the second check disagrees); the guest state opens the mock demo link.
