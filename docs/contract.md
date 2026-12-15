@@ -322,4 +322,4 @@ The AI adapter passes `output_config={"effort": effort}`. Sonnet 5.5 rejects dis
 
 ## Deploy
 
-rpi5 (arm64, 4 GB, shared with other stacks) via `ssh vadpc` then `ssh home-pi5`. Compose project `ats`. Services: `db-carbon`, `db-silico` (one Postgres per deployment), `api-carbon` (`ATS_TENANT=carbon`), `api-silico` (`ATS_TENANT=silico`), `proxy` (Caddy serving the one web build + routing by host), `cloudflared` (existing tunnel token; ingress sends all to `http://proxy:80`). Hosts: `ats-carbon.vad37.com`, `ats-silico.vad37.com`. CI on green `main` fast-forwards `live`; the node deployer pulls `live`.
+rpi5 (arm64, 4 GB, shared with other stacks) via SSH. Compose project `ats`. Services: `db-carbon`, `db-silico` (one Postgres per deployment), `api-carbon` (`ATS_TENANT=carbon`), `api-silico` (`ATS_TENANT=silico`), `proxy` (Caddy serving the one web build + routing by host), `cloudflared` (existing tunnel token; ingress sends all to `http://proxy:80`). Hosts: `ats-carbon.vad37.com`, `ats-silico.vad37.com`. CI on green `main` fast-forwards `live`; the node deployer pulls `live`.

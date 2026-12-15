@@ -114,7 +114,7 @@ L = likelihood, I = impact (H/M/L). Merged duplicates are listed under "Also". N
 | OPS-13 | Venue Wi-Fi fails | M | total | NONE | NONE | planned | No video, no local stack rehearsed |
 | OPS-14 | Every deploy is a short full outage | certain | M | PARTIAL | PARTIAL | not planned | The freeze covers it |
 | OPS-16 | Health green with the DB gone; no autoheal | L | M | PARTIAL | PARTIAL | planned | |
-| OPS-17 | Ops access lost (vadpc, Tailscale) | L | M | PARTIAL | PARTIAL | planned | |
+| OPS-17 | Ops access lost (the jump host, VPN) | L | M | PARTIAL | PARTIAL | planned | |
 
 ### Not covered by any reviewer (X-, synthesizer)
 | Id | Scenario | L | I | Main | Live | Fix | Note |

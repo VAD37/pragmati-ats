@@ -26,6 +26,6 @@ Paths point into the old repo (https://github.com/VAD37/pragmati-ats-prototype).
 
 ## Server notes
 
-- The old demo ran on a Raspberry Pi 5 reached through the PC `vadpc` over Tailscale. The hardware may be reused; reinstall fresh. The owner provides access. Secrets live in `.env` files on the server, never in git.
+- The old demo ran on a Raspberry Pi 5 reached through the PC the jump host over VPN. The hardware may be reused; reinstall fresh. The owner provides access. Secrets live in `.env` files on the server, never in git.
 - Images must build for arm64. Cold starts are slow on the Pi: Grafana needed a longer start window to finish its migrations (old commit `6834e35`).
 - Real AI on the live demo needs a per-tenant budget cap and a cost endpoint, so a runaway loop cannot drain the key.

@@ -1,6 +1,6 @@
 # Resilience review: platform, integrations, demo operations
 
-Reviewed 14 Dec 2026 15:10 ICT, adversarial, read-only. Live at review time: `3c90049` on all three hosts. Node checks ran on rpi5 over `ssh -o BatchMode=yes -J vadpc vad@rpi5.local`. URL checks were GETs only. No AI calls were made.
+Reviewed 14 Dec 2026 15:10 ICT, adversarial, read-only. Live at review time: `3c90049` on all three hosts. Node checks ran on rpi5 over `ssh "$NODE"`. URL checks were GETs only. No AI calls were made.
 Dates: URLs live by 15 Dec 20:00 ICT, then freeze. Rehearsal 17–18 Dec. Showcase 19 Dec.
 
 ## Summary
@@ -23,7 +23,7 @@ Dates: URLs live by 15 Dec 20:00 ICT, then freeze. Rehearsal 17–18 Dec. Showca
 | 14 | Every deploy is a short full outage | certain on deploy | medium | PARTIAL | S | freeze covers it |
 | 15 | Anyone with the URL can reset data, inject faults, flip mock locks | medium | high | **NONE** | S | **yes** |
 | 16 | Health check stays green with the DB gone; no autoheal | low | medium | PARTIAL | S | yes |
-| 17 | Ops access lost (vadpc / Tailscale down) | low | medium | PARTIAL | S | runbook |
+| 17 | Ops access lost (the jump host / VPN down) | low | medium | PARTIAL | S | runbook |
 
 Counts: HANDLED 3, PARTIAL 11, NONE 3.
 
@@ -62,7 +62,7 @@ restarts=0 oom=false on all 8 ats containers; policy unless-stopped; Linger=yes;
 ## 4. Cloudflare tunnel, DNS or Pi uplink down (PARTIAL)
 - Today: one connector, `ats-cloudflared-1` (compose.node.yml:91-100). It reconnects by itself and holds several edge connections. DNS is proxied CNAMEs that resolve to Cloudflare (`dig` gives 172.67.133.20 and 104.21.13.193). If GitHub is unreachable the deployer logs `fetch failed` and keeps the running stack (deployer.sh:13). The log has no `fetch failed` lines so far.
 - Gaps: the Pi and its home uplink are a single point of failure. No warm standby exists. The tunnel token is shared with the old `pragmati` stack (DECISIONS.md:7). A second connector running its own stack would split traffic between two different databases, so a standby must stay stopped until the moment of failover.
-- Fix (M): write a failover note: on vadpc, `docker compose -p ats ... up -d` with the same `.env`, then `scripts/demo-reset.sh`. Only do it after rpi5's cloudflared is stopped. The rehearsal decides whether this is worth doing. The cheaper fallback is 13.
+- Fix (M): write a failover note: on the jump host, `docker compose -p ats ... up -d` with the same `.env`, then `scripts/demo-reset.sh`. Only do it after rpi5's cloudflared is stopped. The rehearsal decides whether this is worth doing. The cheaper fallback is 13.
 - Drill: from a phone on mobile data, open all three URLs (this tests the edge path, not your LAN). Pass: all load in under 3 s.
 
 ## 5. Bad commit deploys minutes before the demo (PARTIAL)
@@ -80,7 +80,7 @@ restarts=0 oom=false on all 8 ats containers; policy unless-stopped; Linger=yes;
 
 ## 7. Demo reset fails or is slow mid-rehearsal (PARTIAL)
 - Today: `scripts/demo-reset.sh` resets over SSH and then runs `seed_check.py`. seed_check exits 1 if any job has fewer CVs than its seed preloads (seed_check.py:22-28). The UI also has a reset (`POST /api/admin/reset`, 202 plus polling, app.py:516-538). Reset truncates and then re-scores the preloaded CVs, 13 for Carbon and 12 for Silico (reset.py:71-75), and runs the Silico bench roll-offs through ingest.
-- Gaps: (a) Reset time on the Pi has never been measured. If the E2 port changed the cache key (DECISIONS.md:38), the preloaded CVs are cache-cold, so a reset makes AI calls, or falls back to keyword rules while the provider limit lasts. (b) The reset rebuilds the DB but not adapter state held in process memory: the PaySync lock, the Bench ERP `seen` set and clock override (`now_override`), and matrix approvals (vn_paysync:7, bench_erp:27-30, matrix_approval:6). A stale lock or clock survives a reset. (c) `demo-reset.sh` needs the vadpc jump host.
+- Gaps: (a) Reset time on the Pi has never been measured. If the E2 port changed the cache key (DECISIONS.md:38), the preloaded CVs are cache-cold, so a reset makes AI calls, or falls back to keyword rules while the provider limit lasts. (b) The reset rebuilds the DB but not adapter state held in process memory: the PaySync lock, the Bench ERP `seen` set and clock override (`now_override`), and matrix approvals (vn_paysync:7, bench_erp:27-30, matrix_approval:6). A stale lock or clock survives a reset. (c) `demo-reset.sh` needs the the jump host jump host.
 - Fix (S): have `reset()` also call an optional `reset()` on each adapter, and time a reset in the drill.
 - Drill: run `time scripts/demo-reset.sh all` twice. Pass: under 60 s per tenant and all seed_check lines `ok`. Set the PaySync lock, reset, and confirm `GET /mock/vn-paysync/lock` shows `locked:false`. Today it will stay `true`.
 
@@ -130,16 +130,16 @@ restarts=0 oom=false on all 8 ats containers; policy unless-stopped; Linger=yes;
 - Fix (S): add `db: true|false` to health, have the compose healthcheck fail on `db:false`, and add the label `autoheal: "true"` to api-carbon, api-silico and proxy. Their start periods are 60 s, and autoheal waits 300 s.
 - Drill: none on the node. Check in local compose with `docker compose stop db`, then curl health.
 
-## 17. Ops access lost (vadpc / Tailscale down) (PARTIAL)
-- Today: every node action goes through the `vadpc` jump host (demo-reset.sh:10, README:12). Rollback works without SSH (push to `live`), and reset works without SSH (UI or `POST /api/admin/reset`). The freeze switch and log reading need SSH.
-- Fix (S): make sure vadpc does not sleep from 17 to 19 Dec, and test the direct Tailscale path `ssh vad@rpi5` as a second route.
+## 17. Ops access lost (the jump host / VPN down) (PARTIAL)
+- Today: every node action goes through the the jump host jump host (demo-reset.sh:10, README:12). Rollback works without SSH (push to `live`), and reset works without SSH (UI or `POST /api/admin/reset`). The freeze switch and log reading need SSH.
+- Fix (S): make sure the jump host does not sleep from 17 to 19 Dec, and test the direct VPN path `ssh "$NODE"` as a second route.
 
 ## Showcase day runbook (19 Dec, times ICT)
 
 **Freeze (15 Dec 20:00)**: tag `showcase-good` at the live sha. On rpi5: `systemctl --user disable --now ats-deployer.timer`. Record the sha and "no pushes to live, no `e2e.sh live`" in STATUS.md.
 
 **T-24 h (18 Dec)**
-1. `ssh -J vadpc vad@rpi5.local 'free -h; df -h /; docker compose -p ats ps; docker stats --no-stream'`. Need: 8 containers up, available above 1.2 GiB, disk above 20 GB free.
+1. `ssh "$NODE" 'free -h; df -h /; docker compose -p ats ps; docker stats --no-stream'`. Need: 8 containers up, available above 1.2 GiB, disk above 20 GB free.
 2. `curl -s https://ats-{carbon,silico}.vad37.com/api/health`. Need: `commit` equals `showcase-good` and `ai_on:true`. Note `ai_mode`.
 3. Backup video on the laptop and USB. Local stack rehearsed (`E2E_KEEP=1 scripts/e2e.sh local carbon`). Phone hotspot charged.
 

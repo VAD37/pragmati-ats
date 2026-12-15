@@ -25,7 +25,7 @@ You own all engineering: code, tests, CI, deploy, server setup, telemetry, guard
 - The pack: this file, `handover/` and `silver/` in /Users/vad/projects/pragmati-ats-prototype. The owner commits them before handoff.
 - Copy into your repo's `sources/`: the brief at /Users/vad/projects/641labs/assignments/07-final-showcase/requirements.md, and from /Users/vad/projects/641labs/docs/session-notes/clinic-2026-12-12/ the Clean Data Room v2.0, both design system specs and both preview HTML files.
 - Silver labels and CV pool: local only, at /Users/vad/projects/pragmati-ats-prototype/.agents/local/silver/ (`labels.jsonl`, `pool.jsonl`, `jds/`). They hold real CV text. Never commit them.
-- From the owner: the server host and SSH access (a fresh install; the rpi5 through `vadpc` is fine hardware), the domain and a Cloudflare tunnel token, `ANTHROPIC_API_KEY`, and the AI budget cap.
+- From the owner: the server host and SSH access (a fresh install; the rpi5 through the jump host is fine hardware), the domain and a Cloudflare tunnel token, `ANTHROPIC_API_KEY`, and the AI budget cap.
 
 ## Read first
 
