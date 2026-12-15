@@ -106,10 +106,10 @@ const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 const state = {
   role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
-  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string }>,
+  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string; sla?: 'reminder_sent' | 'escalated' }>,
   shortlists: {} as Record<string, { job_id: string; cv_ids: string[]; created_at?: string; job_title?: string; unit?: string }>,
   /** ux2-flow: answers per link id, then per cv id; submittals per `${job}:${cv}`. */
-  decisions: {} as Record<string, Record<string, { action: string; reason: string; at: string }>>,
+  decisions: {} as Record<string, Record<string, { action: string; reason: string; at: string; decision_hash?: string }>>,
   submittals: {} as Record<string, { id: number; status: string; placed_at?: number; held?: boolean }>, subSeq: 0, flowSeeded: '' as string,
   events: [] as InspectorEvent[], evSeq: 0, answered: 0,
   kw: new Set<string>(), capUsd: 25, spentUsd: 4.2, requests: [] as { id: number; amount_usd: number; reason: string; status: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null }[], reqSeq: 412,
@@ -327,7 +327,7 @@ function evidenceOf(cv: string): Evidence {
     ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock } } : {}),
     ...(s.flags?.includes('bench') ? { bench_rolloff_date: '2026-12-29' } : {}),
     ...(s.src === 'agency' ? { agency: 'TalentBridge', owned_until: '2027-06-13' } : {}),
-    ...(t === 'silico' ? { codility: s.flags?.includes('assessment_failed') ? { score: 41, pass: false, age_days: 4 } : { score: 92, pass: true }, english: 'C1 Client-Ready' } : {}),
+    ...(t === 'silico' ? (assessScores ? { codility: s.flags?.includes('assessment_failed') ? { score: 41, pass: false, age_days: 4 } : { score: 92, pass: true }, english: 'C1 Client-Ready' } : { codility: { pass: !s.flags?.includes('assessment_failed') } }) : {}),
   };
 }
 
@@ -383,6 +383,7 @@ const linkStatus = (l: { revoked: boolean; expires_at: string }) => (l.revoked ?
 const linkOut = (l: (typeof state.links)[string], once = false) => ({
   id: l.id, url: once ? l.url : null, token: once ? l.token : null, expires_at: l.expires_at, blind: l.blind, status: linkStatus(l),
   audience: l.audience ?? null, email: l.email ?? null, delivery: l.delivery ?? { status: 'none', at: null }, keyword_only_count: 0, rescored_note: null,
+  ...(l.sla ? { sla: l.sla } : {}), // mock only: the API has no reviewer-SLA field yet
 });
 function submittalOf(job: string, cv: string) {
   const s = state.submittals[`${job}:${cv}`];
@@ -395,7 +396,7 @@ function flowItems(sid: string) {
   return guestRows(sid).map((r, i) => {
     const decisions = links.filter((l) => linkStatus(l) === 'active' || state.decisions[l.id]?.[r.cv_id]).map((l) => {
       const a = state.decisions[l.id]?.[r.cv_id];
-      return { audience: l.audience ?? null, link_id: l.id, link_status: linkStatus(l), action: a?.action ?? null, reason: a?.reason ?? null, at: a?.at ?? null };
+      return { audience: l.audience ?? null, link_id: l.id, link_status: linkStatus(l), action: a?.action ?? null, reason: a?.reason ?? null, at: a?.at ?? null, ...(a?.decision_hash ? { decision_hash: a.decision_hash } : {}) };
     });
     const answered = decisions.filter((d) => d.action).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const alias = aliasOf(t, r.display_name, i);
@@ -426,6 +427,29 @@ function recordAnswer(token: string, b: Record<string, unknown>) {
   if (after?.decided && !before?.decided) ev('decision.logged', { shortlist_id: l.shortlist, job_id: state.shortlists[l.shortlist]?.job_id, ref: after.alias, reviewers: after.decisions.length });
 }
 /** One sent shortlist with answers per tenant, so Shortlists and the decision log are not empty on a first visit. */
+/** Mock-only variant: a Codility score and an English tier on evidence. The real payload carries pass/fail only, so the default mock person shows no more than that. */
+let assessScores = false;
+export function mockSetAssessmentScores(on: boolean) { assessScores = on; }
+
+/* ---------- the flow survives a new tab: the guest page is a new page load, so links, shortlists, decisions and submittals live in localStorage ---------- */
+const FLOW_KEY = (t: Tenant) => `mock_flow_v1_${t}`;
+let flowStamp = '';
+function loadFlow(t: Tenant) {
+  try {
+    const raw = localStorage.getItem(FLOW_KEY(t)); if (!raw || raw === flowStamp) return;
+    const p = JSON.parse(raw) as Partial<Pick<typeof state, 'links' | 'shortlists' | 'decisions' | 'submittals' | 'subSeq' | 'flowSeeded' | 'answered' | 'shortlistKw'>>;
+    state.links = p.links ?? {}; state.shortlists = p.shortlists ?? {}; state.decisions = p.decisions ?? {}; state.submittals = p.submittals ?? {};
+    state.subSeq = p.subSeq ?? 0; state.flowSeeded = p.flowSeeded ?? ''; state.answered = p.answered ?? 0; state.shortlistKw = p.shortlistKw ?? {};
+    flowStamp = raw;
+  } catch { /* storage blocked or unreadable: stay in memory */ }
+}
+function saveFlow(t: Tenant) {
+  try {
+    const raw = JSON.stringify({ links: state.links, shortlists: state.shortlists, decisions: state.decisions, submittals: state.submittals, subSeq: state.subSeq, flowSeeded: state.flowSeeded, answered: state.answered, shortlistKw: state.shortlistKw });
+    if (raw !== flowStamp) { localStorage.setItem(FLOW_KEY(t), raw); flowStamp = raw; }
+  } catch { /* storage blocked */ }
+}
+
 function seedFlow(t: Tenant) {
   if (state.flowSeeded === t) return;
   state.flowSeeded = t;
@@ -439,7 +463,8 @@ function seedFlow(t: Tenant) {
   });
   cvs.forEach((cv) => { state.submittals[`job-seed:${cv}`] = { id: ++state.subSeq, status: 'SUBMITTED' }; });
   const A = CONFIG[t].ui.guestActions;
-  if (t === 'silico') state.decisions['ln-seed-1'] = { 'cv-14': { action: A[0], reason: '', at: hrs(3) } };
+  // Mock-only shapes (no API field yet): the waiting reviewer has been reminded once; one logged decision carries a hash-shaped id.
+  if (t === 'silico') { state.decisions['ln-seed-1'] = { 'cv-14': { action: A[0], reason: '', at: hrs(3), decision_hash: 'mock-7c1e04a9' } }; state.links.seed0.sla = 'reminder_sent'; }
   else {
     state.decisions['ln-seed-1'] = { 'cv-03': { action: A[0], reason: '', at: hrs(6) }, 'cv-04': { action: A[0], reason: '', at: hrs(6) } };
     state.decisions['ln-seed-2'] = { 'cv-03': { action: A[0], reason: '', at: hrs(2) }, 'cv-04': { action: A[1], reason: 'Portfolio size is not evidenced. Ask for the 2024 loan book.', at: hrs(2) } };
@@ -467,7 +492,10 @@ function jobsCtx(t: Tenant): JobsCtx {
 
 export async function handle(method: string, path: string, body?: unknown, files?: File[]): Promise<unknown> {
   await sleep(40);
-  const t = tenantId();
+  const t = tenantId(); loadFlow(t);
+  try { return await route(t, method, path, body, files); } finally { saveFlow(t); }
+}
+async function route(t: Tenant, method: string, path: string, body?: unknown, files?: File[]): Promise<unknown> {
   const [pathname, search = ''] = path.split('?');
   const q = new URLSearchParams(search);
   const b = (body ?? {}) as Record<string, unknown>;

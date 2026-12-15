@@ -56,7 +56,7 @@
 .sm-facts li::before { content: ''; width: 6px; height: 6px; border-radius: var(--prg-radius-pill); background: var(--prg-band-b-solid); flex: none; }
 .sm-facts li.ok::before { background: var(--prg-band-a-solid); }
 .sm-sent { list-style: none; margin: 0; padding: 0; border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-md); }
-.sm-sent li { display: flex; align-items: center; gap: var(--prg-space-2); min-height: 40px; padding: 0 var(--prg-space-2) 0 var(--prg-space-3); }
+.sm-sent li { padding: var(--prg-space-2) var(--prg-space-2) var(--prg-space-2) var(--prg-space-3); }
 .sm-sent li + li { border-top: 1px solid var(--prg-border-default); }
 .sm-sent li.off { color: var(--prg-text-muted); }
 .sm-sent .ico-ok { color: var(--prg-band-a-solid); }
@@ -114,3 +114,13 @@
 
 .sm-to-head { display: flex; align-items: center; justify-content: space-between; gap: var(--prg-space-3); }
 .sm-mail { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Sent line: who and where on the first line; what happened, when, and the link actions on the second. */
+.sm-sent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--prg-space-2); min-width: 0; }
+.sm-sent-who { display: flex; align-items: center; gap: var(--prg-space-2); flex: 1 0 100%; min-width: 0; }
+.sm-sent-who .ev-dots { min-width: 0; overflow-wrap: anywhere; }
+.sm-sent-meta { padding-left: 22px; color: var(--prg-text-secondary); }
+.sl-stage { color: var(--prg-text-muted); font-size: var(--prg-text-label); white-space: nowrap; }
+.sl-stage strong { color: var(--prg-text-secondary); font-weight: 600; }
+
+.sl-hash { font-size: var(--prg-text-label); }

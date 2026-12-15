@@ -52,6 +52,18 @@ describe('flow api (mock)', () => {
     await expect(flow.move(lan()?.submittal_id as number, 'PLACED')).rejects.toMatchObject({ status: 409 });
   });
 
+  it('links and answers are kept in localStorage for the guest tab; reset clears them', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: cfg.guest.reviewers ?? [] });
+    const stored = () => JSON.parse(localStorage.getItem('mock_flow_v1_default') ?? '{}') as { links?: Record<string, unknown>; decisions?: Record<string, unknown> };
+    expect(Object.keys(stored().links ?? {})).toContain(String(sent.links[0].token));
+    await api.guestAnswer(String(sent.links[0].token), 'Nguyen Thi Lan', 'Approve Candidate', '');
+    expect(Object.keys(stored().decisions ?? {})).toContain(String(sent.links[0].id));
+    await api.reset();
+    expect(Object.keys(stored().links ?? {})).not.toContain(String(sent.links[0].token));
+  });
+
   it('a send without a usable email is refused', async () => {
     const sl = await api.createShortlist('job-1', ['cv-01']);
     await expect(flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: [{ audience: 'Risk Committee', email: 'nope' }] })).rejects.toMatchObject({ status: 400 });
@@ -107,8 +119,9 @@ describe('evidence group screens (mock)', () => {
     mount('/jobs/job-1');
     fireEvent.click(await screen.findByText('Engineer #04', {}, { timeout: 3000 }));
     const pane = await screen.findByTestId('evidence');
-    await within(pane).findByText('Codility: 92/100 (PASS)');
-    expect(within(pane).getByText('English: C1 Client-Ready')).toBeTruthy();
+    await within(pane).findByText('Codility: PASS');
+    expect(within(pane).queryByText(/^English:/)).toBeNull();
+    expect(within(pane).getAllByTitle('Page 1, line 2 of the CV').length).toBeGreaterThan(0);
     expect(within(pane).getByText(/^Agency: TalentBridge · Owned until 13 Jun 2027$/)).toBeTruthy();
     fireEvent.click(within(pane).getByLabelText('More'));
     fireEvent.click(await screen.findByText('Blind CV'));
@@ -137,8 +150,26 @@ describe('evidence group screens (mock)', () => {
     fireEvent.click(send);
     const done = await screen.findByRole('dialog', { name: 'Sent · 2' }, { timeout: 3000 });
     expect(within(done).getAllByTestId('sent-line').map((l) => l.textContent)).toEqual([expect.stringContaining('Branch Manager'), expect.stringContaining('Risk Committee')]);
-    expect(within(done).getAllByTitle('Open as guest').every((a) => a.getAttribute('target') === '_blank')).toBe(true);
+    expect(within(done).getAllByTestId('sent-line')[1].textContent).toContain('risk@carbonbank.example');
+    expect(within(done).getAllByTestId('sent-line')[1].getAttribute('title')).toBe('Demo mailbox: no real email');
+    expect(within(done).getAllByText('Copy link').length).toBe(2);
+    expect(within(done).getAllByText('Open as guest').every((a) => a.closest('a')?.getAttribute('target') === '_blank')).toBe(true);
     expect(JSON.parse(localStorage.getItem('ats_guide_v2_default') ?? '{}').done).toContain('send');
+  }, 15000);
+
+  it('shortlists: a chased reviewer and a decision hash show only when the payload carries them', async () => {
+    localStorage.setItem('mock_tenant', 'silico');
+    await api.reset(); await api.setRole('recruiter');
+    mount('/shortlist?job=job-seed');
+    expect((await screen.findByTestId('sla', {}, { timeout: 3000 })).textContent).toBe('Auto-Reminder Sent');
+    expect(screen.getByTitle('decision_hash').textContent).toBe('mock-7c1e04a9');
+    cleanup();
+    localStorage.setItem('mock_tenant', 'default');
+    await api.reset();
+    mount('/shortlist?job=job-seed');
+    await screen.findAllByTestId('person', {}, { timeout: 3000 });
+    expect(screen.queryByTestId('sla')).toBeNull();
+    expect(screen.queryByTitle('decision_hash')).toBeNull();
   }, 15000);
 
   it('shortlists: answers on the row, decision log per reviewer, one next step', async () => {
@@ -153,9 +184,12 @@ describe('evidence group screens (mock)', () => {
     expect(within(people[0]).getByText('Decided')).toBeTruthy();
     expect(within(people[1]).queryByText('Set interview')).toBeNull();
     expect(people[1].textContent).toContain('Ask for the 2024 loan book');
+    expect(within(people[0]).getByTestId('stage').textContent).toBe('StageSubmitted');
+    expect(within(people[0]).getByTestId('stage').getAttribute('title')).toBe('Sent to the reviewers');
+    expect(within(people[0]).getByText('Set interview').closest('button')?.getAttribute('title')).toBe('Moves to final interview');
     fireEvent.click(within(people[0]).getByText('Set interview'));
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy(), { timeout: 3000 });
-    expect(within(screen.getAllByTestId('person')[0]).getByText('Interview')).toBeTruthy();
+    expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageInterview');
   }, 15000);
 });
 
