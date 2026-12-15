@@ -44,6 +44,16 @@ def weights_from(q: dict) -> dict | None:
     return {**DEFAULT_W, **w} if w else None
 
 
+def aliases(cur, tenant, job_id: str) -> dict:
+    """{cv_id: "<ref_prefix> #NN"} for a tenant whose guests are always blind: one stable number per CV of the job (upload order).
+    Empty for other tenants, whose rows keep the name. The name itself stays in the payload for the evidence pane header."""
+    if not tenant.guest.get("always_blind"):
+        return {}
+    from ats_core.guest import job_refs  # one numbering for the list, Shortlists and the guest page
+
+    return job_refs(cur, tenant, job_id)
+
+
 def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None = None, min_score: float | None = None,
            q: str | None = None, include_bench: bool = False, emit_event: bool = True) -> dict:
     cur.execute(
@@ -129,6 +139,9 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             r["bucket"] = BUCKET_OF_BAND[o["band"]]
             r["override"] = {"band": o["band"], "reason": o["reason"], "by_role": o["role"],
                              "note": f"Band changed by {o['role']}: {o['reason']}"}
+    al = aliases(cur, tenant, job["id"])
+    for r in rows:  # blind tenant: the row shows the alias, not the name
+        r["alias"] = al.get(r["cv_id"])
     bench_count = sum(1 for r in rows if r["source_type"] == "internal_bench")
     if not include_bench:
         rows = [r for r in rows if r["source_type"] != "internal_bench"]
@@ -252,7 +265,7 @@ def jobs_list(cur, tenant=None) -> list[dict]:
         cur.execute("SELECT EXISTS (SELECT 1 FROM scores WHERE job_id=%s) AS x", (j["id"],))
         out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n, "band_counts": bc,
                     "flagged_open": int(flagged_open), "sent": sent, "answered": answered, "pool_ranked": cur.fetchone()["x"],
-                    **(flow.job_counts(cur, tenant, j["id"]) if tenant else {"decided": 0, "placed": 0})})  # decided: next step due; placed
+                    **(flow.job_counts(cur, tenant, j["id"]) if tenant else {"decided": 0, "placed": 0, "awaiting": 0, "waiting_shortlists": 0})})  # decided: next step due; placed
     return out
 
 

@@ -15,7 +15,7 @@ from ats_core.telemetry import emit
 
 log = logging.getLogger("ats.reset")
 TRUNC = ("pods, jobs, candidates, runs, cv_documents, cv_lines, run_items, scores, submittals, shortlists, shortlist_items, "
-         "guest_links, guest_answers, overrides, events, outbox, degraded_windows, support_tickets, allowance_requests, intake_items, integrity_reviews, second_pass")  # the feed is fresh after a reset
+         "guest_links, guest_answers, overrides, events, outbox, degraded_windows, support_tickets, allowance_requests, intake_items, integrity_reviews, second_pass, cv_files")  # the feed is fresh after a reset
 
 
 def sync_rls_tiers(db: DB, tenant: Tenant):
@@ -147,8 +147,55 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
             cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                         (r["candidate_id"], s["job_id"], s["pod_id"], s["status"]))
             recompute(cur, r["candidate_id"])
+        seed_desk(cur, tenant, seed)
         emit(cur, "demo.reset", {"jobs": len(jobs)})
     return {"ok": True, "jobs": len(jobs)}
+
+
+def seed_desk(cur, tenant: Tenant, seed: dict) -> int:
+    """The working desk a reset leaves (seed `desk`): per entry, the job's top `n` clean rows go on a shortlist, one link per tenant reviewer
+    (marked delivered, no mail queued), answers recorded through the guest code path by `answered_by` (default: every reviewer), and the
+    first decided item optionally moved one step. No guest.link_sent event, so time-to-shortlist and time-to-decision ignore it;
+    the events it does emit carry props.seed=true."""
+    from ats_core import flow, views
+    from ats_core import guest as guestmod
+    from ats_core import submittals as subs
+
+    desk = seed.get("desk") or []
+    reviewers = tenant.guest.get("reviewers") or [{"audience": None, "email": None}]
+    hours, blind = int(tenant.guest.get("default_hours", 72)), bool(tenant.guest.get("always_blind"))
+    cur.execute("SELECT coalesce(max(id), 0) AS n FROM events")
+    first_event = cur.fetchone()["n"]
+    for d in desk:
+        job = views.get_job(cur, d["job_id"])
+        if not job:
+            log.warning("desk job not seeded: %s", d["job_id"])
+            continue
+        rows = views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"]
+        ids = [r["cv_id"] for r in rows if not r.get("keyword_only") and not r.get("flags") and r.get("band") in ("A", "B", "C")][: d["n"]]
+        cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (job["id"],))
+        sid = cur.fetchone()["id"]
+        for pos, cid in enumerate(ids, 1):
+            cur.execute("INSERT INTO shortlist_items VALUES (%s,%s,%s)", (sid, cid, pos))
+        links = [guestmod.new_link(cur, sid, hours, blind, [], rc.get("audience"), rc.get("email")) for rc in reviewers]
+        cur.execute("UPDATE guest_links SET delivered_at=now() WHERE shortlist_id=%s", (sid,))
+        made = flow.submit_shortlist(cur, sid, job)
+        refs = guestmod.cv_refs(cur, tenant, sid)
+        by = d.get("answered_by")
+        for link in links:
+            if by is not None and link["audience"] not in by:
+                continue
+            for n, action in enumerate(d["answers"][: len(ids)], 1):
+                ref = refs[ids[n - 1]]
+                guestmod.record_answer(cur, tenant, link, {"ref": ref, "action": action, "reason": d.get("reason", "") if n == len(ids) else ""})
+                flow.after_answer(cur, tenant, link, ref)
+        to = d.get("move_first_to")
+        if to and made and subs.verdict(made[0]["status"], to) == "ok":
+            cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (to, made[0]["submittal_id"]))
+            emit(cur, "submittal.moved", {"submittal_id": made[0]["submittal_id"], "candidate_id": made[0]["candidate_id"], "job_id": job["id"],
+                                          "from": made[0]["status"], "to": to})
+    cur.execute("UPDATE events SET props = props || '{\"seed\": true}'::jsonb WHERE id > %s", (first_event,))
+    return len(desk)
 
 
 def spent_usd(db: DB, tenant: Tenant) -> float:

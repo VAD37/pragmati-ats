@@ -257,14 +257,17 @@ export function WhyBox({ value, onChange, label, min = 20, placeholder, rows = 3
     </label>
   );
 }
-export type ApprovalState = 'Pending' | 'Approved' | 'Hold' | 'Declined';
+export type ApprovalState = 'Pending' | 'Approved' | 'Hold' | 'Declined' | 'SLA Escalated' | 'Auto-Reminder Sent';
+/** Icon per state; the tone is the `approval-{slug}` class (DS 5.3.5: a chased reviewer is amber when escalated, info when reminded). */
+const APPROVAL_ICON: Record<ApprovalState, IconName> = { Pending: 'clock', Approved: 'check', Hold: 'clock', Declined: 'x', 'SLA Escalated': 'flag', 'Auto-Reminder Sent': 'send' };
+export const approvalSlug = (s: ApprovalState) => s.toLowerCase().replace(/[^a-z]+/g, '-');
 /** DS Matrix-ApprovalGraph, two nodes (contract K3): e.g. Branch Manager → Risk Committee, each with its state. */
 export function ApprovalGraph({ nodes }: { nodes: { label: string; state: ApprovalState; by?: string }[] }) {
   return (
     <ol className="approval" data-ds="approval-graph">
       {nodes.map((n) => (
-        <li key={n.label} className={`approval-node approval-${n.state.toLowerCase()}`} title={n.by}>
-          <span className="approval-mark"><Icon name={n.state === 'Approved' ? 'check' : n.state === 'Declined' ? 'x' : 'clock'} size={12} /></span>
+        <li key={n.label} className={`approval-node approval-${approvalSlug(n.state)}`} title={n.by}>
+          <span className="approval-mark"><Icon name={APPROVAL_ICON[n.state]} size={12} /></span>
           <span className="approval-text"><strong>{n.label}</strong><span>{n.state}</span></span>
         </li>
       ))}

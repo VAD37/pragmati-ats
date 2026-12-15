@@ -22,6 +22,7 @@ from ats_core import (
     degraded,
     erasure,
     export,
+    files,
     flow,
     integrity,
     locks,
@@ -572,6 +573,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "pii_masked": g["pii"], "injection_flagged": g["inj"], "flagged": g["flagged"]}
 
     # ---- evidence, override ---------------------------------------------------------------
+    files.mount(app, tenant, need)  # GET /api/cvs/{cv_id}/file: the original document (core/ats_core/files.py)
+
     @app.get("/api/cvs/{cv_id}")
     def cv(cv_id: int, request: Request, job_id: str | None = None, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
@@ -601,13 +604,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             integ["reviewed"] = views.reviews_for(cur, jid).get(cv_id)
             sp_row = secondpass.latest(cur, jid).get(cv_id)
             emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
-            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc["detail"],
+            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"],
+                    "alias": views.aliases(cur, tenant, jid).get(cv_id), "score": sc["detail"],
                     "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
                                    "cost_usd": ex.get("cost_usd"), "fallback_reason": ex.get("fallback_reason")},
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
                     "ingest": d["ingest"], "ingest_facts": views.ingest_facts(cur, [d]).get(cv_id),
+                    "file": files.info(cur, d, role in files.roles(tenant)),
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
                     "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
@@ -745,16 +750,16 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         by = {r["cv_id"]: r for r in rk}
         link_rows = flow.link_rows(cur, sid)
         links = chase.with_sla(cur, tenant, sid, link_rows, flow.public_links(cur, link_rows))  # reviewer SLA facts per link
-        # guest answers by ref ("<prefix> #NN" = position in the shortlist); latest wins
+        # guest answers by ref ("<prefix> #NN", one number per CV of the job: guest.job_refs); latest wins
         cur.execute("SELECT a.ref, a.action, a.reason, a.created_at FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
         latest = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
-        prefix = tenant.guest.get("ref_prefix", "Candidate")
+        refs = guestmod.cv_refs(cur, tenant, sid)
         held = {p["ref"]: p.get("held_reason") for p in guestmod.profiles(cur, tenant, sid, True, notify=False)[0] if p.get("held")}
         items = []
-        for pos, i in enumerate(ids, 1):
+        for i in ids:
             if i in by:
-                ref = f"{prefix} #{pos:02d}"
+                ref = refs.get(i)
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
         # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
@@ -929,7 +934,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 emit(cur, "shortlist.keyword_confirm", {"job_id": sl["job_id"], "k": len(kw), "n": len(ids), "choice": "send"})
             if blind:
                 profs, comp = guestmod.profiles(cur, tenant, sid, True)
-                by_ref = {flow.ref_of(tenant, n): i for n, i in enumerate(ids, 1)}
+                by_ref = {r: i for i, r in guestmod.cv_refs(cur, tenant, sid).items()}
                 held_cvs = {by_ref[p_["ref"]] for p_ in profs if p_.get("held") and p_["ref"] in by_ref}  # held back: not sent, so not submitted
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
@@ -1306,6 +1311,7 @@ def intake_forget(cur, job_id: str) -> int:
     ids = [d["id"] for d in cur.fetchall()]
     if ids:  # the candidate master rows stay (other jobs or submittals may hold them); a re-pull finds the same person again
         cur.execute("DELETE FROM shortlist_items WHERE cv_id = ANY(%s)", (ids,))
+        files.forget(cur, ids)  # their original bytes too, unless another document uses them
         cur.execute("DELETE FROM cv_documents WHERE id = ANY(%s)", (ids,))
     cur.execute("DELETE FROM intake_items WHERE job_id=%s", (job_id,))
     return len(ids)

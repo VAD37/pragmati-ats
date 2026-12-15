@@ -50,6 +50,7 @@
 
 .nj-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 88px; gap: var(--prg-space-3); align-items: start; }
 .nj-fields .input { width: 100%; }
+.nj-fields:has([data-ds="position-budget"]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 176px 88px; }
 /* Must-haves beside the two chip cards. The list has a fixed height: half a row shows at the cut and the scrollbar is always drawn, so a long list reads as scrollable. */
 .nj-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--prg-space-4); align-items: start; }
 .nj-side { display: flex; flex-direction: column; gap: var(--prg-space-4); min-width: 0; }
@@ -75,7 +76,7 @@
 
 @media (max-width: 980px) { .nj-cols { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
-  .nj-start, .nj-fields { grid-template-columns: 1fr; }
+  .nj-start, .nj-fields, .nj-fields:has([data-ds="position-budget"]) { grid-template-columns: 1fr; }
   .home-jobs-head, .home-job { grid-template-columns: minmax(0, 1fr) 48px 120px; }
   .home-jobs-head > :nth-child(2), .home-job > :nth-child(2) { display: none; }
 }

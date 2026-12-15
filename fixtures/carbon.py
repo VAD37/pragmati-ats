@@ -406,6 +406,12 @@ SEED = {
     "pods": [],
     "jobs": JOBS,
     "candidates": [{"file": c.filename, "display_name": c.name, "source_type": "external_direct"} for c in ALL_CVS],
+    # the working desk a reset leaves (core/ats_core/reset.py seed_desk): shortlists sent to the tenant's reviewers, answered via the guest code path
+    "desk": [
+        {"job_id": "cb-ccm", "n": 3, "answers": ["Approve Candidate", "Approve Candidate", "Decline"],
+         "reason": "Limited corporate credit exposure for this grade", "move_first_to": "INTERVIEW_FINAL"},
+        {"job_id": "cb-teller", "n": 2, "answers": ["Approve Candidate", "Approve Candidate"], "answered_by": ["Branch Manager"]},
+    ],
     "submittals": [],
     "bench_rolloffs": [],
 }

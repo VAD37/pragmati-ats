@@ -27,7 +27,7 @@ One layout for both tenants: never branch page-body DOM on tenant; tokens, densi
 - `CriteriaList` `{items: {id,text,verdict,quote?}[], metLabel?}`. Unmet first, one line each, quote on expand, met folded when total > 6.
 - `EditableList` `{title, items: string[], onChange, placeholder?, max?}`. One-line editable rows, count in heading, scrolls inside.
 - `BandBar` `{counts: {A,B,C,D}, legend?}`. Thin stacked bar for a job row.
-- `WhyBox` `{value, onChange, label, min=20}`: the 20+ character justification with its n/20 counter. `ApprovalGraph` `{nodes: {label, state: Pending|Approved|Hold|Declined}[]}` (K3).
+- `WhyBox` `{value, onChange, label, min=20}`: the 20+ character justification with its n/20 counter. `ApprovalGraph` `{nodes: {label, state: Pending|Approved|Hold|Declined|SLA Escalated|Auto-Reminder Sent}[]}` (K3, DS 5.3.5): each state has its own icon and tone (escalated = band C amber + flag, reminder = info + send); the two SLA states render only when the data carries them (a chased reviewer's `sla`).
 - `fmtTime(iso)` → `{text, title}` (`12 Dec 2026, 14:35 ICT`, ISO UTC in title; spread on `<time>`), `fmtVnd(n)` → `1.450.000.000 ₫`: both in `core/util`. Use them for every time and VND value.
 - `TrustChip` `{children, icon?}` (`PII Redacted Pre-Inference`, `RLS Context Verified`) · `IngestBadge` `{ingest, pages?}` · `CachedDot` `{label}` (`DS.cachedFree` / `DS.cachedInstant`). DS literals live in `DS` (strings), stay English, carry `data-ds`.
 

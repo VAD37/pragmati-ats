@@ -36,7 +36,7 @@ export function homeStats(jobs: JobSummary[]): { open: number; cvs: number; flag
   return {
     open: jobs.length, cvs: jobs.reduce((n, j) => n + n0(j.cv_count), 0),
     flagged: has('flagged_open') ? jobs.reduce((n, j) => n + n0(j.flagged_open), 0) : null,
-    awaiting: has('sent') ? jobs.reduce((n, j) => n + Math.max(0, n0(j.sent) - n0(j.answered)), 0) : null,
+    awaiting: has('sent') ? jobs.reduce((n, j) => n + (j.awaiting ?? Math.max(0, n0(j.sent) - n0(j.answered))), 0) : null,
   };
 }
 

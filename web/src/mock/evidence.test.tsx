@@ -256,6 +256,19 @@ describe('evidence group screens (mock)', () => {
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy(), { timeout: 3000 });
     expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageInterview');
   }, 15000);
+
+  it('shortlists: the next step shows the status reply at once, even while a poll still carries the old stage', async () => {
+    mount('/shortlist?job=job-seed');
+    const people = await screen.findAllByTestId('person', {}, { timeout: 3000 });
+    const stale = await flow.shortlist(String((await flow.shortlists(true)).find((x) => x.job_id === 'job-seed' && x.sent_at)?.id));
+    const real = flow.shortlist;
+    flow.shortlist = async () => structuredClone(stale);  // every poll after the click returns the pre-move payload
+    try {
+      fireEvent.click(within(people[0]).getByText('Set interview'));
+      await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageInterview'), { timeout: 1000 });
+      expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy();
+    } finally { flow.shortlist = real; }
+  }, 15000);
 });
 
 // Second-check flows on the pane and the send modal (moved here from secondcheck.test.tsx with the v2 screens).

@@ -146,6 +146,10 @@ export const en = {
   stepSaved: 'Step saved',
   stepFailed: 'Step not saved',
   showAnswers: 'Show answers',
+  tabOriginal: 'Original',
+  fileOpenTab: 'Open in new tab',
+  fileLoadFailed: 'Original file did not load',
+  fileNoPreview: 'No preview for this file type',
 };
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, DS literals stay English. */
 export const vi: typeof en = {
@@ -291,6 +295,10 @@ export const vi: typeof en = {
   stepSaved: 'Đã lưu bước',
   stepFailed: 'Chưa lưu được bước',
   showAnswers: 'Xem câu trả lời',
+  tabOriginal: 'Bản gốc',
+  fileOpenTab: 'Mở trong tab mới',
+  fileLoadFailed: 'Không tải được tệp gốc',
+  fileNoPreview: 'Không xem trước được loại tệp này',
 };
 
 /** Design-system literals for this group: English in both languages, rendered inside `data-ds`. */

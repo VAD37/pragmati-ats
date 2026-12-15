@@ -11,10 +11,11 @@ import { fmtTime, isKw, num1, shortModel, spanLabel } from '../util';
 import { BAND_TEXT, DS, S, SECOND, roleLabel } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { IntegrityReport } from './IntegrityReport';
+import { OriginalFile } from './evidence/OriginalFile';
 import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection } from './SecondCheck';
 import '../styles/evidence.css';
 
-type Tab = 'evidence' | 'masked';
+type Tab = 'evidence' | 'masked' | 'original';
 type LockState = 'none' | 'soft' | 'hard' | 'placed';
 
 function lockOf(ev: Evidence): LockState {
@@ -201,7 +202,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
 
   return (
     <>
-    <SlideOver title={ev.display_name} onClose={onClose}
+    <SlideOver title={ev.alias ?? ev.display_name} meta={ev.alias ? <span className="muted" data-quote>{ev.display_name}</span> : undefined} onClose={onClose}
       footer={<>
         {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={setWhy} rows={2} /></div>}
         {blockCause}
@@ -247,8 +248,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
               {ev.flags.includes('duplicate') && <Flag tone="info">{S.duplicate}</Flag>}
             </div>
           )}
-          <Segmented<Tab> label={S.paneViews} size="sm" value={tab} onChange={(t) => { setTab(t); if (t === 'masked') fire('ai_input.opened', { cv_id: cvId }); }} options={[{ id: 'evidence', label: S.tabEvidence }, { id: 'masked', label: S.tabMasked }]} />
-          {tab === 'evidence' ? (
+          <Segmented<Tab> label={S.paneViews} size="sm" value={tab} onChange={(t) => { setTab(t); if (t === 'masked') fire('ai_input.opened', { cv_id: cvId }); }} options={[{ id: 'evidence', label: S.tabEvidence }, { id: 'masked', label: S.tabMasked }, ...(ev.file?.available ? [{ id: 'original' as Tab, label: S.tabOriginal }] : [])]} />
+          {tab === 'original' && ev.file?.available ? <OriginalFile cvId={cvId} file={ev.file} /> : tab === 'evidence' ? (
             <>
               {!manual && musts.length > 0 && (
                 <div className="ev-must" data-testid="musthaves">

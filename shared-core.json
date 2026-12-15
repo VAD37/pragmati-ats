@@ -215,7 +215,9 @@
    "tenant": null,
    "evidence": [
     "web/src/core/screens/EvidencePane.tsx",
-    "core/ats_core/pipeline/mask.py"
+    "core/ats_core/pipeline/mask.py",
+    "core/ats_core/files.py",
+    "db/migrations/119_cv_files.sql"
    ]
   },
   {
@@ -1417,6 +1419,18 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "inspector tabs"
+  },
+  {
+   "path": "core/ats_core/files.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "original CV file: stored at ingest, served to internal roles, erased with the candidate"
+  },
+  {
+   "path": "web/src/core/screens/evidence/OriginalFile.tsx",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "Original tab of the evidence pane"
   },
   {
    "path": "core/ats_core/flow.py",

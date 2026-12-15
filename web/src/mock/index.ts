@@ -3,6 +3,7 @@ import { jobsMock, resetJobs, type JobsCtx } from './jobs';
 import { poolMock } from './pool';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
+import { mockFileBlob, mockFileInfo } from './files';
 import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
@@ -21,7 +22,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
       reviewers: [{ audience: 'Branch Manager', email: 'branch.manager@carbonbank.example' }, { audience: 'Risk Committee', email: 'risk.committee@carbonbank.example' }] }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       sibling: { name: 'Silico demo', url: '/?tenant=silico' }, shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
-      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', guest_sender: 'HR, {unit}', new_job: 'New job', job_word: 'job', job_word_plural: 'jobs', person: 'Candidate', approver_gate: 'Branch + Risk Committee', internal: 'Internal Mobility Transfer', downstream: 'VN-PaySync Pre-Payroll Handoff', crumb_root: 'TalentFlow ATS', guest_reason_hint: 'Reason, one line', guest_hold_hint: 'Returns to sender', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
+      terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', guest_sender: 'HR, {unit}', new_job: 'New job', job_word: 'job', job_word_plural: 'jobs', person: 'Candidate', approver_gate: 'Branch + Risk Committee', internal: 'Internal Mobility Transfer', downstream: 'VN-PaySync Pre-Payroll Handoff', crumb_root: 'TalentFlow ATS', position_budget: 'Position Budget', guest_reason_hint: 'Reason, one line', guest_hold_hint: 'Returns to sender', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
       brand: { productName: 'Pragmati TalentFlow', wordmark: 'pragmati' },
       guestActions: ['Approve Candidate', 'Request Changes / Hold', 'Decline'],
     },
@@ -263,6 +264,12 @@ function checkOf(sid: string): { items: Row[]; check: ShortlistCheck } {
   const status = reasons.length ? 'failed' : st.includes('pending') ? 'pending' : st.includes('unavailable') ? 'unavailable' : 'passed';
   return { items, check: { status, reasons } };
 }
+/** As the real API: on an always-blind tenant a row carries `alias`, one number per CV of the job (seed order), never inside display_name. */
+function aliasRow(s: Seed): string | null {
+  const t = tenantId(); const c = CONFIG[t];
+  if (!c.guest.always_blind) return null;
+  return `${c.guest.ref_prefix ?? 'Candidate'} #${String(SEEDS[t].indexOf(s) + 1).padStart(2, '0')}`;
+}
 function rowOf(s: Seed, w: Weights): Row {
   const noText = !!s.flags?.includes('needs_ocr');
   let score = noText ? 0 : scoreOf(s, w);
@@ -273,7 +280,7 @@ function rowOf(s: Seed, w: Weights): Row {
   const by = noText ? 'needs_person' : ruleOnly ? 'rules_only' : 'ai';
   const ov = state.overrides[s.id];
   const row: Row = {
-    cv_id: s.id, candidate_id: `cand-${s.id}`, display_name: s.name, score, band: noText ? 'D' : bandOf(score),
+    cv_id: s.id, candidate_id: `cand-${s.id}`, display_name: s.name, alias: aliasRow(s), score, band: noText ? 'D' : bandOf(score),
     bucket: noText ? 'manual_review' : 'ranked',
     reason: noText ? 'Needs OCR or human read' : `${score} · ${bandOf(score)} · ${m.filter((x) => x === 'met').length}/${m.length} must-haves · ${Math.round(s.fr[1] * 9)} years (7 asked) · ${Math.round(s.fr[2] * 9)}/9 skills · ${Math.round(s.fr[3] * 3)}/3 nice-to-haves`,
     keyword_only: by === 'rules_only', fallback_reason: by === 'rules_only' ? (!state.aiOn ? 'ai_off' : state.fault === 'provider_limit' ? 'ai_quota' : state.spentUsd >= state.capUsd ? 'budget' : state.fault === 'ai_timeout' ? 'ai_timeout' : 'low_confidence') : null, // a seeded keyword row on a healthy day: the AI was unsure (as the real seed)
@@ -302,6 +309,18 @@ function cvLines(s: Seed): { id: string; text: string }[] {
   return lines;
 }
 
+/** The original file of a mock CV (ux2-file): see mock/files.ts. Null = no stored file. */
+export function mockOriginal(cv: string): Blob | null {
+  const list = seedsOf(tenantId());
+  const i = list.findIndex((x) => x.id === cv);
+  const s = list[i] ?? list[0];
+  return mockFileBlob(s.name, Math.max(i, 0), SEEDS[tenantId()].length, rawLines(s).map((l) => l.text));
+}
+
+function rawLines(s: Seed): { id: string; text: string }[] {
+  return cvLines(s).map((l) => ({ id: l.id, text: l.text.replace('[EMAIL]', 'name@example.com').replace('[PHONE]', '+84 90 000 0000').replace('[ADDRESS]', '12 Example St') }));
+}
+
 function evidenceOf(cv: string): Evidence {
   const t = tenantId();
   const s = seedsOf(t).find((x) => x.id === cv) ?? SEEDS[t][0];
@@ -325,6 +344,7 @@ function evidenceOf(cv: string): Evidence {
     lines: raw, masked_lines: masked, pii_counts: { EMAIL: 1, PHONE: 1, NAME: 2, ADDRESS: 1 }, flags: r.flags,
     integrity: integOf(s), second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
     ingest: r.ingest, ingest_facts: r.ingest === 'partial' ? { pages_parsed: 1, pages_total: 4, chars: 4096, status: 'partial' } : r.ingest === 'complete' ? { pages_parsed: 2, pages_total: 2, chars: 4180 + s.name.length * 37, status: 'complete' } : { pages_parsed: 0, pages_total: 3, chars: 0, status: r.ingest },
+    file: mockFileInfo(s.name, Math.max(seedsOf(t).indexOf(s), 0), SEEDS[t].length, rawLines(s).map((l) => l.text)),
     ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock } } : {}),
     ...(s.flags?.includes('bench') ? { bench_rolloff_date: '2026-12-29' } : {}),
     ...(s.src === 'agency' ? { agency: 'TalentBridge', owned_until: '2027-06-13' } : {}),

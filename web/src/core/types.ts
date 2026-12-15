@@ -55,6 +55,8 @@ export interface DeadLetter { id: number; kind: string; port: string; attempts: 
 export interface JobSummary {
   id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number>;
   created_at?: string; created_by?: string | null; flagged_open?: number; sent?: number; answered?: number; pool_ranked?: boolean; decided?: number; placed?: number;
+  /** people still waiting on a live reviewer; sent shortlists with anyone still waiting (real API; the mock may leave them out) */
+  awaiting?: number; waiting_shortlists?: number;
 }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 
@@ -75,7 +77,7 @@ export interface ShortlistCheck { status: 'passed' | 'pending' | 'failed' | 'una
 export interface PullResult { run_id: string; received: number; already_ingested: number }
 
 export interface Row {
-  cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
+  cv_id: string; candidate_id: string; display_name: string; alias?: string | null; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
   fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'refusal' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
   years_check?: { claimed: number; dated: number } | null; duplicate_note?: string | null;
@@ -101,7 +103,7 @@ export interface Score { score: number; band: Band; bucket: string; reason: stri
   sort_by?: 'fit' | 'checklist'; fit?: number | null; fit_reason?: string; fit_evidence?: Span[]; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null }
 export interface Line { id: string; text: string }
 export interface Evidence {
-  cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
+  cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; alias?: string | null; score: Score;
   extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null; prompt_version?: string | null; prompt_hash?: string | null };
   /** Hash of the stored file, when the API sends one (it does not yet). */
   raw_sha256?: string | null;
@@ -112,6 +114,8 @@ export interface Evidence {
   /** Parse state and its facts (v2-api "Position and ingest facts"). */
   ingest?: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   ingest_facts?: { pages_parsed: number; pages_total: number; chars: number; status: string };
+  /** The original file as received (v2-api "Original file (ux2-file)"). `available: false` alone when none is stored or the role may not open it. */
+  file?: { available: boolean; mime?: string; size?: number; name?: string };
   /** Standalone-tenant signals, when true. `codility` and `english` are not in the API doc yet (mock only). */
   lock?: { status: string; message: string }; bench_rolloff_date?: string; agency?: string; owned_until?: string;
   codility?: { pass: boolean; score?: number; age_days?: number }; english?: string;

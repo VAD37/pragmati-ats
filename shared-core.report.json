@@ -58,44 +58,44 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 992,
-        "core_pct": 53.4,
-        "adapter_pct": 22.1,
-        "config_pct": 24.5
+        "loc": 1070,
+        "core_pct": 55.6,
+        "adapter_pct": 21.7,
+        "config_pct": 22.7
       },
       {
         "axis": "core_workflows",
-        "loc": 4928,
+        "loc": 5168,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3780,
+        "loc": 3812,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2233,
+        "loc": 2339,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4607,
+        "loc": 4638,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 16540,
+    "total_loc": 17027,
     "total_core_pct": 96.6,
-    "total_adapter_pct": 1.3,
-    "total_config_pct": 2.1
+    "total_adapter_pct": 1.4,
+    "total_config_pct": 2.0
   },
   "capabilities": [
     {
@@ -312,7 +312,9 @@
       "tenant": null,
       "evidence": [
         "web/src/core/screens/EvidencePane.tsx",
-        "core/ats_core/pipeline/mask.py"
+        "core/ats_core/pipeline/mask.py",
+        "core/ats_core/files.py",
+        "db/migrations/119_cv_files.sql"
       ]
     },
     {
@@ -1094,7 +1096,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2581
+      "loc": 2583
     },
     {
       "path": "core/ats_core/cache.py",
@@ -1108,28 +1110,28 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "metrics",
-      "loc": 93
+      "loc": 119
     },
     {
       "path": "core/ats_core/telemetry/**",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 493
+      "loc": 497
     },
     {
       "path": "core/ats_core/engine.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 605
+      "loc": 611
     },
     {
       "path": "core/ats_core/guest.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 240
+      "loc": 251
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -1150,7 +1152,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 151
+      "loc": 195
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1192,7 +1194,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1193
+      "loc": 1208
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1206,7 +1208,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 233
+      "loc": 243
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1311,7 +1313,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 313
+      "loc": 317
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1325,7 +1327,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 325
+      "loc": 326
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1353,7 +1355,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 187
+      "loc": 188
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1388,7 +1390,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 217
+      "loc": 225
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1437,7 +1439,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1177
+      "loc": 1193
     },
     {
       "path": "web/src/main.tsx",
@@ -1458,14 +1460,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 214
+      "loc": 291
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 288
+      "loc": 353
     },
     {
       "path": "adapters/__init__.py",
@@ -1486,7 +1488,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 91
+      "loc": 93
     },
     {
       "path": "core/ats_core/prices.py",
@@ -1528,14 +1530,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 1043
+      "loc": 1048
     },
     {
       "path": "web/src/core/strings/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1520
+      "loc": 1530
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1570,7 +1572,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "new-job steps and model",
-      "loc": 256
+      "loc": 268
     },
     {
       "path": "web/src/core/screens/guest/**",
@@ -1587,18 +1589,32 @@
       "loc": 299
     },
     {
+      "path": "core/ats_core/files.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "original CV file: stored at ingest, served to internal roles, erased with the candidate",
+      "loc": 88
+    },
+    {
+      "path": "web/src/core/screens/evidence/OriginalFile.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "Original tab of the evidence pane",
+      "loc": 62
+    },
+    {
       "path": "core/ats_core/flow.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 256
+      "loc": 261
     },
     {
       "path": "adapters/mail_mock/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "mock mail behind MailPort (records, sends nothing)",
-      "loc": 44
+      "loc": 57
     }
   ],
   "warnings": [],

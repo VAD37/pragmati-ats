@@ -91,6 +91,7 @@ Enum words. `ingest`: complete → `text complete`, partial → `partial text`, 
 |---|---|---|---|---|
 | `band.viewed` | `{actor} filtered to Band {band}: {n} CVs` → `Recruiter filtered to Band A: 4 CVs` | info | | |
 | `cv.opened` | `{actor} opened {cv} ({score} · {band})` → `Recruiter opened cv-12 (78 · B)` | info | | override_rate (denominator) |
+| `cv.file_opened` | `{actor} opened the original file of {cv}` → `Recruiter opened the original file of cv-12` (props: cv id, job id, mime; never the file name) | info | | audit |
 | `reason.opened` | `{actor} read why {cv} scored {score} · {band}` → `Recruiter read why cv-12 scored 78 · B` | info | | |
 | `span.opened` | `{actor} checked the quote at {span} in {cv}` → `Recruiter checked the quote at p.2 · L14 in cv-12` | info | | |
 | `ai_input.opened` | `{actor} viewed the masked text the AI saw for {cv}` | info | | |

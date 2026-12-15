@@ -144,7 +144,14 @@ export function ShortlistPage() {
   const move = async (it: FlowItem) => {
     if (it.submittal_id == null || !it.next_status) return;
     setBusy(it.submittal_id);
-    try { await flow.move(it.submittal_id, it.next_status); toast(S.stepSaved); await load(); if (it.next_status === 'PLACED') setTimeout(() => void load(), 1300); }
+    try {
+      const r = await flow.move(it.submittal_id, it.next_status);
+      // the reply is the new truth for this row: show it now, then let the poll confirm (a poll already in flight could still carry the old stage)
+      const sub = it.submittal_id;
+      setDetails((d) => Object.fromEntries(Object.entries(d).map(([k, sl]) => [k, { ...sl, items: sl.items.map((x) => (x.submittal_id === sub ? { ...x, status: r.status, next_status: r.next_status, sync: r.sync } : x)) }])));
+      toast(S.stepSaved);
+      setTimeout(() => void load(), 1300);
+    }
     catch { toast(S.stepFailed, 'err'); }
     setBusy(null);
   };
@@ -165,7 +172,7 @@ export function ShortlistPage() {
     return (
       <li key={it.cv_id} className="sl-person" data-testid="person">
         <div className="sl-person-head">
-          <strong data-quote>{alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
+          <strong data-quote>{alias && cfg.guest.always_blind ? alias : alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
           <span className="grow" />
           {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
