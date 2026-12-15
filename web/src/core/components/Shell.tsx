@@ -71,7 +71,7 @@ function PodSwitch() {
   const pods = (session.pod_roles ?? []).includes(session.role) ? session.pods ?? [] : [];
   const name = (n: string) => `${n} · ${DS.isolatedRls}`;
   return pods.length > 1
-    ? <select className="select select-sm pod" aria-label={S.pod} data-ds="pod-switcher" value={session.pod ?? ''} onChange={(e) => { void setRole(session.role, undefined, e.target.value).catch(() => undefined); }}>{pods.map((p) => <option key={p.id} value={p.id}>{name(p.name)}</option>)}</select>
+    ? <select className="select select-sm pod" aria-label={S.pod} data-ds="pod-switcher" value={session.pod ?? ''} onChange={(e) => { void setRole(session.role, e.target.value).catch(() => undefined); }}>{pods.map((p) => <option key={p.id} value={p.id}>{name(p.name)}</option>)}</select>
     : <span className="pod" data-ds="pod-switcher">{name(pods[0]?.name ?? S.allPods)}</span>;
 }
 

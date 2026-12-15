@@ -5,7 +5,6 @@ Exit 1 when any job shows fewer CVs than its seed `preloaded` list (a CV failed 
 """
 
 import json
-import os
 import sys
 import urllib.request
 from pathlib import Path
@@ -35,9 +34,8 @@ def main(argv: list[str]) -> int:
     bench = {b["file"] for b in seed.get("bench_rolloffs", [])}  # internal bench CVs show in the bench pane, not in cv_count
     want = {j["id"]: len([f for f in j.get("preloaded", []) if f not in bench]) for j in seed["jobs"]}
     ua = {"User-Agent": "ats-seed-check/1"}
-    # fde sees the restricted-tier job too. Role switching is open (no ops code since the v2 demo); an old ATS_OPS_CODE is still sent if set
-    code = os.environ.get("ATS_OPS_CODE") or os.environ.get("E2E_OPS_CODE")
-    login = urllib.request.Request(f"{base}/api/session", data=json.dumps({"role": "fde", **({"ops_code": code} if code else {})}).encode(),
+    # fde sees the restricted-tier job too (open role switching: no code needed)
+    login = urllib.request.Request(f"{base}/api/session", data=json.dumps({"role": "fde"}).encode(),
                                    headers={**ua, "Content-Type": "application/json"})
     with urllib.request.urlopen(login, timeout=20) as r:
         cookie = r.headers.get("Set-Cookie", "").split(";")[0]

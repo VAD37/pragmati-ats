@@ -46,7 +46,7 @@ export const api = {
   tenant: () => get<TenantConfig>('/api/tenant'),
   health: () => get<Health>('/api/health'),
   session: () => get<Session>('/api/session'),
-  setRole: (role: string, ops_code?: string, pod?: string) => post<Session>('/api/session', { role, ...(ops_code ? { ops_code } : {}), ...(pod ? { pod } : {}) }),
+  setRole: (role: string, pod?: string) => post<Session>('/api/session', { role, ...(pod ? { pod } : {}) }),
   jobs: () => get<JobSummary[]>('/api/jobs'),
   job: (id: string) => get<Job>(`/api/jobs/${id}`),
   ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),

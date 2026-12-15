@@ -110,7 +110,7 @@ def request(cur, amount: float, reason: str, role: str, tenant=None) -> dict:
     ref = f"allowance-{rid}"
     cur.execute("UPDATE allowance_requests SET ticket_ref=%s WHERE id=%s", (ref, rid))
     support.open_ticket(cur, ref, "allowance", f"Allowance request {amount:.2f} USD")
-    emit(cur, "allowance.requested", {"amount_usd": amount, "reason": reason[:30], "request_id": rid}, actor=role)
+    emit(cur, "allowance.requested", {"amount_usd": amount, "reason": reason[:500], "request_id": rid}, actor=role)
     return {"id": rid}
 
 
