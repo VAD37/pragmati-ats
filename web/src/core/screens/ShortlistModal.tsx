@@ -87,7 +87,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
       if (lb?.needs_review) { if (lb.check) setSl({ ...sl, check: lb.check }); else refresh(); }
       else if (lb?.pending) refresh();
       else if (nc) setAsk(nc.keyword_only_count);
-      else { const st = (e as { status?: number } | null)?.status; toast(st === 503 ? S.mailOff : st === 400 ? S.badRecipients : S.linkErr, 'err'); }
+      else { const st = (e as { status?: number } | null)?.status; const locked = st === 409 && /"reason":\s*"locked"/.test(String((e as Error | null)?.message ?? '')); toast(locked ? S.sendLocked : st === 503 ? S.mailOff : st === 400 ? S.badRecipients : S.linkErr, 'err'); if (locked) refresh(); }
     }
     setBusy(false);
   };

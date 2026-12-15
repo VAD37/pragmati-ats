@@ -86,13 +86,13 @@
       },
       {
         "axis": "base_ui_components",
-        "loc": 4789,
-        "core_pct": 97.8,
+        "loc": 4791,
+        "core_pct": 97.9,
         "adapter_pct": 0.0,
-        "config_pct": 2.2
+        "config_pct": 2.1
       }
     ],
-    "total_loc": 18026,
+    "total_loc": 18028,
     "total_core_pct": 96.3,
     "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
@@ -1621,7 +1621,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1633
+      "loc": 1635
     },
     {
       "path": "web/src/core/screens/Kit.tsx",

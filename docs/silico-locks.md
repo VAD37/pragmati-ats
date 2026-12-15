@@ -16,5 +16,4 @@ and a third connection holding the person's row so both requests queue at once).
 | 7. Pod isolation | Unchanged: a `pod_lead` reads only its own pod's jobs, submittals and links (RLS). Cross-pod facts come from definer functions that return status and pod id only; no refusal or placeholder names another pod, job or client. | `db/migrations/110_pod_isolation.sql:4`, `db/migrations/110_pod_isolation.sql:17` |
 | 8. Carbon (no pods) | Behaves as before: the cross-pod rules only fire on another pod's submittal, and Carbon has one. The person-row hold is the only new step. | `core/ats_core/locks.py:34` |
 
-Not done in this change: soft-locked people are not yet listed in the send reply's `notices`; the guest "k of n answered" count
-and the web guest page do not yet treat a withdrawn person specially (the web reads it as an unanswered profile with no data).
+Not done in this change: soft-locked people are not yet listed in the send reply's `notices`; the backend's "k of n answered" count still includes a withdrawn person (the web count leaves them out).
