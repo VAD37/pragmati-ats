@@ -75,7 +75,7 @@
 .core-table .r { text-align: right; font-variant-numeric: tabular-nums; }
 .core-table tr.total td { font-weight: 600; border-bottom: 0; }
 .core-facts { color: var(--prg-text-muted); font-size: var(--prg-text-label); }
-/* Same close control on both tenants (Silico density makes controls 36px). */
+/* Same close control on both tenants (roomy density makes controls 36px). */
 [data-testid="inspector"] .slide-head .btn-icon { width: 32px; height: 32px; min-height: 32px; color: var(--prg-text-secondary); background: transparent; border-color: transparent; }
 [data-testid="inspector"] .slide-head .btn-icon:hover { background: var(--prg-bg-muted); color: var(--prg-text-primary); }
 .insp-kv { flex-wrap: wrap; padding-block: 6px; }
