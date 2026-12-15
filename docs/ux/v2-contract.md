@@ -449,3 +449,101 @@ The specs' items are all on screen. The voice rules still hold: a DS item appear
 **I5. Send modal has the scope selector** of DS §5.3.6, and every other part of that component's anatomy.
 
 **I6. Still minimal by the owner's earlier decision:** the row shows the percent chip with the band label in `title` and `aria-label`; the label is spelled out in the pane and guest badge, and on the band tabs' `title`. Section J lists every remaining DS item and where it lives.
+
+## J. Design system checklist (15 Dec, binding; overrules C, H, I where they differ)
+
+Audit of DS §1–6.3 and SIL §1–5.3 against C+H+I. One line per item that still needs action. "DS wins" = spec anatomy beats an earlier contract cut; "owner wins" = spec gives an example, not a rule. Data: `fixtures/seed/*.json`, `web/src/mock/index.ts`, `web/src/core/types.ts`.
+
+- [F] Full token set, DS §6.1 + SIL §5.1 (`--prg-band-{a..d}-{solid,text,bg,border}`, `--prg-info-*`, `--prg-lock-*`, `--prg-ai-*`, `--prg-z-*`, `--sil-topnav-*`, `--sil-bench|lock-soft|lock-hard|agency-*`) → `tokens.css` + `silico-theme.css` on `<html data-tenant>`; components use vars only (missing in contract)
+- [F] Type DS §2.3 / SIL §2.3: `Inter`+`Be Vietnam Pro`, `JetBrains Mono` for citations/IDs/costs, Silico `Plus Jakarta Sans` h1 + guest header; scale `--prg-text-*`; line-height ≥ 1.45; zero `uppercase` anywhere (I1 says VI only: DS wins) (missing)
+- [F] `tabular-nums` on every score, cost, count, latency, timestamp (DS §2.3, §6.3) → score chip, tiles, drawer counters, Inspector (missing)
+- [F] Timestamp format `12 Dec 2026, 14:35 ICT`, ISO UTC `2026-12-12T07:35:18Z` in `title` (DS §2.5; hover is the spec's own placement) → one `fmtTime()` in `ui.tsx`, used for every `{time}` (missing)
+- [F] Currency: USD `$0.08`; VND `125.000.000 ₫` formatter (DS §2.5) → `fmtVnd()`; used by Carbon `Position Budget` (J line below) (missing)
+- [F] Density + radii, DS §2.4 / SIL §2.3: row 38/44, control 32/36, gutter 16/20, radius 4/6/8 vs 6/8/12; `9999px` only for dots and count chips → the score chip is a 4 px badge, not a pill (missing)
+- [F] Flat elevation L0–L3, scrim `rgba(15, 23, 42, 0.45)`, zero blur; Silico card shadow allowed; motion ≤ `120ms ease-out`, no keyframes but spinner/progress → CSS (missing)
+- [F] No sparkle icons, no gradients, no `backdrop-filter` (DS §1, §6.3) → lint in the metrics script (missing)
+- [F] Buttons DS §4.1 Primary/Secondary/Ghost/Danger/Disabled, 32 px (28 px in rows), `13px/500`; inputs 32 px; focus ring `2px solid` brand, `1px` offset (§4.2) → `ui.tsx` (missing)
+- [F] Filter chips DS §4.2: 26 px, muted fill; active = brand-subtle fill + brand border + brand text → band tabs, `Flagged`, Bench chip use `<FilterChip>` (missing)
+- [F] Status badge DS §4.4: 22 px, `0 8px`, 4 px radius, `12px/600`, tinted bg + `1px` semantic border, never solid → score chip, tags, flags, pills (missing)
+- [F] Banner DS §4.4: 40 px, leading icon, one line, optional audit/action link; lock colours for compliance, slate/amber for kill switch → `DegradedBanner` (missing)
+- [F] Modal DS §4.4: 440 confirm / 560 form, 8 px; Escape closes except FinOps/compliance gates (`Confirm Batch Spend`, `Turn AI off`). Drawer: 480/640 px, sticky header + body + sticky footer (missing)
+- [F] Toasts DS §4.4: bottom right, ≤ 3, 360 px, 6 px, 5 s; errors sticky with `x` → stack sits above the Guide card, never under it (missing)
+- [F] Silico top nav SIL §3.1: 56 px `#18181B`, `#FAFAFA` text; Carbon bar 48 px, rail `#F1F5F9`, collapsed icons with an instant CSS tooltip, not `title` (DS §3.1) (missing)
+- [F] `SIL-ErpSyncPill` top bar: healthy literal `Bench ERP Synced · 142ms · v2.1 Schema`; amber `ERP Maintenance Lock — 3 Events Queued (Auto-Retry 01:31 ICT)` (conflicts with I3 `Bench ERP · 142ms`: DS §4.6 wins; static demo data)
+- [F] L1 payroll lock DS §5.2 / §5.1: banner `VN-PaySync 48h Payroll Lock Active`, lock colours, link `Risk-Committee ID logged` → Carbon when seed `flags.paysync_locked` (missing; Inspector fault turns it on)
+- [F] `tenant-config.ts` SIL §5.2, every key: `tenantMode`, `shellLayout` (`left_rail`/`top_nav`), `density`, `showCoreHcmChrome`, `showRecruiterFinOpsPopups`, `terminology.*`, `adapters.*` → mock config uses DS names; gate on flags, never tenant id (missing)
+- [F] Terms SIL §2.4 not yet in A: `{hiring_manager}` `Branch Hiring Manager`/`Client Engineering Lead`, `{approver_gate}` `Branch + Risk Committee`/`Delivery Pod Lead + Client Review`, `{internal}` `Internal Mobility Transfer`/`Internal Bench (Rolling Off)`, `{downstream}` `VN-PaySync Pre-Payroll Handoff`/`Bench-Allocation ERP Sync`, `{reviewer}` (`reviewerRole`) → `strings/terms.ts` (missing)
+- [F] `footer_brand` SIL §2.4 → `{footer}` also in the app shell: rail foot (Carbon), page foot (Silico) (missing; guest only today)
+- [F] AI framing DS §1/§2.1 for every probabilistic block outside the pane: `AI draft` source tag, `Second AI check` body → AI tint + border tokens (missing)
+- [L] Virtualized table DS §4.3: `react-window`, ≤ 50 DOM rows; head 34 px sticky, muted fill, Title Case `12px/600`; `Score` right-aligned → RankedList (missing)
+- [L] Open row = `#F0FDFA` + 3 px brand left inset (DS §4.3); ticked rows keep H9 tint only → two distinct states (missing)
+- [L] `CV-INGEST-BADGE` on every row (DS §6.3) vs owner 0.3 → icon-only page glyph, slate/amber/crimson, DS literal in `aria-label`; partial still the flag (conflict with 0.3: both kept)
+- [L] Kill switch DS §5.2 L1: chip literal `Keyword Match (BM25)` (C12 says `Keyword Match`: DS wins); band tabs and `Score` head muted while on (missing)
+- [L] `FinOps-CostGuardPill` cached state `Cached Extraction · $0.00 LLM cost` (DS §5.3.4) → Weights popover footer after a re-sort, Carbon (missing)
+- [L] Second AI check confirm: projected fresh spend > $0.25 → the same L2 modal and `Confirm Batch Spend` (DS §5.3.4 "any action"), Carbon only (missing)
+- [L] Drawer DS §5.3.1: split literal `22 Fresh Inference ($1.54 est.)` (C5 `Fresh`: DS wins); `Queued`/`Streaming` pill in info tokens; brand determinate bar; per-CV list virtualized (fix)
+- [L] Drawer footer DS §5.3.1 `Results stream incrementally via SSE; safe to close drawer or navigate away.` as `data-ds` (C5/F cut to `Safe to close`: DS wins, I allows `data-ds`)
+- [L] `SIL-BenchSupplyTag` filter DS literal `Include Bench Roll-Offs [{n}]` as a filter chip after the band tabs, from `Ranked.bench_count` (conflicts with C4 `Bench only` in `More`: DS wins; ≤ 10 clickables)
+- [L] `SIL-AgencyOwnershipPill` duplicate alert (SIL §4.5) → Add CVs per-CV row, violet inline banner `Duplicate · Agency-owned until {date}` (missing; fixture `DUP_AGENCY`, date static +180 d)
+- [L] `SIL-QualitySignalStrip` caution (SIL §4.4): ticking a Codility-fail row shows amber inline banner `Codility: 41/100 (FAIL — 4d ago)` above the table (missing; fixture `CODILITY`)
+- [L] Source select options use `{internal}` term (`Internal Mobility Transfer` / `Internal Bench (Rolling Off)`); row tag stays `Internal`/`Bench` (fix)
+- [E] `AI-EvidenceCard` frame DS §5.3.3: white body, `1px solid #C7D2FE`, `3px solid` AI accent left border, `#EEF2FF` header band (C6 says "AI accent frame": spell it out)
+- [E] Provenance scannable on open (DS §6.3): met items open by default at any count; `{met} met` can collapse them (conflicts with C6.6 "closed when total > 6": DS wins)
+- [E] Ingest badge parse-error state, crimson `Extraction Failed — Open Raw PDF` for `ingest: failed|needs_ocr` (DS §5.3.2) (missing); pages/chars not in `Row`/`Evidence` → J adds `ingest_pages`, `ingest_chars` to mock
+- [E] Audit footer labels as DS keys, mono: `embedding_model_version`, `prompt_hash`, `citation_span_id`, `sha256(cv_bytes)` (DS §5.3.3) (fix; only `model`, `cache_hit` exist, rest static)
+- [E] HITL box DS §5.3.3 also on `Exclude` (a logged rejection); saved line shows role + `fmtTime` (missing for Exclude)
+- [E] Pane primary + HITL box in the drawer's sticky footer (DS §4.4 drawer anatomy) (conflicts with C6.3 position: DS wins)
+- [E] `SIL-CollisionBanner` (SIL §4.2): soft-lock line in the pane renders as an amber inline banner; C7 shows it too if a soft-locked person is ticked (missing)
+- [E] `SIL-PodLockBadge` all four states: `Available`, `Soft-Locked`, `Hard-Locked` (`Offer Accepted in another delivery pod`), `Placed` (slate) (missing 2; J adds a hard-locked and a placed engineer to the Silico mock)
+- [E] `SIL-BlindCVRedactor` (SIL §4.1): Silico pane `More` › `Blind CV` → 960 px drawer: masked lines with hits | editable blind summary; strip `Residual PII Scan: PASS ({n} tokens stripped)` + six chips; primary `Add to Client Guest Shortlist`, `Regenerate Blind PDF (Silico Template)` (missing; data `masked_lines`, `pii_counts`)
+- [E] Scope selector DS §5.3.6 literals `Single Candidate Packet` / `Anonymized Shortlist` (I5 names no strings) (missing)
+- [E] Send modal fact `To: {approver_gate}` (SIL §2.4 approver term) (missing)
+- [E] Payroll lock DS §5.1 literal `VN-PaySync 48h Lock Active: Offer start date deferred to next cycle; Risk-Committee ID logged.` → C7 when `SendNotice.kind == 'sync_locked'`, `data-ds` (missing)
+- [E] `Matrix-ApprovalGraph` (DS §5.3.5; Carbon, `adapters.matrixApprovalDag`) → Shortlists expanded sent row: `Recruiter`, then parallel bracket `Branch Manager` + `Operational Risk Committee`; node = role, actor, `Approved`/`Pending`/`SLA Escalated`, `48h`, `fmtTime` + 8-char `decision_hash`; > 48 h amber `Escalated — Auto-Reminder Sent` (missing; data: job `approvals` in carbon seed + guest answers, hash static)
+- [G] Strip colours: Carbon `#FFFBEB`/`#FDE68A` (DS §3.2), Silico `#EFF6FF`/`#BFDBFE` (SIL §3.2) (missing; C9 gives only the text)
+- [G] Sticky bar left = reviewer identity + scope (DS §3.2): `{reviewer} · {scope} · {k} of {n} answered` (fix C9 `Guest link · …`)
+- [G] Carbon `Request Changes / Hold` and `Approve Candidate` are both "primary actions" in DS §3.2 vs rule 0.2 — OWNER CALL (default: rule 0.2, Approve primary)
+- [G] HITL DS §5.3.3: `Approve Candidate` / `Request Interview` on Band C/D, and Carbon `Decline`, open `Why (20+ characters)` (mock `reason_min` already says 20 for Decline) (missing)
+- [G] Silico list item `Engineer #01 — {role title}` (SIL §3.2), not the alias alone; English audio-sample link (SIL §4.4, optional) not built, no audio data (missing)
+- [G] Silico `Pass` input placeholder `1-line tech reason` (SIL §3.2 `Pass (Log 1-Line Tech Reason)`) (fix)
+- [G] Carbon packet: a citation chip click scrolls and highlights the left-column CV line (DS §5.3.3 "adjacent raw PDF viewer") (missing)
+- [I] Quota meter for Silico (SIL §3.1 "visible exclusively in … FDE Inspector"): `AI Quota: $4.20 / $25 (17%)` pill in the Inspector header, both tenants (missing)
+- [I] Quota warning state `AI Quota: 84% Used — Tier-1 Pre-Filter Active`, amber, when `budget.spent_usd / cap_usd ≥ 0.8`; same rule for the Carbon top-bar pill (F) (missing)
+- [I] Health rows titled `{downstream}`: Carbon `VN-PaySync Pre-Payroll Handoff` (lock state), Silico `Bench-Allocation ERP Sync` with all three `SIL-ErpSyncPill` states (missing)
+- [I] Slate note `Duplicate Event ID Acknowledged — No Double Allocation` (SIL §4.6) in the Bench ERP row's expansion; Faults add `Payroll lock` (Carbon), `ERP lock` (Silico) to demo L1 banner + amber pill (missing; static demo data)
+- [I] `Placed` side effect (SIL §4.2): event `erp.placement_webhook` in Events when a placed engineer exists (static demo data)
+- [J] Carbon step 2 `Position Budget` select, value `fmtVnd(salary_budget_vnd)` e.g. `1.450.000.000 ₫`; Silico suppressed (SIL §2.4; DS wins over C3 "removed")
+- [J] Step 2 `{hiring_manager}` input, prefilled from the draft, feeds the approval graph actor (SIL §2.4) (missing)
+- [J] Step 3 rank run uses the `ATS-AsyncBatchDrawer` strip: counter `{done} / {n} CVs parsed · ETA ~{s}s` + split line (DS §5.3.1) (fix C3 `{done} / {n} ranked`)
+- [J] Mock additions for E/G/L lines above: `ingest_pages`, `ingest_chars`, one hard-locked + one placed Silico engineer, `owned_until`, `codility`, `english` tier, `decision_hash` (missing data)
+
+Covered: locked band colours (C4, F); band labels and literals (I6); provenance claim/span/missing groups (C6); HITL box on C/D shortlist and `Change band` (C6); `Partial Extraction` + `Re-Parse` (C6, C4 flag); L2 cost modal anatomy, Carbon only (C5); recruiter FinOps silence on Silico (A, C5); kill-switch banner literal (C12); guest strips text, wordmark, 2 layouts, 40/56 px bars, Silico actions (C9, I2); token modal expiry, masks, copy, revoke, `Logged` (C7, H2); `Residual PII Scan` pill (C7); trust chips, `EN | VI`, avatar = `Viewing as`, pod switcher, `Pod Isolation Active`, breadcrumb, rail 220/56, banner slot (I1, I3); all nav items + `/soon/:key` (I4); quota pill FDE-only Carbon top bar (C1); 60/40 list + slide-over (C4, C6); Silico zero Pragmati words and no `$` (A); NDA-blind lock wording (C6); banned certainty copy (A regex); percent chip over the DS `0.82` example (owner wins: example, not rule).
+
+## K. Impact statement amendments (15 Dec; they overrule C, H and I where they conflict)
+
+**K1. Send delivers the link (E).** C7 adds `Send to`: one row per reviewer from tenant config, `{audience}` + email input, prefilled with the tenant's demo reviewer address, editable. Carbon rows `Branch Manager`, `Risk Committee`; Silico `Client lead`.
+Primary `Send link` (was `Create review link`), off while a row's email is empty. After: one line per reviewer `{audience} · Sent · {time}` + icons copy, open as guest, revoke. `Email link` is removed. The sent line's `title` reads `demo mail adapter`; the Inspector shows `link.delivered`. — needs backend: `recipients` + `audience` on links, one link per recipient, mock mail port on the outbox
+**K2. Decision log (E).** C8 expanded person: `{alias} · {real name}`, then one line per reviewer `{audience} · {answer} · {time}`, reason under it (`data-quote`). Tag `Decided` when every reviewer answered. — needs backend: answers per link with `audience`
+**K3. Approval graph, Carbon (E).** C8 expanded row head: DS `Matrix-ApprovalGraph`, two nodes `Branch Manager`, `Risk Committee`, each `Pending` / `Approved` / `Hold` / `Declined`, built from K2. — backend exists once K2 lands
+**K4. Position and payroll facts, Carbon (E, L).** C7 facts, only when true: `No free position` · `Payroll sync held · 48h`; else `Position: {n} free`. C4 facts line gains `Position: {n} free`. — backend exists for C7 (`notices`); C4 needs backend: `position` on `GET /api/jobs/{id}` (later)
+**K5. Next step after an answer (E).** C8 person line with `Approved` or `Interview`: status tag (`Submitted`, `Interview`, `Offer accepted`, `Placed`) + one secondary button, the next step only: `Set interview` → `Offer accepted` → `Mark placed`. `Placed` shows `Sent to {Bench ERP | VN-PaySync}` or `Sync held`.
+Home `Needs you` rule 2b: `Decided` and not placed → `Set next step` → `/shortlist`. — needs backend: submittal created at send; `submittal_id`, `status` on shortlist items. Route `POST /api/submittals/{sid}/status` exists
+**K6. Drop on the job (L).** `/jobs/:id`, any state: files dropped anywhere open C5 already running, `Source` = `Direct`. Overlay while dragging: `Drop to add`. — backend exists
+**K7. Bench tab, Silico (L).** Filter row: `Bench {n}` after the band tabs, shown when n > 0. Bench rows load with the list. `Bench only` leaves `More`. — backend exists (`include_bench=1`, `bench_count`)
+**K8. New job, fewer presses (J).** Step 1: `Pasted text` preselected. Step 2 primary `Create and rank` (create, then `score-pool`, land on `/jobs/:id` with the bar in the facts line); secondary `Create only`. Step 3 is removed; stepper `1 {Job} text` · `2 Criteria`. — backend exists
+**K9. Answers reach the recruiter (Foundation).** Nav item `{links}` carries a count chip of unread answers. No toast. — backend exists (`answered` on `GET /api/jobs`)
+**K10. Contact (E).** C8 person line, after `Approved` or `Interview`: `Show contact` reveals email and phone, logged. — needs backend: `contact` on `GET /api/cvs/{id}`, writer roles (later)
+**K11. Events (J-api).** Emit `job.created`, `link.delivered`, `decision.logged` (every reviewer answered), `submittal.moved`. Inspector tile `Time to shortlist` starts at `job.created` when no upload exists. — needs backend: four `emit` calls
+**K12. No export, no print.** The review link is the packet; K2 is the log. — nothing to build
+
+Source and reasoning for K: [v2-impact.md](v2-impact.md) (job walk per client, gaps, click counts). The owner's rule, 15 Dec: every piece of the recruiter's work exists inside the app, so nothing is copied to mail, Excel, Slack or the workbook; and the path stays short. Aha clicks, role arrives → link in the reviewer's hands → answer seen: Silico 8 + an outside tool → 6; Carbon 8 to 11 + outside tools → 6, both reviewers in one send.
+
+K changes to earlier sections: H2's `Create review link`, `Copy link` primary and `Email link` are replaced by K1. H7, H11 step 3 and Guide step 5 follow K8 (two steps; `Use sample` stays). C4's `Bench only` and J's Bench chip are K7. Owner call from J, settled: the Carbon guest bar keeps one primary, `Approve Candidate`; `Request Changes / Hold` is secondary.
+
+## L. Build order and cut list
+
+Every builder works in this order and commits after each tier, so a late cut loses the tail, not the path.
+- **P0, the Aha path, both tenants, EN:** the screen's elements in C as amended by H, I and K; states; the guide hooks; its DS literals.
+- **P1:** every J line tagged with the builder's group; `vi` strings.
+- **P2:** polish of rare states (parse error, 409 lock, scan fail), motion.
+Cut order when time runs out, decided by the orchestrator only: K10 contact, K4 job-page position fact, `SIL-BlindCVRedactor` drawer, `Coming soon` pages beyond title and tag. Never cut: Home, new job, ranked list, evidence pane, send, shortlists with the decision log, guest, guide, Inspector, language toggle.

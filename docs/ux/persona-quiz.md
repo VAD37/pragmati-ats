@@ -23,11 +23,11 @@ Persona lines:
 | Evidence pane | CR | Why does this person have this score, and what is missing? | The must-haves count; names one missing item. |
 | Evidence pane with a finding | CR | What was found in this CV, and what can you do about it? | Names a finding bullet; exclude or clear. |
 | New job, step 1 | SR | What goes on this screen, and which button continues? | The role description text; the draft button. |
-| New job, step 2 | SR | Has any engineer been ranked yet, and what do you do here? | No; check or edit the criteria, then confirm. |
+| New job, step 2 | SR | Has any engineer been ranked yet, and what happens when you press the main button? | No; the demand is created and the CVs already held get ranked for it. |
 | New job, step 2, 15 must-haves | SR | How many must-haves are there, and can you remove one? | The count in the heading; the remove icon on a line. |
-| New job, step 3 | SR | What happens when you press the main button? | The CVs already held get ranked for this job; the list opens after. |
-| Send modal | SR | What will the client not see, and what do you click? | Names, contact details and profile links; create the link. |
-| Shortlists | CR | Has anyone answered, and what did they say? | The answered count; one answer. |
+| Send modal | SR | What will the client not see, and who receives this? | Names, contact details and profile links; the client lead named under `Send to`. |
+| Send modal | CR | Who receives this, and what do you click? | The Branch Manager and the Risk Committee; the send button. |
+| Shortlists | CR | Who decided what for the first candidate, and what do you do next? | Each reviewer's answer; the next-step button. |
 | Guest page, Carbon | RC | Which job is this for, and what do you do for the first candidate? | The job title; approve, hold or decline. |
 | Guest page, Silico | VP | Who sent this, and how do you ask to interview Engineer 1? | Silico; the interview button. |
 | Inspector | J | Is the AI on, and what did the last run cost? | The status line; the cost-per-run tile. |
