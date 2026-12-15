@@ -14,11 +14,12 @@ from ats_core import metrics, security
 from ats_core.config import ROOT
 from ats_core.db import setting
 from ats_core.telemetry import REGISTRY
-from ats_core.telemetry.events import GUARD, WARN, describe
+from ats_core.telemetry.events import FREE_TEXT, GUARD, WARN, describe
 from ats_core.telemetry.registry import TEMPLATES
 
 # Props that can hold a person's name, a file name, free text or a guest ref. Never exported.
-DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line", "display_name", "name_guess", "path", "reason", "title"}
+DROP_PROPS = {"file", "filename", "names", "name", "ref", "error", "text", "email", "phone", "raw", "line", "display_name", "name_guess", "path", "reason", "title",
+              "note", "audience", "audiences"}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d ().-]{7,}\d)(?!\d)")
 WHATS = ("events", "runs", "ai_calls", "metrics", "all")
@@ -157,7 +158,8 @@ def get_events(cur, since=None) -> list[dict]:
         r["props"] = props
         # The stored sentence is best. If the event still carried a file name (candidate name), rebuild
         # the sentence from cleaned props so it says cv-12 instead.
-        leaked = any(k in raw for k in ("file", "filename", "names"))
+        leaked = any(k in raw for k in ("file", "filename", "names")) or any(  # a row stored before typed text left summaries (M1)
+            isinstance(raw.get(k), str) and raw[k].strip() and raw[k].strip()[:20] in (r["summary"] or "") for k in FREE_TEXT.get(r["name"], ()))
         r["summary"] = scrub(describe(r["name"], props) if leaked or not r["summary"] else r["summary"])
         out.append(_iso(r))
     return out
@@ -181,6 +183,11 @@ def _flat(v):
     return json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v
 
 
+def _csv_cell(v):
+    """A text cell a spreadsheet will not run as a formula (numbers stay numbers)."""
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+
 def render(rows: list[dict], fmt: str) -> tuple[str, str]:
     if fmt == "jsonl":
         return "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + ("\n" if rows else ""), "application/x-ndjson"
@@ -190,7 +197,7 @@ def render(rows: list[dict], fmt: str) -> tuple[str, str]:
         w = csv.DictWriter(buf, fieldnames=cols)
         w.writeheader()
         for r in rows:
-            w.writerow({k: _flat(v) for k, v in r.items()})
+            w.writerow({k: _csv_cell(_flat(v)) for k, v in r.items()})
         return buf.getvalue(), "text/csv"
     return json.dumps(rows, ensure_ascii=False, indent=1), "application/json"
 
@@ -287,6 +294,7 @@ def core_manifest() -> dict | None:
 
 def register(app: FastAPI) -> None:
     all_limit = security.RateLimit(20, 60)  # the full bundle is the heavy one: 20 per minute per IP
+    part_limit = security.RateLimit(60, 60)  # one table (up to 5000 rows each): 60 per minute per IP (M3)
     def fetch(request: Request, what: str, since):
         s = request.app.state
         with s.db.tx(security.PUBLIC) as cur:  # a role outside restricted_readers: RLS hides restricted-tier jobs, runs and CVs
@@ -327,6 +335,8 @@ def register(app: FastAPI) -> None:
                                  for k, v in bundle.items() for row in (v if isinstance(v, list) else [v])) + "\n"
                 mime = "application/x-ndjson"
         else:
+            if not part_limit.allow(security.client_ip(request)):
+                raise HTTPException(429, "too many requests: one export view is limited to 60 per minute per IP")
             data = fetch(request, what, ts)
             rows = data if isinstance(data, list) else [data]
             body, mime = render(rows, format)

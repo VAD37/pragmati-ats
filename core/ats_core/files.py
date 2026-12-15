@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 
+from ats_core import security
 from ats_core.pipeline.parse import MAX_BYTES
 from ats_core.telemetry import emit
 
@@ -88,6 +89,7 @@ def disposition(filename: str) -> str:
 
 def mount(app: FastAPI, tenant, need) -> None:
     allowed = roles(tenant)
+    opened = security.RateLimit(60, 60)  # M3: past 60 opens a minute per IP the file is still served, but no more events are written
 
     @app.get("/api/cvs/{cv_id}/file")
     def cv_file(cv_id: int, request: Request, role: str = Depends(need(*allowed))):
@@ -100,7 +102,8 @@ def mount(app: FastAPI, tenant, need) -> None:
             f = cur.fetchone()
             if not f:
                 raise HTTPException(404, "no original file stored for this CV")
-            emit(cur, "cv.file_opened", {"cv_id": cv_id, "job_id": d["job_id"], "mime": f["mime"].split(";")[0]}, actor=role)
+            if opened.allow(security.client_ip(request)):
+                emit(cur, "cv.file_opened", {"cv_id": cv_id, "job_id": d["job_id"], "mime": f["mime"].split(";")[0]}, actor=role)
         return Response(content=bytes(f["bytes"]), media_type=f["mime"], headers={
             "Content-Disposition": disposition(d["filename"]),
             "X-Content-Type-Options": "nosniff",

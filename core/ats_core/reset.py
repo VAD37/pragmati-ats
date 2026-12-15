@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import sys
 
 from ats_core import criteria_lint, flow
 from ats_core import guest as guestmod
@@ -100,6 +101,10 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     mail = getattr(ports, "mail", None)
     if mail is not None and hasattr(mail, "clear"):  # the mock mailbox is demo state too
         mail.clear()
+    for n in getattr(ports, "loaded", None) or []:  # every mock's in-memory state (locks, clocks, approvals): a module-level clear()
+        clear = getattr(sys.modules.get(f"adapters.{n}"), "clear", None)
+        if callable(clear):
+            clear()
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
     with db.tx(None) as cur:
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")

@@ -6,6 +6,11 @@ from fastapi import APIRouter
 STATE = {"locked": False}
 
 
+def clear() -> None:
+    """Demo reset: the payroll lock is off again for everyone."""
+    STATE["locked"] = False
+
+
 def build(ctx: dict) -> dict:
     router = APIRouter(prefix="/mock/vn-paysync")
 

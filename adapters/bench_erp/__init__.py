@@ -25,10 +25,20 @@ def rolloffs_data() -> list[dict]:
             for b in seed.get("bench_rolloffs", [])]
 
 
+KEEP = 1000  # placements and idempotency keys the mock remembers (newest)
+
+
 class State:
-    seen: ClassVar[set[str]] = set()
+    seen: ClassVar[dict[str, None]] = {}  # insertion-ordered set: the oldest key goes first past KEEP
     now_override: datetime | None = None
     placements: ClassVar[list[dict]] = []
+
+
+def clear() -> None:
+    """Demo reset: no clock override, no remembered event ids or placements."""
+    State.seen.clear()
+    State.placements.clear()
+    State.now_override = None
 
 
 def now_ict() -> datetime:
@@ -73,8 +83,11 @@ def build(ctx: dict) -> dict:
         eid = ev.get("event_id") or request.headers.get("idempotency-key")
         if eid in State.seen:
             return JSONResponse({"error": "duplicate event id", "event_id": eid}, status_code=409)
-        State.seen.add(eid)
+        State.seen[eid] = None
         State.placements.append(ev)
+        while len(State.seen) > KEEP:
+            State.seen.pop(next(iter(State.seen)))
+        del State.placements[:-KEEP]
         return {"ok": True, "event_id": eid}
 
     class Hire:

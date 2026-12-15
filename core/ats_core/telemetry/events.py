@@ -33,6 +33,31 @@ KIND = {"pii": "Privacy", "injection": "Hidden-instruction", "budget": "Budget",
 SUBMITTAL = {"SUBMITTED": "Submitted", "INTERVIEW_FINAL": "Interview", "OFFER_ACCEPTED": "Offer accepted", "PLACED": "Placed",
              "WITHDRAWN": "Withdrawn", "REJECTED": "Rejected", "CANCELLED": "Cancelled"}
 WHERE = {"ingest": "Reading", "parse": "Reading", "score": "Scoring", "export": "Export", "save": "Saving"}
+# M1: words a visitor typed. They stay in the event's props (the Inspector for ops roles; dropped from the public export) and
+# in their own tables (overrides, allowance_requests, support), never in the one-line summary that the export, Grafana, the
+# viewer Inspector and container stdout carry. A reviewer audience is shown only when it is one of the tenant's own labels.
+FREE_TEXT = {"band.overridden": ("reason",), "ai.off": ("reason",), "allowance.requested": ("reason",), "allowance.declined": ("note",),
+             "support.ticket_updated": ("note",)}
+AUDIENCE_KEYS = ("audience", "audiences")
+_CTRL = dict.fromkeys(c for c in range(32) if c not in (9,)) | {127: None}
+
+
+def known_audience(v) -> str | None:
+    """The audience when it is a reviewer label from the tenant config, else None (free text never reaches a summary)."""
+    return v if isinstance(v, str) and v in (TENANT.get("audiences") or ()) else None
+
+
+def public_props(name: str, p: dict) -> dict:
+    """Props without the free text of FREE_TEXT and without typed audiences: what a viewer may read. `has_<key>` marks text that was there."""
+    out = dict(p or {})
+    for k in FREE_TEXT.get(name, ()):
+        if out.pop(k, None):
+            out[f"has_{k}"] = True
+    if "audience" in out:
+        out["audience"] = known_audience(out["audience"])
+    if isinstance(out.get("audiences"), list):
+        out["audiences"] = [known_audience(a) for a in out["audiences"]]
+    return out
 
 
 def _usd(v) -> str:
@@ -101,7 +126,7 @@ def _span(line_id) -> str:
 
 
 def _short(title, n=24) -> str:
-    t = str(title or "").strip()
+    t = str(title or "").translate(_CTRL).strip()  # a job title is typed by a visitor: no control characters in a log line
     return t if len(t) <= n else t[: max(1, n - 1)].rstrip() + "…"
 
 
@@ -152,7 +177,7 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "ai.quota":
             return "AI provider limit reached — keyword rules active"
         if name == "ai.off":
-            return f"{a} paused AI on this site: {x.get('reason') or 'no reason given'}"
+            return f"{a} paused AI on this site" + (", with a reason" if x.get("reason") or x.get("has_reason") else "")
         if name == "ai.on":
             return f"{a} turned AI back on"
         if name == "fault.set":
@@ -181,8 +206,8 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "ai_input.opened":
             return f"{a} viewed the masked text the AI saw for {cv}"
         if name == "band.overridden":
-            r = str(x.get("reason") or "").strip()[:500]  # full reason; the display layer shortens it
-            return f"{a} moved {cv} from Band {x.get('from')} to {x.get('to')}" + (f': "{r}"' if r else "")
+            r = str(x.get("reason") or "").strip() or x.get("has_reason")  # the words stay in `overrides`, never in the sentence
+            return f"{a} moved {cv} from Band {x.get('from')} to {x.get('to')}" + (", with a reason" if r else "")
         if name == "shortlist.added":
             return f"{a} shortlisted {x.get('n', 0)} CVs for {job()}"
         if name == "guest.link_sent":
@@ -196,17 +221,17 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "link.revoked":
             return f"{a} revoked the guest link for {job()}"
         if name == "link.reissued":
-            return f"{a} reissued the review link for {str(x.get('audience') or 'the reviewer')[:30]} on {job()}"
+            return f"{a} reissued the review link for {known_audience(x.get('audience')) or 'the reviewer'} on {job()}"
         if name == "link.audit_exported":
             return f"{a} exported the link audit for {job()}: {x.get('n', 0)} rows"
         if name == "link.reminded":
-            return f"{a} reminded {str(x.get('audience') or 'the reviewer')[:30]} about the {job()} shortlist"
+            return f"{a} reminded {known_audience(x.get('audience')) or 'the reviewer'} about the {job()} shortlist"
         if name == "candidate.withdrawn":
             return f"Profile {x.get('ref')} withdrawn from the {job()} guest link: no longer available"
         if name == "shortlist.exported":
             return f"{a} exported the decision trail for {job()}"
         if name == "link.delivered":
-            return f"Review link for {job()} delivered to {str(x.get('audience') or 'the reviewer')[:30]}"
+            return f"Review link for {job()} delivered to {known_audience(x.get('audience')) or 'the reviewer'}"
         if name == "decision.logged":
             k = int(x.get("reviewers") or 1)
             return f"{x.get('ref') or 'A profile'} decided for {job()}: {k} of {k} reviewer{'s' if k != 1 else ''} answered"
@@ -245,13 +270,14 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "support.ticket_opened":
             return f"Support ticket {x.get('ticket_id')} opened: first reply within {x.get('target_min')} min"
         if name == "support.ticket_updated":
-            return f"Support update on {x.get('ticket_id') or 'ticket'}: {str(x.get('note') or '')[:40]}"
+            return f"Support update on {x.get('ticket_id') or 'ticket'}"
         if name == "allowance.requested":
-            return f"{a} asked for {_usd2(x.get('amount_usd'))} more AI allowance: \"{str(x.get('reason') or '')[:500]}\""
+            return f"{a} asked for {_usd2(x.get('amount_usd'))} more AI allowance, with a reason"
         if name == "allowance.approved":
             return f"{TENANT.get('support_name')} approved {_usd2(x.get('amount_usd'))} more AI allowance; cap now {_usd2(x.get('new_cap'))}"
         if name == "allowance.declined":
-            return f"{TENANT.get('support_name')} declined {_usd2(x.get('amount_usd'))} more AI allowance" + (f": \"{str(x['note'])[:30]}\"" if x.get("note") else "")
+            return (f"{TENANT.get('support_name')} declined {_usd2(x.get('amount_usd'))} more AI allowance"
+                    + (", with a note" if x.get("note") or x.get("has_note") else ""))
         if name == "ai.rescored":
             return f"Re-score done: {x.get('n', 0)} CVs, {x.get('changed', 0)} bands changed, {_usd(x.get('cost_usd'))}"
         if name == "link.rescored_note":

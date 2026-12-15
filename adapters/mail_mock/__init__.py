@@ -51,6 +51,8 @@ class MockMail:
         if key in self.seen:  # the same message twice: the first one counts
             return 409, {"error": "duplicate message", "event_id": key}
         self.seen.add(key)
+        if len(self.seen) > 50 * KEEP:  # idempotency keys: bounded too (a repeat this old is long past any retry)
+            self.seen = {key}
         self.n += 1
         self.sent.append({"id": f"MAIL-{self.n:04d}", "at": datetime.now(UTC).isoformat(), "to": p.get("to"),
                           "audience": p.get("audience"), "subject": p.get("subject"), "body": p.get("body"), "html": p.get("html"), "url": p.get("url"),

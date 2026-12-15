@@ -5,10 +5,31 @@
 }
 
 (site) {
+	# Request body caps, as in deploy/Caddyfile (security review 3, H1): 64 KB on every API and mock route, 256 KB for the pasted job text, and the CV
+	# upload the tenant's own total (intake.max_total_mb: 50 MB) plus 6 MB of multipart overhead. Over the cap: 413, the API
+	# never sees the body. The API enforces the same caps itself (core/ats_core/security.py BodyLimit).
 	handle /api/* {
+		@upload path_regexp ^/api/jobs/[^/]+/cvs/?$
+		@jobtext path /api/jobs /api/jobs/ /api/jobs/draft
+		@small {
+			not path_regexp ^/api/jobs/[^/]+/cvs/?$
+			not path /api/jobs /api/jobs/ /api/jobs/draft
+		}
+		request_body @upload {
+			max_size 56MB
+		}
+		request_body @jobtext {
+			max_size 256KB
+		}
+		request_body @small {
+			max_size 64KB
+		}
 		reverse_proxy {args[0]}:8000
 	}
 	handle /mock/* {
+		request_body {
+			max_size 64KB
+		}
 		reverse_proxy {args[0]}:8000
 	}
 	handle /g/* {
