@@ -37,6 +37,8 @@ export interface FlowShortlist {
 export interface ShortlistSummary {
   id: string; job_id: string; job_title: string; unit?: string; created_at?: string; sent_at: string | null;
   n_items: number; answered: number; decided: number; placed: number;
+  /** The job's pod (tenants with pods); people withdrawn since the send (held by another pod), already left out of n_items. */
+  pod_id?: string | null; withdrawn?: number;
   reviewers?: { audience: string | null; link_id: string | number; status: string; delivery: string; answered: number }[];
   links: FlowLink[];
 }

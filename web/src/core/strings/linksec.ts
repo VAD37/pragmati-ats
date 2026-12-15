@@ -1,4 +1,4 @@
-// Copy for the link security line on Shortlists (contract Q). One owner per file; en and vi carry the same keys.
+// Copy for the link security line on Shortlists (contract R). One owner per file; en and vi carry the same keys.
 // Voice (contract A): bare facts. Status line ≤ 6 words, button ≤ 3, toast ≤ 3.
 import { byLang } from './lang';
 

@@ -26,7 +26,11 @@ describe('talent pool screen (mock api)', () => {
       expect(within(r).queryAllByTestId('flag').length).toBeLessThanOrEqual(1);
       expect(within(r).queryAllByTestId('band-chip').length).toBeLessThanOrEqual(3);
     }
-    expect(within(rowOf('Engineer #02')).getByTestId('flag').textContent).toBe('Soft lock · EU Retail Pod');
+    expect(within(rowOf('Engineer #02')).getByTestId('flag').textContent).toBe('Locked · finalist'); // contract S2: never the other pod
+    fireEvent.click(rowOf('Engineer #02'));
+    const line = await screen.findByTestId('stage-line');
+    expect(line.textContent).toContain('Submitted');
+    expect(line.textContent).toContain('Finalist');
     expect(within(rowOf('Engineer #01')).getAllByTestId('tag').map((t) => t.textContent)).toContain('Bench · 28 Dec');
     expect(/\bjobs?\b|Pragmati|HCM|\$/i.test(document.querySelector('.page')!.textContent ?? '')).toBe(false);
   });
@@ -34,10 +38,10 @@ describe('talent pool screen (mock api)', () => {
   it('a tile filters by status and toggles off again', async () => {
     mount();
     await screen.findByText('Engineer #01', {}, { timeout: 3000 });
-    fireEvent.click(screen.getByText('Soft-locked'));
+    fireEvent.click(screen.getByText('Finalist'));
     await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(4));
     expect(document.querySelector('.pool-stats')!.getAttribute('data-on')).toBe('soft_locked');
-    fireEvent.click(screen.getByText('Soft-locked'));
+    fireEvent.click(screen.getByText('Finalist'));
     await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(48));
   });
 

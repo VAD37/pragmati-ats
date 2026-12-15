@@ -90,6 +90,7 @@ review_mail:  # the review email (core/ats_core/mailtpl.py): white label, blind 
     lead: ["{waiting} of {n} engineers for {job_title} still need your answer.", "Use the Open shortlist button in the first email."]
 submittal_locks:
   message: "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
+  exclusive_from: INTERVIEW_FINAL  # a finalist (client approved the interview) is held for that pod alone until released
 candidate_master:
   agency_ownership_days: 180
 adapters: [bench_erp, support_mock, jobboard_mock, mail_mock, agency_portal_mock, hr_mailbox_mock, bench_demands]

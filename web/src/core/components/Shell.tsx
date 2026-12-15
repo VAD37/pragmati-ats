@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { poll } from '../poll';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Wordmark } from '../tenantSlot';
@@ -32,7 +32,8 @@ const MODULE_ICON: IconName[] = ['users', 'file', 'clock', 'refresh'];
 function RoleMenu() {
   const { session, setRole, cfg, isFde } = useApp();
   const all = session.roles.length ? session.roles : cfg.roles;
-  const roles = all.filter((r) => DEMO_ROLES.includes(r) || r === session.role);
+  // contract S1: on a tenant with pods the pod lead is a third view (no password); the pod control picks the pod led
+  const roles = all.filter((r) => DEMO_ROLES.includes(r) || r === session.role || (session.pod_roles ?? []).includes(r));
   const rl = (r: string, short = false) => (r === 'fde' ? (short ? S.roleFdeShort : S.roleFde) : r === 'recruiter' ? S.roleRecruiter : cfg.role_labels?.[r] ?? roleLabel(r));
   const [open, setOpen] = useState(false);
   return (
@@ -66,14 +67,21 @@ function LangToggle() {
   );
 }
 
-/** Top-nav shell (SIL 3.1): the pod scope switcher, "{pod} · Isolated RLS". */
+/** Top-nav shell (SIL 3.1, contract S1): the pod control, "{pod} · Isolated RLS". A pod lead picks the pod led (the server scopes);
+ *  a recruiter or FDE picks a pod to filter Home and Shortlists by, or `All pods`. Only where the tenant has pods. */
 function PodSwitch() {
-  const { session, setRole, isFde } = useApp();
-  const pods = (session.pod_roles ?? []).includes(session.role) ? session.pods ?? [] : [];
+  const { session, setRole, isFde, podFilter, setPodFilter } = useApp();
+  const pods = (session.pod_roles ?? []).length ? session.pods ?? [] : [];
+  const lead = (session.pod_roles ?? []).includes(session.role);
   const name = (n: string) => (isFde ? `${n} · ${DS.isolatedRls}` : n); // the DS literal is for the engineer view only
-  return pods.length > 1
-    ? <select className="select select-sm pod" aria-label={S.pod} data-ds="pod-switcher" value={session.pod ?? ''} onChange={(e) => { void setRole(session.role, e.target.value).catch(() => undefined); }}>{pods.map((p) => <option key={p.id} value={p.id}>{name(p.name)}</option>)}</select>
-    : <span className="pod" data-ds="pod-switcher">{name(pods[0]?.name ?? S.allPods)}</span>;
+  if (!pods.length) return <span className="pod" data-ds="pod-switcher">{S.allPods}</span>;
+  const pick = (v: string) => (lead ? void setRole(session.role, v).catch(() => undefined) : setPodFilter(v || null));
+  return (
+    <select className="select select-sm pod" aria-label={S.pod} data-testid="pod-switch" data-ds="pod-switcher" value={lead ? session.pod ?? '' : podFilter ?? ''} onChange={(e) => pick(e.target.value)}>
+      {!lead && <option value="">{S.allPods}</option>}
+      {pods.map((p) => <option key={p.id} value={p.id}>{name(p.name)}</option>)}
+    </select>
+  );
 }
 
 /** Right side of the top bar, in DS order (DS 3.1, SIL 3.1). Every DS literal carries data-ds and shows once. */
@@ -204,7 +212,9 @@ function TopLinks() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health, term } = useApp();
+  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health, term, session } = useApp();
+  // a pod lead's data scope is the server's: a new pod (or becoming pod lead) remounts the page so it reloads (contract S1)
+  const scope = (session.pod_roles ?? []).includes(session.role) ? `pod:${session.pod ?? ''}` : 'all';
   const [inspecting, setInspecting] = useState(false);
   const [head, setHead] = useState<ShellHead | null>(null);
   const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
@@ -246,7 +256,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className={`app-body ${guide === 'column' ? 'with-guide' : ''}`}>
             <div className="app-main">
               <main className="main">
-                {children}
+                <Fragment key={scope}>{children}</Fragment>
                 {footer && <footer className="app-foot" data-testid="shell-nav" data-ds="footer-brand">{footer}</footer>}
               </main>
             </div>

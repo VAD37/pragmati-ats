@@ -10,7 +10,7 @@ import { BandChip, Button, Card, EmptyState, ErrorState, FilterChip, Flag, Icon,
 import { useRailCollapse } from '../components/Shell';
 import { guideDone } from '../components/Guide';
 import { fmtTime, isKw, isOutageKw, shortModel } from '../util';
-import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
+import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, lockBlocks, lockLabel, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
 import { BAND_TEXT, DEG, S } from '../strings';
 import { LIST_DS } from '../strings/list';
 import { FlaggedPanel } from './FlaggedPanel';
@@ -106,6 +106,7 @@ export function RankedList() {
   // the second check counts only rows ticked in this visit, not the ones that load pre-ticked
   const [mine, setMine] = useState<Set<string>>(new Set());
   const tick = useCallback((cv: string, on: boolean) => {
+    if (on && all.some((r) => r.cv_id === cv && lockBlocks(r))) return; // another pod holds them (contract S2)
     setMine((m) => { const n = new Set(m); if (on) n.add(cv); else n.delete(cv); return n; });
     setPicked((cur) => {
       const n = new Set(cur ?? all.filter(preTick).map((r) => r.cv_id));
@@ -331,13 +332,13 @@ export function RankedList() {
 }
 
 const day = (iso?: string) => (iso ? fmtTime(iso).text.split(',')[0] : '');
-const TAG_TEXT = (t: RowTag): string => ({
-  years: S.yrs(t.n ?? 0), missing: S.missing(t.n ?? 0), agency: S.tagAgency, internal: S.tagInternal, bench: S.tagBench, locked: S.tagLocked, codility: S.tagCodility,
+const TAG_TEXT = (t: RowTag, r: ListRow): string => ({
+  years: S.yrs(t.n ?? 0), missing: S.missing(t.n ?? 0), agency: S.tagAgency, internal: S.tagInternal, bench: S.tagBench, locked: lockLabel(r.lock), codility: S.tagCodility,
 })[t.kind];
 /** What the tag means, in the recruiter's words (six words at most). */
 const TAG_TIP = (t: RowTag, r: ListRow): string => ({
   years: S.tipYears, missing: S.tipMissing, agency: r.owned_until ? S.tipAgencyUntil(day(r.owned_until)) : S.tipAgency, internal: S.tipInternal,
-  bench: r.bench_rolloff_date ? S.tipBenchFrom(day(r.bench_rolloff_date)) : S.tipBench, locked: S.tipLocked, codility: S.tipCodility,
+  bench: r.bench_rolloff_date ? S.tipBenchFrom(day(r.bench_rolloff_date)) : S.tipBench, locked: r.lock?.message || S.tipLocked, codility: S.tipCodility,
 })[t.kind];
 const FLAG_TEXT = (f: RowFlag): string => ({
   manipulation: S.flagManip, scores_differ: S.scoresDiffer, partial: S.partlyRead, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
@@ -376,12 +377,12 @@ function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; 
     <div className={cx('list-row jl-row', ticked && 'ticked', open && 'sel')} data-testid="row" role="button" tabIndex={0} aria-pressed={open} onClick={onOpen}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } }}>
       <span className="jl-c-tick" onClick={(e) => e.stopPropagation()}>
-        <input type="checkbox" className="check" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={S.tickAria(r.alias ?? r.display_name)} />
+        <input type="checkbox" className="check" checked={ticked} disabled={lockBlocks(r) && !ticked} title={lockBlocks(r) ? r.lock?.message : undefined} onChange={(e) => onTick(e.target.checked)} aria-label={S.tickAria(r.alias ?? r.display_name)} />
       </span>
       <strong className="row-title jl-c-name" data-quote>{r.alias ?? r.display_name}</strong>
       <span className="jl-c-score"><ScoreChip r={r} /><SecondChip sp={r.second_pass} /></span>
       <span className="jl-c-tags">
-        <span className="row-tags">{tags.map((t) => <Tag key={t.kind} title={TAG_TIP(t, r)}>{TAG_TEXT(t)}</Tag>)}</span>
+        <span className="row-tags">{tags.map((t) => <Tag key={t.kind} title={TAG_TIP(t, r)}>{TAG_TEXT(t, r)}</Tag>)}</span>
         {flag && <Flag tone={flag.tone} title={flag.title && (flag.kind === 'band_changed' || flag.kind === 'scores_differ') ? `${FLAG_TIP(flag)} · ${flag.title}` : FLAG_TIP(flag)}>{FLAG_TEXT(flag)}</Flag>}
       </span>
       <IngestGlyph r={r} />

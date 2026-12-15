@@ -1,4 +1,4 @@
-// Home (contract C2, E, H3, H4, H13, K5): what needs me, and which job do I open.
+// Home (contract C2, E, H3, H4, H13, K5, Q1): what needs me, and which job do I open. The pod control filters it.
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
@@ -54,9 +54,10 @@ function BandSplit({ counts }: { counts: Partial<Record<Band, number>> }) {
 const NEED_ICON: Record<NeedKind, IconName> = { review: 'flag', answers: 'eye', next: 'chevron-right', send: 'send', rank: 'list' };
 
 export function Home() {
-  const { cfg, term, toast } = useApp();
+  const { cfg, term, toast, podFilter } = useApp();
   const nav = useNavigate();
-  const [jobs, setJobs] = useState<JobSummary[] | null>(null);
+  const [allJobs, setJobs] = useState<JobSummary[] | null>(null);
+  const jobs = allJobs && podFilter ? allJobs.filter((j) => j.pod_id === podFilter) : allJobs;
   const [err, setErr] = useState(false);
   const [ranking, setRanking] = useState<string | null>(null);
   const load = useCallback(() => { setErr(false); api.jobs().then(setJobs).catch(() => setErr(true)); }, []);

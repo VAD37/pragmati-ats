@@ -227,6 +227,9 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{port_label(x)} failed: {cause}. Try {x.get('attempts')} of {x.get('max', 6)}, next in {int(x.get('next_s') or 0)} s"
         if name == "pod.lock_warned":
             return f"cand-{x.get('candidate_id')} is interviewing in another pod: {x.get('lock_status')} lock, check before booking"
+        if name == "lock.released":
+            held = {"SOFT_LOCKED": "Finalist", "HARD_LOCKED": "Offer", "PLACED": "Placed"}.get(x.get("lock_status"), "Lock")
+            return f"cand-{x.get('candidate_id')} is free again for every pod: {held} hold released"
         if name == "inspector.toggled":
             return f"{a} {'closed' if x.get('open') is False else 'opened'} the Inspector"
         if name == "core.viewed":

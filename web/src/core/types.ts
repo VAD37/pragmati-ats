@@ -54,8 +54,12 @@ export interface Session { role: string; roles: string[]; ops_roles?: string[]; 
 export type UploadSource = 'external_direct' | 'external_agency' | 'internal_bench';
 export interface DeadLetter { id: number; kind: string; port: string; attempts: number; last_error: string | null; created_at: string; candidate_id: string | null }
 /** GET /api/jobs (docs/ux/v2-api.md). A missing optional field counts as 0. `decided` = people every reviewer answered whose next step is still due (Home rule 2b). */
+/** A person another pod holds, as this viewer sees it (v2-api "Locks"). `blocks`: cannot be sent or moved on here. Never names the pod. */
+export interface Lock { status: 'SOFT_LOCKED' | 'HARD_LOCKED' | 'PLACED' | string; message: string; blocks?: boolean }
 export interface JobSummary {
-  id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number>;
+  id: string; title: string; unit: string;
+  /** The client pod the job belongs to (tenants with pods); null when none. */
+  pod_id?: string | null; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number>;
   created_at?: string; created_by?: string | null; flagged_open?: number; sent?: number; answered?: number; pool_ranked?: boolean; decided?: number; placed?: number;
   /** people still waiting on a live reviewer; sent shortlists with anyone still waiting (real API; the mock may leave them out) */
   awaiting?: number; waiting_shortlists?: number;
@@ -89,7 +93,7 @@ export interface Row {
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   fit?: number | null; fit_reason?: string; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null;
   integrity?: Integrity; second_pass?: SecondPass;
-  lock?: { status: string; message: string }; overridden_band?: Band; original_band?: Band; override?: { band: Band; reason: string; by_role: string; note: string };
+  lock?: Lock; overridden_band?: Band; original_band?: Band; override?: { band: Band; reason: string; by_role: string; note: string };
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
 export interface Ranked { rows: Row[]; weights: Weights; sort_by?: 'fit' | 'checklist'; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }
@@ -121,7 +125,7 @@ export interface Evidence {
   /** The original file as received (v2-api "Original file (ux2-file)"). `available: false` alone when none is stored or the role may not open it. */
   file?: { available: boolean; mime?: string; size?: number; name?: string };
   /** Standalone-tenant signals, when true. `codility` and `english` are not in the API doc yet (mock only). */
-  lock?: { status: string; message: string }; bench_rolloff_date?: string; agency?: string; owned_until?: string;
+  lock?: Lock | null; bench_rolloff_date?: string; agency?: string; owned_until?: string;
   codility?: { pass: boolean; score?: number; age_days?: number }; english?: string;
 }
 export interface ErasureReceipt { receipt: string; candidate_ref: string; erased_at: string; erased_by: string; record_sha256: string; n_docs: number }

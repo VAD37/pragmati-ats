@@ -48,6 +48,31 @@ def _profile(docs: list[dict]) -> tuple[str, float | None, list[str]]:
     return "", None, []
 
 
+def _stages(cur, ids: list[int], pod_name: dict) -> dict[int, list[dict]]:
+    """{candidate_id: [{job_id, job_title, pod, status, steps: [{status, at}]}]}: the submittals the caller may see (RLS: a pod lead
+    sees its own pod's only), each with the steps it reached and when. Another pod's hold is not here; it shows as the lock."""
+    if not ids:
+        return {}
+    cur.execute("SELECT s.id, s.candidate_id, s.job_id, s.status, s.created_at, j.title, j.pod_id FROM submittals s JOIN jobs j ON j.id=s.job_id"
+                " WHERE s.candidate_id = ANY(%s) ORDER BY s.id", (ids,))
+    subs = cur.fetchall()
+    moves: dict[str, list] = {}
+    if subs:
+        cur.execute("SELECT props->>'submittal_id' AS sid, props->>'to' AS st, min(ts) AS at FROM events WHERE name='submittal.moved'"
+                    " AND props->>'submittal_id' = ANY(%s) GROUP BY 1, 2 ORDER BY 3", ([str(s["id"]) for s in subs],))
+        for m in cur.fetchall():
+            moves.setdefault(m["sid"], []).append(m)
+    out: dict[int, list[dict]] = {}
+    for s in subs:
+        steps = [{"status": "SUBMITTED", "at": s["created_at"].isoformat()}]
+        steps += [{"status": m["st"], "at": m["at"].isoformat()} for m in moves.get(str(s["id"]), []) if m["st"] != "SUBMITTED"]
+        if steps[-1]["status"] != s["status"]:  # seeded or moved before events were kept: the stage without a time
+            steps.append({"status": s["status"], "at": None})
+        out.setdefault(s["candidate_id"], []).append({"job_id": s["job_id"], "job_title": s["title"], "pod": pod_name.get(s["pod_id"]),
+                                                      "status": s["status"], "steps": steps})
+    return out
+
+
 def _status_of(item: dict, s: str) -> bool:
     return bool(item["bench_rolloff_date"]) if s == "bench" else item["lock"]["status"] == s.upper()
 
@@ -79,6 +104,7 @@ def build(cur, tenant, q: str = "", pod: str = "", status: str = "", limit: int 
         cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at, bench_rolloff_date, global_lock_status"
                     " FROM candidates WHERE id = ANY(%s)", (ids,))
         cands = {c["id"]: c for c in cur.fetchall()}
+    stages = _stages(cur, ids, pod_name)
     items = []
     for cid in ids:
         c = cands.get(cid)
@@ -98,6 +124,7 @@ def build(cur, tenant, q: str = "", pod: str = "", status: str = "", limit: int 
                 r = cur.fetchone()
                 lk_since = r["created_at"].isoformat() if r and lk_pod_id else None
         role, years, skills = _profile(by_cand[cid])
+        hold = views.blocking(tenant)
         rows = sorted(seen.get(cid, []), key=lambda s: -float(s["score"] or 0))
         agency_until = c["agency_ownership_expires_at"].date().isoformat() if c["agency_ownership_expires_at"] else None
         items.append({
@@ -105,7 +132,8 @@ def build(cur, tenant, q: str = "", pod: str = "", status: str = "", limit: int 
             "source": (c["agency"] or "Agency") if c["source_type"] == "external_agency" else SOURCE_LABEL.get(c["source_type"], "Direct"),
             "agency_owned_until": agency_until,
             "bench_rolloff_date": c["bench_rolloff_date"].isoformat() if c["bench_rolloff_date"] else None,
-            "lock": {"status": lk_status, "pod": pod_name.get(lk_pod_id), "since": lk_since},
+            "lock": {"status": lk_status, "pod": pod_name.get(lk_pod_id), "since": lk_since, "blocks": lk_status in hold},
+            "stages": stages.get(cid, []),
             "seen_in": rows[:SEEN_MAX], "_pods": {s["pod_id"] for s in rows if s["pod_id"]} | ({lk_pod_id} if lk_pod_id else set()),
         })
     pods = [{"id": p["id"], "name": p["name"], "demands": sum(1 for j in jobs if j.get("pod_id") == p["id"]),

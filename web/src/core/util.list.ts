@@ -1,6 +1,7 @@
 // Pure helpers for the ranked list: what a row may show (contract C4, H3, H9) and a small list window (DS 4.3: at most 50 DOM rows).
 import { useCallback, useState, type UIEvent } from 'react';
-import type { Band } from './types';
+import type { Band, Lock } from './types';
+import { S } from './strings';
 import type { ListRow } from './types.list';
 import { isKw } from './util';
 
@@ -12,6 +13,16 @@ export const isFlagged = (r: ListRow): boolean => r.integrity?.status === 'flagg
 export const hasFinding = (r: ListRow): boolean => r.integrity?.status === 'flagged';
 export const isBench = (r: ListRow): boolean => r.flags.includes('bench') || /bench/.test(r.source_type) || !!r.bench_rolloff_date;
 export const isLocked = (r: ListRow): boolean => !!r.lock || r.flags.includes('pod_lock');
+/** Another pod holds this person: no tick, no send, no move to finalist here (contract S2). */
+export const lockBlocks = (r: { lock?: Lock | null }): boolean => !!r.lock?.blocks;
+/** The one lock chip, three words at most: never the pod, demand or client (contract S2). */
+export function lockLabel(l?: { status?: string; blocks?: boolean } | null): string {
+  const s = (l?.status ?? '').toUpperCase();
+  if (s === 'PLACED') return S.lockPlaced;
+  if (s === 'HARD_LOCKED') return S.lockOffer;
+  if (s === 'SOFT_LOCKED') return l?.blocks ? S.lockFinalist : S.lockFinalistSoft;
+  return S.tagLocked;
+}
 export const codilityFail = (r: ListRow): boolean => r.flags.includes('assessment_failed');
 
 const BLOCKING = ['assessment_failed', 'pod_lock', 'needs_ocr', 'duplicate'];
@@ -35,8 +46,9 @@ export function rowTags(r: ListRow, bench: boolean): RowTag[] {
   const y = yearsOf(r);
   if (y != null) out.push({ kind: 'years', n: y });
   const miss = missingOf(r);
-  if (miss > 0) out.push({ kind: 'missing', n: miss });
-  if (codilityFail(r)) out.push({ kind: 'codility', title: r.codility ? `Codility: ${r.codility.score}/100` : undefined });
+  if (miss > 0 && !lockBlocks(r)) out.push({ kind: 'missing', n: miss }); // a held person cannot be sent: the fit detail waits in the pane (row ≤ 10 words)
+  if (lockBlocks(r)) out.push({ kind: 'locked', title: r.lock?.message });
+  else if (codilityFail(r)) out.push({ kind: 'codility', title: r.codility ? `Codility: ${r.codility.score}/100` : undefined });
   else if (isLocked(r)) out.push({ kind: 'locked', title: r.lock?.message });
   else if (isBench(r)) out.push({ kind: bench ? 'bench' : 'internal', title: r.bench_rolloff_date });
   else if (/agency/.test(r.source_type) || r.agency) out.push({ kind: 'agency', title: [r.agency, r.owned_until].filter(Boolean).join(' · ') || undefined });

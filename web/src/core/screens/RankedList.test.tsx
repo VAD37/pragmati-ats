@@ -5,7 +5,7 @@ import { App } from '../App';
 import { api } from '../api';
 import { listApi } from '../api.list';
 import type { ListRow } from '../types.list';
-import { preTick, rowFlag, rowTags, windowOf } from '../util.list';
+import { lockLabel, preTick, rowFlag, rowTags, windowOf } from '../util.list';
 
 const mount = (path = '/jobs/job-1') => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
 const rowOf = (name: string) => screen.getByText(name).closest('[data-testid="row"]') as HTMLElement;
@@ -134,6 +134,25 @@ describe('row rules', () => {
     expect(rowFlag({ ...r, integrity: { status: 'flagged', findings: [] } })?.kind).toBe('manipulation');
     expect(rowFlag({ ...base, answer: { action: 'Request Interview', reason: null, at: '' } })?.kind).toBe('interview');
     expect(rowFlag(base)).toBeNull();
+  });
+  it('one lock chip of three words at most, never the pod; a blocking lock wins the tag slot', () => {
+    expect(lockLabel({ status: 'SOFT_LOCKED', blocks: true })).toBe('Locked · finalist');
+    expect(lockLabel({ status: 'SOFT_LOCKED', blocks: false })).toBe('Finalist elsewhere');
+    expect(lockLabel({ status: 'HARD_LOCKED' })).toBe('Locked · offer');
+    expect(lockLabel({ status: 'PLACED' })).toBe('Placed');
+    const r = { ...base, flags: ['assessment_failed'], lock: { status: 'SOFT_LOCKED', message: 'm', blocks: true } } as ListRow;
+    expect(rowTags(r, true).map((t) => t.kind)).toContain('locked');
+    expect(rowTags({ ...r, lock: { ...r.lock!, blocks: false } }, true).map((t) => t.kind)).toContain('codility');
+  });
+  it('Silico: another pod\'s finalist carries the lock chip and cannot be ticked', async () => {
+    localStorage.setItem('mock_tenant', 'silico'); await api.reset();
+    mount();
+    await screen.findByText('Engineer #02', {}, { timeout: 3000 });
+    const row = rowOf('Engineer #02');
+    expect(within(row).getAllByTestId('tag').map((t) => t.textContent)).toContain('Locked · finalist');
+    const box = within(row).getByRole('checkbox') as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    expect(box.checked).toBe(false);
   });
   it('draws at most 50 rows of a long list', () => {
     expect(windowOf(9, 38, 0, 600)).toMatchObject({ start: 0, end: 9, padTop: 0 });

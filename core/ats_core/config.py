@@ -38,6 +38,15 @@ class Tenant:
         return (self.raw.get("submittal_locks") or {}).get("message") or "Unavailable — locked by another active submittal"
 
     @property
+    def lock_exclusive_from(self) -> str:
+        """The submittal step from which a person is held for one pod only: other pods cannot send them or move theirs to that
+        step or beyond. Default OFFER_ACCEPTED (final interviews in two pods coexist); a tenant may set INTERVIEW_FINAL."""
+        v = (self.raw.get("submittal_locks") or {}).get("exclusive_from") or "OFFER_ACCEPTED"
+        if v not in ("INTERVIEW_FINAL", "OFFER_ACCEPTED"):
+            raise ValueError(f"submittal_locks.exclusive_from: {v!r} is not INTERVIEW_FINAL or OFFER_ACCEPTED")
+        return v
+
+    @property
     def role_labels(self) -> dict:
         return dict(self.raw.get("role_labels") or {})
 

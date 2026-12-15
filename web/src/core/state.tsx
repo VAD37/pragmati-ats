@@ -28,6 +28,9 @@ export interface Ctx {
   inspectorOpen: boolean;
   setInspectorOpen: (v: boolean) => void;
   setRole: (r: string, pod?: string) => Promise<void>;
+  /** Contract S1: the pod a recruiter or FDE filters Home and Shortlists by (null: all pods). A pod lead's pod is `session.pod` (the server scopes). */
+  podFilter: string | null;
+  setPodFilter: (pod: string | null) => void;
   setAiOn: (v: boolean) => void;
   toast: (msg: string, kind?: 'ok' | 'err') => void;
   toasts: Toast[];
@@ -40,6 +43,7 @@ export interface Ctx {
   showCost: boolean;
 }
 const C = createContext<Ctx | null>(null);
+export const POD_KEY = 'ats_pod_filter';
 export const useApp = (): Ctx => {
   const c = useContext(C);
   if (!c) throw new Error('AppProvider missing');
@@ -58,6 +62,11 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
   const lang = useLang();
+  const [podPick, setPodPick] = useState<string | null>(() => { try { return localStorage.getItem(POD_KEY); } catch { return null; } });
+  const setPodFilter = useCallback((p: string | null) => {
+    setPodPick(p);
+    try { if (p) localStorage.setItem(POD_KEY, p); else localStorage.removeItem(POD_KEY); } catch { /* storage blocked */ }
+  }, []);
 
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const toast = useCallback((msg: string, kind: 'ok' | 'err' = 'ok') => {
@@ -90,11 +99,14 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     const healthOff = health ? health.ai_mode === 'off' || health.ai_on === false || health.degraded?.cause === 'kill_switch' : false;
     const aiOff = aiOverride !== null ? !aiOverride : healthOff;
     const role = session.role;
+    const podScoped = (session.pod_roles ?? []).includes(role);
+    const podFilter = !podScoped && podPick && (session.pods ?? []).some((p) => p.id === podPick) ? podPick : null;
     const persona: Persona = role === 'fde' ? 'fde' : role === 'admin' ? 'admin' : 'recruiter';
     return {
       degraded: health?.degraded ?? (aiOff ? { cause: 'kill_switch' as const, since: '', ticket: null } : null), allowance: role === 'admin' || role === 'fde' ? allowance : null, persona, kw, setKw, refreshAllowance, requestOpen, setRequestOpen,
       cfg, session, health, aiOff, metrics,
       budgetHeld: !!metrics && metrics.budget.cap_usd > 0 && metrics.budget.spent_usd >= metrics.budget.cap_usd,
+      podFilter, setPodFilter,
       inspectorOpen, setInspectorOpen, setRole, setAiOn: (v) => { setAiOverride(v); setTimeout(() => refresh.current(), 300); }, toast, toasts, dismissToast,
       lang,
       term: (k, f) => (lang === 'vi' ? TERMS_VI[cfg.tenant_mode]?.[k] : undefined) ?? cfg.ui.terminology[k] ?? f,
@@ -102,7 +114,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
       canInspect: role === 'fde' || role === 'admin' || role === 'viewer',
       showCost: cfg.ui.showRecruiterFinOpsPopups || (cfg.permissions.show_cost ?? []).includes(role),
     };
-  }, [lang, cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);
+  }, [lang, cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast, podPick, setPodFilter]);
 
   return <C.Provider value={value}>{children}</C.Provider>;
 }

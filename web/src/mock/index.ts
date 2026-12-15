@@ -1,5 +1,5 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
-import { jobsMock, resetJobs, type JobsCtx } from './jobs';
+import { jobPod, jobsMock, mockPods, resetJobs, type JobsCtx } from './jobs';
 import { importsMock } from './imports';
 import { poolMock } from './pool';
 import { mailMock, type MailCtx } from './mail';
@@ -7,7 +7,7 @@ import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
 import { auditCsv, logAccess, secOut, type Access } from './linksec';
 import { mockFileBlob, mockFileInfo } from './files';
-import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
+import type { Band, CheckReason, Evidence, Finding, JobSummary, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
 function tenantId(): Tenant {
@@ -111,7 +111,7 @@ const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
 const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 
 const state = {
-  role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
+  role: 'recruiter', pod: '' as string, aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
   links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string; reminded_at?: string; reminders?: number; access?: Access[]; replaces?: string | null; revoked_at?: string }>,
   shortlists: {} as Record<string, { job_id: string; cv_ids: string[]; created_at?: string; job_title?: string; unit?: string }>,
@@ -295,7 +295,7 @@ function rowOf(s: Seed, w: Weights): Row {
   Object.assign(row, listFacts(s));
   if (s.integ?.some((f) => f.action.startsWith('Score capped'))) { row.score = Math.min(row.score, 69); row.band = bandOf(row.score); }
   row.second_pass = spOf(s, row.score);
-  if (s.lock) row.lock = { status: 'SOFT_LOCKED', message: s.lock };
+  if (s.lock) row.lock = { status: 'SOFT_LOCKED', message: s.lock, blocks: true }; // Silico locks finalists: another pod's finalist cannot be sent (contract S2)
   if (ov) row.overridden_band = ov;
   return row;
 }
@@ -357,7 +357,7 @@ function evidenceOf(cv: string): Evidence {
     integrity: integOf(s), second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
     ingest: r.ingest, ingest_facts: r.ingest === 'partial' ? { pages_parsed: 1, pages_total: 4, chars: 4096, status: 'partial' } : r.ingest === 'complete' ? { pages_parsed: 2, pages_total: 2, chars: 4180 + s.name.length * 37, status: 'complete' } : { pages_parsed: 0, pages_total: 3, chars: 0, status: r.ingest },
     file: mockFileInfo(s.name, Math.max(seedsOf(t).indexOf(s), 0), SEEDS[t].length, rawLines(s).map((l) => l.text)),
-    ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock } } : {}),
+    ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock, blocks: true } } : {}),
     ...(s.flags?.includes('bench') ? { bench_rolloff_date: '2026-12-29' } : {}),
     ...(s.src === 'agency' ? { agency: 'TalentBridge', owned_until: '2027-06-13' } : {}),
     ...(t === 'silico' ? (assessScores ? { codility: s.flags?.includes('assessment_failed') ? { score: 41, pass: false, age_days: 4 } : { score: 92, pass: true }, english: 'C1 Client-Ready' } : { codility: { pass: !s.flags?.includes('assessment_failed') } }) : {}),
@@ -403,7 +403,7 @@ function coreReport() { return JSON.parse(JSON.stringify(CORE_REPORT)) as unknow
 const JOB_TITLE: Record<Tenant, [string, string]> = { default: ['Credit Director', 'Hanoi Central Branch'], silico: ['Senior Go/K8s Engineers', 'US FinTech Pod'] };
 const NEXT: Record<string, string | null> = { SUBMITTED: 'INTERVIEW_FINAL', INTERVIEW_FINAL: 'OFFER_ACCEPTED', OFFER_ACCEPTED: 'PLACED', PLACED: null };
 // the stage words the screen shows, as the API's CSV writes them (core/ats_core/chase.py STAGE_LABEL)
-const STAGE_LABEL: Record<string, string> = { SUBMITTED: 'Submitted', INTERVIEW_FINAL: 'Interview', OFFER_ACCEPTED: 'Offer accepted', PLACED: 'Placed', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn', CANCELLED: 'Cancelled' };
+const STAGE_LABEL: Record<string, string> = { SUBMITTED: 'Submitted', INTERVIEW_FINAL: 'Finalist', OFFER_ACCEPTED: 'Offer accepted', PLACED: 'Placed', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn', CANCELLED: 'Cancelled' };
 const fail = (status: number, detail: string) => Object.assign(new Error(JSON.stringify({ detail })), { status });
 /** The shortlist's rows in the order the guest page lists them (no Inspector event for this read). */
 function guestRows(sid: string): Row[] {
@@ -452,7 +452,7 @@ function flowSummary(sid: string) {
   const t = tenantId(); const sl = state.shortlists[sid]; const links = linksOf(sid); const items = flowItems(sid);
   const sent = links.map((l) => l.made_at ?? '').filter(Boolean).sort()[0] ?? null;
   return {
-    id: sid, job_id: sl.job_id, job_title: sl.job_title ?? JOB_TITLE[t][0], unit: sl.unit ?? JOB_TITLE[t][1], created_at: sl.created_at ?? new Date().toISOString(), sent_at: sent,
+    id: sid, job_id: sl.job_id, job_title: sl.job_title ?? JOB_TITLE[t][0], unit: sl.unit ?? JOB_TITLE[t][1], pod_id: jobPod(t, sl.job_id), withdrawn: 0, created_at: sl.created_at ?? new Date().toISOString(), sent_at: sent,
     n_items: items.length, answered: items.filter((i) => i.decisions.some((d) => d.action)).length, decided: items.filter((i) => i.decided).length, placed: items.filter((i) => i.status === 'PLACED').length,
     reviewers: links.map((l) => ({ audience: l.audience ?? null, link_id: l.id, status: linkStatus(l), delivery: l.delivery?.status ?? 'none', answered: Object.keys(state.decisions[l.id] ?? {}).length })),
     links: links.map((l) => linkOut(l)),
@@ -575,13 +575,17 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   if (pathname === '/api/tenant') return CONFIG[t];
   if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn, fault: state.fault, degraded: syncWindow() };
   if (pathname === '/api/session') {
-    if (method === 'POST') state.role = String(b.role ?? state.role);
-    return { role: state.role, roles: CONFIG[t].roles, ops_roles: [] }; // v2-api: first visit = recruiter, no ops code
+    const pods = mockPods(t);
+    if (method === 'POST') { state.role = String(b.role ?? state.role); if (b.pod && pods.some((p) => p.id === b.pod)) state.pod = String(b.pod); }
+    const lead = state.role === 'pod_lead' && pods.length > 0;
+    if (lead && !pods.some((p) => p.id === state.pod)) state.pod = pods[0].id;
+    return { role: state.role, roles: CONFIG[t].roles, ops_roles: [], ...(pods.length ? { pod: lead ? state.pod : null, pod_roles: ['pod_lead'], pods } : {}) }; // v2-api: first visit = recruiter, no ops code
   }
+  const lead = state.role === 'pod_lead' && t === 'silico'; // contract S1: a pod lead reads only its pod's demands and shortlists
   if (pathname === '/api/pool') return poolMock(t, q); // pool group: the shared talent pool
   const mr = mailMock(method, pathname, b, state.role, mailCtx(t)); if (mr !== undefined) return mr; // review email: preview, sent copy
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
-  if (jr !== undefined) return jr;
+  if (jr !== undefined) return lead && pathname === '/api/jobs' && Array.isArray(jr) ? (jr as JobSummary[]).filter((j) => j.pod_id === state.pod) : jr;
   const im = importsMock(method, pathname, b, jobsCtx(t), CONFIG[t].intake); if (im !== undefined) return im; // Import CVs drawer: sources, import, batches
   if (pathname === '/api/jobs/job-1') {
     return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) }, ...(t === 'default' ? { position: { id: 'cb-cd', free: 1, slots: 1 } } : {}) };
@@ -624,7 +628,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   if ((m = /^\/api\/cvs\/([^/]+)\/override$/.exec(pathname))) { state.overrides[m[1]] = b.band as Band; ev('band.overridden', { cv_id: m[1], band: b.band }, 'override_rate'); return { ok: true }; }
   if ((m = /^\/api\/cvs\/([^/]+)$/.exec(pathname))) return evidenceOf(m[1]);
   if (pathname === '/api/shortlists' && method === 'GET') {
-    return Object.keys(state.shortlists).map(flowSummary).filter((x) => x.sent_at || q.get('all') === '1')
+    return Object.keys(state.shortlists).map(flowSummary).filter((x) => (x.sent_at || q.get('all') === '1') && (!lead || x.pod_id === state.pod))
       .sort((a, c) => String(c.sent_at ?? c.created_at).localeCompare(String(a.sent_at ?? a.created_at)));
   }
   if (pathname === '/api/shortlists') {
@@ -656,6 +660,8 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   }
   if ((m = /^\/api\/shortlists\/([^/]+)\/links$/.exec(pathname))) {
     const gate = checkOf(m[1]);
+    const held = gate.items.filter((r) => r.lock?.blocks); // another pod's finalist, offer or placement: nothing is sent (contract S2)
+    if (held.length) throw Object.assign(new Error(JSON.stringify({ detail: `${held.length} person(s) on this shortlist are no longer available`, reason: 'locked', cv_ids: held.map((r) => r.cv_id) })), { status: 409 });
     const gone = state.removed[m[1]] ?? [];
     if (gate.check.status === 'failed') { ev('shortlist.check_failed', { n: gate.check.reasons.length }, 'guardrail_catch_rate'); throw Object.assign(new Error(JSON.stringify({ needs_review: true, check: gate.check })), { status: 409 }); }
     if (gate.check.status === 'pending') throw Object.assign(new Error(JSON.stringify({ pending: true })), { status: 409 });
@@ -720,6 +726,10 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const s = Object.values(state.submittals).find((x) => x.id === Number(m![1])); if (!s) throw fail(404, 'not found');
     const to = String(b.status ?? ''); const exit = to === 'REJECTED' || to === 'WITHDRAWN'; if (!(to in NEXT) && !exit) throw fail(400, 'unknown status');
     if (exit ? !NEXT[s.status] : NEXT[s.status] !== to) throw fail(409, `${s.status} to ${to} is not a legal move`);
+    const [jobOf, cvOf] = (Object.keys(state.submittals).find((k) => state.submittals[k] === s) as string).split(':');
+    if (!exit && jobOf && jobsCtx(t).pool().find((r) => r.cv_id === cvOf)?.lock?.blocks) {
+      throw Object.assign(new Error(JSON.stringify({ detail: 'this person is no longer available: another team holds them', reason: 'locked_elsewhere', lock: { status: 'SOFT_LOCKED' } })), { status: 409 });
+    }
     if (exit) (s as { exit_reason?: string | null }).exit_reason = String(b.reason ?? '').trim().slice(0, 200) || null;
     ev('submittal.moved', { submittal_id: s.id, from: s.status, to });
     s.status = to; if (to === 'PLACED') { s.placed_at = Date.now(); s.held = state.fault === 'payroll_lock' || state.fault === 'erp_lock'; }

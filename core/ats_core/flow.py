@@ -261,11 +261,22 @@ def item_fields(cur, tenant, ports, job: dict, shortlist_id: int, items: list[di
         it.update(alias=it["ref"], decisions=d, decided=decided(d), submittal_id=s["id"] if s else None, status=s["status"] if s else None,
                   next_status=submittals.next_of(s["status"]) if s else None, exit_reason=s.get("exit_reason") if s else None,
                   sync=sync.get(placement_key(it["candidate_id"], s["id"])) if s and s["status"] == "PLACED" else None)
-        n += it["decided"]
+        n += bool(it["decided"] and not it.get("withdrawn"))  # a person withdrawn since (held by another pod) is not counted
     return n
 
 
 # ---- lists and facts -----------------------------------------------------------------------------
+def _withdrawn_refs(cur, tenant, shortlist_id: int) -> set:
+    """Refs on this shortlist withdrawn because another pod or job holds the person (locks.withdrawn_on)."""
+    from ats_core import locks
+
+    gone = locks.withdrawn_on(cur, shortlist_id, tenant)
+    if not gone:
+        return set()
+    refs = guestmod.cv_refs(cur, tenant, shortlist_id)
+    return {refs.get(cv) for cv in gone} - {None}
+
+
 def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
     """Shortlists the caller can see (RLS), newest first: job, counts, reviewers and links. Only sent ones unless asked."""
     cur.execute("SELECT s.id, s.job_id, s.created_at, j.title AS job_title, j.unit, j.pod_id,"
@@ -278,6 +289,8 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
             continue
         rows = link_rows(cur, s["id"])
         dec = decisions(cur, tenant, s["id"], rows)
+        gone = _withdrawn_refs(cur, tenant, s["id"])  # locked for another pod since the send: out of "k of n answered"
+        dec = {ref: e for ref, e in dec.items() if ref not in gone}
         links = public_links(cur, rows)
         answered_by: dict[int, int] = {}
         for entries in dec.values():
@@ -287,8 +300,9 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
                     " JOIN submittals sub ON sub.candidate_id=d.candidate_id AND sub.job_id=%s AND sub.pod_id IS NOT DISTINCT FROM %s"
                     " WHERE i.shortlist_id=%s AND sub.status='PLACED'", (s["job_id"], s["pod_id"], s["id"]))
         placed = cur.fetchone()["n"]
-        out.append({"id": s["id"], "job_id": s["job_id"], "job_title": s["job_title"], "unit": s["unit"], "created_at": s["created_at"].isoformat(),
-                    "sent_at": s["sent_at"].isoformat() if s["sent_at"] else None, "n_items": s["n_items"],
+        out.append({"id": s["id"], "job_id": s["job_id"], "job_title": s["job_title"], "unit": s["unit"], "pod_id": s["pod_id"],
+                    "created_at": s["created_at"].isoformat(), "sent_at": s["sent_at"].isoformat() if s["sent_at"] else None,
+                    "n_items": s["n_items"] - len(gone), "withdrawn": len(gone),
                     "answered": sum(1 for e in dec.values() if any(x["action"] for x in e)),
                     "decided": sum(1 for e in dec.values() if decided(e)), "placed": placed,
                     "reviewers": [{"audience": l["audience"], "link_id": l["id"], "status": l["status"], "delivery": l["delivery"]["status"],
@@ -310,6 +324,8 @@ def job_counts(cur, tenant, job_id: str) -> dict:
         refs = guestmod.cv_refs(cur, tenant, s["id"])
         cur.execute("SELECT i.position, i.cv_id, d.candidate_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s", (s["id"],))
         items = cur.fetchall()
+        gone = _withdrawn_refs(cur, tenant, s["id"])  # after fetchall: it runs its own queries on this cursor
+        items = [r for r in items if refs.get(r["cv_id"]) not in gone]
         done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in items if decided(dec.get(refs.get(r["cv_id"]), []))}
         open_ = sum(1 for r in items if any(e["action"] is None and e["link_status"] == "active" for e in dec.get(refs.get(r["cv_id"]), [])))
         awaiting += open_

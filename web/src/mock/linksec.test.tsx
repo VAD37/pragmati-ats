@@ -1,4 +1,4 @@
-// Link security on Shortlists (contract Q): the security line per reviewer link, Reissue, the link audit CSV. Mock api.
+// Link security on Shortlists (contract R): the security line per reviewer link, Reissue, the link audit CSV. Mock api.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';

@@ -2,11 +2,14 @@
 import { get, post } from './api';
 import type { Job } from './types';
 import type { CreatedJob, Draft, NewJobBody, Refusal, SampleJd, ScorePool, SourceItemFull, SourceList } from './types.jobs';
+import { POD_KEY } from './state';
+const pickedPod = (): string | null => { try { return localStorage.getItem(POD_KEY); } catch { return null; } };
 
 export const jobsApi = {
   sampleJd: () => get<SampleJd>('/api/jobs/sample-jd'),
   draft: (text: string) => post<Draft>('/api/jobs/draft', { text }),
-  create: (body: NewJobBody) => post<CreatedJob>('/api/jobs', body),
+  /** Contract S1: a demand made while the pod control names a pod lands in that pod (the server ignores it for a pod lead). */
+  create: (body: NewJobBody) => post<CreatedJob>('/api/jobs', { ...body, ...(pickedPod() ? { pod_id: pickedPod() } : {}) }),
   scorePool: (id: string) => post<ScorePool>(`/api/jobs/${encodeURIComponent(id)}/score-pool`),
   job: (id: string) => get<Job>(`/api/jobs/${encodeURIComponent(id)}`),
   source: () => get<SourceList>('/api/job-source'),

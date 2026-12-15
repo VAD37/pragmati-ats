@@ -561,18 +561,18 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 
 | File | Contract |
 |---|---|
-| `Home` | C2, E, H4, K5, K9 |
+| `Home` | C2, E, H4, K5, K9, S1 |
 | `NewJob`, `newjob/StepText`, `newjob/StepCriteria`, `newjob/model` | C3, H7, H11, H12, K8 |
-| `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7 |
+| `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7, S2 |
 | `RankedList.test`, `ListParts.test` | tests of the row above |
-| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5 |
-| `shortlist/LinkSecurity` | Q1, Q2 |
+| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5, S1, S2, S4 |
+| `shortlist/LinkSecurity` | R1, R2 |
 | `Guest`, `guest/parts` | C9, I2, I3, K2 |
 | `Inspector`, `inspector/EventsTab`, `inspector/ControlsTab`, `inspector/HealthTab`, `inspector/eventFacts`, `inspector/inspector.test` | C10, K11 |
 | `CorePanel` | C11 |
 | `Soon` | I4 (`Coming soon` for nav items not built) |
 | `Kit` | dev-only reference of the kit, not gated |
-| `Pool`, `Pool.test` | O |
+| `Pool`, `Pool.test` | O, S2, S3 |
 | `RankedList.window.test`, `listSecond` | C4, P2 |
 | `evidence/OriginalFile` | P1 |
 | `newjob/ImportDrawer` | P3 |
@@ -643,3 +643,24 @@ Teacher: "secure link (not just password but real tokenized feature)" and "secur
 
 Budgets: the Shortlists budget (≤ 15 words, ≤ 2 clickables above the list) is unchanged: Q adds nothing above the list. A link line is ≤ 14 words outside `data-quote`.
 Cold read, 15 Dec (Haiku playing Carbon recruiter, Silico recruiter, jury; element list only): all three read the security line right (scope, expiry, opens). Misses, fixed above before the build: `blocked` had no cause (now `refused` with the cause in `title`); none could tell that `Reissue` kills the old link (now the toast says `Old link revoked` and the button `title` says it). Not ours: `Open as guest` was guessed by two readers (C7/C8 wording).
+
+## S. Multi-pod workflow and the finalist lock (teacher review, 15 Dec 20:00)
+
+Teacher: "workflows of multipod" and "client mock data of shared engineer pool. One engineer get pick and candidate and finalist then they shouldnt be picked by other client. Engineer locked for hiring after interview approval." Q overrules earlier sections where they differ. One layout: the pod control and the lock chips exist only where the tenant has pods (config), never as a second layout. Backend rules: `docs/silico-locks.md`.
+
+**S1. Pod control** (shell top bar, Silico; replaces the static pod name). Persona P-SR. Question: "Which pod am I working for?"
+- One select, `aria-label` `Pod`, `data-testid="pod-switch"`.
+- Recruiter and FDE: `All pods`, then each pod name. Filters Home (tiles, `Needs you`, jobs) and Shortlists to that pod's demands. Kept in this browser. A new demand made while a pod is picked lands in that pod.
+- Role menu adds `Pod lead` (from tenant `role_labels`). As pod lead the select lists pod names only (no `All pods`): the pod led. The server then shows only that pod's demands, shortlists and links. No password.
+- Shell budget unchanged (the select takes the static name's place).
+
+**S2. One lock chip** for a person another pod holds. ≤ 3 words. Never the other pod, demand or client.
+- Labels: `Locked · finalist` (another pod's client approved the interview), `Locked · offer`, `Placed`. On a tenant that locks only from the offer, a finalist elsewhere reads `Finalist elsewhere` and does not block.
+- Ranked list (C4): the chip takes the tenant-tag slot. A blocking lock disables the row's tick box (`title` = the tenant lock message) and the row is never pre-ticked. Evidence pane: the primary is disabled with the H12 tag.
+- Pool (O): the chip takes the flag slot, no pod name. Tiles read `Available`, `Finalist`, `Offer`, `Placed`, `Bench`.
+
+**S3. Stage line** (Pool slide-over, under `Lock`). Heading `Stages`. One line per demand the viewer may see: demand title (`data-quote`), then the steps reached with times, `Submitted {time} · Finalist {time} · Offer {time} · Placed {time}`; an exit ends `Rejected` or `Withdrawn`. Another pod's hold is only the S2 chip. Nothing when no demand.
+
+**S4. Shortlists** (C8, K5). Stage words `Submitted`, `Finalist`, `Offer accepted`, `Placed`. Next-step button `Mark finalist` (was `Set interview`). A move refused because another pod got there first: toast `Locked elsewhere`; the row reloads.
+
+**S5. The path per pod, clicks only:** pod control → `New demand` → `Import from ERP` → `Create and rank` → tick → `Send blind shortlist` → the client answers on the guest link → `Mark finalist` (now locked for every other pod) → `Offer accepted` → `Mark placed → Bench ERP` → `Sent to Bench ERP`. `Reject…` on a finalist frees the engineer for every pod.

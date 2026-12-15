@@ -96,13 +96,54 @@ def test_two_pods_race_one_person_one_wins(sa, pods, to):
         assert "si-" not in r.text and "pod-" not in r.text
 
 
-def test_soft_locks_coexist(sa, pods):
-    us, eu = pods
-    _cid, (a, b) = person(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
+def _submitted(sa, *job_pods):
+    cid, ids = person(sa, *job_pods)
     with sa.app_.state.db.tx() as cur:
-        cur.execute("UPDATE submittals SET status='SUBMITTED' WHERE id = ANY(%s)", ([a, b],))
+        cur.execute("UPDATE submittals SET status='SUBMITTED' WHERE id = ANY(%s)", (ids,))
+    return cid, ids
+
+
+@pytest.fixture()
+def finalist_default(sa, monkeypatch):
+    """The default policy (no `exclusive_from`): final interviews in two pods coexist, as on a tenant that locks at the offer."""
+    monkeypatch.setitem(sa.app_.state.tenant.raw, "submittal_locks", {**(sa.app_.state.tenant.raw.get("submittal_locks") or {}),
+                                                                       "exclusive_from": "OFFER_ACCEPTED"})
+
+
+def test_soft_locks_coexist_by_default(sa, pods, finalist_default):
+    us, eu = pods
+    _cid, (a, b) = _submitted(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
     for c, s in ((us, a), (eu, b)):
         assert c.post(f"/api/submittals/{s}/status", json={"status": "INTERVIEW_FINAL"}).status_code == 200
+
+
+def test_two_pods_race_to_finalist_first_wins(sa, pods):
+    """Silico locks from the final interview: two pods move the same person to INTERVIEW_FINAL at once. One 200, one 409, no 500."""
+    us, eu = pods
+    cid, (a, b) = _submitted(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
+    r1, r2 = race(sa, cid, [lambda: us.post(f"/api/submittals/{a}/status", json={"status": "INTERVIEW_FINAL"}),
+                            lambda: eu.post(f"/api/submittals/{b}/status", json={"status": "INTERVIEW_FINAL"})])
+    assert sorted([r1.status_code, r2.status_code]) == [200, 409], (r1.text, r2.text)
+    lost = r1 if r1.status_code == 409 else r2
+    assert lost.json()["reason"] == "locked_elsewhere" and lost.json()["lock"] == {"status": "SOFT_LOCKED"}
+    for r in (r1, r2):
+        assert "si-" not in r.text and "pod-" not in r.text
+    rows, g = statuses(sa, cid)
+    won, other = (a, b) if r1.status_code == 200 else (b, a)
+    assert rows[won] == "INTERVIEW_FINAL" and rows[other] == "SUBMITTED" and g == "SOFT_LOCKED"
+    loser = eu if won == a else us
+    for to in ("OFFER_ACCEPTED", "INTERVIEW_FINAL"):  # nor any step beyond
+        r = loser.post(f"/api/submittals/{other}/status", json={"status": to})
+        assert r.status_code == 409 and r.json()["reason"] == "locked_elsewhere", r.text
+
+
+def test_old_double_finalists_first_to_move_on_wins(sa, pods):
+    """Two finalists held before the rule (old data): neither is stuck; the first offer wins, the other is then blocked."""
+    us, eu = pods
+    _cid, (a, b) = person(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
+    assert us.post(f"/api/submittals/{a}/status", json={"status": "OFFER_ACCEPTED"}).status_code == 200
+    r = eu.post(f"/api/submittals/{b}/status", json={"status": "OFFER_ACCEPTED"})
+    assert r.status_code == 409 and r.json()["lock"] == {"status": "HARD_LOCKED"}
 
 
 def _shortlist(sa, job):
@@ -196,3 +237,74 @@ def test_answer_racing_a_placement_is_never_stored_after(sa):
     _as_role(sa, "fde")
     item = next(x for x in sa.get(f"/api/shortlists/{sl['id']}").json()["items"] if x["cv_id"] == rows[0]["cv_id"])
     assert item["withdrawn"] is not None
+
+
+def _finalist_elsewhere(sa, cid, job="si-java", pod="pod-us"):
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("UPDATE submittals SET status='CANCELLED' WHERE candidate_id=%s", (cid,))  # free of any seeded hold first
+        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,%s,%s,'SUBMITTED') "
+                    "ON CONFLICT (candidate_id, job_id, pod_id) DO UPDATE SET status='SUBMITTED' RETURNING id", (cid, job, pod))
+        sid = cur.fetchone()["id"]
+    c = pod_client(sa, pod)
+    assert c.post(f"/api/submittals/{sid}/status", json={"status": "INTERVIEW_FINAL"}).status_code == 200
+    return sid, c
+
+
+def test_finalist_elsewhere_send_refused_list_and_pool_chip(sa):
+    sl, rows, cid = _shortlist(sa, "si-go")
+    _finalist_elsewhere(sa, cid)
+    _as_role(sa, "fde")
+    r = sa.post(f"/api/shortlists/{sl['id']}/links", json=SEND)
+    assert r.status_code == 409 and r.json()["reason"] == "locked" and r.json()["cv_ids"] == [rows[0]["cv_id"]], r.text
+    row = next(x for x in sa.get("/api/jobs/si-go/ranked").json()["rows"] if x["cv_id"] == rows[0]["cv_id"])
+    assert row["lock"]["status"] == "SOFT_LOCKED" and row["lock"]["blocks"] is True
+    assert sa.get(f"/api/cvs/{rows[0]['cv_id']}?job_id=si-go").json()["lock"]["blocks"] is True
+    eu = pod_client(sa, "pod-eu")
+    item = next(i for i in eu.get("/api/pool").json()["items"] if i["candidate_id"] == str(cid))
+    assert item["lock"]["status"] == "SOFT_LOCKED" and item["lock"]["blocks"] and item["lock"]["pod"] is None
+    assert all(st["pod"] != "US FinTech Pod" for st in item["stages"]) and "si-java" not in str(item["stages"])
+    us = pod_client(sa, "pod-us")
+    mine = next(i for i in us.get("/api/pool").json()["items"] if i["candidate_id"] == str(cid))
+    st = next(x for x in mine["stages"] if x["job_id"] == "si-java")
+    assert [s["status"] for s in st["steps"]][-1] == "INTERVIEW_FINAL" and st["steps"][-1]["at"]
+    _as_role(sa, "fde")
+
+
+def test_finalist_elsewhere_withdraws_on_live_link_then_release_frees(sa):
+    sl, rows, cid = _shortlist(sa, "si-go")
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("UPDATE submittals SET status='CANCELLED' WHERE candidate_id=%s AND job_id<>'si-go'", (cid,))
+    _as_role(sa, "fde")
+    link = sa.post(f"/api/shortlists/{sl['id']}/links", json=SEND)
+    assert link.status_code == 200, link.text
+    tok = link.json()["token"]
+    g = sa.get(f"/api/guest/{tok}").json()
+    ref = g["profiles"][0]["ref"]
+    n_before = next(s for s in sa.get("/api/shortlists").json() if s["id"] == sl["id"])["n_items"]
+    sid, us = _finalist_elsewhere(sa, cid)
+    g = sa.get(f"/api/guest/{tok}").json()
+    assert next(x for x in g["profiles"] if x["ref"] == ref) == {"ref": ref, "withdrawn": True}
+    r = sa.post(f"/api/guest/{tok}/answer", json={"ref": ref, "action": g["actions"][0]})
+    assert r.status_code == 409 and r.json()["reason"] == "withdrawn"
+    _as_role(sa, "fde")
+    summary = next(s for s in sa.get("/api/shortlists").json() if s["id"] == sl["id"])
+    assert summary["n_items"] == n_before - 1 and summary["withdrawn"] == 1  # "k of n answered" leaves the withdrawn person out
+    # release: pod US rejects its finalist; the person is free in every pod again
+    assert us.post(f"/api/submittals/{sid}/status", json={"status": "REJECTED", "reason": "client chose another"}).status_code == 200
+    g = sa.get(f"/api/guest/{tok}").json()
+    assert "withdrawn" not in next(x for x in g["profiles"] if x["ref"] == ref)
+    assert sa.post(f"/api/guest/{tok}/answer", json={"ref": ref, "action": g["actions"][0]}).status_code == 200
+    _as_role(sa, "fde")
+    row = next(x for x in sa.get("/api/jobs/si-go/ranked").json()["rows"] if x["cv_id"] == rows[0]["cv_id"])
+    assert "lock" not in row
+    ev = [e for e in sa.get("/api/inspector/events").json() if e["name"] == "lock.released"]
+    assert ev and "free again" in ev[0]["summary"] and "pod-us" not in ev[0]["summary"]
+
+
+def test_soft_lock_elsewhere_is_a_notice_by_default(sa, finalist_default):
+    sl, rows, cid = _shortlist(sa, "si-go")
+    _finalist_elsewhere(sa, cid)
+    _as_role(sa, "fde")
+    r = sa.post(f"/api/shortlists/{sl['id']}/links", json=SEND)
+    assert r.status_code == 200, r.text
+    assert {"kind": "soft_locked", "cv_ids": [rows[0]["cv_id"]]} in r.json()["notices"]

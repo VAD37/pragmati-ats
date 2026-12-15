@@ -132,7 +132,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const sp = ev.second_pass;
   const canErase = (session.role === 'fde' || session.role === 'admin') && ev.candidate_id != null && !ev.flags.includes('erased');
   const needWhy = (current === 'C' || current === 'D') && !shortlisted;
-  const blockCause = lock === 'hard' || lock === 'placed' ? <span className="tag" data-ds="lock">{EV_DS.hardLock}</span> : viewer ? <Tag>{S.evViewOnly}</Tag> : null;
+  const blockCause = lock === 'hard' || lock === 'placed' || ev.lock?.blocks ? <span className="tag" data-ds="lock">{EV_DS.hardLock}</span> : viewer ? <Tag>{S.evViewOnly}</Tag> : null;
 
   const jump = (id: string) => {
     setTab('masked'); setHit(id); fire('span.opened', { cv_id: cvId, line_id: id });

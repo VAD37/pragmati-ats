@@ -389,6 +389,18 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             out += [f["message"] for f in e.findings]
         return out
 
+    def body_pod(body: dict) -> str | None:
+        """A role that is not pod-scoped may name the pod a new job belongs to (the pod control); an import from the job source
+        lands in the pod its unit names. None: no pod."""
+        pods_ = {p["id"]: p["name"] for p in pod_list()} if pod_roles else {}
+        want = body.get("pod_id")
+        if isinstance(want, str) and want in pods_:
+            return want
+        ref, src = body.get("source_ref"), app.state.ports.job_source
+        item = src.get(ref.strip()) if isinstance(ref, str) and ref.strip() and src is not None and pods_ else None
+        unit = str((item or {}).get("unit") or "").strip().lower()
+        return next((i for i, n in pods_.items() if n.lower() == unit), None) if unit else None
+
     @app.post("/api/jobs", status_code=201)
     async def create_job(request: Request, role: str = Depends(writer)):
         """A recruiter confirms criteria: a new standard job in the caller's pod (pod roles) or no pod. Gone at the next demo reset."""
@@ -411,7 +423,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return JSONResponse({"detail": "criteria refused", "reasons": ["every must-have needs words a CV can contain"]}, status_code=422)
         unit = unit.strip()[:120] if isinstance(unit, str) and unit.strip() else None
         masked_jd = jobdraft.clean(jd, client_names())[0] if isinstance(jd, str) and jd.strip() else None
-        pod = pod_of(request) if role in pod_roles else None
+        pod = pod_of(request) if role in pod_roles else body_pod(body)
         base = slug(title)
         with st(request).db.tx(role) as cur:
             try:
@@ -632,6 +644,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "ingest": d["ingest"], "ingest_facts": views.ingest_facts(cur, [d]).get(cv_id),
                     "file": files.info(cur, d, role in files.roles(tenant)),
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
+                    "lock": views.lock_for(cur, tenant, d["candidate_id"], (job_row or {}).get("pod_id")) if d["candidate_id"] else None,
                     "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
 
@@ -780,7 +793,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 ref = refs.get(i)
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
-        gone = locks.withdrawn_on(cur, sid)
+        gone = locks.withdrawn_on(cur, sid, tenant)
         for it in items:
             it["withdrawn"] = gone.get(it["cv_id"])  # {at, reason} when hard-locked or placed through another job; null otherwise
         # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
@@ -935,7 +948,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             job_row = views.get_job(cur, sl["job_id"])
             cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             ids = [r["cv_id"] for r in cur.fetchall()]
-            if blk := locks.send_blocked(cur, sid, sl["job_id"]):  # a person hard-locked or placed elsewhere is not sent
+            if blk := locks.send_blocked(cur, sid, sl["job_id"], tenant):  # a person locked for another pod or job is not sent
                 return JSONResponse(blk, status_code=409)
             rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True)["rows"]}
             chk = secondpass.check([rk[i] for i in ids if i in rk], tenant)  # the integrity gate: no override flag for a failed check
@@ -972,7 +985,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if recips:
                 keys = [flow.queue_mail(cur, m, job_row, len(ids), base_url, tenant, s.ports) for m in made]
             subs = flow.submit_shortlist(cur, sid, job_row, held_cvs)  # the next step needs something to act on (pod lock, status route)
-            common = {"keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk, "notices": send_notices(request, sl["job_id"]),
+            soft = locks.soft_elsewhere(cur, tenant, sid, sl["job_id"])  # in a final interview elsewhere, not blocking here: told, not refused
+            common = {"keyword_only_count": len(kw), "unchecked_count": unchecked, "check": chk,
+                      "notices": send_notices(request, sl["job_id"]) + ([{"kind": "soft_locked", "cv_ids": soft}] if soft else []),
                       "submittals": subs}
         if not recips:
             link.pop("shortlist_id", None)
@@ -1052,8 +1067,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             pod = None
             if job_id:
                 pod = job_or_404(cur, job_id).get("pod_id")
-            lk = views.lock_for(cur, cid, pod, tenant.lock_message)
-            return lk or {"status": "AVAILABLE", "message": ""}
+            lk = views.lock_for(cur, tenant, cid, pod)
+            return lk or {"status": "AVAILABLE", "message": "", "blocks": False}
 
     @app.post("/api/submittals/{sid}/status")
     async def submittal_status(sid: int, request: Request, role: str = Depends(need(*tenant.permission("submittal_status")))):
@@ -1070,7 +1085,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             why = submittals.verdict(s["status"], status)
             if why not in ("ok", "noop"):
                 raise HTTPException(409, why)
-            if why == "ok" and (blk := locks.move_blocked(cur, s, status)):
+            if why == "ok" and (blk := locks.move_blocked(cur, s, status, tenant)):
                 return JSONResponse(blk, status_code=409)
             if why == "ok" and status == "PLACED":
                 cur.execute("SELECT id FROM candidate_submittals(%s) WHERE status='PLACED' AND id<>%s", (s["candidate_id"], sid))
@@ -1089,7 +1104,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                                key)
             # sync: what the downstream system did with the hire event (queued, or held while it is locked); null before PLACED
             sync = flow.sync_states(cur, st(request).ports, [key]).get(key) if status == "PLACED" else None
-            return {"id": sid, "status": status, "global_lock_status": locks.recompute(cur, s["candidate_id"]),
+            now = locks.recompute(cur, s["candidate_id"])
+            if why == "ok":
+                locks.released(cur, tenant, s, status, now)  # a finalist or offer let go: free in every pod again
+            return {"id": sid, "status": status, "global_lock_status": now,
                     "next_status": submittals.next_of(status), "moved": why == "ok", "sync": sync}
 
     # ---- degraded mode: health, probe, allowance, re-score ---------------------------------------

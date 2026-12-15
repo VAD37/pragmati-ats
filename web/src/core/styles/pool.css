@@ -56,3 +56,9 @@
 .pool-demand-t { display: flex; flex-direction: column; min-width: 0; line-height: var(--prg-lh-compact); }
 .pool-demand-t .muted { font-size: var(--prg-text-label); }
 .pool-demand > .ico { color: var(--prg-text-muted); flex: none; }
+/* contract S3: the stage line, one demand per line, steps separated by a dot */
+.pool-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--prg-space-1); }
+.pool-stages li { display: grid; gap: 2px; min-width: 0; }
+.pool-stages strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pool-steps { display: flex; flex-wrap: wrap; gap: 0 var(--prg-space-2); font-size: var(--prg-text-label); }
+.pool-step + .pool-step::before { content: '·'; margin-right: var(--prg-space-2); color: var(--prg-text-secondary); }
