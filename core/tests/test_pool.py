@@ -3,7 +3,7 @@ from conftest import as_role
 from fastapi.testclient import TestClient
 
 STATUSES = {"available", "soft_locked", "hard_locked", "placed", "bench"}
-ITEM_KEYS = {"candidate_id", "cv_id", "ref", "role", "years", "skills", "source", "agency_owned_until", "bench_rolloff_date", "lock", "seen_in"}
+ITEM_KEYS = {"candidate_id", "cv_id", "ref", "role", "years", "skills", "source", "agency_owned_until", "bench_rolloff_date", "lock", "seen_in", "stages"}
 
 
 def lead_of(app, pod: str, ip: str):
@@ -81,7 +81,7 @@ def test_pod_lead_sees_only_its_pod(sa):
     assert p["total"] == next(x for x in full["pods"] if x["id"] == pid)["engineers"]
     if own:
         mine = next(i for i in p["items"] if i["candidate_id"] == target["candidate_id"])
-        assert mine["lock"] == {"status": target["lock"]["status"], "pod": None, "since": None}
+        assert mine["lock"] == {"status": target["lock"]["status"], "pod": None, "since": None, "blocks": True}  # Silico holds finalists for one pod
 
 
 def test_viewer_refused(sa):

@@ -60,7 +60,7 @@ def test_cross_pod_sees_only_blind_lock_message(sa, fde):
     as_role(sa, "pod_lead", "pod-eu")  # the seed: pod-us holds a soft lock on the engineer that pod-eu has in si-go
     rows = sa.get("/api/jobs/si-go/ranked?include_bench=1").json()["rows"]
     locked = [r for r in rows if r.get("lock")]
-    assert locked and all(set(r["lock"]) == {"status", "message"} for r in locked)
+    assert locked and all(set(r["lock"]) == {"status", "message", "blocks"} for r in locked)
     blob = str(rows).lower()
     for secret in ("alpenhof", "northwind", "pod-us", "client_name", "si-sre-us"):
         assert secret not in blob
