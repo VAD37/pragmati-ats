@@ -25,7 +25,7 @@ ui:
     send_shortlist: Send blind shortlist
     create_link: Create client link
     shortlist_title: Send {n} engineers to the client, blind
-    guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side
+    guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)
     guest_prepared: Prepared for {unit} · {n} engineers
     people_plural: engineers
     job_plural: Active Demands

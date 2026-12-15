@@ -277,6 +277,23 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
     return out
 
 
+def job_counts(cur, tenant, job_id: str) -> dict:
+    """For the jobs list: `decided` = people every live reviewer answered for and whose submittal has not moved yet (the next step is due);
+    `placed` = people placed for this job."""
+    cur.execute("SELECT pod_id FROM jobs WHERE id=%s", (job_id,))
+    pod = (cur.fetchone() or {}).get("pod_id")
+    cur.execute("SELECT DISTINCT s.id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s", (job_id,))
+    done: set = set()
+    for s in cur.fetchall():
+        dec = decisions(cur, tenant, s["id"])
+        cur.execute("SELECT i.position, i.cv_id, d.candidate_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s", (s["id"],))
+        done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in cur.fetchall() if decided(dec.get(ref_of(tenant, r["position"]), []))}
+    cur.execute("SELECT candidate_id, status FROM submittals WHERE job_id=%s AND pod_id IS NOT DISTINCT FROM %s", (job_id, pod))
+    subs = cur.fetchall()
+    return {"decided": len(done - {r["candidate_id"] for r in subs if r["status"] != "SUBMITTED"}),
+            "placed": sum(1 for r in subs if r["status"] == "PLACED")}
+
+
 def position(ports, job_id: str) -> dict | None:
     """The position behind a job, from the position-budget port. None when the deployment has no such adapter."""
     budget = getattr(ports, "budget", None)

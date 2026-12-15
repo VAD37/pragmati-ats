@@ -11,6 +11,9 @@ from ats_core.db import J
 from ats_core.engine import load_extraction
 from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile, residual_pii_scan
 from ats_core.pipeline.redact import looks_like_dates
+from ats_core.pipeline.redact import (
+    residual_pii_scan as _scan_extra,  # the reviewer-view extras get their own check (below)
+)
 from ats_core.serial import build
 from ats_core.telemetry.events import emit
 
@@ -88,12 +91,19 @@ def _held(ref: str) -> dict:
             "flags": [], "evidence": {"parts": []}, "removed": {}, "residual_pii_scan": "FAIL"}
 
 
-def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, keyword_ids: list[int] | None = None) -> tuple[list[dict], dict]:
+def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, keyword_ids: list[int] | None = None,
+             link_id: int | None = None) -> tuple[list[dict], dict]:
+    """`link_id`: the reviewer's own link; each profile then carries the answer that link already holds (`answer`)."""
     cur.execute(
-        "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.detail, d.candidate_id, d.flags"
+        "SELECT i.position, d.id AS cv_id, d.display_name, d.parsed_meta, d.extraction, s.detail, d.candidate_id, d.flags,"
+        " d.ingest, d.pii_counts, d.source_type, c.global_lock_status"
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
-        " WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
+        " LEFT JOIN candidates c ON c.id=d.candidate_id WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
     rows = cur.fetchall()
+    own = {}
+    if link_id is not None:
+        cur.execute("SELECT DISTINCT ON (ref) ref, action, reason, created_at FROM guest_answers WHERE link_id=%s ORDER BY ref, id DESC", (link_id,))
+        own = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
     prefix = tenant.guest.get("ref_prefix", "Candidate")
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
     job_id = (cur.fetchone() or {}).get("job_id")
@@ -101,6 +111,8 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
 
     job = views.get_job(cur, job_id) if job_id else None
     live = {x["cv_id"]: x for x in views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"]} if job else {}
+    ing = views.ingest_facts(cur, [{"id": r["cv_id"], "parsed_meta": r["parsed_meta"], "ingest": r["ingest"]} for r in rows])
+    has_locks = bool(tenant.get("submittal_locks"))  # availability is a fact only where people are shared between units
     out, masked_fields, pii_total = [], set(), 0
     for r in rows:
         ref = f"{prefix} #{r['position']:02d}"
@@ -131,8 +143,19 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
                 continue
             masked_fields.update(k for k, v in bp.removed.items() if v)
             pii_total += bp.pii_tokens_masked_count
+            p["masked_count"] = bp.pii_tokens_masked_count
         else:
-            p.update(display_name=r["display_name"], evidence=[x for x in r["detail"].get("parts", [])], removed={}, residual_pii_scan="PASS")
+            cur.execute("SELECT line_id AS id, masked_text AS text FROM cv_lines WHERE cv_id=%s ORDER BY page, n", (r["cv_id"],))
+            p.update(display_name=r["display_name"], evidence=[x for x in r["detail"].get("parts", [])], removed={}, residual_pii_scan="PASS",
+                     masked_count=sum(v for v in (r["pii_counts"] or {}).values() if isinstance(v, int)),
+                     **reviewer_extras(sc, cur.fetchall(), []))  # a named link: the lines the AI saw (PII placeholders), never the raw text
+        f = ing.get(r["cv_id"]) or {}
+        p.update(ingest=r["ingest"], ingest_pages=f.get("pages_parsed"), ingest_pages_total=f.get("pages_total"), ingest_chars=f.get("chars"),
+                 answer=own.get(ref))
+        if has_locks and r["source_type"] == "internal_bench":
+            p["availability"] = "bench"
+        elif has_locks and r["global_lock_status"] == "AVAILABLE":
+            p["availability"] = "available"
         out.append(p)
     return out, {"masked_fields": sorted(masked_fields), "pii_tokens_masked_count": pii_total}
 
@@ -143,11 +166,54 @@ def _blind_payload(p: dict, bp, sc: Score, doc: ParsedDoc, name_sources: list[st
     parts = _blind_parts(sc, pl.get("lines", []))
     evidence = {k: pl[k] for k in ("role_family", "total_years", "roles", "skills", "certs", "languages") if k in pl}
     evidence["parts"] = parts
-    p = {**p, "reason": pl.get("reason", ""), "evidence": evidence, "removed": bp.removed}
+    p = {**p, "reason": pl.get("reason", ""), "evidence": evidence, "removed": bp.removed, **reviewer_extras(sc, pl.get("lines", []), pl.get("roles", []))}
     p = _scrub(p, doc, " ".join(name_sources))
     names = [*bp.names, *name_sources]
     p["residual_pii_scan"] = residual_pii_scan({"e": p["evidence"], "r": p["reason"]}, names, bp.employers)
+    _keep_safe(p, names, bp.employers)
     return p
+
+
+VERDICT = {"met": "met", "partial": "partial"}
+_YEARS = re.compile(r"([\d.]+) years \(([\d.]+) asked\)")
+_OF = re.compile(r"(\d+)/(\d+)")
+
+
+def reviewer_extras(sc: Score, lines: list[dict], roles: list[dict]) -> dict:
+    """What the reviewer page reads beside the score parts: role line, must-haves with their CV line, counts, and the redacted CV lines.
+    Built only from the redacted lines handed in (blind-profile lines on a blind link) and from the job's own criteria text."""
+    by_id = {ln["id"]: ln["text"] for ln in lines}
+    must = []
+    for m in sc.must_haves:
+        if not isinstance(m, dict):
+            continue
+        lid = next((i for i in m.get("line_ids") or [] if i in by_id), None)
+        must.append({"id": m.get("id"), "text": m.get("text", ""), "verdict": VERDICT.get(m.get("verdict"), "missing"),
+                     "quote": by_id[lid][:300] if lid else None, "line_id": lid})
+    facts = {}
+    for part in sc.parts:
+        d = str(part.get("detail") or "")
+        if part.get("part") == "years" and (y := _YEARS.search(d)):
+            facts["years"] = {"have": float(y.group(1)), "asked": float(y.group(2))}
+        elif part.get("part") in ("skills", "nice") and (k := _OF.search(d)):
+            facts[part["part"]] = {"met": int(k.group(1)), "total": int(k.group(2))}
+    title = next((str(r.get("title") or "").strip() for r in roles if str(r.get("title") or "").strip()), None)
+    return {"role": title[:80] if title else None, "must_haves": must, "facts": facts, "cv_lines": [{"id": ln["id"], "text": ln["text"]} for ln in lines]}
+
+
+def _keep_safe(p: dict, names: list[str], employers: list[str]) -> None:
+    """The extras never hold a profile back; what does not pass the residual scan is dropped, line by line."""
+    quotes = [m["quote"] for m in p["must_haves"] if m.get("quote")]
+    if _scan_extra({"role": p.get("role"), "q": quotes, "l": [ln["text"] for ln in p["cv_lines"]]}, names, employers) == "PASS":
+        return
+    ok = lambda t: not t or _scan_extra({"t": t}, names, employers) == "PASS"
+    if not ok(p.get("role")):
+        p["role"] = None
+    p["cv_lines"] = [ln for ln in p["cv_lines"] if ok(ln["text"])]
+    safe = {ln["id"] for ln in p["cv_lines"]}
+    for m in p["must_haves"]:
+        if m.get("line_id") not in safe:
+            m["quote"] = m["line_id"] = None
 
 
 def _blind_parts(sc: Score, blind_lines: list[dict]) -> list[dict]:

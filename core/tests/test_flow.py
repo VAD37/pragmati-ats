@@ -309,6 +309,72 @@ def test_single_reviewer_pod_flow(sa):
     assert sl["id"] in [x["id"] for x in sa.get("/api/shortlists").json()]
 
 
+def test_guest_extras_are_masked_and_job_counts(sa):
+    """The reviewer page's extra fields (role, must-haves with their line, counts, CV lines, own answer) on a seeded blind link:
+    no name, email, phone, link or employer. Then the jobs list counts who is decided and who is placed."""
+    import re
+
+    as_role(sa, "recruiter")
+    rows = sa.get("/api/jobs/si-java/ranked?include_bench=1").json()["rows"]
+    pick = list({r["cv_id"]: r for r in rows[:4] + [r for r in rows if r["source_type"] == "internal_bench"][:1]}.values())
+    sl = sa.post("/api/shortlists", json={"job_id": "si-java", "cv_ids": [r["cv_id"] for r in pick]}).json()
+    for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:
+        sa.post(f"/api/cvs/{why['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked by hand"})
+    before = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
+    assert {"decided", "placed"} <= set(before)
+    out = sa.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": [{"audience": "Client lead", "email": "lead@client-pod.example"}]}).json()
+    tok = out["links"][0]["token"]
+    g = sa.get(f"/api/guest/{tok}").json()
+    live = [p for p in g["profiles"] if not p.get("held")]
+    assert len(live) >= 3 and g["audience"] == "Client lead"
+    for p in live:
+        assert {"role", "must_haves", "facts", "cv_lines", "ingest", "ingest_pages", "ingest_pages_total", "ingest_chars", "masked_count", "answer"} <= set(p)
+        assert p["answer"] is None and p["residual_pii_scan"] == "PASS" and "display_name" not in p and "codility" not in p and "english" not in p
+        assert p["must_haves"] and all(m["verdict"] in ("met", "partial", "missing") and m["text"] for m in p["must_haves"])
+        ids = {ln["id"] for ln in p["cv_lines"]}
+        assert all((m["line_id"] in ids and m["quote"]) or (m["line_id"] is None and m["quote"] is None) for m in p["must_haves"])
+        assert p.get("availability") in (None, "available", "bench") and p["ingest_pages"] <= p["ingest_pages_total"]
+    assert any(p["cv_lines"] and p["facts"].get("skills") and any(m["quote"] for m in p["must_haves"]) for p in live)
+    assert any(p.get("availability") == "bench" for p in live) and any(p["role"] for p in live)
+    keys = ("role", "must_haves", "facts", "cv_lines", "answer")
+    extras = json.dumps([{k: p.get(k) for k in keys} for p in g["profiles"]], ensure_ascii=False)
+    low = extras.lower()
+    assert len(g["profiles"]) == len(pick)
+    for r, p in zip(pick, g["profiles"], strict=True):  # no name: the person's own name tokens are nowhere in their own extras
+        own = json.dumps({k: p.get(k) for k in keys}, ensure_ascii=False).lower()
+        assert r["display_name"].lower() not in low
+        for part in r["display_name"].split():
+            if len(part) >= 3:
+                assert not re.search(rf"(?<!\w){re.escape(part.lower())}(?!\w)", own), part
+    assert "@" not in extras and "+84" not in extras and not re.search(r"https?://|www\.|linkedin|github\.com", low)  # no email, phone, link
+    assert not re.search(r"\+?\d[\d ().-]{8,}\d", "\n".join(ln["text"] for p in live for ln in p["cv_lines"]).replace("[REDACTED]", ""))
+    for employer in sa.app_.state.tenant.employer_aliases:  # no past employer, only its alias
+        assert employer.lower() not in low
+    with sa.app_.state.db.tx(None) as cur:  # nothing the masker saw as an organisation in these CVs
+        cur.execute("SELECT raw_text FROM cv_lines WHERE cv_id = ANY(%s) AND zone <> ''", ([r["cv_id"] for r in pick],))
+        header = [x["raw_text"] for x in cur.fetchall() if len(x["raw_text"]) > 12]
+    assert not any(h.lower() in low for h in header)  # header and footer zones (name, contact block) never reach the page
+    # the reviewer's own answer comes back on that link only
+    fresh = [i for i in sa.get(f"/api/shortlists/{sl['id']}").json()["items"] if i["status"] == "SUBMITTED" and not i["held"]]
+    ref = fresh[0]["ref"]  # someone whose submittal no earlier test has moved
+    assert sa.post(f"/api/guest/{tok}/answer", json={"ref": ref, "action": "Request Interview"}).status_code == 200
+    again = {p["ref"]: p for p in sa.get(f"/api/guest/{tok}").json()["profiles"]}
+    assert again[ref]["answer"]["action"] == "Request Interview" and again[ref]["answer"]["at"]
+    # jobs list: one person decided and waiting for the next step; once moved, no longer waiting; placed counts
+    now = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
+    assert now["decided"] == before["decided"] + 1 and now["placed"] == before["placed"]
+    sub_id = fresh[0]["submittal_id"]
+    for st in ("INTERVIEW_FINAL", "OFFER_ACCEPTED", "PLACED"):
+        assert sa.post(f"/api/submittals/{sub_id}/status", json={"status": st}).status_code == 200
+    end = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
+    assert end["decided"] == before["decided"] and end["placed"] == before["placed"] + 1
+    # a dead link says why, and who to ask
+    sa.post(f"/api/links/{out['links'][0]['id']}/revoke")
+    gone = sa.get(f"/api/guest/{tok}")
+    assert gone.status_code == 410 and gone.json()["detail"]["status"] == "revoked" and gone.json()["detail"]["sender_role"] == "recruiter"
+    assert {"status", "at", "sender_unit", "sender_role"} <= set(gone.json()["detail"])
+
+
 def test_reset_clears_the_flow(hcm):
     as_role(hcm, "fde")
     assert hcm.post("/api/admin/reset?wait=1").status_code == 200

@@ -229,6 +229,8 @@ def jobs_list(cur, tenant=None) -> list[dict]:
     """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
     cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by FROM jobs"
                 " ORDER BY (created_by IS NOT NULL), CASE WHEN created_by IS NULL THEN id END, created_at DESC")
+    from ats_core import flow  # local: flow reads guest links, which read these views
+
     out = []
     for j in cur.fetchall():
         cur.execute("SELECT count(*) AS n FROM cv_documents WHERE job_id=%s AND source_type<>'internal_bench'", (j["id"],))
@@ -249,7 +251,8 @@ def jobs_list(cur, tenant=None) -> list[dict]:
         answered = cur.fetchone()["n"]
         cur.execute("SELECT EXISTS (SELECT 1 FROM scores WHERE job_id=%s) AS x", (j["id"],))
         out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n, "band_counts": bc,
-                    "flagged_open": int(flagged_open), "sent": sent, "answered": answered, "pool_ranked": cur.fetchone()["x"]})
+                    "flagged_open": int(flagged_open), "sent": sent, "answered": answered, "pool_ranked": cur.fetchone()["x"],
+                    **(flow.job_counts(cur, tenant, j["id"]) if tenant else {"decided": 0, "placed": 0})})  # decided: next step due; placed
     return out
 
 

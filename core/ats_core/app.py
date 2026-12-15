@@ -968,7 +968,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             cur.execute("SELECT s.job_id, j.title, j.unit FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
             sl = cur.fetchone()
             kwids = list(l["keyword_cv_ids"] or [])
-            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"], keyword_ids=kwids)
+            profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"], keyword_ids=kwids, link_id=l["id"])
             disclosure = {"keyword_only_count": l["keyword_only_count"], "text_key": "keyword_screened"} if l["keyword_only_count"] else None
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
             return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
