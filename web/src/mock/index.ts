@@ -4,6 +4,7 @@ import { importsMock } from './imports';
 import { poolMock } from './pool';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
+import { auditCsv, logAccess, secOut, type Access } from './linksec';
 import { mockFileBlob, mockFileInfo } from './files';
 import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
@@ -111,7 +112,7 @@ const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 const state = {
   role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
-  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string; reminded_at?: string; reminders?: number }>,
+  links: {} as Record<string, Link & { shortlist: string; revoked: boolean; audience?: string | null; email?: string | null; delivery?: { status: string; at: string | null }; made_at?: string; reminded_at?: string; reminders?: number; access?: Access[]; replaces?: string | null; revoked_at?: string }>,
   shortlists: {} as Record<string, { job_id: string; cv_ids: string[]; created_at?: string; job_title?: string; unit?: string }>,
   /** ux2-flow: answers per link id, then per cv id; submittals per `${job}:${cv}`. */
   decisions: {} as Record<string, Record<string, { action: string; reason: string; at: string; decision_hash?: string }>>,
@@ -169,7 +170,7 @@ const SUMMARY: Record<string, (p: Record<string, unknown>) => string> = {
   'second_pass.started': (p) => `Second check started on ${p.n} CVs (${p.model}).`, 'shortlist.check_failed': (p) => `Shortlist check failed: ${p.n} CVs show possible manipulation.`, 'shortlist.sent_unchecked': (p) => `Shortlist sent with ${p.n} CVs not checked.`,
   'job.created': (p) => `Job ${p.job_id} created`, 'link.delivered': (p) => `Link sent to ${p.audience}`, 'decision.logged': (p) => `Decision logged: ${p.decision}`,
   'submittal.moved': (p) => `Submittal moved to ${p.status}`, 'erp.placement_webhook': (p) => `${p.alias} placed`,
-  'link.revoked': () => 'A review link was revoked.', 'ai.off': () => 'AI scoring was turned off.', 'ai.on': () => 'AI scoring was turned on.', 'fault.set': (p) => `Fault set: ${p.fault ?? 'cleared'}.`,
+  'link.reissued': (p) => `Review link reissued for ${p.audience}`, 'link.revoked': () => 'A review link was revoked.', 'ai.off': () => 'AI scoring was turned off.', 'ai.on': () => 'AI scoring was turned on.', 'fault.set': (p) => `Fault set: ${p.fault ?? 'cleared'}.`,
 };
 function ev(name: string, props: Record<string, unknown> = {}, metric: string | null = null) {
   const cost = name === 'run.finished' ? Number(props.cost_usd ?? 0) : 0;
@@ -423,7 +424,7 @@ const csvCell = (v: unknown) => { const x = String(v ?? '').replace(/[\r\n]+/g, 
 const linkOut = (l: (typeof state.links)[string], once = false) => ({
   id: l.id, url: once ? l.url : null, token: once ? l.token : null, expires_at: l.expires_at, blind: l.blind, status: linkStatus(l),
   audience: l.audience ?? null, email: l.email ?? null, delivery: l.delivery ?? { status: 'none', at: null }, keyword_only_count: 0, rescored_note: null,
-  sla: slaOf(l),
+  sla: slaOf(l), ...secOut(l),
 });
 function submittalOf(job: string, cv: string) {
   const s = state.submittals[`${job}:${cv}`];
@@ -434,7 +435,9 @@ function submittalOf(job: string, cv: string) {
 function flowItems(sid: string) {
   const t = tenantId(); const sl = state.shortlists[sid]; const links = linksOf(sid);
   return guestRows(sid).map((r, i) => {
-    const decisions = links.filter((l) => linkStatus(l) === 'active' || state.decisions[l.id]?.[r.cv_id]).map((l) => {
+    // one entry per reviewer (flow.decisions): a newer link of the same audience replaces an older one, unless only the older one answered
+    const decisions = links.filter((l) => linkStatus(l) === 'active' || state.decisions[l.id]?.[r.cv_id])
+      .filter((l, k, all) => !l.audience || !all.slice(k + 1).some((x) => x.audience === l.audience && (state.decisions[x.id]?.[r.cv_id] || !state.decisions[l.id]?.[r.cv_id]))).map((l) => {
       const a = state.decisions[l.id]?.[r.cv_id];
       return { audience: l.audience ?? null, link_id: l.id, link_status: linkStatus(l), action: a?.action ?? null, reason: a?.reason ?? null, at: a?.at ?? null, ...(a?.decision_hash ? { decision_hash: a.decision_hash } : {}) };
     });
@@ -499,7 +502,8 @@ function seedFlow(t: Tenant) {
   (CONFIG[t].guest.reviewers ?? []).forEach((r, i) => {
     const token = `seed${i}`;
     state.links[token] = { id: `ln-seed-${i + 1}`, url: `/g/${token}`, token, expires_at: new Date(Date.now() + 52 * 3_600_000).toISOString(), blind: t === 'silico', status: 'active', shortlist: 'sl-seed', revoked: false,
-      audience: r.audience, email: r.email, delivery: { status: 'sent', at: hrs(20) }, made_at: hrs(20) };
+      audience: r.audience, email: r.email, delivery: { status: 'sent', at: hrs(20) }, made_at: hrs(20),
+      access: i === 0 && t !== 'silico' ? [] : [{ kind: 'open', result: 'ok', at: hrs(7 - i), client: 'Chrome · Windows', ip_tag: 'mock5e1d9a07' }, { kind: 'open', result: 'ok', at: hrs(3), client: 'Safari · iOS', ip_tag: 'mock2b7c4f10' }] };
   });
   cvs.forEach((cv) => { state.submittals[`job-seed:${cv}`] = { id: ++state.subSeq, status: 'SUBMITTED' }; });
   const A = CONFIG[t].ui.guestActions;
@@ -695,16 +699,36 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const out = submittalOf(job, cv);
     return { id: s.id, status: s.status, global_lock_status: s.status === 'PLACED' ? 'PLACED' : s.status === 'OFFER_ACCEPTED' ? 'HARD_LOCKED' : 'SOFT_LOCKED', next_status: out.next_status, moved: true, sync: out.sync };
   }
-  if ((m = /^\/api\/links\/([^/]+)\/revoke$/.exec(pathname))) { const l = Object.values(state.links).find((x) => x.id === m![1]); if (l) { l.revoked = true; l.status = 'revoked'; } ev('link.revoked', { link_id: m[1] }); return l ? linkOut(l) : l; }
+  if ((m = /^\/api\/links\/([^/]+)\/revoke$/.exec(pathname))) { const l = Object.values(state.links).find((x) => x.id === m![1]); if (l) { l.revoked = true; l.status = 'revoked'; l.revoked_at = new Date().toISOString(); } ev('link.revoked', { link_id: m[1] }); return l ? linkOut(l) : l; }
+  if ((m = /^\/api\/links\/([^/]+)\/reissue$/.exec(pathname))) {
+    if (state.role === 'viewer') throw fail(403, 'viewer is read-only: pick a role to make changes');
+    const old = Object.values(state.links).find((x) => x.id === m![1]); if (!old) throw fail(404, 'link not found');
+    if (!old.audience || !old.email) throw fail(409, 'this link was made without a reviewer address');
+    if (linksOf(old.shortlist).some((x) => x.audience === old.audience && x.id !== old.id && (x.made_at ?? '') >= (old.made_at ?? ''))) throw fail(409, 'a newer link exists for this reviewer');
+    const now = new Date().toISOString(); old.revoked = true; old.status = 'revoked'; old.revoked_at = now;
+    const hours = Math.round((new Date(old.expires_at).getTime() - new Date(old.made_at ?? now).getTime()) / 3_600_000);
+    const lid = `ln-${Object.keys(state.links).length + 1}`; const tk = `tok${Math.random().toString(36).slice(2, 10)}r`;
+    state.links[tk] = { ...old, id: lid, url: `/g/${tk}`, token: tk, status: 'active', revoked: false, revoked_at: undefined, made_at: now, delivery: { status: 'sent', at: now },
+      expires_at: new Date(Date.now() + ([24, 48, 72].includes(hours) ? hours : 72) * 3_600_000).toISOString(), access: [], replaces: old.id, reminded_at: undefined, reminders: 0 };
+    state.decisions[lid] = { ...(state.decisions[old.id] ?? {}) };
+    ev('link.revoked', { link_id: old.id }); ev('link.reissued', { link_id: lid, old_link_id: old.id, audience: old.audience });
+    return linkOut(state.links[tk], true);
+  }
+  if ((m = /^\/api\/shortlists\/([^/]+)\/link-audit\.csv$/.exec(pathname))) {
+    if (!state.shortlists[m[1]]) throw fail(404, 'shortlist not found');
+    return auditCsv(linksOf(m[1]), csvCell);
+  }
   if ((m = /^\/api\/guest\/([^/]+)\/answer$/.exec(pathname))) {
     const l = state.links[m[1]];
+    if (l && linkStatus(l) !== 'active') logAccess(l, 'answer', l.revoked ? 'revoked' : 'expired');
     if (!m[1].startsWith('demo') && (!l || l.revoked)) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
-    if (l) recordAnswer(m[1], b);
+    if (l) { recordAnswer(m[1], b); logAccess(l, 'answer', 'ok', String(b.ref ?? '')); }
     const r = answerGuest(m[1], b, CONFIG[t]); state.answered++; ev('guest.answered', { action: b.action }); return r;
   }
   if ((m = /^\/api\/guest\/([^/]+)$/.exec(pathname))) {
     const plan = demoPlan(m[1], t); // fixed mock tokens: /g/demo, /g/demo15, /g/demo-mixed, /g/demo-kw, /g/demo-empty, /g/expired
     const l = state.links[m[1]];
+    if (l) logAccess(l, 'open', linkStatus(l) === 'active' ? 'ok' : l.revoked ? 'revoked' : 'expired');
     if (!plan && (!l || l.revoked || new Date(l.expires_at).getTime() < Date.now())) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
     ev('guest.opened', { link_id: l?.id ?? m[1] });
     const sl = l ? state.shortlists[l.shortlist] : null;

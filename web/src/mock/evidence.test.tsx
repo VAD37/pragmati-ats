@@ -251,7 +251,8 @@ describe('evidence group screens (mock)', () => {
     expect(people[0].textContent).toContain('Candidate #01 · Le Hoang Nam');
     expect(within(people[0]).getAllByTestId('decision').map((d) => d.textContent)).toEqual([expect.stringMatching(/^Branch ManagerApproved/), expect.stringMatching(/^Risk CommitteeApproved/)]);
     expect(within(people[0]).queryByText('Decided')).toBeNull(); // the two answered lines already say it
-    expect(screen.getAllByTestId('expiry').length).toBe(1); // expiry once per shortlist, not once per link
+    expect(screen.queryAllByTestId('expiry').length).toBe(0); // contract Q1: each link carries its own expiry, in its security line
+    expect(screen.getAllByTestId('link-sec').length).toBe(screen.getAllByTestId('link-line').length);
     expect(within(people[1]).queryByText('Set interview')).toBeNull();
     expect(people[1].textContent).toContain('Ask for the 2024 loan book');
     expect(within(people[0]).getByTestId('stage').textContent).toBe('StageSubmitted');

@@ -9,6 +9,8 @@ import { useApp } from '../state';
 import { S } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { ShortlistModal } from './ShortlistModal';
+import { LinkSecurity, canReissue } from './shortlist/LinkSecurity';
+import { LINKSEC } from '../strings/linksec';
 import '../styles/evidence.css';
 
 const LINK_URLS = 'ats_link_urls';
@@ -41,7 +43,9 @@ export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
   const counts = new Map<string, { n: number; out: Outcome }>();
   people.forEach((p) => { if (p.worst) counts.set(p.worst.word, { n: (counts.get(p.worst.word)?.n ?? 0) + 1, out: p.worst.out as Outcome }); });
   const tags = [...counts.entries()].sort((a, b) => RANK[a[1].out] - RANK[b[1].out]).map(([word, v]) => ({ word, n: v.n, out: v.out }));
-  const nodes = d.links.filter((l) => l.audience).map((l) => {
+  // one node per reviewer: a reissued link replaces the older one of the same audience (its answers moved with it)
+  const firstAt = (a: string | null) => d.links.findIndex((x) => x.audience === a);  // a reviewer keeps its place in the graph after a reissue
+  const nodes = d.links.filter((l, i) => l.audience && !d.links.slice(i + 1).some((x) => x.audience === l.audience)).sort((x, y) => firstAt(x.audience) - firstAt(y.audience)).map((l) => {
     const outs = people.flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
     const state: ApprovalState = outs.length > 0 && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
     const owes = outs.includes(null);
@@ -125,10 +129,10 @@ export function ShortlistPage() {
     catch (e) { toast((e as { status?: number } | null)?.status === 409 ? S.evRemindSoon : S.saveFailed, 'err'); }
     setChasing(null);
   };
-  const exportCsv = async (d: FlowShortlist) => {
+  const exportCsv = async (d: FlowShortlist, audit = false) => {
     try {
-      const url = URL.createObjectURL(new Blob([await flow.exportCsv(d.id)], { type: 'text/csv;charset=utf-8' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: `shortlist-${d.id}.csv` });
+      const url = URL.createObjectURL(new Blob([await (audit ? flow.linkAudit(d.id) : flow.exportCsv(d.id))], { type: 'text/csv;charset=utf-8' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: audit ? `link-audit-${d.id}.csv` : `shortlist-${d.id}.csv` });
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     } catch { toast(S.evExportFailed, 'err'); }
   };
@@ -238,7 +242,6 @@ export function ShortlistPage() {
             {sent.map((s) => {
               const d = details[s.id]; const isOpen = open === s.id;
               const trail = d ? decisionTrail(d) : null; const nodes = trail?.nodes ?? [];
-              const liveLink = d?.links.find((l) => l.status === 'active' && hoursLeft(l.expires_at) > 0);
               const live = s.links.some((l) => l.status === 'active' && hoursLeft(l.expires_at) > 0);
               return (
                 <li key={s.id} className={`sl-row-wrap ${isOpen ? 'sl-open' : ''}`}>
@@ -253,9 +256,8 @@ export function ShortlistPage() {
                   {isOpen && d && trail && (
                     <div className="sl-detail">
                       <div className="sl-detail-head">
-                        {liveLink && <span className="muted num" data-testid="expiry">{linkState(liveLink)}</span>}
                         <span className="grow" />
-                        <Menu label={S.evExport} icon="download" items={[{ id: 'csv', label: 'CSV', icon: 'file', onSelect: () => void exportCsv(d) }, { id: 'print', label: S.evPrint, icon: 'list', onSelect: print }]} />
+                        <Menu label={S.evExport} icon="download" items={[{ id: 'csv', label: 'CSV', icon: 'file', onSelect: () => void exportCsv(d) }, { id: 'audit', label: LINKSEC.audit, icon: 'shield', onSelect: () => void exportCsv(d, true) }, { id: 'print', label: S.evPrint, icon: 'list', onSelect: print }]} />
                       </div>
                       <div className="sl-top">
                         {nodes.length > 1 && <ApprovalGraph nodes={nodes.map((n) => ({ label: n.label, state: n.state, text: n.text, by: n.by }))} />}
@@ -276,6 +278,7 @@ export function ShortlistPage() {
                                 <span className="grow" />
                                 {on && !viewer && !remindedLately(l) && nodes.find((n) => String(n.link_id) === String(l.id))?.owes && <Button size="sm" icon="send" title={S.evRemindTip} busy={chasing === String(l.id)} onClick={() => void remind(d.id, l)}>{S.evRemind}</Button>}
                                 {on && <LinkActions url={url} onCopy={() => url && copy(url)} onRevoke={viewer ? undefined : () => void revoke(l)} />}
+                                <LinkSecurity l={l} toast={toast} reissue={!viewer && canReissue(d.links, l)} onReissued={(n) => { if (n.url) rememberLink(n.id, n.url); void load(); }} />
                               </li>
                             );
                           })}

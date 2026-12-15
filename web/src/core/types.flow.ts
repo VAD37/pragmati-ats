@@ -7,7 +7,11 @@ export interface Delivery { status: 'sent' | 'queued' | 'failed' | 'none' | stri
 export interface FlowLink { sla?: LinkSla | null;
   id: string | number; url: string | null; token: string | null; expires_at: string; blind: boolean; status: 'active' | 'revoked' | 'expired' | string;
   audience: string | null; email: string | null; delivery?: Delivery; keyword_only_count?: number;
+  /** Link security (docs/ux/v2-api.md "Link security"): what the key may do now, and who used it. */
+  scope?: LinkScope; opens?: number; first_opened_at?: string | null; last_opened_at?: string | null; blocked?: number; replaces?: string | number | null;
 }
+/** `actions` is empty once the link is revoked or expired. */
+export interface LinkScope { shortlist_id: string | number; audience: string | null; view: 'blind' | 'named'; actions: ('read' | 'answer')[] }
 export interface SendBody { expiry_hours: 24 | 48 | 72; blind: boolean; confirm_keyword_only?: boolean; confirm_unchecked?: boolean; recipients: Reviewer[] }
 export type SubmittalStatus = 'SUBMITTED' | 'INTERVIEW_FINAL' | 'OFFER_ACCEPTED' | 'PLACED' | 'WITHDRAWN' | 'REJECTED' | 'CANCELLED';
 export interface SendReply {
