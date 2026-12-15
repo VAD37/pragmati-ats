@@ -167,6 +167,22 @@ def test_ask_again_after_a_hold(hcm):
     assert p["kind"] == "ask_again" and "note" not in p
 
 
+def test_ask_again_note_never_carries_name_or_amount(hcm):
+    sid, items, tok = send(hcm, "cb-ccm", [RC], skip=3)
+    ref, name = items[0]["ref"], items[0]["display_name"]
+    answer(hcm, tok["Risk Committee"], ref, HOLD, "Need more")
+    n_mail = len(hcm.app_.state.ports.mail.sent)
+    note = f"{name} now at 45,000,000 VND, call 0912 345 678"
+    assert hcm.post(f"/api/shortlists/{sid}/ask-again", json={"ref": ref, "audience": "Risk Committee", "note": note}).status_code == 200
+    sent = hcm.app_.state.ports.mail.sent[n_mail:]
+    for text in (sent[0]["body"],):
+        low = text.lower()
+        assert all(t.lower() not in low for t in name.split() if len(t) >= 3), text
+        assert "45,000,000" not in text and "0912" not in text and "[NAME]" in text
+    # the recruiter still reads the note as typed (staff side)
+    assert next(d for d in item(hcm, sid, ref)["decisions"] if d["audience"] == "Risk Committee")["reset"]["note"] == note
+
+
 def test_silico_has_no_amount(sa):
     t = sa.get("/api/tenant").json()["hire_steps"]
     assert t == {"approve": "Request Interview", "hold": "Hold / Keep in Pool", "offer": {"field": "start_date"}}

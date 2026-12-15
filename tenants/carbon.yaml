@@ -62,6 +62,7 @@ role_labels: {exec_hr: Executive HR, risk_committee: Risk committee, branch_mana
 guest:
   default_hours: 72
   always_blind: false
+  show_names: false        # a named link still never carries the legal name to a reviewer (Decree 13 strip); the alias does. guest.py names_shown
   wordmark_header: false
   layout: packet           # guest page: one committee packet
   ref_prefix: Candidate

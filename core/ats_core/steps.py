@@ -196,6 +196,14 @@ def facts(tenant, role: str, sub: dict | None) -> dict:
 
 
 # ---- reopen a reviewer's answer ------------------------------------------------------------------
+def _names_of(cur, tenant, shortlist_id: int, ref: str) -> list[str]:
+    cv = next((c for c, r in guestmod.cv_refs(cur, tenant, shortlist_id).items() if r == ref), None)
+    if cv is None:
+        return []
+    cur.execute("SELECT display_name, parsed_meta FROM cv_documents WHERE id=%s", (cv,))
+    return guestmod.person_names(cur.fetchone() or {})
+
+
 def reopen(cur, tenant, shortlist_id: int, audience: str, ref: str, kind: str, note: str | None, actor: str, job: dict) -> str | None:
     """Record the reset and queue one message to that reviewer's live link. Returns the outbox key, or None (no live link or address)."""
     cur.execute("INSERT INTO answer_resets(shortlist_id, audience, ref, kind, note, actor) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
@@ -208,6 +216,7 @@ def reopen(cur, tenant, shortlist_id: int, audience: str, ref: str, kind: str, n
         return None
     if kind == "ask_again":
         subject = f"Please answer again: {job['title']}"[:120]
+        note = guestmod.reviewer_text(note, _names_of(cur, tenant, shortlist_id, ref))  # the recruiter's words, never a name or an amount
         body = f"{note}\n\n{ref}: please answer again. Use the Open shortlist button in the first email."
     else:
         subject = f"Offer changed, approve again: {job['title']}"[:120]

@@ -26,6 +26,14 @@ def everything(m):
     return json.dumps({k: m.get(k) for k in ("subject", "body", "html", "text")}, ensure_ascii=False)
 
 
+def no_name(blob: str, name: str) -> bool:
+    """No token of the name (3+ letters) as a word in blob; `Thu` also names a weekday in the dates, so it is checked only beside the rest."""
+    low = blob.lower()
+    toks = [t.lower() for t in name.split() if len(t) >= 3]
+    hits = [t for t in toks if re.search(rf"(?<!\w){re.escape(t)}(?!\w)", low)]
+    return name.lower() not in low and not [t for t in hits if t != "thu"]
+
+
 def test_fill_leaves_out_a_line_with_an_unknown_value():
     assert mailtpl.fill("Headcount {headcount}", {"headcount": 2}) == "Headcount 2"
     assert mailtpl.fill("Headcount {headcount}", {"headcount": None}) is None
@@ -47,15 +55,16 @@ def test_carbon_named_send_uses_each_audience_template(hcm):
     assert "Corporate Credit Manager · 8+ years" in r["body"] and "Must-haves: Corporate credit appraisal" in r["body"]
     assert re.search(r"Answer by \w{3} \d+ \w{3}, \d\d:\d\d ICT · Link expires", r["body"])
     assert "HR Recruitment, Corporate Banking" in r["body"]
-    # one primary link and one deep link per person; a named link shows names
+    # one primary link and one deep link per person; a named link on Carbon still shows the alias, never the name (guest.show_names)
     url = "https://demo.test" + rc["url"]
     assert f"Open shortlist: {url}" in r["body"] and f'href="{url}"' in r["html"] and ">Open shortlist</a>" in r["html"]
     refs = [p["ref"] for p in hcm.get(f"/api/guest/{rc['token']}").json()["profiles"]]
     for ref in refs:
         deep = f"{url}?c={ref.replace(' ', '%20').replace('#', '%23')}"
         assert deep in r["body"] and deep in r["html"]
-    assert all(x["display_name"] in r["body"] for x in rows)
-    assert re.search(r"\d+% · must-haves \d of \d", r["body"])
+    assert all(no_name(everything(m), x["display_name"]) for m in (r, b) for x in rows)
+    assert all(f"{i}. {ref} ·" in r["body"] for i, ref in enumerate(refs, 1))
+    assert re.search(r"Candidate #\d+ · \d+% · must-haves \d of \d", r["body"])
     # the reviewer's key is only in the message the mail port took; the outbox keeps a masked copy and drops the rest
     with hcm.app_.state.db.tx() as cur:
         cur.execute("SELECT payload FROM outbox WHERE idempotency_key=%s", (f"review-link-{rc['id']}",))
@@ -116,10 +125,11 @@ def test_mock_message_route_masks_the_key(hcm):
 
 def test_sender_sees_the_email_as_sent(hcm):
     as_role(hcm, "recruiter")
-    sl, _, (bm, rc) = send(hcm, "cb-ccm", [BM, RC], n=2, skip=3, blind=False)
+    sl, rows, (bm, rc) = send(hcm, "cb-ccm", [BM, RC], n=2, skip=3, blind=False)
     v = hcm.get(f"/api/shortlists/{sl['id']}/links/{rc['id']}/mail").json()
     assert v["audience"] == "Risk Committee" and v["stored"] is True and v["delivery"]["status"] == "sent" and v["delivery"]["at"]
     assert v["mask"] == rc["token"][:3] + "…" and rc["token"] not in json.dumps(v) and v["subject"].startswith("Risk decision")
+    assert all(no_name(json.dumps(v, ensure_ascii=False), x["display_name"]) for x in rows)  # the sent-mail view: the alias only
     assert hcm.get(f"/api/shortlists/{sl['id']}/links/999999/mail").status_code == 404
     # a viewer reads it too (the shortlist page is open to every role); RLS keeps it inside the deployment
     as_role(hcm, "viewer")
@@ -136,7 +146,7 @@ def test_preview_makes_no_link_and_spends_nothing(hcm):
     assert r.status_code == 200, r.text
     p = r.json()
     assert p["subject"].startswith("Risk decision") and "https://demo.test/g/preview" in p["text"] and 'href="https://demo.test/g/preview?c=' in p["html"]
-    assert all(x["display_name"] in p["text"] for x in rows)
+    assert all(no_name(json.dumps(p, ensure_ascii=False), x["display_name"]) for x in rows) and "Candidate #" in p["text"]
     blind = hcm.post(f"/api/shortlists/{sl['id']}/mail-preview", json={"audience": "Branch Manager", "blind": True}).json()
     assert blind["subject"].startswith("Approve for interview") and all(x["display_name"] not in json.dumps(blind) for x in rows)
     with hcm.app_.state.db.tx() as cur:
