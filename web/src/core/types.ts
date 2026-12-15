@@ -102,7 +102,9 @@ export interface Score { score: number; band: Band; bucket: string; reason: stri
 export interface Line { id: string; text: string }
 export interface Evidence {
   cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
-  extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null };
+  extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null; prompt_version?: string | null; prompt_hash?: string | null };
+  /** Hash of the stored file, when the API sends one (it does not yet). */
+  raw_sha256?: string | null;
   lines: Line[]; masked_lines: Line[]; pii_counts: Record<string, number>; flags: string[];
   integrity?: Integrity; second_pass?: SecondPass;
   original_band: Band; overridden_band: Band | null; injection_span?: string | null;
@@ -112,7 +114,7 @@ export interface Evidence {
   ingest_facts?: { pages_parsed: number; pages_total: number; chars: number; status: string };
   /** Standalone-tenant signals, when true. `codility` and `english` are not in the API doc yet (mock only). */
   lock?: { status: string; message: string }; bench_rolloff_date?: string; agency?: string; owned_until?: string;
-  codility?: { score: number; pass: boolean; age_days?: number }; english?: string;
+  codility?: { pass: boolean; score?: number; age_days?: number }; english?: string;
 }
 export interface ErasureReceipt { receipt: string; candidate_ref: string; erased_at: string; erased_by: string; record_sha256: string; n_docs: number }
 export interface GuestAnswer { action: string; reason: string | null; at: string }

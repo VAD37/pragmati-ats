@@ -12,7 +12,7 @@ import { absUrl, fmtTime, isKw } from '../util';
 import { S } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { KeywordConfirm } from './KeywordConfirm';
-import { rememberLink } from './ShortlistPage';
+import { LinkActions, deliveryWord, rememberLink } from './ShortlistPage';
 import { CheckBanner, SECOND_ROLES, uncheckedCount } from './SecondCheck';
 import '../styles/evidence.css';
 
@@ -118,7 +118,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   });
 
   if (links && held) after.push({ text: EV_DS.scanFail, ds: 'scan', tone: 'bad' });
-  else if (links && stripped !== null && links.some((l) => l.blind)) after.push({ text: EV_DS.scanPass(stripped), ds: 'scan', tone: 'ok' });
+  else if (links && stripped !== null && links.some((l) => l.blind)) after.push({ text: EV_DS.scanPass(stripped), ds: 'scan', tone: 'ok', title: S.evTipScan });
 
   // The sheet opens as a summary (names, recipients, expiry, scope) with one Edit; a missing or bad address opens the fields.
   useEffect(() => { if (to.length > 0 && !to.every((r) => EMAIL.test(r.email.trim()))) setEditing(true); }, [to]);
@@ -157,18 +157,18 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
               const live = l.status === 'active'; const url = urls[String(l.id)];
               return (
                 <li key={l.id} className={live ? '' : 'off'} title={S.demoMail} data-testid="sent-line">
-                  <Icon name={live ? 'check' : 'x'} size={14} />
-                  <span className="ev-dots">
-                    <strong data-quote>{l.audience}</strong>
-                    <span>{live ? S.sent : S.revoked}</span>
-                    <time data-quote className="num" {...fmtTime(l.delivery?.at ?? new Date().toISOString())} />
-                  </span>
-                  <span className="grow" />
-                  {live && url && !held && <>
-                    <Button variant="icon" icon="copy" title={S.copyLink} onClick={() => copy(l)} />
-                    <a className="btn btn-icon" href={url} target="_blank" rel="noopener noreferrer" title={S.openGuest} aria-label={S.openGuest}><Icon name="external" /></a>
-                    <Button variant="icon" icon="trash" title={EV_DS.revokeLink} onClick={() => void revoke(l)} />
-                  </>}
+                  <div className="sm-sent-row" data-testid="row">
+                    <span className="sm-sent-who">
+                      <Icon name={live ? 'check' : 'x'} size={14} />
+                      <span className="ev-dots"><strong data-quote>{l.audience}</strong>{l.email && <span data-quote>{l.email}</span>}</span>
+                    </span>
+                    <span className="ev-dots sm-sent-meta">
+                      <span>{deliveryWord(l)}</span>
+                      <time data-quote className="num" {...fmtTime(l.delivery?.at ?? new Date().toISOString())} />
+                    </span>
+                    <span className="grow" />
+                    {live && url && !held && <LinkActions url={url} onCopy={() => copy(l)} onRevoke={() => void revoke(l)} />}
+                  </div>
                 </li>
               );
             })}

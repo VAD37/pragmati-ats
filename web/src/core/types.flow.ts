@@ -4,7 +4,7 @@ import type { Job, Row, SendNotice, ShortlistCheck } from './types';
 export interface Reviewer { audience: string; email: string }
 export interface Delivery { status: 'sent' | 'queued' | 'failed' | 'none' | string; at: string | null }
 /** One review link. `url` and `token` come once, in the send reply; later reads give null. */
-export interface FlowLink {
+export interface FlowLink { sla?: LinkSla | null;
   id: string | number; url: string | null; token: string | null; expires_at: string; blind: boolean; status: 'active' | 'revoked' | 'expired' | string;
   audience: string | null; email: string | null; delivery?: Delivery; keyword_only_count?: number;
 }
@@ -15,7 +15,10 @@ export interface SendReply {
   submittals?: { cv_id: string | number; candidate_id: string | number; submittal_id: number; status: SubmittalStatus }[];
 }
 /** One reviewer's latest answer for one person. `action: null` = pending. */
-export interface Decision { audience: string | null; link_id: string | number; link_status: string; action: string | null; reason: string | null; at: string | null }
+/** `decision_hash` is not in the API yet: shown only when a payload carries it. */
+export interface Decision { audience: string | null; link_id: string | number; link_status: string; action: string | null; reason: string | null; at: string | null; decision_hash?: string | null }
+/** Reviewer SLA state on a link (DS approval graph). Not in the API yet: shown only when a payload carries it. */
+export type LinkSla = 'reminder_sent' | 'escalated';
 export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; attempts?: number; window_hours?: number }
 export interface FlowItem extends Row {
   alias?: string; decisions?: Decision[]; decided?: boolean;

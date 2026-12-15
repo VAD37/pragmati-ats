@@ -40,6 +40,9 @@ function findingOf(ev: Evidence): Integrity | null {
 const dsDate = (iso: string) => fmtTime(`${iso}T00:00:00+07:00`).text.split(',')[0];
 
 /** Parse state with its page and character counts (DS 5.3.2). The kit badge has no slot for the counts, so the complete and partial states are composed here. */
+/** "p1.L2" -> "Page 1, line 2 of the CV" (same wording as the guest page). */
+const citeTitle = (id: string): string => { const m = /^p(\d+)\.L(\d+)$/i.exec(id); return m ? S.gCiteTitle(m[1], m[2]) : S.openLine; };
+
 function Ingest({ ev, onRaw }: { ev: Evidence; onRaw: () => void }) {
   const f = ev.ingest_facts;
   const st = f?.status ?? ev.ingest ?? (ev.score.screened_by === 'needs_person' ? 'needs_ocr' : 'complete');
@@ -60,7 +63,7 @@ function MustItem({ m, quote, group, onCite }: { m: MustHave; quote?: string; gr
           <span className="crit-mark" role="img" aria-label={state === 'met' ? S.metWord : state === 'part' ? S.partly : S.evMissing}>{state === 'met' ? <Icon name="check" size={12} /> : state === 'part' ? <svg className="ev-part-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg> : <Icon name="x" size={12} />}</span>
           <span className="crit-text" data-quote>{m.text}</span>
         </button>
-        {cite && <button type="button" className="ev-cite mono num" title={S.openLine} onClick={() => onCite(cite)}>{spanLabel(cite)}</button>}
+        {cite && <button type="button" className="ev-cite mono num" title={citeTitle(cite)} onClick={() => onCite(cite)}>{spanLabel(cite)}</button>}
       </div>
       {open && quote && <div className="crit-quote" data-quote>{quote}</div>}
     </li>
@@ -218,11 +221,11 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             <TrustChip>{DS.piiRedacted}</TrustChip>
             <TrustChip icon="check">{DS.rlsVerified}</TrustChip>
             {!partial && <Ingest ev={ev} onRaw={() => setTab('masked')} />}
-            {ev.codility && <span className={`ingest mono num ${ev.codility.pass ? '' : 'ingest-warn'}`} data-ds="codility">{EV_DS.codility(ev.codility.score, ev.codility.pass, ev.codility.age_days)}</span>}
-            {ev.english && <span className="ingest mono" data-ds="english">{EV_DS.english(ev.english)}</span>}
+            {ev.codility && <span className={`ingest mono num ${ev.codility.pass ? '' : 'ingest-warn'}`} data-ds="codility" title={S.evTipCodility}>{EV_DS.codility(ev.codility.pass, ev.codility.score, ev.codility.age_days)}</span>}
+            {ev.english && <span className="ingest mono" data-ds="english" title={S.evTipEnglish}>{EV_DS.english(ev.english)}</span>}
             {(ev.lock || ev.codility) && lock !== 'soft' && <span className={`ingest mono ${lock === 'hard' ? 'ingest-lock' : ''}`} data-ds="pod-lock" title={lock === 'hard' ? EV_DS.hardLockedWhy : undefined}>{lock === 'hard' ? EV_DS.hardLocked : lock === 'placed' ? EV_DS.placed : EV_DS.available}</span>}
-            {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench">{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
-            {ev.agency && <span className="ingest mono num" data-ds="agency">{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
+            {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench" title={S.evTipBench}>{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
+            {ev.agency && <span className="ingest mono num" data-ds="agency" title={S.evTipAgency}>{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
             {lock === 'soft' && <span className="ev-collision" role="note" data-ds="collision">{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span>}
           </div>
         </header>
@@ -259,7 +262,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
                   {ev.score.parts.filter((p) => p.part !== 'must_haves').map((p) => (
                     <Disclosure key={p.part} label={partLabel(p)}>
                       {p.evidence.length === 0 ? <span className="muted">{S.noCitation}</span> : (
-                        <ul className="ev-cites">{p.evidence.map((s, i) => <li key={i}><button type="button" className="ev-cite mono num" title={S.openLine} onClick={() => jump(s.line_id)}>{spanLabel(s.line_id)}</button><span data-quote>{s.quote}</span></li>)}</ul>
+                        <ul className="ev-cites">{p.evidence.map((s, i) => <li key={i}><button type="button" className="ev-cite mono num" title={citeTitle(s.line_id)} onClick={() => jump(s.line_id)}>{spanLabel(s.line_id)}</button><span data-quote>{s.quote}</span></li>)}</ul>
                       )}
                     </Disclosure>
                   ))}
@@ -287,11 +290,15 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
         {isFde && (
           <Disclosure label={S.audit} icon="activity">
             <dl className="ev-audit mono" data-ds="audit">
-              <dt>{EV_DS.auditKeys[0]}</dt><dd>{ev.extraction.model ?? ev.score.rule_version}</dd>
-              <dt>{EV_DS.auditKeys[1]}</dt><dd>sha256:{(ev.score.rule_version + ev.job_id).split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0')}</dd>
-              <dt>{EV_DS.auditKeys[2]}</dt><dd>{musts.find((m) => m.line_ids[0])?.line_ids[0] ?? '--'}</dd>
-              <dt>{EV_DS.auditKeys[3]}</dt><dd>{ev.cv_id}</dd>
-              <dt>cache</dt><dd>{ev.extraction.cache_hit ? 'hit' : 'miss'}</dd>
+              {/* Only values the payload carries; a design-system key the API has no field for shows a dash, never a made-up value. */}
+              <dt>model</dt><dd>{ev.extraction.model ?? '—'}</dd>
+              <dt>rule_version</dt><dd>{ev.score.rule_version || '—'}</dd>
+              <dt>screened_by</dt><dd>{ev.extraction.screened_by || '—'}</dd>
+              <dt>cache_hit</dt><dd>{String(ev.extraction.cache_hit)}</dd>
+              <dt>{EV_DS.auditKeys[0]}</dt><dd>—</dd>
+              <dt>{EV_DS.auditKeys[1]}</dt><dd>{ev.extraction.prompt_hash ?? '—'}</dd>
+              <dt>{EV_DS.auditKeys[2]}</dt><dd>{musts.find((m) => m.line_ids[0])?.line_ids[0] ?? '—'}</dd>
+              <dt>{EV_DS.auditKeys[3]}</dt><dd>{ev.raw_sha256 ?? '—'}</dd>
             </dl>
           </Disclosure>
         )}
@@ -316,11 +323,11 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       {blindOpen && (
         <Drawer title={`${S.blindCv} · ${ev.display_name}`} width={960} testId="drawer" onClose={() => setBlindOpen(false)}
           footer={<>
-            <Button icon="refresh" onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
+            <Button icon="refresh" title={S.evTipBlindPdf} onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
             <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { fire('blind_cv.saved', { cv_id: cvId, chars: blindText.length }); if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
           </>}>
           <div className="ev-blind-strip">
-            <span className="trust" data-ds="scan"><Icon name="shield" size={12} />{EV_DS.scanPass(masked)}</span>
+            <span className="trust" data-ds="scan" title={S.evTipScan}><Icon name="shield" size={12} />{EV_DS.scanPass(masked)}</span>
             <span className="sm-chips" data-ds="masked">{EV_DS.maskedBlind.map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}</span>
           </div>
           <div className="ev-blind">

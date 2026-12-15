@@ -32,14 +32,36 @@ const nextWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.ne
 const hoursLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 3_600_000));
 const linkState = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.status !== 'active' || hoursLeft(l.expires_at) === 0 ? S.expired : S.expiresIn(hoursLeft(l.expires_at)));
 
-/** One node per reviewer (K3): Pending until that reviewer has answered everyone; then Approved, Declined, or Hold when the answers are mixed. */
+const stageTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
+const nextTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evNextTipInterview : s === 'OFFER_ACCEPTED' ? S.evNextTipOffer : S.evNextTipPlaced);
+const slaWord = (s: string): string => (s === 'escalated' ? EV_DS.slaEscalated : EV_DS.slaReminder);
+/** What happened to the mail for this link, from `delivery.status`. */
+export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.delivery?.status === 'queued' ? S.evQueued : l.delivery?.status === 'failed' ? S.evFailed : S.sent);
+
+/** The actions on one review link: two labelled safe ones, and revoke as an icon that asks once before it acts. */
+export function LinkActions({ url, onCopy, onRevoke }: { url: string | null; onCopy: () => void; onRevoke?: () => void }) {
+  const [ask, setAsk] = useState(false);
+  return (
+    <>
+      {url && <Button size="sm" icon="copy" onClick={onCopy}>{S.copyLink}</Button>}
+      {url && <a className="btn btn-ghost btn-sm" href={absUrl(url)} target="_blank" rel="noopener noreferrer"><Icon name="external" />{S.openGuest}</a>}
+      {onRevoke && (ask
+        ? <Button size="sm" variant="danger" onBlur={() => setAsk(false)} onClick={() => { setAsk(false); onRevoke(); }}><span data-ds="revoke">{EV_DS.revokeLink}</span></Button>
+        : <Button variant="icon" size="sm" icon="trash" title={EV_DS.revokeLink} onClick={() => setAsk(true)} />)}
+    </>
+  );
+}
+
+/** One node per reviewer (K3), from the same decisions the lines below show: all approved, any decline, any hold, else pending. */
 function reviewerNodes(d: FlowShortlist): { label: string; state: ApprovalState; by?: string }[] {
   return d.links.filter((l) => l.audience).map((l) => {
     const mine = d.items.map((it) => (it.decisions ?? []).find((x) => String(x.link_id) === String(l.id))).filter((x): x is Decision => !!x);
     const done = mine.filter((x) => x.action);
     const outs = done.map((x) => outcomeOf(x.action as string));
-    const state: ApprovalState = !mine.length || done.length < mine.length ? 'Pending' : outs.every((o) => o === 'ok') ? 'Approved' : outs.every((o) => o === 'no') ? 'Declined' : 'Hold';
-    return { label: l.audience as string, state, by: l.email ?? undefined };
+    const state: ApprovalState = mine.length > 0 && done.length === mine.length && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
+    // A waiting reviewer the system has chased shows the DS state instead of Pending (the kit's state type has no member for these two yet).
+    const chased = state === 'Pending' && l.sla ? slaWord(l.sla) as ApprovalState : state;
+    return { label: l.audience as string, state: chased, by: l.email ?? undefined };
   });
 }
 
@@ -113,12 +135,12 @@ export function ShortlistPage() {
       <li key={it.cv_id} className="sl-person" data-testid="person">
         <div className="sl-person-head">
           <strong data-quote>{alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
-          {it.decided && <Tag icon="check">{S.decided}</Tag>}
+          {it.decided && <span title={S.evDecidedTip}><Tag icon="check">{S.decided}</Tag></span>}
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
           <span className="grow" />
-          {(go || moved) && it.status && <Tag>{statusWord(it.status)}</Tag>}
           {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
-          {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)}</Button>}
+          {it.status && <span className="ev-dots sl-stage" title={stageTip(it.status)} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
+          {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)}</Button>}
         </div>
         <ul className="sl-decisions">
           {ds.map((x) => {
@@ -129,6 +151,7 @@ export function ShortlistPage() {
                 <span data-quote>{x.audience ?? S.openGuest}</span>
                 <span className={`tag ${out ? CLS[out] : ''}`}>{x.action ? answerWord(x.action) : S.ansPending}</span>
                 {x.at && <time data-quote className="num muted" {...fmtTime(x.at)} />}
+                {x.decision_hash && <span className="mono muted sl-hash" data-ds="decision-hash" title="decision_hash">{x.decision_hash}</span>}
                 {x.reason && <div className="sl-reason" data-quote>{x.reason}</div>}
               </li>
             );
@@ -177,14 +200,17 @@ export function ShortlistPage() {
                           {d.links.map((l) => {
                             const url = l.url || knownLink(l.id); const on = l.status === 'active' && hoursLeft(l.expires_at) > 0;
                             return (
-                              <li key={String(l.id)} data-testid="link-line" title={l.email ?? undefined}>
+                              <li key={String(l.id)} data-testid="link-line" title={S.demoMail}>
                                 <Icon name="link" size={14} />
-                                <span data-quote>{l.audience ?? S.openGuest}</span>
-                                <span className="muted num">{linkState(l)}</span>
+                                <span className="ev-dots">
+                                  <strong data-quote>{l.audience ?? S.openGuest}</strong>
+                                  {l.email && <span data-quote>{l.email}</span>}
+                                  <span>{deliveryWord(l)}</span>
+                                  {l.status !== 'revoked' && <span className="muted num">{linkState(l)}</span>}
+                                </span>
+                                {l.sla && <span className={`tag ${l.sla === 'escalated' ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{slaWord(l.sla)}</span>}
                                 <span className="grow" />
-                                {on && url && <Button variant="icon" size="sm" icon="copy" title={S.copyLink} onClick={() => copy(url)} />}
-                                {on && url && <a className="btn btn-icon btn-sm" href={absUrl(url)} target="_blank" rel="noopener noreferrer" title={S.openGuest} aria-label={S.openGuest}><Icon name="external" /></a>}
-                                {on && !viewer && <Button variant="icon" size="sm" icon="trash" title={EV_DS.revokeLink} onClick={() => void revoke(l)} />}
+                                {on && <LinkActions url={url} onCopy={() => url && copy(url)} onRevoke={viewer ? undefined : () => void revoke(l)} />}
                               </li>
                             );
                           })}
