@@ -55,6 +55,8 @@ export interface DeadLetter { id: number; kind: string; port: string; attempts: 
 export interface JobSummary {
   id: string; title: string; unit: string; confidentiality?: string; demo_batch_size?: number; cv_count: number; band_counts: Record<Band, number>;
   created_at?: string; created_by?: string | null; flagged_open?: number; sent?: number; answered?: number; pool_ranked?: boolean; decided?: number; placed?: number;
+  /** people still waiting on a live reviewer; sent shortlists with anyone still waiting (real API; the mock may leave them out) */
+  awaiting?: number; waiting_shortlists?: number;
 }
 export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
 

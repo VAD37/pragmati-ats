@@ -120,10 +120,12 @@ function useUnreadAnswers(): number {
   const { pathname } = useLocation();
   const { session } = useApp();
   const [total, setTotal] = useState(0);
+  const [waiting, setWaiting] = useState<number | null>(null);
   const [seen, setSeen] = useState(() => Number(localStorage.getItem('ats_answers_seen') ?? 0));
   useEffect(() => {
     let live = true;
-    const tick = () => { api.jobs().then((j) => { if (live) setTotal(j.reduce((n, x) => n + (x.answered ?? 0), 0)); }).catch(() => undefined); };
+    // the real API counts sent shortlists still waiting on someone: that is the badge, no 'seen' arithmetic
+    const tick = () => { api.jobs().then((j) => { if (!live) return; setTotal(j.reduce((n, x) => n + (x.answered ?? 0), 0)); setWaiting(j.some((x) => x.waiting_shortlists != null) ? j.reduce((n, x) => n + (x.waiting_shortlists ?? 0), 0) : null); }).catch(() => undefined); };
     tick();
     const t = setInterval(tick, 8000);
     return () => { live = false; clearInterval(t); };
@@ -131,7 +133,7 @@ function useUnreadAnswers(): number {
   useEffect(() => {
     if (pathname.startsWith('/shortlist') && total !== seen) { localStorage.setItem('ats_answers_seen', String(total)); setSeen(total); }
   }, [pathname, total, seen]);
-  return Math.max(0, total - seen);
+  return waiting ?? Math.max(0, total - seen);
 }
 /** Every item the specs name (contract I4). Unbuilt ones open /soon/:key. */
 function useNav(unread = 0): { main: NavEntry[]; modules: NavEntry[] } {
