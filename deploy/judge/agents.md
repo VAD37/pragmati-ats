@@ -210,6 +210,8 @@ Format: event · level · metric it feeds · what it means.
 - `job.drafted` · info · - · A person pasted a job text: its criteria were drafted (AI on the masked text, a recorded reply, or keyword rules).
 - `job.created` · info · time_to_shortlist · A person confirmed criteria and created a job (removed at the next demo reset); starts the time-to-shortlist clock for it.
 - `job.pool_scored` · info · - · A person asked to rank the existing candidate pool for a job: one scoring run over copies of their latest CVs.
+- `job.imported` · info · time_to_shortlist · 
+- `cvs.imported` · info · time_to_shortlist · 
 
 ## Where each answer is
 

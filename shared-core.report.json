@@ -58,41 +58,41 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1420,
-        "core_pct": 60.8,
-        "adapter_pct": 21.1,
-        "config_pct": 18.1
+        "loc": 1426,
+        "core_pct": 60.9,
+        "adapter_pct": 21.0,
+        "config_pct": 18.0
       },
       {
         "axis": "core_workflows",
-        "loc": 5313,
+        "loc": 5479,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3820,
+        "loc": 3828,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2378,
+        "loc": 2395,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4748,
+        "loc": 4789,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 17679,
+    "total_loc": 17917,
     "total_core_pct": 96.3,
     "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
@@ -1159,7 +1159,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 505
+      "loc": 513
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1236,7 +1236,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1213
+      "loc": 1216
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1383,14 +1383,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 195
+      "loc": 205
     },
     {
       "path": "web/src/core/types*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 340
+      "loc": 342
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1474,7 +1474,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 225
+      "loc": 277
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1523,7 +1523,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1224
+      "loc": 1237
     },
     {
       "path": "web/src/main.tsx",
@@ -1544,14 +1544,14 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "export",
-      "loc": 291
+      "loc": 293
     },
     {
       "path": "db/migrations/**",
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 358
+      "loc": 364
     },
     {
       "path": "adapters/__init__.py",
@@ -1621,7 +1621,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1605
+      "loc": 1633
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1692,6 +1692,13 @@
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
       "loc": 261
+    },
+    {
+      "path": "core/ats_core/chase.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV",
+      "loc": 114
     },
     {
       "path": "adapters/mail_mock/**",
