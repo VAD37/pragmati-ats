@@ -65,6 +65,43 @@ guest:
   reviewers:  # the `Send to` rows of a send: one review link per reviewer. Demo addresses on a reserved example domain; no real mail is sent
     - {audience: Branch Manager, email: branch.manager@carbonbank.example}
     - {audience: Risk Committee, email: risk.committee@carbonbank.example}
+review_mail:  # the review email (core/ats_core/mailtpl.py): one template per reviewer audience. A line shows only when every {value} in it is known
+  brand: Carbon Bank · TalentFlow
+  accent: "#0f766e"
+  sender: "HR Recruitment, {unit}"
+  tz: {offset_hours: 7, label: ICT}
+  labels: {person: Candidate, people: candidates, people_title: Candidates, job: Requisition, open: Open shortlist, open_one: Open, must: must-haves, answer_by: Answer by, expires: Link expires}
+  flags: {held: "Held back: privacy check", erased: "Removed at the candidate's request", withdrawn: "Withdrawn: placed elsewhere", assessment_failed: "Assessment failed", needs_ocr: "Scanned CV, partly read", keyword_only: "Keyword match only"}
+  job_facts:
+    - "{role_title} · {years}+ years"
+    - "Ref {source_ref}"
+    - "Must-haves: {must_list}"
+  note: "Opening a link records nothing. A decision is saved only when you choose it on the page."
+  footer: ["Carbon Bank · Pragmati TalentFlow HCM · read-only link, no account needed"]
+  templates:
+    default:
+      subject: "Shortlist for review: {job_title}"
+      lead: ["{count} for {job_title}, {unit}."]
+      ask: "Answer each candidate on the page."
+    Branch Manager:
+      subject: "Approve for interview: {job_title}, {unit}"
+      lead: ["{count} for {job_title}, {unit}."]
+      ask: "Approve each candidate for interview, hold, or decline."
+      facts: ["Headcount {headcount}", "Position Budget: {slots_free} of {slots} slots free", "Start {start_date}"]
+    Risk Committee:
+      subject: "Risk decision: {job_title} · {count} · {audit_ref}"
+      lead: ["{count} for {job_title}, {unit}. A risk decision is needed before interview."]
+      ask: "Per candidate: approve, hold for changes, or decline with a reason."
+      facts: ["Audit ref {audit_ref}"]
+      checks_title: The committee checks
+      checks:
+        - Each must-have against the quoted line in the candidate's own CV
+        - Flags raised at screening (failed assessment, partly read CV)
+        - Fit for the grade and the unit's risk limits
+        - A decline carries a reason of 20 characters or more
+  reminder:
+    subject: "Reminder: shortlist for review: {job_title}"
+    lead: ["{waiting} of {n} candidates for {job_title}, {unit}, still need your answer.", "Use the Open shortlist button in the first email."]
 candidate_master:
   agency_ownership_days: 180
 adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock, jobboard_mock, mail_mock, agency_portal_mock, hr_mailbox_mock, peoplecore_requisitions]

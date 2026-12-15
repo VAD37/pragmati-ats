@@ -1,4 +1,4 @@
-// Send modal (contract C7 as amended by H1, H12, I5, K1, K4): who gets it, what is masked, expiry, scope. One primary: Send link.
+// Send modal (contract C7 as amended by H1, H12, I5, K1, K4, Q1): who gets it, what is masked, expiry, scope. One primary: Send link.
 import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { api, linkBlock, needsConfirm } from '../api';
@@ -14,6 +14,8 @@ import { EV_DS } from '../strings/evidence';
 import { KeywordConfirm } from './KeywordConfirm';
 import { LinkActions, deliveryWord, rememberLink } from './ShortlistPage';
 import { CheckBanner, SECOND_ROLES, uncheckedCount } from './SecondCheck';
+import { MailPreviewPanel } from './mail/EmailView';
+import { MAIL } from '../strings/mail';
 import '../styles/evidence.css';
 
 const POLL_MS = 800;
@@ -31,6 +33,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   const [to, setTo] = useState<Reviewer[]>(() => (cfg.guest.reviewers ?? []).map((r) => ({ ...r })));
   const [hours, setHours] = useState<24 | 48 | 72>(72);
   const [editing, setEditing] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [blind, setBlind] = useState(alwaysBlind);
   const [sl, setSl] = useState<FlowShortlist | null>(null);
   const [prepErr, setPrepErr] = useState(false);
@@ -189,6 +192,8 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
           <div className="field">
             <div className="sm-to-head">
               <span className="field-label">{S.sendTo}</span>
+              <span className="grow" />
+              {sl && !viewer && to.length > 0 && <Button size="sm" icon="eye" aria-expanded={previewing} onClick={() => setPreviewing(!previewing)}>{previewing ? MAIL.hidePreview : MAIL.preview}</Button>}
               {!editing && !viewer && <Button size="sm" icon="sliders" onClick={() => setEditing(true)}>{S.evEdit}</Button>}
             </div>
             <div className="sm-to">
@@ -201,6 +206,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
                 </label>
               ))}
             </div>
+            {previewing && sl && <MailPreviewPanel sid={sl.id} to={to} blind={alwaysBlind || blind} hours={hours} />}
           </div>
           <div className="sm-grid">
             <span className="field-label">{S.expires}</span>

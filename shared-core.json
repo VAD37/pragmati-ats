@@ -480,6 +480,48 @@
    ]
   },
   {
+   "id": "F23",
+   "name": "review email (one template engine; per-audience templates, smart links, masked sent copy)",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/mailtpl.py",
+    "web/src/core/screens/mail/EmailView.tsx"
+   ]
+  },
+  {
+   "id": "A20",
+   "name": "review email API (preview before send, the sent copy per reviewer)",
+   "axis": "api_contracts",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/mailtpl.py",
+    "web/src/core/api.mail.ts"
+   ]
+  },
+  {
+   "id": "W24",
+   "name": "review email templates (Branch Manager, Risk Committee, reminder)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "carbon",
+   "evidence": [
+    "tenants/carbon.yaml"
+   ]
+  },
+  {
+   "id": "W25",
+   "name": "review email template (Client lead, white label, reminder)",
+   "axis": "core_workflows",
+   "class": "config",
+   "tenant": "silico",
+   "evidence": [
+    "tenants/silico.yaml"
+   ]
+  },
+  {
    "id": "B1",
    "name": "parse",
    "axis": "backend_ai_services",
@@ -1539,6 +1581,18 @@
    "axis": "functional_modules",
    "class": "adapter",
    "note": "mock mail behind MailPort (records, sends nothing)"
+  },
+  {
+   "path": "core/ats_core/mailtpl.py",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "review email: per-audience templates from tenant config, smart links, masked sent copy, preview"
+  },
+  {
+   "path": "web/src/core/screens/mail/**",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "review email preview in the send modal and the sent email drawer"
   }
  ]
 }

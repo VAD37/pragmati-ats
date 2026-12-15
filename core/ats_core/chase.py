@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from ats_core import flow, outbox, security
+from ats_core import flow, mailtpl, outbox, security
 from ats_core import guest as guestmod
 from ats_core.telemetry import emit
 
@@ -113,13 +113,19 @@ def register(app: FastAPI, tenant, *, st, writer, reader, limit, shortlist_view)
                 return JSONResponse({"detail": "one reminder per link per hour", "next_allowed_at": (l["reminded_at"] + GAP).isoformat()}, status_code=409)
             cur.execute("UPDATE guest_links SET reminded_at=now(), reminders=reminders+1 WHERE id=%s RETURNING reminders", (link_id,))
             n = cur.fetchone()["reminders"]
-            cur.execute("SELECT s.job_id, j.title FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (sid,))
+            cur.execute("SELECT s.job_id, j.title, j.unit, (SELECT count(*) FROM shortlist_items i WHERE i.shortlist_id=s.id) AS n"
+                        " FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (sid,))
             job = cur.fetchone()
             key = f"review-reminder-{link_id}-{n}"
-            body = (f"{waiting} profile{'s' if waiting != 1 else ''} still wait{'s' if waiting == 1 else ''} for your answer ({l['audience']}).\n"
-                    f"Open the review link from the first message. It expires on {l['expires_at'].isoformat()[:16].replace('T', ' ')} UTC.")
+            if tenant.get("review_mail"):  # the tenant's reminder template (mailtpl.py); no link in it
+                m = mailtpl.render_reminder(tenant, audience=l["audience"], job=job, waiting=waiting, n=job["n"], created_at=l["created_at"], expires_at=l["expires_at"])
+                subject, body, extra = m["subject"], m["text"], {"html": m["html"]}
+            else:
+                subject, extra = f"Reminder: shortlist for review: {job['title']}"[:120], {}
+                body = (f"{waiting} profile{'s' if waiting != 1 else ''} still wait{'s' if waiting == 1 else ''} for your answer ({l['audience']}).\n"
+                        f"Open the review link from the first message. It expires on {l['expires_at'].isoformat()[:16].replace('T', ' ')} UTC.")
             outbox.enqueue(cur, REMIND_KIND, flow.MAIL_PORT, {"link_id": link_id, "shortlist_id": sid, "job_id": job["job_id"], "audience": l["audience"],
-                                                               "to": l["email"], "subject": f"Reminder: shortlist for review: {job['title']}"[:120], "body": body}, key)
+                                                               "to": l["email"], "subject": subject, "body": body, **extra}, key)
             emit(cur, "link.reminded", {"link_id": link_id, "shortlist_id": sid, "job_id": job["job_id"], "audience": l["audience"], "reminders": n}, actor=role)
         await flow.deliver_now(s.outbox, [key])  # a failure stays on the outbox and retries as usual
         with s.db.tx(role) as cur:

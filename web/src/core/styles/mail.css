@@ -1,0 +1,8 @@
+/* Review email surfaces (contract Q): the email frame in the send-modal preview and in the sent-email drawer. */
+.mail-view { display: flex; flex-direction: column; gap: var(--prg-space-2); min-height: 0; }
+.mail-subj { display: flex; gap: var(--prg-space-2); align-items: baseline; flex-wrap: wrap; }
+.mail-subj strong { overflow-wrap: anywhere; }
+.mail-frame { width: 100%; height: 520px; border: 1px solid var(--prg-border-default, #e5e7eb); border-radius: var(--prg-radius-md, 6px); background: #f3f4f6; }
+.mail-preview { margin-top: var(--prg-space-3); display: flex; flex-direction: column; gap: var(--prg-space-2); }
+.mail-preview .mail-frame { height: 360px; }
+.mail-facts { display: flex; gap: var(--prg-space-2); flex-wrap: wrap; }

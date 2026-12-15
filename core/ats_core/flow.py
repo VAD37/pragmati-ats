@@ -58,24 +58,43 @@ def placement_key(candidate_id: int, submittal_id: int) -> str:
 
 
 # ---- delivery ------------------------------------------------------------------------------------
-def queue_mail(cur, link: dict, job: dict, n_items: int, base_url: str) -> str:
-    """Put the review link for one reviewer on the outbox. Returns the outbox key."""
+def queue_mail(cur, link: dict, job: dict, n_items: int, base_url: str, tenant=None, ports=None) -> str:
+    """Put the review email for one reviewer on the outbox. Returns the outbox key.
+
+    With the tenant: the email from its template for this audience (mailtpl.py), plus a copy with the key masked (`view`) that stays
+    on the outbox row after delivery, so the sender can see what the reviewer got. Without: the two-line plain message."""
     key = mail_key(link["id"])
     url = base_url.rstrip("/") + link["url"]
-    subject = f"Shortlist for review: {job['title']}"[:120]
-    body = (f"{n_items} profiles are ready for your review ({link['audience']}).\n{url}\n"
-            f"The link is read-only and expires on {link['expires_at'][:16].replace('T', ' ')} UTC. No account is needed.")
+    extra: dict = {}
+    if tenant is not None and (tenant.get("review_mail") or {}):
+        from datetime import UTC, datetime
+
+        from ats_core import mailtpl
+
+        exp = datetime.fromisoformat(link["expires_at"])
+        cur.execute("SELECT keyword_cv_ids FROM guest_links WHERE id=%s", (link["id"],))
+        kw = list((cur.fetchone() or {}).get("keyword_cv_ids") or [])
+        m = mailtpl.render(cur, tenant, ports, link["shortlist_id"], audience=link.get("audience"), blind=link["blind"],
+                           created_at=datetime.now(UTC), expires_at=exp, base_url=base_url, token=link["token"],
+                           keyword_ids=kw)
+        subject, body = m["subject"], m["text"]
+        extra = {"html": m["html"], "view": mailtpl.masked(m, link["token"])}
+    else:
+        subject = f"Shortlist for review: {job['title']}"[:120]
+        body = (f"{n_items} profiles are ready for your review ({link['audience']}).\n{url}\n"
+                f"The link is read-only and expires on {link['expires_at'][:16].replace('T', ' ')} UTC. No account is needed.")
     outbox.enqueue(cur, MAIL_KIND, MAIL_PORT, {"link_id": link["id"], "shortlist_id": link["shortlist_id"], "job_id": job["id"],
-                                               "audience": link["audience"], "to": link["email"], "subject": subject, "body": body, "url": url}, key)
+                                               "audience": link["audience"], "to": link["email"], "subject": subject, "body": body, "url": url, **extra}, key)
     return key
 
 
 def mark_delivered(cur, item: dict) -> None:
-    """Called by the outbox once the mail port took a review link: stamp the link, cut the key out of the stored payload, say so."""
+    """Called by the outbox once the mail port took a review link: stamp the link, cut the key out of the stored payload (the masked
+    `view` stays), say so."""
     p = item["payload"] or {}
     cur.execute("UPDATE guest_links SET delivered_at=now() WHERE id=%s AND delivered_at IS NULL RETURNING shortlist_id, audience", (p.get("link_id"),))
     r = cur.fetchone()
-    cur.execute("UPDATE outbox SET payload = payload - 'url' - 'body' WHERE id=%s", (item["id"],))
+    cur.execute("UPDATE outbox SET payload = payload - 'url' - 'body' - 'html' WHERE id=%s", (item["id"],))
     if r:
         emit(cur, "link.delivered", {"link_id": p.get("link_id"), "shortlist_id": r["shortlist_id"], "job_id": p.get("job_id"), "audience": r["audience"]})
 
