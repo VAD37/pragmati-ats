@@ -1,4 +1,4 @@
-// Shortlists (contract C8 as amended by H5, H10, K2, K3, K5): who has answered, who decided what, and the one next step per person.
+// Shortlists (contract C8 as amended by H5, H10, K2, K3, K5, Q1, Q4): who has answered, who decided what, and the one next step per person.
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { flow } from '../api.flow';
@@ -79,10 +79,11 @@ export function LinkActions({ url, onCopy, onRevoke }: { url: string | null; onC
 }
 
 export function ShortlistPage() {
-  const { toast, term, session, cfg } = useApp();
+  const { toast, term, session, cfg, podFilter } = useApp();
   const [sp] = useSearchParams();
   const wantJob = sp.get('job');
-  const [list, setList] = useState<ShortlistSummary[] | null>(null);
+  const [listAll, setList] = useState<ShortlistSummary[] | null>(null);
+  const list = listAll && podFilter ? listAll.filter((s) => s.pod_id === podFilter) : listAll;
   const [details, setDetails] = useState<Record<string, FlowShortlist>>({});
   const [err, setErr] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -96,11 +97,11 @@ export function ShortlistPage() {
   const [rejecting, setRejecting] = useState<{ id: number; why: string } | null>(null);
 
   const load = useCallback(() => flow.shortlists(true).then(async (all) => {
-    const ds = await Promise.all(all.slice(0, 12).map((s) => flow.shortlist(s.id).catch(() => null)));
+    const ds = await Promise.all(all.filter((s) => !podFilter || s.pod_id === podFilter).slice(0, 12).map((s) => flow.shortlist(s.id).catch(() => null)));
     setList(all); setErr(false);
     setDetails(Object.fromEntries(ds.filter((d): d is FlowShortlist => !!d).map((d) => [d.id, d])));
     return all;
-  }).catch(() => { setErr(true); return null; }), []);
+  }).catch(() => { setErr(true); return null; }), [podFilter]);
   useEffect(() => {
     void load().then((all) => { const hit = wantJob && all?.find((s) => s.sent_at && s.job_id === wantJob); if (hit) setOpen(hit.id); });
     const t = setInterval(() => void load(), 5000);
@@ -156,7 +157,11 @@ export function ShortlistPage() {
       toast(S.stepSaved);
       setTimeout(() => void load(), 1300);
     }
-    catch { toast(S.stepFailed, 'err'); }
+    catch (e) {
+      const elsewhere = (e as { status?: number } | null)?.status === 409 && /locked_elsewhere/.test(String((e as Error | null)?.message ?? ''));
+      toast(elsewhere ? S.lockedElsewhere : S.stepFailed, 'err'); // another pod made them finalist first (contract Q4)
+      if (elsewhere) void load();
+    }
     setBusy(null);
   };
 

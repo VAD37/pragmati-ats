@@ -1,7 +1,7 @@
 // Mock of GET /api/pool (the shared talent pool). Owned by the pool group. Deterministic: same people, same ranks, every load.
 // Silico: 48 engineers over 6 client pods, ranked for the seeded demands in mock/jobs.ts. Carbon: its own 24 people, no pods.
 import type { Band } from '../core/types';
-import type { LockStatus, PoolItem, PoolPage, PoolPod, PoolSeen, PoolStatus } from '../core/types.pool';
+import type { LockStatus, PoolItem, PoolPage, PoolPod, PoolSeen, PoolStage, PoolStatus } from '../core/types.pool';
 import { seededJobs } from './jobs';
 
 type Tenant = 'default' | 'silico';
@@ -47,6 +47,16 @@ const BENCH: Record<number, string> = { 1: '2026-12-28', 7: '2026-12-28', 14: '2
 const AGENCY: Record<number, string> = { 4: '2027-06-13', 16: '2027-03-31', 38: '2027-05-20' };
 const SEEN_N = [0, 1, 2, 3, 1, 2, 1, 4];
 
+const STEPS = ['SUBMITTED', 'INTERVIEW_FINAL', 'OFFER_ACCEPTED', 'PLACED'];
+const LOCK_STEP: Record<string, string> = { SOFT_LOCKED: 'INTERVIEW_FINAL', HARD_LOCKED: 'OFFER_ACCEPTED', PLACED: 'PLACED' };
+/** Contract Q3: the demand that holds the person, with each step reached, one day apart, ending at the lock's time. */
+function stageOf(lock: { status: LockStatus; job: string; since: string }, job: { id: string; title: string; unit: string }): PoolStage {
+  const upto = STEPS.indexOf(LOCK_STEP[lock.status] ?? 'SUBMITTED');
+  const end = new Date(lock.since).getTime();
+  const steps = STEPS.slice(0, upto + 1).map((status, k) => ({ status, at: new Date(end - (upto - k) * 86_400_000).toISOString() }));
+  return { job_id: job.id, job_title: job.title, pod: job.unit, status: steps[steps.length - 1].status, steps };
+}
+
 function silico(): { items: PoolItem[]; pods: PoolPod[] } {
   const jobs = seededJobs('silico');
   const byId = Object.fromEntries(jobs.map((j) => [j.id, j]));
@@ -68,8 +78,8 @@ function silico(): { items: PoolItem[]; pods: PoolPod[] } {
       candidate_id: `cand-${n}`, cv_id: `cv-${10 + n}`, ref: `Engineer #${String(n).padStart(2, '0')}`, role, years: 3 + ((n * 7) % 11), skills,
       source: BENCH[n] ? 'Internal bench' : AGENCY[n] ? 'TalentBridge' : n % 3 === 0 ? 'Referral' : 'Direct',
       agency_owned_until: AGENCY[n] ?? null, bench_rolloff_date: BENCH[n] ?? null,
-      lock: lock ? { status: lock.status, pod: byId[lock.job].unit, since: lock.since } : { status: 'AVAILABLE', pod: null, since: null },
-      seen_in,
+      lock: lock ? { status: lock.status, pod: byId[lock.job].unit, since: lock.since, blocks: true } : { status: 'AVAILABLE', pod: null, since: null, blocks: false },
+      seen_in, stages: lock ? [stageOf(lock, byId[lock.job])] : [],
     });
   }
   const podNames = [...new Set(jobs.map((j) => j.unit))];

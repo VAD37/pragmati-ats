@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { poolApi } from '../api.pool';
-import type { PoolItem, PoolPage, PoolSeen, PoolStatus } from '../types.pool';
+import type { PoolItem, PoolPage, PoolSeen, PoolStage, PoolStatus } from '../types.pool';
 import { useApp } from '../state';
 import { Button, Card, EmptyState, ErrorState, Flag, Icon, Menu, PageHead, SlideOver, Skeleton, StatRow, StatTile, Tag, type MenuItem } from '../components/ui';
 import { useRailCollapse } from '../components/Shell';
 import { fmtTime } from '../util';
 import { BAND_TEXT } from '../strings';
+import { lockLabel } from '../util.list';
 import { POOL } from '../strings/pool';
 import '../styles/list.css';
 import '../styles/pool.css';
@@ -119,12 +120,13 @@ export function Pool() {
   );
 }
 
-/** One lock flag at most: soft, hard or placed. Bench is a tag, shown only when there is no lock. */
+/** One lock chip at most (contract Q2): never the pod, demand or client. Bench is a tag, shown only when there is no lock. */
 function Status({ i }: { i: PoolItem }) {
-  const { status, pod } = i.lock;
-  if (status === 'SOFT_LOCKED') return <Flag tone="warn" title={POOL.tipSoft}>{pod ? <>{`${POOL.flagSoft} · `}<span data-quote>{pod}</span></> : POOL.flagSoft}</Flag>;
-  if (status === 'HARD_LOCKED') return <Flag tone="lock" title={POOL.tipHard}>{POOL.flagHard}</Flag>;
-  if (status === 'PLACED') return <Flag tone="info" title={POOL.tipPlaced}>{POOL.flagPlaced}</Flag>;
+  const { status } = i.lock;
+  const blocks = i.lock.blocks ?? status !== 'SOFT_LOCKED';
+  if (status === 'SOFT_LOCKED') return <Flag tone={blocks ? 'lock' : 'warn'} title={POOL.tipSoft}>{lockLabel({ status, blocks })}</Flag>;
+  if (status === 'HARD_LOCKED') return <Flag tone="lock" title={POOL.tipHard}>{lockLabel({ status })}</Flag>;
+  if (status === 'PLACED') return <Flag tone="info" title={POOL.tipPlaced}>{lockLabel({ status })}</Flag>;
   if (i.bench_rolloff_date) return <Tag icon="clock" title={POOL.tipBench}>{POOL.tagBench(dayMonth(i.bench_rolloff_date))}</Tag>;
   return null;
 }
@@ -154,9 +156,22 @@ function Row({ i, open, onOpen }: { i: PoolItem; open: boolean; onOpen: () => vo
   );
 }
 
+/** One demand the viewer may see (contract Q3): title, then each step reached with its time. */
+function StageLine({ st }: { st: PoolStage }) {
+  return (
+    <li data-testid="stage-line">
+      <strong data-quote>{st.job_title}</strong>
+      <span className="pool-steps">{st.steps.map((x, k) => {
+        const t = x.at ? fmtTime(x.at) : null;
+        return <span key={`${x.status}${k}`} className="pool-step">{POOL.step[x.status] ?? x.status}{t && <> <time className="num muted" dateTime={t.dateTime} title={t.title}>{dayMonth(x.at as string)}</time></>}</span>;
+      })}</span>
+    </li>
+  );
+}
+
 /** The person's facts, every demand they were ranked for, the lock and agency ownership. Title plus facts. */
 function Pane({ i, onClose }: { i: PoolItem; onClose: () => void }) {
-  const lockText = i.lock.status === 'SOFT_LOCKED' ? POOL.flagSoft : i.lock.status === 'HARD_LOCKED' ? POOL.flagHard : i.lock.status === 'PLACED' ? POOL.flagPlaced : POOL.lockFree;
+  const lockText = i.lock.status === 'AVAILABLE' ? POOL.lockFree : lockLabel({ status: i.lock.status, blocks: i.lock.blocks ?? i.lock.status !== 'SOFT_LOCKED' });
   const since = i.lock.since ? fmtTime(i.lock.since) : null;
   return (
     <SlideOver title={i.ref} testId="evidence" onClose={onClose}
@@ -167,6 +182,7 @@ function Pane({ i, onClose }: { i: PoolItem; onClose: () => void }) {
         {since && <><dt>{POOL.since}</dt><dd><time dateTime={since.dateTime} title={since.title}>{since.text}</time></dd></>}
         {i.bench_rolloff_date && <><dt>{POOL.benchFrom}</dt><dd>{dayFull(i.bench_rolloff_date)}</dd></>}
         {i.agency_owned_until && <><dt>{POOL.agency}</dt><dd>{dayFull(i.agency_owned_until)}</dd></>}
+        {(i.stages ?? []).length > 0 && <><dt>{POOL.stages}</dt><dd><ul className="pool-stages" data-testid="stages">{(i.stages ?? []).map((st) => <StageLine key={st.job_id} st={st} />)}</ul></dd></>}
         <dt>{POOL.source}</dt><dd data-quote>{i.source}</dd>
         <dt>{POOL.skills}</dt><dd className="row-tags wrap">{i.skills.map((s) => <Tag key={s}><span data-quote>{s}</span></Tag>)}</dd>
       </dl>

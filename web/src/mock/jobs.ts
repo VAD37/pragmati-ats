@@ -167,6 +167,11 @@ export function refuseReasons(title: string, c: Partial<Criteria> | undefined): 
 const fail = (status: number, body: unknown) => Object.assign(new Error(typeof body === 'string' ? body : JSON.stringify(body)), { status });
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'job';
 const all = (t: Tenant) => [...SEEDED[t], ...created[t]];
+/** Silico: a job's pod is its unit (contract Q1); `us-fintech-pod`. Carbon has no pods. */
+export const podIdOf = (t: Tenant, unit: string | null | undefined): string | null => (t === 'silico' && unit ? unit.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : null);
+export const jobPod = (t: Tenant, id: string): string | null => podIdOf(t, all(t).find((j) => j.id === id)?.unit);
+/** The pods of the tenant, from the seeded jobs' units: the session's pod list. */
+export const mockPods = (t: Tenant): { id: string; name: string }[] => (t === 'silico' ? [...new Set(SEEDED[t].map((j) => j.unit))].map((name) => ({ id: podIdOf(t, name) as string, name })) : []);
 
 const isFlagged = (r: Row) => r.integrity?.status === 'flagged' || r.flags.includes('prompt_injection');
 /** The rows a job holds, picked from `rows` (any weights); `base` is the default-order pool that fixes who belongs. */
@@ -186,7 +191,7 @@ function summary(j: MockJob, c: JobsCtx, base: Row[]): JobSummary {
   const reviewed = now.reviewed;
   const flagged = rows.filter((r) => isFlagged(r) && !reviewed.includes(r.cv_id)).length;
   return {
-    id: j.id, title: j.title, unit: j.unit, confidentiality: 'standard', demo_batch_size: 6, cv_count: rows.length, band_counts,
+    id: j.id, title: j.title, unit: j.unit, pod_id: podIdOf(c.tenant, j.unit), confidentiality: 'standard', demo_batch_size: 6, cv_count: rows.length, band_counts,
     created_at: j.created_at, created_by: j.created_by, flagged_open: flagged, sent: live ? live.sent : j.sent ?? 0, answered: live ? live.answered : j.answered ?? 0,
     pool_ranked: rows.length > 0, source_ref: refOfJob(c.tenant, j.id), ...(j.decided !== undefined ? { decided: j.decided, placed: j.placed ?? 0 } : {}),
   };

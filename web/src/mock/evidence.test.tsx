@@ -252,14 +252,14 @@ describe('evidence group screens (mock)', () => {
     expect(within(people[0]).getAllByTestId('decision').map((d) => d.textContent)).toEqual([expect.stringMatching(/^Branch ManagerApproved/), expect.stringMatching(/^Risk CommitteeApproved/)]);
     expect(within(people[0]).queryByText('Decided')).toBeNull(); // the two answered lines already say it
     expect(screen.getAllByTestId('expiry').length).toBe(1); // expiry once per shortlist, not once per link
-    expect(within(people[1]).queryByText('Set interview')).toBeNull();
+    expect(within(people[1]).queryByText('Mark finalist')).toBeNull();
     expect(people[1].textContent).toContain('Ask for the 2024 loan book');
     expect(within(people[0]).getByTestId('stage').textContent).toBe('StageSubmitted');
     expect(within(people[0]).getByTestId('stage').getAttribute('title')).toBe('Sent to the reviewers · Placed → VN-PaySync Pre-Payroll Handoff');
-    expect(within(people[0]).getByText('Set interview').closest('button')?.getAttribute('title')).toBe('Moves to final interview');
-    fireEvent.click(within(people[0]).getByText('Set interview'));
+    expect(within(people[0]).getByText('Mark finalist').closest('button')?.getAttribute('title')).toBe('Locks for other pods');
+    fireEvent.click(within(people[0]).getByText('Mark finalist'));
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy(), { timeout: 3000 });
-    expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageInterview');
+    expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageFinalist');
   }, 15000);
 
   it('shortlists: the next step shows the status reply at once, even while a poll still carries the old stage', async () => {
@@ -269,8 +269,8 @@ describe('evidence group screens (mock)', () => {
     const real = flow.shortlist;
     flow.shortlist = async () => structuredClone(stale);  // every poll after the click returns the pre-move payload
     try {
-      fireEvent.click(within(people[0]).getByText('Set interview'));
-      await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageInterview'), { timeout: 1000 });
+      fireEvent.click(within(people[0]).getByText('Mark finalist'));
+      await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageFinalist'), { timeout: 1000 });
       expect(within(screen.getAllByTestId('person')[0]).getByText('Offer accepted')).toBeTruthy();
     } finally { flow.shortlist = real; }
   }, 15000);

@@ -7,7 +7,9 @@ export type PoolStatus = 'available' | 'soft_locked' | 'hard_locked' | 'placed' 
 
 export interface PoolPod { id: string; name: string; demands: number; engineers: number }
 export interface PoolSeen { job_id: string; job_title: string; pod: string | null; score: number; band: Band }
-export interface PoolLock { status: LockStatus; pod: string | null; since: string | null }
+export interface PoolLock { status: LockStatus; pod: string | null; since: string | null; blocks?: boolean }
+/** One demand the viewer may see this person submitted to, with the steps reached and when (null: no time kept). */
+export interface PoolStage { job_id: string; job_title: string; pod: string | null; status: string; steps: { status: string; at: string | null }[] }
 export interface PoolItem {
   candidate_id: string;
   cv_id: string;
@@ -21,6 +23,7 @@ export interface PoolItem {
   bench_rolloff_date: string | null;
   lock: PoolLock;
   seen_in: PoolSeen[];
+  stages?: PoolStage[];
 }
 export interface PoolPage {
   total: number;
