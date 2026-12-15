@@ -17,7 +17,7 @@ Read from: `plan.md` §2, `ux-baseline.md` §1, `handover/requirements.md`, CDR 
 
 **Silico recruiter**
 - S1 demand arrives → JD in email, criteria in a doc → Home `New demand`, paste, `Draft criteria`, `Create demand` → 3 → none (`job.created` missing)
-- S2 CVs in → chunked uploads, Slack `#talent-sos`, bench by DM (CDR 131, 139) → `Rank the CV pool (n)`, or `Add CVs` › `Upload files` › `Choose files` → 1, or 3 + file dialog → `cvs.uploaded`, `run.finished`
+- S2 CVs in → chunked uploads, Slack `#talent-sos`, bench by DM (CDR 131, 139) → `Rank pool (n)`, or `Add CVs` › `Upload files` › `Choose files` → 1, or 3 + file dialog → `cvs.uploaded`, `run.finished`
 - S3 hide identity → Google Docs, 35 min per CV (CDR 129; clinic 00:46) → automatic → 0 → `pii.masked`, `identity.hidden`
 - S4–S5 read bands and reasons → Excel ranking (clinic 01:07) → pre-ticked Band A rows; row click opens the pane → 0–1 → `cv.opened`
 - S6 shortlist → Excel → tick = shortlist (H1) → 0 → `shortlist.added`
@@ -39,19 +39,21 @@ Read from: `plan.md` §2, `ux-baseline.md` §1, `handover/requirements.md`, CDR 
 
 ## 3. Gaps, ranked
 
+Status on `ux4-tidy` (checked in the code, 15 Dec): gaps 1 to 4 and 6 to 10 are built; gap 5 (`Show contact`) is not built; gap 11 reversed (export and print exist); gap 12 stays later.
+
 | # | Gap | Real? | Backend | Smallest UI addition (group) |
 |---|---|---|---|---|
-| 1 | Link delivery to named reviewers. `Email link` is a `mailto:`; Carbon needs two reviewers | Yes, breaks rule 1 on the Aha itself | Needs: `recipients[{audience,email}]` on `POST /api/shortlists/{sid}/links`, one link per recipient, `audience` stored on `guest_links`, delivery through the existing outbox to a mock mail port (no real mail in the demo) | Send modal: `Send to` rows from tenant config, primary `Send link` (E) |
-| 2 | Decision log: who, what, when, per candidate | Yes, C6 fails | `at` is in `GET /api/shortlists/{sid}`; needs `audience` per answer and answers kept per link, not merged | Shortlists, expanded person: one line per reviewer `{audience} · {answer} · {time}`, tag `Decided` (E) |
-| 3 | After the answer: submittal status, pod lock, placement, payroll | Yes, S10–S12 and C7 fall back to Slack and Excel | `POST /api/submittals/{sid}/status` exists (lock recompute, cancel others, outbox placement). Needs: a submittal created at send, and `submittal_id` + `status` on shortlist items | Shortlists, person line: one next-step button `Set interview` → `Offer accepted` → `Mark placed`, status tag (E) |
-| 4 | Carbon position check | Yes, C2 has no screen | Exists: `notices` in the link reply; `GET /mock/peoplecore/budget/{job_id}`. Needs for the job page: `position` on `GET /api/jobs/{id}` | Send modal fact `Position: 1 free` or `No free position`; same fact on the job facts line (E, then L) |
-| 5 | Contact details for the chosen person | Yes | Needs: `contact` on `GET /api/cvs/{id}` for writer roles; not returned today | Shortlists person line, after an `Approved` / `Interview` answer: `Show contact` (E) |
-| 6 | `Matrix-ApprovalGraph` (DS §5) | Yes, mandatory by I | Mock only (`/mock/matrix-approval/{rid}`), not fed by guest answers. With gap 1 it derives from answers per audience | Shortlists expanded row, Carbon: two nodes `Branch Manager`, `Risk Committee`, quorum tag (E) |
-| 7 | Bench roll-offs as a source | Partial: rows are hidden unless `include_bench=1`; `Bench only` sits in `More` | Exists: `GET /api/jobs/{id}/ranked?include_bench=1`, `bench_count` | Silico filter tab `Bench {n}` after the band tabs, bench rows always loaded (L) |
-| 8 | Drop a batch on the job page | Partial: 3 clicks and a file dialog today | Exists: `POST /api/jobs/{id}/cvs` | Whole job page is a drop target, overlay `Drop to add`, opens the drawer running (L) |
-| 9 | New job: clicks that only confirm | Yes, rule 2 | Exists | `Pasted text` preselected; step 2 creates and ranks in one press (J) |
-| 10 | Payroll lock visibility | Small | Exists: `notices` kind `sync_locked` | Send modal fact `Payroll sync held · 48h` (E) |
-| 11 | Export, print | Not a gap | — | The review link is the packet; the decision lines are the log. No export control. SBV audit bundle: later |
+| 1 | Link delivery to named reviewers. `Email link` is a `mailto:`; Carbon needs two reviewers | **Built (K1).** Yes, breaks rule 1 on the Aha itself | Needs: `recipients[{audience,email}]` on `POST /api/shortlists/{sid}/links`, one link per recipient, `audience` stored on `guest_links`, delivery through the existing outbox to a mock mail port (no real mail in the demo) | Send modal: `Send to` rows from tenant config, primary `Send link` (E) |
+| 2 | Decision log: who, what, when, per candidate | **Built (K2).** Yes, C6 fails | `at` is in `GET /api/shortlists/{sid}`; needs `audience` per answer and answers kept per link, not merged | Shortlists, expanded person: one line per reviewer `{audience} · {answer} · {time}`, tag `Decided` (E) |
+| 3 | After the answer: submittal status, pod lock, placement, payroll | **Built (K5).** Yes, S10–S12 and C7 fall back to Slack and Excel | `POST /api/submittals/{sid}/status` exists (lock recompute, cancel others, outbox placement). Needs: a submittal created at send, and `submittal_id` + `status` on shortlist items | Shortlists, person line: one next-step button `Set interview` → `Offer accepted` → `Mark placed`, status tag (E) |
+| 4 | Carbon position check | **Built (K4).** Yes, C2 has no screen | Exists: `notices` in the link reply; `GET /mock/peoplecore/budget/{job_id}`. Needs for the job page: `position` on `GET /api/jobs/{id}` | Send modal fact `Position: 1 free` or `No free position`; same fact on the job facts line (E, then L) |
+| 5 | Contact details for the chosen person | **Not built.** Yes | Needs: `contact` on `GET /api/cvs/{id}` for writer roles; not returned today | Shortlists person line, after an `Approved` / `Interview` answer: `Show contact` (E) |
+| 6 | `Matrix-ApprovalGraph` (DS §5) | **Built (K3).** Yes, mandatory by I | Mock only (`/mock/matrix-approval/{rid}`), not fed by guest answers. With gap 1 it derives from answers per audience | Shortlists expanded row, Carbon: two nodes `Branch Manager`, `Risk Committee`, quorum tag (E) |
+| 7 | Bench roll-offs as a source | **Built (K7).** Partial: rows are hidden unless `include_bench=1`; `Bench only` sits in `More` | Exists: `GET /api/jobs/{id}/ranked?include_bench=1`, `bench_count` | Silico filter tab `Bench {n}` after the band tabs, bench rows always loaded (L) |
+| 8 | Drop a batch on the job page | **Built (K6).** Partial: 3 clicks and a file dialog today | Exists: `POST /api/jobs/{id}/cvs` | Whole job page is a drop target, overlay `Drop to add`, opens the drawer running (L) |
+| 9 | New job: clicks that only confirm | **Built (K8).** Yes, rule 2 | Exists | `Pasted text` preselected; step 2 creates and ranks in one press (J) |
+| 10 | Payroll lock visibility | **Built (K4).** Small | Exists: `notices` kind `sync_locked` | Send modal fact `Payroll sync held · 48h` (E) |
+| 11 | Export, print | **Changed: built.** CSV, audit CSV and print exist on Shortlists (P5, R). Not a gap | — | The review link is the packet; the decision lines are the log. No export control. SBV audit bundle: later |
 | 12 | Salary edit freeze | Later ("Should") | Mock exists | — |
 
 ## 4. Simplicity check (role arrives → link in the reviewer's hands → answer seen)
@@ -60,7 +62,7 @@ Counted on the pool path; paste and typing are not clicks.
 
 | Path | Contract today | After K |
 |---|---|---|
-| Silico | 8 clicks + 1 outside tool: `New demand`, `Draft criteria`, `Create demand`, `Rank the CV pool`, `Send blind shortlist`, `Create review link`, `Copy link`, [mail or Slack], `Read answers` | 6, no outside tool |
+| Silico | 8 clicks + 1 outside tool: `New demand`, `Draft criteria`, `Create demand`, `Rank pool`, `Send blind shortlist`, `Create review link`, `Copy link`, [mail or Slack], `Read answers` | 6, no outside tool |
 | Carbon | 8 + 1 outside tool with one shared link (the log cannot say who); 11 + 2 with a link per reviewer | 6, no outside tool, both reviewers in one send |
 | Upload instead of pool | +5 (`Skip`, `Add CVs`, `Upload files`, `Choose files`, file dialog, `View ranked list` in place of `Rank`) | +1 (`Create only`), then one drag |
 
@@ -73,7 +75,7 @@ Against `ux-baseline.md`:
 
 Clicks removed, and how:
 - `Pasted text` radio: preselected (default).
-- `Rank the CV pool`: merged into step 2's primary (auto-advance). The Carbon cost modal over $0.25 still fires (DS §5.2 L2).
+- `Rank pool`: merged into step 2's primary (auto-advance). The Carbon cost modal over $0.25 still fires (DS §5.2 L2).
 - `Create review link` + `Copy link` + the mail client: one `Send link`.
 - Second link for the second reviewer: one send makes both.
 - `Add CVs` › `Upload files` › `Choose files`: drop on the page.

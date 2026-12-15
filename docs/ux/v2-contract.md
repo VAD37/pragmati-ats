@@ -119,7 +119,7 @@ Persona: P-CR, P-SR. Stepper, not clickable: `1 Job text` · `2 Criteria` · `3 
 - Error 4xx: the server's message on the offending line, and `Fix {n} lines` beside the button.
 
 **Step 3.** Question: "Rank the CVs we already hold?"
-- h2 `{job title}` (`data-quote`). Primary **`Rank the CV pool`** → `POST /api/jobs/{id}/score-pool`. `Skip` (ghost) → `/jobs/:id`.
+- h2 `{job title}` (`data-quote`). Primary **`Rank pool`** → `POST /api/jobs/{id}/score-pool`. `Skip` (ghost) → `/jobs/:id`.
 - Running: a determinate bar + `{done} / {n} ranked`, polled from `GET /api/runs/{run_id}`, and a link `Open job`. On finish → `/jobs/:id`.
 - Error: `Ranking stopped` + `Retry`. AI off: same screen; rows arrive with the `Keyword Match` chip.
 
@@ -377,7 +377,7 @@ Three cold readers (Carbon recruiter, Silico recruiter, jury visitor) read secti
 - Status dot gets one visible word: `Cached`.
 - Pane tab: `Masked CV` (was `AI view`). Disclosure: `Second AI check` (was `Second check`), also in the `More` menu and its confirm title.
 - Home tiles: `Open jobs`, `CVs`, `Flagged`, `Awaiting answer`. Jobs table bar column head: `Bands A–D`, each segment shows its count.
-- Home `Needs you` rule 4 button: `Rank the CV pool` (same words as step 3).
+- Home `Needs you` rule 4 button: `Rank pool` (same words as step 3).
 - Shortlists: `Held back · privacy scan`.
 - Role select options: `Recruiter`, `FDE · engineer view`.
 
@@ -411,7 +411,7 @@ Three cold readers (Carbon recruiter, Silico recruiter, jury visitor) read secti
 **H11. New job says what each step does.**
 - Term `{job}`: Carbon `job`, Silico `demand`. Use it in `An existing {job}`, stepper `1 {Job} text`, label `{Job} text`.
 - Step 2: `{unit}` is a select of the units already in `GET /api/jobs`, with free text allowed. Primary: `Create {job}` (was `Confirm criteria`).
-- Step 3: primary `Rank the CV pool ({n})` where n = CVs held. `Skip` lands on the job, whose empty state is title `No CVs ranked yet`, primary `Rank the CV pool`, secondary `Add CVs`.
+- Step 3: primary `Rank pool ({n})` where n = CVs held. `Skip` lands on the job, whose empty state is title `No CVs ranked yet`, primary `Rank pool`, secondary `Add CVs`.
 
 **H12. A disabled action shows its cause.** A disabled primary carries one tag beside it: Silico hard lock `Locked by another active delivery pod` (`data-ds`), view-only `View only`, step 1 `40+ characters`.
 

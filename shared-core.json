@@ -1505,6 +1505,12 @@
    "note": "talent pool page: every person, where ranked, lock state"
   },
   {
+   "path": "web/src/core/screens/JobRoute.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "unknown job id shows the not-found state"
+  },
+  {
    "path": "web/src/core/screens/Soon.tsx",
    "axis": "base_ui_components",
    "class": "core",
