@@ -6,7 +6,7 @@
  ],
  "timezone": "Asia/Ho_Chi_Minh",
  "schemaVersion": 39,
- "version": 1,
+ "version": 2,
  "editable": false,
  "refresh": "30s",
  "time": {
@@ -71,7 +71,7 @@
   {
    "id": 1,
    "type": "row",
-   "title": "Event log (newest first, ICT)",
+   "title": "Real AI spend (calls the provider billed; cache hits, mock and keyword rules excluded)",
    "collapsed": false,
    "gridPos": {
     "x": 0,
@@ -83,9 +83,9 @@
   },
   {
    "id": 2,
-   "title": "Event log",
-   "type": "table",
-   "description": "One row per app event. Same sentences as the Inspector drawer.",
+   "title": "Real spend, range",
+   "type": "stat",
+   "description": "Sum of cost_usd over billed calls in the time range: the call reached the AI provider (provider = anthropic, or a pre-117 priced row), was not a cache hit, and used tokens. Mock calls are never counted.",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
@@ -93,6 +93,853 @@
    "gridPos": {
     "x": 0,
     "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"billed $\" FROM tv_ai_calls WHERE billed AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Real spend, all time",
+   "type": "stat",
+   "description": "Same as the left tile, over all rows this deployment has stored.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"billed $\" FROM tv_ai_calls WHERE billed"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 4,
+   "title": "Allowance this month",
+   "type": "gauge",
+   "description": "What the hard stop counts (ICT calendar month, credited re-scores left out). Max is the `AI budget cap` variable (AI_BUDGET_USD). In mock mode the app also counts mock prices here, so it can exceed real spend.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd) FILTER (WHERE NOT credited),0)::float AS \"used this ICT month\" FROM tv_ai_calls WHERE ts >= (date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": "${budget}"
+       }
+      ]
+     },
+     "min": 0,
+     "max": "${budget}",
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "showThresholdMarkers": true
+   }
+  },
+  {
+   "id": 5,
+   "title": "Left this month",
+   "type": "stat",
+   "description": "Cap minus what the hard stop counts this month. At $0 new CVs use keyword rules.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT (${budget} - COALESCE(sum(cost_usd) FILTER (WHERE NOT credited),0))::float AS \"$ left\" FROM tv_ai_calls WHERE ts >= (date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.5
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 6,
+   "title": "Billed calls",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"calls\" FROM tv_ai_calls WHERE billed AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 7,
+   "title": "Tokens in / out",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(tokens_in),0)::float AS \"in\", COALESCE(sum(tokens_out),0)::float AS \"out\" FROM tv_ai_calls WHERE billed AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 8,
+   "title": "$ per billed call",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 21,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(avg(cost_usd),0)::float AS \"$ per call\" FROM tv_ai_calls WHERE billed AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 5
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 9,
+   "title": "Real spend over time, by purpose",
+   "type": "timeseries",
+   "description": "Billed $ per hour, stacked by why the call was made: first-pass scoring, second check, job draft, pool ranking, re-score, other.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT $__timeGroupAlias(ts, '1h'), COALESCE(purpose,'other') AS metric, sum(cost_usd)::float AS value\nFROM tv_ai_calls WHERE billed AND $__timeFilter(ts) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "decimals": 4,
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 70,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "lineWidth": 1
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "title": "Real spend by model and purpose",
+   "type": "table",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 5,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(model,'(none)') AS \"Model\", COALESCE(purpose,'other') AS \"Purpose\", count(*) AS \"Billed calls\", sum(cost_usd)::float AS \"Spend ($)\", avg(cost_usd)::float AS \"$ per call\"\nFROM tv_ai_calls WHERE billed AND $__timeFilter(ts) GROUP BY 1, 2 ORDER BY 4 DESC"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Spend ($)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 4
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "$ per call"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 5
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Model"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": true,
+     "reducer": [
+      "sum"
+     ],
+     "fields": [
+      "Billed calls",
+      "Spend ($)"
+     ]
+    }
+   }
+  },
+  {
+   "id": 11,
+   "title": "Real $ per run",
+   "type": "stat",
+   "description": "Billed $ per scoring run in the range, averaged (runs fully served from stored facts count $0).",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 13,
+    "w": 5,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(avg(c),0)::float AS \"avg billed $ per run\" FROM (SELECT r.id, COALESCE(sum(a.cost_usd) FILTER (WHERE a.billed),0) AS c\n  FROM tv_runs r LEFT JOIN tv_ai_calls a ON a.run_id = r.id WHERE r.status <> 'queued' AND r.created_at BETWEEN $__timeFrom() AND $__timeTo() GROUP BY r.id) x"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 12,
+   "title": "Real $ per scored CV (gates 0.08 / 0.12)",
+   "type": "stat",
+   "description": "Billed scoring $ over every CV scored (cache hits and keyword scores count as $0 CVs). Green under the $0.08 ladder, amber to the $0.12 Deal Desk gate.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 5,
+    "y": 13,
+    "w": 7,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd) FILTER (WHERE billed) / NULLIF(count(*),0),0)::float AS \"billed $ per CV scored\" FROM tv_ai_calls\nWHERE $__timeFilter(ts) AND purpose IN ('first-pass scoring','pool ranking','re-score')"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.08
+       },
+       {
+        "color": "red",
+        "value": 0.12
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 13,
+   "title": "Real $ per AI read",
+   "type": "stat",
+   "description": "Cold CV cost: only scoring calls the provider billed.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 13,
+    "w": 5,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(avg(cost_usd),0)::float AS \"billed $ per AI read\" FROM tv_ai_calls WHERE billed AND $__timeFilter(ts) AND purpose IN ('first-pass scoring','pool ranking','re-score')"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.08
+       },
+       {
+        "color": "red",
+        "value": 0.12
+       }
+      ]
+     },
+     "decimals": 5
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   }
+  },
+  {
+   "id": 14,
+   "title": "$ not spent (stored facts)",
+   "type": "stat",
+   "description": "Cache hits in the range times the average billed cost of a scoring call (the price-table cost when nothing was billed yet). Money avoided, not money spent.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 17,
+    "y": 13,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT (count(*) FILTER (WHERE cache_hit) * COALESCE(\n  (SELECT avg(cost_usd) FROM tv_ai_calls WHERE billed AND purpose IN ('first-pass scoring','pool ranking','re-score')),\n  (SELECT avg(cost_usd) FROM tv_ai_calls WHERE NOT cache_hit AND cost_usd > 0 AND purpose IN ('first-pass scoring','pool ranking','re-score')), 0))::float AS \"avoided $ (estimate)\"\nFROM tv_ai_calls WHERE $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 15,
+   "title": "Unrecorded $",
+   "type": "stat",
+   "description": "Part of real spend from rows stored before the app recorded which client made the call (migration 117 backfill: priced, not a cache hit). On a node that always ran ATS_AI=anthropic these were real calls.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 21,
+    "y": 13,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"$\" FROM tv_ai_calls WHERE billed AND provider = 'unrecorded'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 4
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 16,
+   "type": "row",
+   "title": "Event log (newest first, ICT)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 17,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 17,
+   "title": "Event log",
+   "type": "table",
+   "description": "One row per app event. Same sentences as the Inspector drawer. Long sentences wrap; click a cell's eye icon to read the whole value.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
     "w": 24,
     "h": 12
    },
@@ -106,7 +953,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  CASE WHEN cost_usd IS NULL THEN '' WHEN name IN ('extraction.cached','list.filtered') OR (name='ai.call' AND cost_usd=0) THEN '$0.00 (cached)'\n  WHEN name='ai.fallback' THEN '$0.00 (no AI)' ELSE '$' || to_char(cost_usd, 'FM990.0000') END AS \"Cost\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM tv_events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\",\n  CASE WHEN cost_usd IS NULL THEN '' WHEN name IN ('extraction.cached','list.filtered') OR (name='ai.call' AND cost_usd=0) THEN '$0.00 (cached)'\n  WHEN name='ai.fallback' THEN '$0.00 (no AI)' ELSE '$' || to_char(cost_usd, 'FM990.0000') END AS \"Cost\", name AS \"Event\", COALESCE(metric, '') AS \"Metric\", COALESCE(run_id::text, '') AS \"Run\"\nFROM tv_events WHERE $__timeFilter(ts) AND ('${level:csv}' = '' OR level = ANY(string_to_array('${level:csv}', ','))) ORDER BY ts DESC, id DESC LIMIT 500"
     }
    ],
    "fieldConfig": {
@@ -136,7 +983,7 @@
       "properties": [
        {
         "id": "custom.width",
-        "value": 150
+        "value": 140
        }
       ]
      },
@@ -148,7 +995,19 @@
       "properties": [
        {
         "id": "custom.width",
-        "value": 60
+        "value": 55
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Event"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 190
        }
       ]
      },
@@ -160,7 +1019,7 @@
       "properties": [
        {
         "id": "custom.width",
-        "value": 150
+        "value": 170
        }
       ]
      },
@@ -215,8 +1074,15 @@
       },
       "properties": [
        {
-        "id": "custom.width",
-        "value": 700
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "auto",
+         "wrapText": true
+        }
+       },
+       {
+        "id": "custom.inspect",
+        "value": true
        }
       ]
      }
@@ -228,30 +1094,30 @@
    }
   },
   {
-   "id": 3,
+   "id": 18,
    "type": "row",
    "title": "Runs and cost",
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 13,
+    "y": 30,
     "w": 24,
     "h": 1
    },
    "panels": []
   },
   {
-   "id": 4,
+   "id": 19,
    "title": "Runs",
    "type": "table",
-   "description": "",
+   "description": "Real cost = billed calls only. Reported cost = runs.cost_usd as the app summed it (includes mock prices in mock mode).",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
    },
    "gridPos": {
     "x": 0,
-    "y": 14,
+    "y": 31,
     "w": 14,
     "h": 9
    },
@@ -265,7 +1131,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT r.id AS \"Run\", to_char(r.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI') AS \"Started (ICT)\", r.job_id AS \"Job\", r.status AS \"Status\",\n  r.total AS \"CVs\", COALESCE(a.hits,0) AS \"Cache hits\", COALESCE(a.calls,0) AS \"AI calls\", r.cost_usd::float AS \"Cost ($)\",\n  COALESCE(round(extract(epoch FROM (r.finished_at - r.created_at))::numeric,1)::float, 0) AS \"Duration (s)\"\nFROM tv_runs r LEFT JOIN (SELECT run_id, count(*) FILTER (WHERE NOT cache_hit) AS calls, count(*) FILTER (WHERE cache_hit) AS hits FROM tv_ai_calls GROUP BY run_id) a ON a.run_id = r.id\nWHERE r.created_at BETWEEN $__timeFrom() AND $__timeTo() ORDER BY r.id DESC LIMIT 100"
+     "rawSql": "SELECT r.id AS \"Run\", to_char(r.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI') AS \"Started (ICT)\", r.job_id AS \"Job\", r.kind AS \"Kind\", r.status AS \"Status\",\n  r.total AS \"CVs\", COALESCE(a.billed,0) AS \"Billed calls\", COALESCE(a.hits,0) AS \"Cache hits\", COALESCE(a.real,0)::float AS \"Real cost ($)\", r.cost_usd::float AS \"Reported cost ($)\",\n  COALESCE(round(extract(epoch FROM (r.finished_at - r.created_at))::numeric,1)::float, 0) AS \"Duration (s)\"\nFROM tv_runs r LEFT JOIN (SELECT run_id, count(*) FILTER (WHERE billed) AS billed, count(*) FILTER (WHERE cache_hit) AS hits,\n  sum(cost_usd) FILTER (WHERE billed) AS real FROM tv_ai_calls GROUP BY run_id) a ON a.run_id = r.id\nWHERE r.created_at BETWEEN $__timeFrom() AND $__timeTo() ORDER BY r.id DESC LIMIT 100"
     }
    ],
    "fieldConfig": {
@@ -274,7 +1140,7 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "Cost ($)"
+       "options": "Real cost ($)"
       },
       "properties": [
        {
@@ -286,14 +1152,45 @@
         "value": 4
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Reported cost ($)"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "currencyUSD"
+       },
+       {
+        "id": "decimals",
+        "value": 4
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Run"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       }
+      ]
      }
     ]
    },
-   "options": {}
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   }
   },
   {
-   "id": 5,
-   "title": "Cost per run over time",
+   "id": 20,
+   "title": "Real cost per run over time",
    "type": "timeseries",
    "description": "",
    "datasource": {
@@ -302,7 +1199,7 @@
    },
    "gridPos": {
     "x": 14,
-    "y": 14,
+    "y": 31,
     "w": 10,
     "h": 9
    },
@@ -316,7 +1213,7 @@
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT created_at AS time, cost_usd::float AS \"Run cost ($)\" FROM tv_runs WHERE $__timeFilter(created_at) AND status <> 'queued' ORDER BY 1"
+     "rawSql": "SELECT r.created_at AS time, COALESCE(sum(a.cost_usd) FILTER (WHERE a.billed),0)::float AS \"Billed $ per run\"\nFROM tv_runs r LEFT JOIN tv_ai_calls a ON a.run_id = r.id WHERE $__timeFilter(r.created_at) AND r.status <> 'queued' GROUP BY r.id, r.created_at ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -333,256 +1230,32 @@
    "options": {}
   },
   {
-   "id": 6,
+   "id": 21,
    "type": "row",
-   "title": "AI calls and spend",
+   "title": "AI calls (every row; Billed = yes is real spend)",
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 23,
+    "y": 40,
     "w": 24,
     "h": 1
    },
    "panels": []
   },
   {
-   "id": 7,
-   "title": "AI spend (selected range)",
-   "type": "stat",
-   "description": "",
-   "datasource": {
-    "type": "postgres",
-    "uid": "${tenant}"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 24,
-    "w": 4,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "postgres",
-      "uid": "${tenant}"
-     },
-     "format": "table",
-     "rawQuery": true,
-     "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float AS \"Spend\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "currencyUSD",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "blue",
-        "value": null
-       }
-      ]
-     },
-     "decimals": 4
-    },
-    "overrides": []
-   },
-   "options": {
-    "colorMode": "background",
-    "graphMode": "none",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    }
-   }
-  },
-  {
-   "id": 8,
-   "title": "Spend vs budget cap",
-   "type": "bargauge",
-   "description": "Budget cap is the dashboard variable `budget` (AI_BUDGET_USD of the deployment, default 5).",
-   "datasource": {
-    "type": "postgres",
-    "uid": "${tenant}"
-   },
-   "gridPos": {
-    "x": 4,
-    "y": 24,
-    "w": 8,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "postgres",
-      "uid": "${tenant}"
-     },
-     "format": "table",
-     "rawQuery": true,
-     "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float / NULLIF(${budget},0) * 100 AS \"All-time spend as % of cap ($${budget})\" FROM tv_ai_calls"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "percent",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "green",
-        "value": null
-       },
-       {
-        "color": "orange",
-        "value": 60
-       },
-       {
-        "color": "red",
-        "value": 100
-       }
-      ]
-     },
-     "min": 0,
-     "max": 100
-    },
-    "overrides": []
-   },
-   "options": {
-    "displayMode": "gradient",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ]
-    }
-   }
-  },
-  {
-   "id": 9,
-   "title": "AI calls vs cache hits",
-   "type": "stat",
-   "description": "",
-   "datasource": {
-    "type": "postgres",
-    "uid": "${tenant}"
-   },
-   "gridPos": {
-    "x": 12,
-    "y": 24,
-    "w": 6,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "postgres",
-      "uid": "${tenant}"
-     },
-     "format": "table",
-     "rawQuery": true,
-     "editorMode": "code",
-     "rawSql": "SELECT count(*) FILTER (WHERE NOT cache_hit) AS \"Calls\", count(*) FILTER (WHERE cache_hit) AS \"Cache hits\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "blue",
-        "value": null
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "colorMode": "background",
-    "graphMode": "none",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    }
-   }
-  },
-  {
-   "id": 10,
-   "title": "Avg latency per call",
-   "type": "stat",
-   "description": "",
-   "datasource": {
-    "type": "postgres",
-    "uid": "${tenant}"
-   },
-   "gridPos": {
-    "x": 18,
-    "y": 24,
-    "w": 6,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "postgres",
-      "uid": "${tenant}"
-     },
-     "format": "table",
-     "rawQuery": true,
-     "editorMode": "code",
-     "rawSql": "SELECT COALESCE(avg(latency_ms) FILTER (WHERE NOT cache_hit),0)::float AS \"ms\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "unit": "ms",
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "blue",
-        "value": null
-       }
-      ]
-     }
-    },
-    "overrides": []
-   },
-   "options": {
-    "colorMode": "background",
-    "graphMode": "none",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    }
-   }
-  },
-  {
-   "id": 11,
+   "id": 22,
    "title": "AI calls",
    "type": "table",
-   "description": "",
+   "description": "Cost ($) is what the app priced the call at; only rows with Billed = yes were charged by the provider.",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
    },
    "gridPos": {
     "x": 0,
-    "y": 28,
+    "y": 41,
     "w": 24,
-    "h": 9
+    "h": 10
    },
    "targets": [
     {
@@ -594,7 +1267,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", COALESCE(run_id::text,'') AS \"Run\", COALESCE(model,'rules') AS \"Model\",\n  tokens_in AS \"Tokens in\", tokens_out AS \"Tokens out\", cost_usd::float AS \"Cost ($)\", latency_ms AS \"Latency (ms)\",\n  CASE WHEN cache_hit THEN 'cache hit' ELSE 'live call' END AS \"Cache\", COALESCE(fallback_reason,'') AS \"Fallback\"\nFROM tv_ai_calls WHERE $__timeFilter(ts) ORDER BY ts DESC, id DESC LIMIT 300"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", COALESCE(run_id::text,'') AS \"Run\", COALESCE(purpose,'other') AS \"Purpose\",\n  COALESCE(model,'rules') AS \"Model\", COALESCE(provider,'not recorded') AS \"Provider\", CASE WHEN billed THEN 'yes' ELSE 'no' END AS \"Billed\",\n  tokens_in AS \"Tokens in\", tokens_out AS \"Tokens out\", cost_usd::float AS \"Cost ($)\", latency_ms AS \"Latency (ms)\",\n  CASE WHEN cache_hit THEN 'stored facts' WHEN screened_by = 'rules_only' THEN 'keyword rules' ELSE 'live call' END AS \"Served by\", COALESCE(fallback_reason,'') AS \"Fallback reason\"\nFROM tv_ai_calls WHERE $__timeFilter(ts) ORDER BY ts DESC, id DESC LIMIT 300"
     }
    ],
    "fieldConfig": {
@@ -612,39 +1285,479 @@
        },
        {
         "id": "decimals",
-        "value": 4
+        "value": 5
+       },
+       {
+        "id": "custom.width",
+        "value": 95
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Run"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Time (ICT)"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Billed"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "yes": {
+            "color": "green",
+            "text": "yes"
+           },
+           "no": {
+            "color": "text",
+            "text": "no"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Fallback reason"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "auto",
+         "wrapText": true
+        }
+       },
+       {
+        "id": "custom.inspect",
+        "value": true
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Model"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 150
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Purpose"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 140
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Provider"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 95
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tokens in"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 85
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Tokens out"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 85
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Latency (ms)"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 95
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Served by"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 110
        }
       ]
      }
     ]
    },
-   "options": {}
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   }
   },
   {
-   "id": 12,
+   "id": 23,
    "type": "row",
-   "title": "Metrics (framework in the title)",
+   "title": "Jobs and reviewer flow",
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 37,
+    "y": 51,
     "w": 24,
     "h": 1
    },
    "panels": []
   },
   {
-   "id": 13,
-   "title": "time_to_shortlist (E-E-S efficiency, HEART task success)",
+   "id": 24,
+   "title": "Jobs created",
    "type": "stat",
-   "description": "Average per job: first cvs.uploaded to first guest.link_sent.",
+   "description": "",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
    },
    "gridPos": {
     "x": 0,
-    "y": 38,
+    "y": 52,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"jobs\" FROM tv_events WHERE name='job.created' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 25,
+   "title": "Job drafts (AI or keywords)",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 3,
+    "y": 52,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"drafts\" FROM tv_events WHERE name='job.drafted' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 26,
+   "title": "Pool rankings",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 7,
+    "y": 52,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"rankings\" FROM tv_events WHERE name='job.pool_scored' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 27,
+   "title": "Links delivered",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 10,
+    "y": 52,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"links\" FROM tv_events WHERE name='link.delivered' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 28,
+   "title": "Decisions logged",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 13,
+    "y": 52,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"decisions\" FROM tv_events WHERE name='decision.logged' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 29,
+   "title": "time_to_decision (HEART task success)",
+   "type": "stat",
+   "description": "Per shortlist: first guest.link_sent to decision.logged (every live reviewer answered). Same pairing as time_to_decision_s in /api/metrics.",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 52,
     "w": 5,
     "h": 4
    },
@@ -658,7 +1771,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "WITH u AS (SELECT job_id j, min(ts) t FROM tv_events WHERE name='cvs.uploaded' GROUP BY 1),\ng AS (SELECT e.job_id j, min(e.ts) t FROM tv_events e WHERE e.name='guest.link_sent' GROUP BY 1)\nSELECT COALESCE(avg(extract(epoch FROM g.t - u.t)),0)::float AS \"seconds, upload to guest link\" FROM u JOIN g USING (j) WHERE g.t > u.t"
+     "rawSql": "SELECT COALESCE(avg(extract(epoch FROM d.ts - l.ts)),0)::float AS \"seconds, link sent to decision\" FROM tv_events d\nJOIN (SELECT shortlist_id, min(ts) AS ts FROM tv_events WHERE name='guest.link_sent' GROUP BY 1) l ON l.shortlist_id = d.shortlist_id AND d.ts >= l.ts\nWHERE d.name='decision.logged' AND $__timeFilter(d.ts)"
     }
    ],
    "fieldConfig": {
@@ -689,18 +1802,18 @@
    }
   },
   {
-   "id": 14,
-   "title": "cache_hit_rate (E-E-S efficiency, cost ladder)",
+   "id": 30,
+   "title": "Submittal moves",
    "type": "stat",
-   "description": "Cached extractions over all extractions.",
+   "description": "",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 5,
-    "y": 38,
-    "w": 5,
+    "x": 21,
+    "y": 52,
+    "w": 3,
     "h": 4
    },
    "targets": [
@@ -713,12 +1826,11 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(avg(cache_hit::int),0)::float AS \"hit rate\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"moves\" FROM tv_events WHERE name='submittal.moved' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "percentunit",
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -744,18 +1856,124 @@
    }
   },
   {
-   "id": 15,
-   "title": "cost_per_run (cost ladder)",
-   "type": "stat",
-   "description": "Summed AI call cost per run, averaged.",
+   "id": 31,
+   "title": "Jobs and reviewer events",
+   "type": "table",
+   "description": "",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 10,
-    "y": 38,
-    "w": 5,
+    "x": 0,
+    "y": 56,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", name AS \"Event\", summary AS \"What happened\", COALESCE(job_id,'') AS \"Job\"\nFROM tv_events WHERE $__timeFilter(ts) AND name IN ('job.drafted','job.created','job.pool_scored','intake.pulled','shortlist.added','guest.link_sent','link.delivered',\n  'guest.opened','guest.answered','decision.logged','submittal.moved','link.revoked','identity.hidden','pod.lock_warned') ORDER BY ts DESC, id DESC LIMIT 200"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Time (ICT)"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 140
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Event"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 160
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Job"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "What happened"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "auto",
+         "wrapText": true
+        }
+       },
+       {
+        "id": "custom.inspect",
+        "value": true
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   }
+  },
+  {
+   "id": 32,
+   "type": "row",
+   "title": "Metrics (framework in the title)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 64,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 33,
+   "title": "time_to_shortlist (E-E-S efficiency, HEART task success)",
+   "type": "stat",
+   "description": "Average per job: first job.created, cvs.uploaded or intake.pulled to first guest.link_sent (as /api/metrics).",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 65,
+    "w": 6,
     "h": 4
    },
    "targets": [
@@ -768,12 +1986,12 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(avg(cost_usd),0)::float AS \"avg $/run\" FROM tv_runs WHERE status NOT IN ('queued') AND created_at BETWEEN $__timeFrom() AND $__timeTo()"
+     "rawSql": "WITH u AS (SELECT job_id j, min(ts) t FROM tv_events WHERE name IN ('job.created','cvs.uploaded','intake.pulled') GROUP BY 1),\ng AS (SELECT e.job_id j, min(e.ts) t FROM tv_events e WHERE e.name='guest.link_sent' GROUP BY 1)\nSELECT COALESCE(avg(extract(epoch FROM g.t - u.t)),0)::float AS \"seconds, job or upload to guest link\" FROM u JOIN g USING (j) WHERE g.t > u.t"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "currencyUSD",
+     "unit": "s",
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -783,7 +2001,7 @@
        }
       ]
      },
-     "decimals": 4
+     "decimals": 0
     },
     "overrides": []
    },
@@ -799,7 +2017,7 @@
    }
   },
   {
-   "id": 16,
+   "id": 34,
    "title": "guardrail_catch_rate (E-E-S effectiveness)",
    "type": "stat",
    "description": "guardrail.shown over CVs where PII was masked or an instruction was flagged. The seeded-case denominator is measured by the eval scripts.",
@@ -808,9 +2026,9 @@
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 15,
-    "y": 38,
-    "w": 5,
+    "x": 6,
+    "y": 65,
+    "w": 6,
     "h": 4
    },
    "targets": [
@@ -823,7 +2041,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE((SELECT count(*) FROM tv_events WHERE name='guardrail.shown' AND $__timeFilter(ts))::float\n  / NULLIF((SELECT count(DISTINCT cv_id) FROM tv_events WHERE name IN ('pii.masked','cv.instruction_flagged') AND $__timeFilter(ts)),0), 0) AS \"shown / cases caught\" "
+     "rawSql": "SELECT LEAST(1, COALESCE((SELECT count(*) FROM tv_events WHERE name='guardrail.shown' AND $__timeFilter(ts))::float\n  / NULLIF((SELECT count(DISTINCT cv_id) FROM tv_events WHERE name IN ('pii.masked','cv.instruction_flagged') AND $__timeFilter(ts)),0), 0)) AS \"shown / cases caught\" "
     }
    ],
    "fieldConfig": {
@@ -854,7 +2072,7 @@
    }
   },
   {
-   "id": 17,
+   "id": 35,
    "title": "override_rate (HEART happiness, trust)",
    "type": "stat",
    "description": "",
@@ -863,9 +2081,9 @@
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 20,
-    "y": 38,
-    "w": 4,
+    "x": 12,
+    "y": 65,
+    "w": 6,
     "h": 4
    },
    "targets": [
@@ -909,19 +2127,19 @@
    }
   },
   {
-   "id": 18,
-   "title": "Cost per evaluation vs ladder ($0.08) and Deal Desk gate ($0.12)",
+   "id": 36,
+   "title": "satisfaction (HEART happiness)",
    "type": "stat",
-   "description": "Total AI cost over all CV evaluations, cache hits counted at $0. Green under $0.08, amber to $0.12, red above.",
+   "description": "rating.given events in the range; the scores are in the Event log sentences.",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 0,
-    "y": 42,
-    "w": 8,
-    "h": 5
+    "x": 18,
+    "y": 65,
+    "w": 6,
+    "h": 4
    },
    "targets": [
     {
@@ -933,30 +2151,21 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd)/NULLIF(count(*),0),0)::float AS \"$ per CV, cached ones included\" FROM tv_ai_calls WHERE $__timeFilter(ts)"
+     "rawSql": "SELECT count(*)::float AS \"ratings given\" FROM tv_events WHERE name='rating.given' AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "currencyUSD",
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "blue",
         "value": null
-       },
-       {
-        "color": "orange",
-        "value": 0.08
-       },
-       {
-        "color": "red",
-        "value": 0.12
        }
       ]
      },
-     "decimals": 4
+     "decimals": 0
     },
     "overrides": []
    },
@@ -966,13 +2175,14 @@
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
-     ]
+     ],
+     "values": false
     }
    }
   },
   {
-   "id": 19,
-   "title": "Cost per evaluation over time vs gates",
+   "id": 37,
+   "title": "Real cost per scored CV over time vs gates",
    "type": "timeseries",
    "description": "",
    "datasource": {
@@ -980,10 +2190,10 @@
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 8,
-    "y": 42,
-    "w": 16,
-    "h": 5
+    "x": 0,
+    "y": 69,
+    "w": 24,
+    "h": 6
    },
    "targets": [
     {
@@ -995,7 +2205,7 @@
      "format": "time_series",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT date_trunc('hour', ts) AS time, (sum(cost_usd)/NULLIF(count(*),0))::float AS \"$ per CV\",\n  0.08::float AS \"ladder 0.08\", 0.12::float AS \"Deal Desk gate 0.12\" FROM tv_ai_calls WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1"
+     "rawSql": "SELECT date_trunc('hour', ts) AS time, (sum(cost_usd) FILTER (WHERE billed)/NULLIF(count(*),0))::float AS \"billed $ per CV scored\",\n  0.08::float AS \"ladder 0.08\", 0.12::float AS \"Deal Desk gate 0.12\" FROM tv_ai_calls WHERE $__timeFilter(ts) AND purpose IN ('first-pass scoring','pool ranking','re-score') GROUP BY 1 ORDER BY 1"
     }
    ],
    "fieldConfig": {
@@ -1059,20 +2269,20 @@
    "options": {}
   },
   {
-   "id": 20,
+   "id": 38,
    "type": "row",
-   "title": "Guardrails",
+   "title": "Guardrails, kill switch, faults and fallback windows",
    "collapsed": false,
    "gridPos": {
     "x": 0,
-    "y": 47,
+    "y": 75,
     "w": 24,
     "h": 1
    },
    "panels": []
   },
   {
-   "id": 21,
+   "id": 39,
    "title": "PII details masked",
    "type": "stat",
    "description": "",
@@ -1082,8 +2292,8 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 48,
-    "w": 4,
+    "y": 76,
+    "w": 3,
     "h": 4
    },
    "targets": [
@@ -1126,7 +2336,7 @@
    }
   },
   {
-   "id": 22,
+   "id": 40,
    "title": "Injection flags",
    "type": "stat",
    "description": "",
@@ -1135,9 +2345,9 @@
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 4,
-    "y": 48,
-    "w": 4,
+    "x": 3,
+    "y": 76,
+    "w": 3,
     "h": 4
    },
    "targets": [
@@ -1180,7 +2390,61 @@
    }
   },
   {
-   "id": 23,
+   "id": 41,
+   "title": "Possible manipulation",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 76,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"CVs\" FROM tv_events WHERE name IN ('cv.integrity_flagged','shortlist.check_failed') AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 42,
    "title": "AI fallbacks to rules",
    "type": "stat",
    "description": "",
@@ -1189,9 +2453,9 @@
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 8,
-    "y": 48,
-    "w": 4,
+    "x": 9,
+    "y": 76,
+    "w": 3,
     "h": 4
    },
    "targets": [
@@ -1238,8 +2502,8 @@
    }
   },
   {
-   "id": 24,
-   "title": "Kill switch changes",
+   "id": 43,
+   "title": "Fallback windows opened",
    "type": "stat",
    "description": "",
    "datasource": {
@@ -1248,8 +2512,66 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 48,
-    "w": 4,
+    "y": 76,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"windows\" FROM tv_events WHERE name IN ('incident.opened','ai.quota') AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 44,
+   "title": "Kill switch changes",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 15,
+    "y": 76,
+    "w": 3,
     "h": 4
    },
    "targets": [
@@ -1292,7 +2614,61 @@
    }
   },
   {
-   "id": 25,
+   "id": 45,
+   "title": "Faults injected",
+   "type": "stat",
+   "description": "",
+   "datasource": {
+    "type": "postgres",
+    "uid": "${tenant}"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 76,
+    "w": 3,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "postgres",
+      "uid": "${tenant}"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "editorMode": "code",
+     "rawSql": "SELECT count(*)::float AS \"faults\" FROM tv_events WHERE name='fault.set' AND $__timeFilter(ts)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 46,
    "title": "Budget holds",
    "type": "stat",
    "description": "",
@@ -1301,9 +2677,9 @@
     "uid": "${tenant}"
    },
    "gridPos": {
-    "x": 16,
-    "y": 48,
-    "w": 4,
+    "x": 21,
+    "y": 76,
+    "w": 3,
     "h": 4
    },
    "targets": [
@@ -1350,62 +2726,8 @@
    }
   },
   {
-   "id": 26,
-   "title": "Faults injected",
-   "type": "stat",
-   "description": "",
-   "datasource": {
-    "type": "postgres",
-    "uid": "${tenant}"
-   },
-   "gridPos": {
-    "x": 20,
-    "y": 48,
-    "w": 4,
-    "h": 4
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "postgres",
-      "uid": "${tenant}"
-     },
-     "format": "table",
-     "rawQuery": true,
-     "editorMode": "code",
-     "rawSql": "SELECT count(*)::float AS \"faults\" FROM tv_events WHERE name='fault.set' AND $__timeFilter(ts)"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "blue",
-        "value": null
-       }
-      ]
-     },
-     "decimals": 0
-    },
-    "overrides": []
-   },
-   "options": {
-    "colorMode": "background",
-    "graphMode": "none",
-    "reduceOptions": {
-     "calcs": [
-      "lastNotNull"
-     ],
-     "values": false
-    }
-   }
-  },
-  {
-   "id": 27,
-   "title": "Guardrail and kill switch events",
+   "id": 47,
+   "title": "Guardrail, kill switch, fault and fallback-window events",
    "type": "table",
    "description": "",
    "datasource": {
@@ -1414,9 +2736,9 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 52,
+    "y": 80,
     "w": 24,
-    "h": 8
+    "h": 9
    },
    "targets": [
     {
@@ -1428,7 +2750,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", summary AS \"What happened\", COALESCE(run_id::text,'') AS \"Run\"\nFROM tv_events WHERE $__timeFilter(ts) AND name IN ('pii.masked','cv.instruction_flagged','guardrail.shown','ai.fallback','ai.off','ai.on','fault.set','budget.held') ORDER BY ts DESC, id DESC LIMIT 200"
+     "rawSql": "SELECT to_char(ts AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD Mon HH24:MI:SS') AS \"Time (ICT)\", level AS \"Level\", name AS \"Event\", summary AS \"What happened\", COALESCE(run_id::text,'') AS \"Run\"\nFROM tv_events WHERE $__timeFilter(ts) AND name IN ('pii.masked','cv.instruction_flagged','guardrail.shown','ai.fallback','ai.quota','ai.off','ai.on','fault.set','budget.held','budget.warned',\n  'incident.opened','incident.resolved','run.degraded','ai.rescored','link.rescored_note','shortlist.keyword_confirm','fixture.cache_stale','cv.integrity_flagged','cv.integrity_reviewed',\n  'shortlist.check_failed','shortlist.check_passed','shortlist.sent_unchecked','second_pass.started','second_pass.finished','allowance.requested','allowance.approved','allowance.declined',\n  'support.ticket_opened','support.ticket_updated','candidate.erased','error.shown','outbox.retry') ORDER BY ts DESC, id DESC LIMIT 200"
     }
    ],
    "fieldConfig": {
@@ -1437,18 +2759,108 @@
      {
       "matcher": {
        "id": "byName",
-       "options": "What happened"
+       "options": "Time (ICT)"
       },
       "properties": [
        {
         "id": "custom.width",
-        "value": 700
+        "value": 140
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Run"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 55
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Event"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 180
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Level"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 70
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "info": {
+            "text": "info",
+            "color": "blue"
+           },
+           "cost": {
+            "text": "cost",
+            "color": "green"
+           },
+           "warn": {
+            "text": "warn",
+            "color": "orange"
+           },
+           "guard": {
+            "text": "guard",
+            "color": "purple"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "What happened"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "auto",
+         "wrapText": true
+        }
+       },
+       {
+        "id": "custom.inspect",
+        "value": true
        }
       ]
      }
     ]
    },
-   "options": {}
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm"
+   }
   }
  ]
 }
