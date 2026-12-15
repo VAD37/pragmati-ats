@@ -58,44 +58,44 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1054,
-        "core_pct": 54.9,
-        "adapter_pct": 22.0,
-        "config_pct": 23.1
+        "loc": 1070,
+        "core_pct": 55.6,
+        "adapter_pct": 21.7,
+        "config_pct": 22.7
       },
       {
         "axis": "core_workflows",
-        "loc": 4996,
+        "loc": 5150,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3808,
+        "loc": 3812,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2325,
+        "loc": 2331,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4615,
+        "loc": 4636,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 16798,
+    "total_loc": 16999,
     "total_core_pct": 96.6,
     "total_adapter_pct": 1.4,
-    "total_config_pct": 2.1
+    "total_config_pct": 2.0
   },
   "capabilities": [
     {
@@ -312,7 +312,9 @@
       "tenant": null,
       "evidence": [
         "web/src/core/screens/EvidencePane.tsx",
-        "core/ats_core/pipeline/mask.py"
+        "core/ats_core/pipeline/mask.py",
+        "core/ats_core/files.py",
+        "db/migrations/119_cv_files.sql"
       ]
     },
     {
@@ -1115,14 +1117,14 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 493
+      "loc": 497
     },
     {
       "path": "core/ats_core/engine.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 610
+      "loc": 611
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1192,7 +1194,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1204
+      "loc": 1208
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1311,7 +1313,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 313
+      "loc": 315
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1325,7 +1327,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 325
+      "loc": 326
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1437,7 +1439,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1180
+      "loc": 1193
     },
     {
       "path": "web/src/main.tsx",
@@ -1465,7 +1467,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 337
+      "loc": 353
     },
     {
       "path": "adapters/__init__.py",
@@ -1486,7 +1488,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 91
+      "loc": 93
     },
     {
       "path": "core/ats_core/prices.py",
@@ -1535,7 +1537,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1522
+      "loc": 1530
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1585,6 +1587,20 @@
       "class": "core",
       "note": "inspector tabs",
       "loc": 299
+    },
+    {
+      "path": "core/ats_core/files.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "original CV file: stored at ingest, served to internal roles, erased with the candidate",
+      "loc": 88
+    },
+    {
+      "path": "web/src/core/screens/evidence/OriginalFile.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "Original tab of the evidence pane",
+      "loc": 62
     },
     {
       "path": "core/ats_core/flow.py",
