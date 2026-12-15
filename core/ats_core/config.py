@@ -158,6 +158,7 @@ class Tenant:
             "permissions": self.raw.get("permissions") or {},
             "adapters": self.adapters,
             "intake": {"enabled": self.intake["enabled"], "source_label": self.intake["source_label"]},
+            "job_source": {"name": (self.raw.get("job_source") or {}).get("name")} if self.raw.get("job_source") else None,
         } | ({"second_pass": {k: self.second_pass[k] for k in ("enabled", "model", "label", "max_cvs", "on_shortlist")}
                | {"est_per_cv_usd": round(self.est_second_pass_per_cv(), 6)}} if self.raw.get("second_pass") else {})
 

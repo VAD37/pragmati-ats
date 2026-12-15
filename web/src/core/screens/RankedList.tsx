@@ -233,6 +233,7 @@ export function RankedList() {
       {unit && <span data-quote>{unit}</span>}
       {nCvs != null && <span>{S.cvCount(nCvs)}</span>}
       {job?.position && <span>{S.positionFree(job.position.free)}</span>}
+      {job?.source_ref && cfg.job_source?.name && <span data-testid="source-fact">{S.sourceFact(cfg.job_source.name, job.source_ref)}</span>}
       {pool && <span className="jl-meta-run" role="status" data-testid="rank-progress"><i className="spin" />{pool.n > 0 && S.rankedProgress(pool.done, pool.n)}</span>}
     </span>
   );

@@ -126,7 +126,7 @@ export function Home() {
             </div>
             {newestFirst(jobs).map((j) => (
               <Link key={j.id} to={`/jobs/${encodeURIComponent(j.id)}`} className="list-row home-job" role="row" data-testid="row">
-                <strong className="row-title" role="cell" data-quote>{j.title}</strong>
+                <span className="row-title home-title" role="cell"><strong data-quote>{j.title}</strong>{j.source_ref && cfg.job_source?.name && <span className="home-src" data-testid="source-fact">{S.sourceFact(cfg.job_source.name, j.source_ref)}</span>}</span>
                 <span className="home-unit" role="cell" data-quote>{j.unit}</span>
                 <span className="home-num num" role="cell">{j.cv_count}</span>
                 <span role="cell">{j.cv_count > 0 ? <BandSplit counts={j.band_counts ?? {}} /> : <Tag title={S.homeNotRankedTitle}>{S.homeNotRanked}</Tag>}</span>

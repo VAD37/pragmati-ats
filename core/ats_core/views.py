@@ -227,7 +227,7 @@ def band_counts(cur, tenant, job: dict) -> dict:
 
 def jobs_list(cur, tenant=None) -> list[dict]:
     """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
-    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by FROM jobs"
+    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by, source_ref FROM jobs"
                 " ORDER BY (created_by IS NOT NULL), CASE WHEN created_by IS NULL THEN id END, created_at DESC")
     from ats_core import flow  # local: flow reads guest links, which read these views
 

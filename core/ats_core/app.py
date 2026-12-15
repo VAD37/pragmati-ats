@@ -22,6 +22,7 @@ from ats_core import (
     erasure,
     export,
     flow,
+    imports,
     integrity,
     locks,
     metrics,
@@ -396,6 +397,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         pod = pod_of(request) if role in pod_roles else None
         base = slug(title)
         with st(request).db.tx(role) as cur:
+            ref = imports.claim_ref(cur, st(request).ports, body.get("source_ref"))  # imported from the job source: once per ref
             jid = None
             for n in range(1, 50):
                 cand = base if n == 1 else f"{base}-{n}"
@@ -409,7 +411,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if jid is None:
                 raise HTTPException(409, "could not name this job: change the title")
             emit(cur, "job.created", {"job_id": jid, "n_must": len(crit["must_haves"]), "pod_id": pod}, actor=role)
-        return {"id": jid, "title": title, "unit": unit}
+            imports.mark_imported(cur, tenant, st(request).ports, jid, ref, role)
+        return {"id": jid, "title": title, "unit": unit, "source_ref": ref}
 
     @app.post("/api/jobs/{job_id}/score-pool")
     async def score_pool(job_id: str, request: Request, role: str = Depends(writer)):
@@ -450,7 +453,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             j = job_or_404(cur, job_id)
             pos = flow.position(st(request).ports, j["id"])  # only where a position-budget adapter is loaded
             return {"id": j["id"], "title": j["title"], "unit": j["unit"], "criteria": j["criteria"], "confirmed": j["confirmed"],
-                    "confidentiality": j["confidentiality"]} | ({"position": pos} if pos else {})
+                    "confidentiality": j["confidentiality"], "source_ref": j.get("source_ref")} | ({"position": pos} if pos else {})
 
     @app.get("/api/jobs/{job_id}/ranked")
     def ranked(job_id: str, request: Request, role: str = Depends(need())):
@@ -508,10 +511,11 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             raise HTTPException(400, "no files")
         src, _agency = _source(form)
         seed_meta = await _meta(s)
-        files = [(u.filename, await u.read(), {**(seed_meta.get(u.filename) or {}), **src}) for u in ups]
+        got, skipped = await imports.unpack(ups, tenant)  # several files and .zip archives in one batch, within the tenant's limits
+        files = [(n, b, {**(seed_meta.get(n) or {}), **src}) for n, b in got] if got else imports.none_left(skipped)
         with s.db.tx(role) as cur:
             j = job_or_404(cur, job_id)
-        return {"run_id": launch(s, j, files, role)}
+        return {"run_id": launch(s, j, files, role)} | ({"skipped": skipped} if skipped else {})
 
     SOURCES = ("internal_bench", "external_direct", "external_agency")
 
@@ -1284,6 +1288,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def admin_reset_status(role: str = Depends(need("fde"))):
         return {"running": _reset_lock.locked()}
 
+    imports.register(app, tenant, need=need, writer=writer, limited=limited, job_or_404=job_or_404, launch=launch, meta=_meta, intake_on=intake_on)
     return app
 
 

@@ -9,7 +9,9 @@ import { Button, Card, Icon, Tag } from '../../components/ui';
 export const MIN_CHARS = 40;
 export type StartMode = 'text' | 'copy';
 
-export function StepText({ w, mode, onMode, text, onText, copyId, onCopyId, jobs, busy, failed, sampleBusy, onSample, onDraft }: {
+export function StepText({ w, mode, onMode, text, onText, copyId, onCopyId, jobs, busy, failed, sampleBusy, onSample, onDraft, sourceName, onImport }: {
+  /** The tenant's job source (`Import from {name}`); null hides the button. */
+  sourceName?: string | null; onImport?: () => void;
   w: JobWords; mode: StartMode; onMode: (m: StartMode) => void; text: string; onText: (t: string) => void; copyId: string; onCopyId: (id: string) => void;
   jobs: JobSummary[]; busy: boolean; failed: boolean; sampleBusy: boolean; onSample: () => void; onDraft: () => void;
 }) {
@@ -34,7 +36,10 @@ export function StepText({ w, mode, onMode, text, onText, copyId, onCopyId, jobs
           <div className="field">
             <div className="nj-label-row">
               <label className="field-label" htmlFor={`${name}-text`}>{S.njStepText(w.Job)}</label>
-              <Button icon="download" data-testid="use-sample" busy={sampleBusy} onClick={onSample}>{S.njUseSample}</Button>
+              <span className="nj-label-acts">
+                {sourceName && onImport && <Button icon="briefcase" data-testid="import-source-open" onClick={onImport}>{S.njImportFrom(sourceName)}</Button>}
+                <Button icon="download" data-testid="use-sample" busy={sampleBusy} onClick={onSample}>{S.njUseSample}</Button>
+              </span>
             </div>
             <textarea id={`${name}-text`} className="textarea nj-text" value={text} onChange={(e) => onText(e.target.value)} spellCheck={false} />
           </div>

@@ -288,6 +288,10 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} drafted job criteria from pasted text ({how}{', cached' if x.get('cached') else ''}), {_usd(x.get('cost_usd'))}"
         if name == "job.created":
             return f"{a} created {job()} with {x.get('n_must', 0)} must-haves"
+        if name == "job.imported":
+            return f"{a} imported {job()} from {x.get('source') or 'the job source'} {x.get('ref') or ''}".rstrip()
+        if name == "cvs.imported":
+            return f"{a} imported {x.get('n', 0)} CVs from {x.get('source') or 'a source'} for {job()}"
         if name == "job.pool_scored":
             return f"{a} ranked the existing pool for {job()}: {x.get('n', 0)} CVs, about {_usd2(x.get('estimate_usd'))}"
         return name
