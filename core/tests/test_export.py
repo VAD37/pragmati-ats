@@ -22,7 +22,7 @@ def test_export_no_pii_and_shapes(sa):
     assert "attachment; filename=\"ats-" in r.headers["content-disposition"] and "-all-" in r.headers["content-disposition"]
     assert not EMAIL.search(r.text), "email in export"
     kinds = {json.loads(line)["kind"] for line in r.text.splitlines()}
-    assert kinds == {"events", "runs", "ai_calls", "metrics"}
+    assert kinds == {"meta", "events", "runs", "ai_calls", "metrics", "registry", "shared_core"}
     for what in ("events", "runs", "ai_calls"):
         t = sa.get(f"/api/telemetry/export?what={what}&format=json")
         assert not EMAIL.search(t.text) and "exp1.txt" not in t.text and "Test Person" not in t.text

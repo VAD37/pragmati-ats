@@ -11,6 +11,8 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	# web/public/llms.txt (points agents at https://ats.vad37.com/llms.txt): any origin may read it.
+	header /llms.txt Access-Control-Allow-Origin *
 	handle /deploy-version {
 		root * /srv
 		header Content-Type text/plain
@@ -53,6 +55,12 @@ http://ats.vad37.com {
 	handle /mcp* {
 		reverse_proxy mcp:8080
 	}
+	# Plain read-only pages for AI agents (built by deploy/judge/build_agents.py): any origin may read them.
+	@agentdocs path /llms.txt /agents.md
+	header @agentdocs Access-Control-Allow-Origin *
+	header @agentdocs Cache-Control "public, max-age=300"
+	header /llms.txt Content-Type "text/plain; charset=utf-8"
+	header /agents.md Content-Type "text/markdown; charset=utf-8"
 	# Judge landing page.
 	handle {
 		root * /srv/judge

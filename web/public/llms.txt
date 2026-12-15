@@ -1,0 +1,7 @@
+# Pragmati ATS demo deployment: telemetry for AI agents
+
+> This is one of two deployments (carbon, silico). Public, read-only telemetry, no login, no candidate names or contact details.
+
+- [Everything from this deployment](/api/telemetry/export?what=all&format=json): one JSON object: meta, metrics, events, runs, ai_calls, registry, shared_core
+- [Both deployments, every URL](https://ats.vad37.com/llms.txt)
+- [Fields, event names, recipes](https://ats.vad37.com/agents.md)
