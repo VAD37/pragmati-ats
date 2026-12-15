@@ -143,6 +143,8 @@ def render_data(masked: MaskedDoc) -> str:
 class MockAI:
     """Deterministic: rules-only extraction wearing the real model's JSON shape. Counts calls."""
 
+    provider = "mock"  # stored on every ai_calls row: a mock call is never billed, whatever cost_usd it reports
+
     def __init__(self, confidence: float = 0.9, model: str = DEFAULT_MODEL) -> None:
         self.calls = 0
         self.seen: list[MaskedDoc] = []
@@ -212,6 +214,8 @@ SCHEMA = {
 
 class AnthropicAI:
     """Real model. Returns facts with line ids; code (extract()) validates ids and copies text."""
+
+    provider = "anthropic"  # ai_calls.provider: the only value that makes a row billed (migration 117)
 
     def __init__(self, model: str = DEFAULT_MODEL, client=None, timeout: float = AI_TIMEOUT_S, effort: str = "low", max_tokens: int = 3000) -> None:
         """`effort` goes to output_config.effort. No `thinking` field is ever sent: Sonnet 5.5 rejects disabled thinking with a 400."""

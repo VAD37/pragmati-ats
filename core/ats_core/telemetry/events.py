@@ -178,7 +178,7 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "ai_input.opened":
             return f"{a} viewed the masked text the AI saw for {cv}"
         if name == "band.overridden":
-            r = str(x.get("reason") or "").strip()[:30]
+            r = str(x.get("reason") or "").strip()[:500]  # full reason; the display layer shortens it
             return f"{a} moved {cv} from Band {x.get('from')} to {x.get('to')}" + (f': "{r}"' if r else "")
         if name == "shortlist.added":
             return f"{a} shortlisted {x.get('n', 0)} CVs for {job()}"
@@ -231,7 +231,7 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
         if name == "support.ticket_updated":
             return f"Support update on {x.get('ticket_id') or 'ticket'}: {str(x.get('note') or '')[:40]}"
         if name == "allowance.requested":
-            return f"{a} asked for {_usd2(x.get('amount_usd'))} more AI allowance: \"{str(x.get('reason') or '')[:30]}\""
+            return f"{a} asked for {_usd2(x.get('amount_usd'))} more AI allowance: \"{str(x.get('reason') or '')[:500]}\""
         if name == "allowance.approved":
             return f"{TENANT.get('support_name')} approved {_usd2(x.get('amount_usd'))} more AI allowance; cap now {_usd2(x.get('new_cap'))}"
         if name == "allowance.declined":

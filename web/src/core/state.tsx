@@ -26,7 +26,7 @@ export interface Ctx {
   metrics: Metrics | null;
   inspectorOpen: boolean;
   setInspectorOpen: (v: boolean) => void;
-  setRole: (r: string, opsCode?: string, pod?: string) => Promise<void>;
+  setRole: (r: string, pod?: string) => Promise<void>;
   setAiOn: (v: boolean) => void;
   toast: (msg: string, kind?: 'ok' | 'err') => void;
   toasts: Toast[];
@@ -80,8 +80,8 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   }, [session.role]);
 
   const refreshAllowance = useCallback(() => { api.allowance().then(setAllowance).catch(() => undefined); }, []);
-  const setRole = useCallback(async (role: string, opsCode?: string, pod?: string) => {
-    const r = await api.setRole(role, opsCode, pod);
+  const setRole = useCallback(async (role: string, pod?: string) => {
+    const r = await api.setRole(role, pod);
     setSession(r);
   }, []);
   const setInspectorOpen = useCallback((v: boolean) => { setIO(v); fire('inspector.toggled', { open: v }); }, []);

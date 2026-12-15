@@ -174,7 +174,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return dep
 
     def need_ops(*roles):
-        """Permission-key roles, narrowed to ops roles (they need the ops code): money and state changes never go to a free role."""
+        """Permission-key roles, narrowed to ops roles: money and state changes never go to a free role."""
         return need(*[r for r in roles if r in security.OPS_ROLES] or security.OPS_ROLES)
 
     def writer(request: Request) -> str:
@@ -194,8 +194,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     ev_limit, session_limit = security.RateLimit(60, 60), security.RateLimit(30, 60)  # nothing to guess any more: only spam
     # Open role switching (no ops code): every state-changing ops route is rate-limited per IP; reset also has a site-wide limit.
-    ops_limit, reset_limit, reset_all = security.RateLimit(30, 60), security.RateLimit(10, 600), security.RateLimit(30, 3600)
+    # Site-wide reset is 120/hour so one IP (10 per 10 min = 60/hour at most) can never lock the presenter out.
+    ops_limit, reset_limit, reset_all = security.RateLimit(30, 60), security.RateLimit(10, 600), security.RateLimit(120, 3600)
     draft_limit, job_limit, pool_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
+    # Open demo hardening (15 Dec): anything that can spend the tenant's AI budget or send mail is limited per IP.
+    upload_limit, batch_limit, intake_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
+    link_limit, MAX_UPLOAD_FILES = security.RateLimit(20, 600), int((tenant.raw.get("uploads") or {}).get("max_files") or 25)
 
     def limited(lim, request: Request, key: str = ""):
         if not lim.allow(key or security.client_ip(request)):
@@ -501,11 +505,14 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/jobs/{job_id}/cvs", status_code=202)
     async def upload(job_id: str, request: Request, role: str = Depends(writer)):
+        limited(upload_limit, request)
         s = st(request)
         form = await request.form()
         ups = form.getlist("files[]") + form.getlist("files")
         if not ups:
             raise HTTPException(400, "no files")
+        if len(ups) > MAX_UPLOAD_FILES:
+            raise HTTPException(413, f"at most {MAX_UPLOAD_FILES} files per upload")
         src, _agency = _source(form)
         seed_meta = await _meta(s)
         files = [(u.filename, await u.read(), {**(seed_meta.get(u.filename) or {}), **src}) for u in ups]
@@ -532,6 +539,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/jobs/{job_id}/demo-batch", status_code=202)
     async def demo_batch(job_id: str, request: Request, role: str = Depends(writer)):
+        limited(batch_limit, request)
         s = st(request)
         meta = await _meta(s)
         with s.db.tx(role) as cur:
@@ -613,6 +621,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     async def intake_pull(job_id: str, request: Request, role: str = Depends(need(*tenant.intake["pull_roles"]))):
         """A person pulls the feed: new items become one normal run. With ATS_AUTOMATED_AI=off the feed never calls the provider:
         recorded replies (fixtures/ai_cache) or keyword rules, so a pull costs $0 on live."""
+        limited(intake_limit, request)
         intake_on()
         s = st(request)
         if s.ports.intake is None:
@@ -719,7 +728,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(404, "cv not found for job")
             cur.execute("INSERT INTO overrides(cv_id, job_id, band, original_band, reason, role) VALUES (%s,%s,%s,%s,%s,%s)",
                         (cv_id, body["job_id"], body["band"], sc["band"], reason, role))
-            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": reason[:30]})
+            emit(cur, "band.overridden", {"cv_id": cv_id, "job_id": body["job_id"], "from": sc["band"], "to": body["band"], "reason": reason[:500]})
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
@@ -877,6 +886,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/shortlists/{sid}/links")
     async def make_link(sid: int, request: Request, role: str = Depends(writer)):
+        limited(link_limit, request)
         body = await request.json()
         hours = int(body.get("expiry_hours") or tenant.guest.get("default_hours", 72))
         if hours not in (24, 48, 72):

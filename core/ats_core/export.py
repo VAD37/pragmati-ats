@@ -165,8 +165,8 @@ def get_runs(cur, since=None) -> list[dict]:
 
 
 def get_ai_calls(cur, since=None) -> list[dict]:
-    cur.execute("""SELECT id, ts, run_id, cv_id, job_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason
-         FROM ai_calls WHERE (job_id IS NULL OR job_id IN (SELECT id FROM jobs)) AND (%s::timestamptz IS NULL OR ts >= %s) ORDER BY id DESC LIMIT %s""", (since, since, LIMIT))
+    cur.execute("""SELECT id, ts, run_id, cv_id, job_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason,
+         provider, billed, purpose FROM ai_calls WHERE (job_id IS NULL OR job_id IN (SELECT id FROM jobs)) AND (%s::timestamptz IS NULL OR ts >= %s) ORDER BY id DESC LIMIT %s""", (since, since, LIMIT))
     return [_iso(r) for r in cur.fetchall()]
 
 
