@@ -75,7 +75,47 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "steps": [
+    {
+     "click": [
+      "[data-testid=\"use-sample\"]",
+      "button:has-text(\"Use sample\")"
+     ]
+    },
+    {
+     "wait": 400
+    }
+   ]
+  },
+  {
+   "name": "jobs-new-criteria",
+   "path": "/jobs/new",
+   "optional": true,
+   "gate": false,
+   "steps": [
+    {
+     "click": [
+      "[data-testid=\"use-sample\"]",
+      "button:has-text(\"Use sample\")"
+     ]
+    },
+    {
+     "wait": 400
+    },
+    {
+     "click": [
+      "[data-testid=\"primary-action\"]",
+      "[data-primary]"
+     ]
+    },
+    {
+     "wait": 1500
+    }
+   ],
+   "require": [
+    "[data-testid=\"page-title\"]"
+   ]
   },
   {
    "name": "ranked",
@@ -363,7 +403,10 @@
    "path": "/core",
    "optional": true,
    "budget": {
-    "primary": [0, 0],
+    "primary": [
+     0,
+     0
+    ],
     "words_above_list": 25,
     "clickables_above_list": 1,
     "row_words": null,
