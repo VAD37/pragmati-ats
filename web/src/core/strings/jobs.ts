@@ -10,8 +10,6 @@ export const en = {
   // Home (C2, H3, H4, E, K5)
   homeErr: (jobs: string) => `${jobs} did not load`,
   homeEmpty: (jobs: string) => `No ${jobs} yet`,
-  homeFactRanked: 'CVs ranked with evidence',
-  homeFactMasked: 'PII masked before AI',
   homeTileOpen: (jobs: string) => `Open ${jobs}`,
   homeTileCvs: 'CVs',
   homeTileFlagged: 'Flagged',
@@ -74,8 +72,6 @@ export const vi: typeof en = {
   cvCount: (n: number) => `${n} CV`,
   homeErr: (jobs: string) => `Không tải được ${jobs.toLowerCase()}`,
   homeEmpty: (jobs: string) => `Chưa có ${jobs.toLowerCase()}`,
-  homeFactRanked: 'CV xếp hạng kèm bằng chứng',
-  homeFactMasked: 'Ẩn dữ liệu cá nhân trước khi AI đọc',
   homeTileOpen: (jobs: string) => `${jobs.charAt(0).toUpperCase()}${jobs.slice(1)} đang mở`,
   homeTileCvs: 'CV',
   homeTileFlagged: 'Bị gắn cờ',

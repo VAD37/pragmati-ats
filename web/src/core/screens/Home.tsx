@@ -65,7 +65,6 @@ export function Home() {
   const w = jobWords(cfg.tenant_mode, term);
   const plural = term('job_plural', S.navJobs);
   const newJob = <Link to="/jobs/new" className="btn btn-primary" data-testid="primary-action" data-primary><Icon name="plus" />{w.newJob}</Link>;
-  const facts = <span className="home-facts"><span>{S.homeFactRanked}</span><span>{S.homeFactMasked}</span></span>;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   const rank = (job: JobSummary) => {
@@ -82,15 +81,15 @@ export function Home() {
     return <Button size="sm" icon="list" className="home-need-btn" busy={ranking === n.job.id} disabled={ranking !== null} onClick={() => rank(n.job)}>{S.homeRank}</Button>;
   };
 
-  if (err) return <div className="page home"><PageHead title={plural} meta={facts} /><ErrorState title={S.homeErr(cap(w.jobs))} onRetry={load} /></div>;
-  if (!jobs) return <div className="page home"><PageHead title={plural} meta={facts} /><Skeleton /></div>;
-  if (jobs.length === 0) return <div className="page home"><PageHead title={plural} meta={facts} /><Card><EmptyState title={S.homeEmpty(w.jobs)} icon="briefcase" action={newJob} /></Card></div>;
+  if (err) return <div className="page home"><PageHead title={plural} /><ErrorState title={S.homeErr(cap(w.jobs))} onRetry={load} /></div>;
+  if (!jobs) return <div className="page home"><PageHead title={plural} /><Skeleton /></div>;
+  if (jobs.length === 0) return <div className="page home"><PageHead title={plural} /><Card><EmptyState title={S.homeEmpty(w.jobs)} icon="briefcase" action={newJob} /></Card></div>;
 
   const stats = homeStats(jobs);
   const needs = needsYou(jobs);
   return (
     <div className="page home">
-      <PageHead title={plural} meta={facts} primary={newJob} />
+      <PageHead title={plural} primary={newJob} />
       <StatRow>
         <StatTile value={stats.open} label={S.homeTileOpen(w.jobs)} />
         <StatTile value={stats.cvs} label={S.homeTileCvs} />

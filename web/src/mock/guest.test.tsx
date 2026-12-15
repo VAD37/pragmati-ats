@@ -22,8 +22,8 @@ describe('guest page (mock api)', () => {
     expect(screen.getByTestId('page-title').textContent).toBe('FromHR, Hanoi Central BranchforRisk CommitteeCredit Director');
     expect(screen.getByText('Candidate 1 of 3')).toBeTruthy();
     expect(screen.getByText('96% · Strong Criteria Match')).toBeTruthy();
-    expect(screen.getByText('PII Redacted Pre-Inference')).toBeTruthy();
-    expect(screen.getByText('RLS Context Verified')).toBeTruthy();
+    expect(screen.queryByText('PII Redacted Pre-Inference')).toBeNull();
+    expect(screen.queryByText('RLS Context Verified')).toBeNull();
     expect(screen.getByText(/Parsed: 4\/4 pages \(11,420 chars\)/)).toBeTruthy();
     expect(document.querySelector('.gp-packet .two-col')).toBeTruthy();
     expect(primary().length).toBe(1);

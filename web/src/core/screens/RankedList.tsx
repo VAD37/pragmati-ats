@@ -5,12 +5,12 @@ import { listApi } from '../api.list';
 import type { Band, JobSummary, Run, SecondPassEstimate, Weights } from '../types';
 import type { AddStart, ListJob, ListRanked, ListRow } from '../types.list';
 import { useApp } from '../state';
-import { BandChip, Button, CachedDot, Card, EmptyState, ErrorState, FilterChip, Flag, Icon, Menu, PageHead, Skeleton, Tag, type MenuItem } from '../components/ui';
+import { BandChip, Button, Card, EmptyState, ErrorState, FilterChip, Flag, Icon, Menu, PageHead, Skeleton, Tag, type MenuItem } from '../components/ui';
 import { useRailCollapse } from '../components/Shell';
 import { guideDone } from '../components/Guide';
 import { fmtTime, isKw, isOutageKw, shortModel } from '../util';
 import { BANDS, bandCounts, bandOf, codilityFail, hasFinding, isBench, isFlagged, noText, preTick, rowFlag, rowTags, useWindow, type RowFlag, type RowTag } from '../util.list';
-import { BAND_TEXT, DEG, DS, S } from '../strings';
+import { BAND_TEXT, DEG, S } from '../strings';
 import { LIST_DS } from '../strings/list';
 import { FlaggedPanel } from './FlaggedPanel';
 import { KeywordConfirm } from './KeywordConfirm';
@@ -277,7 +277,6 @@ export function RankedList() {
             {benchN > 0 && <FilterChip active={view === 'bench'} title={S.tipBenchTab} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}><span data-ds="bench-filter">{LIST_DS.benchFilter(benchN)}</span></FilterChip>}
             <label className="search"><Icon name="search" /><input className="input" placeholder={S.searchPh} aria-label={S.searchPh} value={q} onChange={(e) => setQ(e.target.value)} /></label>
             <span className="grow" />
-            <span className="jl-cached" title={finops ? S.tipCachedFree : S.tipCached}><CachedDot label={finops ? DS.cachedFree : DS.cachedInstant} /></span>
           </div>
 
           {codilityRow && (

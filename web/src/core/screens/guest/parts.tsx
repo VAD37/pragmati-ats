@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Band, GuestProfile, Line, ScorePart, Span } from '../../types';
 import type { GuestMustHave } from '../../types.guest';
-import { BandChip, Button, Icon, IngestBadge, MustMeter, Tag, TrustChip } from '../../components/ui';
-import { BAND_TEXT, DS, S } from '../../strings';
+import { BandChip, Button, Icon, IngestBadge, MustMeter, Tag } from '../../components/ui';
+import { BAND_TEXT, S } from '../../strings';
 import { num1, spanLabel } from '../../util';
 
 export const partsOf = (p: GuestProfile): ScorePart[] => (Array.isArray(p.evidence) ? p.evidence : p.evidence?.parts ?? []);
@@ -130,7 +130,6 @@ export function EvidenceCard({ p, v, onCite, note }: { p: GuestProfile; v: Perso
     <section className="gp-card gp-ai">
       <header className="gp-ai-head">
         <BandBadge band={p.band ?? 'D'} score={p.score} keyword={!!p.keyword_only} />
-        <span className="gp-trust"><TrustChip>{DS.piiRedacted}</TrustChip><TrustChip icon="lock">{DS.rlsVerified}</TrustChip></span>
       </header>
       <div className="gp-card-body" data-testid="musthaves">
         {v.total > 0 && <MustMeter met={v.met} total={v.total} partial={v.partial} label={S.gMustHaves} />}
