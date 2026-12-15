@@ -149,6 +149,8 @@ const SUMMARY: Record<string, (p: Record<string, unknown>) => string> = {
   'cv.integrity_flagged': (p) => `${p.cv_id}: possible manipulation (${p.what})`,
   'cv.integrity_reviewed': (p) => `A person ${p.decision === 'confirmed' ? 'confirmed the flag and excluded' : 'cleared'} ${p.cv_id}.`,
   'second_pass.started': (p) => `Second check started on ${p.n} CVs (${p.model}).`, 'shortlist.check_failed': (p) => `Shortlist check failed: ${p.n} CVs show possible manipulation.`, 'shortlist.sent_unchecked': (p) => `Shortlist sent with ${p.n} CVs not checked.`,
+  'job.created': (p) => `Job ${p.job_id} created`, 'link.delivered': (p) => `Link sent to ${p.audience}`, 'decision.logged': (p) => `Decision logged: ${p.decision}`,
+  'submittal.moved': (p) => `Submittal moved to ${p.status}`, 'erp.placement_webhook': (p) => `${p.alias} placed`,
   'link.revoked': () => 'A review link was revoked.', 'ai.off': () => 'AI scoring was turned off.', 'ai.on': () => 'AI scoring was turned on.', 'fault.set': (p) => `Fault set: ${p.fault ?? 'cleared'}.`,
 };
 function ev(name: string, props: Record<string, unknown> = {}, metric: string | null = null) {
@@ -159,8 +161,13 @@ function ev(name: string, props: Record<string, unknown> = {}, metric: string | 
     summary: (SUMMARY[name] ?? (() => name))(props), actor: state.role, run_id: (props.run_id as string) ?? null, cv_id: (props.cv_id as string) ?? null,
   });
 }
-ev('run.finished', { run_id: 'r-seed', cost_usd: 0.31 }, 'cost_per_run');
+ev('job.created', { job_id: 'job-1' }, 'time_to_shortlist');
+ev('run.finished', { run_id: 'r-seed', cvs: 120, cost_usd: 0.031 }, 'cost_per_run');
 ev('guardrail.shown', { kind: 'injection' }, 'guardrail_catch_rate');
+ev('link.delivered', { audience: tenantId() === 'silico' ? 'Client lead' : 'Risk Committee' }, 'time_to_shortlist');
+ev('decision.logged', { decision: 'Approved', reviewers: tenantId() === 'silico' ? 1 : 2 }, 'time_to_shortlist');
+ev('submittal.moved', { status: 'Interview' }, 'time_to_placement');
+if (tenantId() === 'silico') ev('erp.placement_webhook', { alias: 'Engineer #04', status: 'Placed' }, 'time_to_placement');
 
 function scoreOf(s: Seed, w: Weights): number {
   const tot = w.must_haves + w.years + w.skills + w.nice || 1;
@@ -322,6 +329,31 @@ const MANIFEST: Manifest = {
   ],
 };
 
+/** Shared-core report in the shape of scripts/shared_core.py: capability units per axis, shared vs tenant-only. */
+function coreReport() {
+  const plan: [string, number, number, number, number][] = [
+    // axis, shared, carbon-only, silico-only, other (config)
+    ['functional_modules', 11, 3, 2, 0], ['core_workflows', 13, 3, 3, 1], ['backend_ai_services', 16, 2, 2, 1], ['api_contracts', 12, 2, 2, 1], ['base_ui_components', 9, 3, 3, 1],
+  ];
+  const capabilities: { id: string; name: string; axis: string; class: 'core' | 'adapter' | 'config'; tenant: string | null; evidence: string[] }[] = [];
+  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 1000) / 10;
+  const axes = plan.map(([axis, sh, ca, si, ot], k) => {
+    const add = (n: number, cls: 'core' | 'adapter' | 'config', tenant: string | null) => { for (let i = 0; i < n; i++) capabilities.push({ id: `${axis[0].toUpperCase()}${k}${capabilities.length}`, name: `${axis.split('_')[0]}-${capabilities.length}`, axis, class: cls, tenant, evidence: [`core/${axis}/${capabilities.length}.py`] }); };
+    add(sh, 'core', null); add(ca, 'adapter', 'carbon'); add(si, 'adapter', 'silico'); add(ot, 'config', null);
+    const n = sh + ca + si + ot;
+    return { axis, capabilities: n, core_pct: pct(sh, n), adapter_pct: pct(ca + si, n), config_pct: pct(ot, n), carbon_pct: pct(ca, n), silico_pct: pct(si, n) };
+  });
+  const n = capabilities.length; const cnt = (f: (c: typeof capabilities[number]) => boolean) => capabilities.filter(f).length;
+  return {
+    method: 'capability', axes, total_capabilities: n,
+    total_core_pct: pct(cnt((c) => c.class === 'core'), n), total_adapter_pct: pct(cnt((c) => c.class === 'adapter'), n), total_config_pct: pct(cnt((c) => c.class === 'config'), n),
+    total_carbon_pct: pct(cnt((c) => c.tenant === 'carbon'), n), total_silico_pct: pct(cnt((c) => c.tenant === 'silico'), n),
+    capabilities, units: MANIFEST.units,
+    loc_view: { axes: axes.map((a) => ({ axis: a.axis, loc: 900 + a.capabilities * 40, core_pct: 57, adapter_pct: 20, config_pct: 23 })), total_loc: 6200, total_core_pct: 57.4 },
+    target: { low: 60, high: 75, in_range: true },
+  };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function handle(method: string, path: string, body?: unknown, files?: File[]): Promise<unknown> {
@@ -441,14 +473,14 @@ export async function handle(method: string, path: string, body?: unknown, files
   }
   if (pathname === '/api/inspector/events') { const after = Number(q.get('after') ?? 0); return state.events.filter((e) => e.id > after); }
   if (pathname === '/api/inspector/runs') {
-    return [{ run_id: 'r-seed', cvs: 120, cache_hits: 88, ai_calls: 32, cost_usd: 0.31, duration_s: 94 }, ...Object.entries(state.runs).map(([id, r]) => ({ run_id: id, cvs: r.total, cache_hits: Math.floor(r.total * 0.4), ai_calls: Math.ceil(r.total * 0.6), cost_usd: Math.round(r.total * 0.031 * 100) / 100, duration_s: Math.round(r.total * 0.45) }))];
+    return [{ run_id: 'r-seed', cvs: 120, cache_hits: 88, ai_calls: 32, cost_usd: 0.031, duration_s: 94 }, ...Object.entries(state.runs).map(([id, r]) => ({ run_id: id, cvs: r.total, cache_hits: Math.floor(r.total * 0.4), ai_calls: Math.ceil(r.total * 0.6), cost_usd: Math.round(r.total * 0.031 * 100) / 100, duration_s: Math.round(r.total * 0.45) }))];
   }
   if (pathname === '/api/inspector/ai-calls') {
     const n = Number(q.get('run_id') === 'r-seed' ? 5 : 4);
     return Array.from({ length: n }, (_, i) => ({ model: 'mock-extractor-1', tokens_in: 1800 + i * 210, tokens_out: 240 + i * 17, cost_usd: i % 3 === 2 ? 0 : 0.0041, latency_ms: 620 + i * 85, cache_hit: i % 3 === 2, cv_id: `cv-${i + 1}` }));
   }
   if (pathname === '/api/inspector/metrics') {
-    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.31, cost_per_eval_cached_usd: 0.0031, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
+    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.031, cost_per_eval_cached_usd: 0.0005, cost_per_eval_blended_usd: 0.0005, cost_per_cv_cold_usd: 0.0041, guardrail_caught: 3, guardrail_seeded: 3, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
     return mt;
   }
   if (pathname === '/api/inspector/kill') {
@@ -478,15 +510,7 @@ export async function handle(method: string, path: string, body?: unknown, files
     return { current: cur, windows: w.slice().reverse().map((x) => ({ ...x, ticket: x.ticket_id ? { id: x.ticket_id, status: 'open', opened_at: x.started_at, target_minutes: 15 } : null, cvs_affected: state.kw.size })), incidents: [],
       degraded_minutes: Math.round(mins * 100) / 100, fallback_share: state.kw.size / Math.max(1, SEEDS[t].length), keyword_sent_share: 0 };
   }
-  if (pathname === '/api/core/manifest') {
-    return {
-      ...MANIFEST, method: 'capability', total_adapter_pct: 15, total_config_pct: 16.8,
-      axes: MANIFEST.axes.map((a) => ({ ...a, capabilities: 10, carbon_pct: 15, silico_pct: 15 })),
-      capabilities: MANIFEST.units.map((u, i) => ({ id: `C${i + 1}`, name: u.path, axis: u.axis, class: u.class, tenant: null, evidence: [u.path] })),
-      loc_view: { axes: MANIFEST.axes.map((a) => ({ axis: a.axis, loc: 1000, core_pct: 90, adapter_pct: 5, config_pct: 5 })), total_loc: 5000, total_core_pct: 90 },
-      target: { low: 60, high: 75, in_range: true },
-    };
-  }
+  if (pathname === '/api/core/manifest') return coreReport();
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
   if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
