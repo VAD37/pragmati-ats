@@ -356,3 +356,65 @@ Disjoint. Touch only your files; add strings to your own strings file.
 | Foundation | Shell, Guide, role switch, DegradedBanner, tokens, CSS, `components/ui.tsx` | C1, C12 banner, shared primitives (score chip, tag, flag, facts block, disclosure, meter) |
 
 L renders `IntegrityReport` and `SecondCheck` as components that E mounts in the pane; their props stay as today. If a primitive is missing from `ui.tsx`, ask the foundation agent; do not fork one.
+
+## H. Amendments after the cold read (15 Dec, binding; they overrule the sections above)
+
+Three cold readers (Carbon recruiter, Silico recruiter, jury visitor) read sections C to E before any build. These fix what they got wrong or had to guess. Budgets change only where stated.
+
+**H1. One selection idea: the shortlist.** A row tick, the pane button and the send count are the same state.
+- C4 table head for the tick column: `Shortlist`. Pane primary stays `Add to shortlist` ⇄ `On shortlist`, and toggles the row's tick.
+- C7: the names are removable chips (`x` on each). Removing one unticks the row.
+
+**H2. Send says who and how.**
+- C7 title: `{send} · {n}`. Primary: `Create review link`. After create: primary `Copy link`, then `Email link` (a `mailto:` with the link in the body), `Open as guest` (always a new tab), `Revoke Active Link`.
+- C7 blocked state gets a primary: `Open flagged ({n})` → `/jobs/:id?flagged=1`.
+
+**H3. Labels a first-time reader guessed wrong.**
+- Band tabs: one leading label `Band`, then `A 2` `B 3` `C 2` `D 2`.
+- Flagged is a tab, not a menu item: `Flagged {n}` after the band tabs, shown only when n > 0. `Flagged only` leaves the `More` menu. Clickables above the list: ≤ 9.
+- Row tag: `Missing 2 must-haves` (was `Missing 2`). Row budget: ≤ 10 words.
+- Row flag: `Possible manipulation` (was `Flagged`), the same words as the pane title.
+- Status dot gets one visible word: `Cached`.
+- Pane tab: `Masked CV` (was `AI view`). Disclosure: `Second AI check` (was `Second check`), also in the `More` menu and its confirm title.
+- Home tiles: `Open jobs`, `CVs`, `Flagged`, `Awaiting answer`. Jobs table bar column head: `Bands A–D`, each segment shows its count.
+- Home `Needs you` rule 4 button: `Rank the CV pool` (same words as step 3).
+- Shortlists: `Held back · privacy scan`.
+- Role select options: `Recruiter`, `FDE · engineer view`.
+
+**H4. Home says what the product is, once.** One facts line under the h1: `CVs ranked with evidence · PII masked before AI`. Home budget stays ≤ 30 words above `Needs you`.
+
+**H5. Shortlists show answers without a click.** A sent row reads: job title, `{k} of {n} answered`, then answer tags with counts (`2 Approved`, `1 Hold`). Expanding still shows one line per person with the reason.
+
+**H6. Add CVs has an end.** When a run completes, the drawer's primary is `View ranked list` (closes the drawer; the list is already updated).
+
+**H7. New job step 1 has a sample.** Ghost button `Use sample` beside the `Job text` label fills the textarea from `GET /api/jobs/sample-jd` (`{title, unit, text}`).
+
+**H8. Guide: 6 steps, ticked on completion, never a dead end.** Card title `Guide · 6 steps`.
+
+| # | Carbon | Silico | Target | Ticks when |
+|---|---|---|---|---|
+| 1 | Open a job | Open a demand | `/jobs/{first}` | the list renders |
+| 2 | Read one candidate's evidence | Read one engineer's evidence | `/jobs/{first}?cv=top` | a pane opens |
+| 3 | Send to Risk | Send blind shortlist | `/jobs/{first}?send=1` | a link is created |
+| 4 | Answer as Risk | Answer as the client | the newest guest link, new tab | an answer is saved |
+| 5 | Create a job from text | Create a demand from text | `/jobs/new` | a job is created |
+| 6 | See guardrails and cost | See guardrails and cost | switches to FDE, opens Inspector | Inspector opens |
+
+- Step 4 is disabled with the tag `After step 3` until a link exists in this browser.
+- Screens report completion through `guideDone(key)` from `components/Guide.tsx` (keys `open`, `evidence`, `send`, `answer`, `newjob`, `inspector`). E also stores the newest guest URL with `setGuideGuestUrl(url)`. L, E, G, J and I each call their own key.
+- When tenant config carries a sibling deployment URL, the card ends with one link: `Open {other tenant}`.
+
+**H9. Pre-ticked rows are visible.** The tick column head reads `Shortlist · {n}`. Ticked rows carry a brand-subtle tint. Locked, held, flagged and keyword-scored rows are never pre-ticked. The list is sorted by score, highest first; the `Score` head shows a down arrow.
+
+**H10. Shortlists keep the link and the names.** Recruiter side only: an expanded person line reads `{alias} · {real name}` and the answer. A sent row has a `Copy link` icon whenever the URL is known in this browser, beside open-as-guest and revoke.
+
+**H11. New job says what each step does.**
+- Term `{job}`: Carbon `job`, Silico `demand`. Use it in `An existing {job}`, stepper `1 {Job} text`, label `{Job} text`.
+- Step 2: `{unit}` is a select of the units already in `GET /api/jobs`, with free text allowed. Primary: `Create {job}` (was `Confirm criteria`).
+- Step 3: primary `Rank the CV pool ({n})` where n = CVs held. `Skip` lands on the job, whose empty state is title `No CVs ranked yet`, primary `Rank the CV pool`, secondary `Add CVs`.
+
+**H12. A disabled action shows its cause.** A disabled primary carries one tag beside it: Silico hard lock `Locked by another active delivery pod` (`data-ds`), view-only `View only`, step 1 `40+ characters`.
+
+**H13. Home `Needs you` rule 3** opens `/jobs/:id?send=1`.
+
+Known and left: the guest `Pass` button beside the DS pill `Codility: 92/100 (PASS)`; both strings are DS literals.
