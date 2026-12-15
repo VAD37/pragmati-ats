@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 4983,
+        "loc": 4996,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -86,13 +86,13 @@
       },
       {
         "axis": "base_ui_components",
-        "loc": 4607,
+        "loc": 4615,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 16777,
+    "total_loc": 16798,
     "total_core_pct": 96.6,
     "total_adapter_pct": 1.4,
     "total_config_pct": 2.1
@@ -1388,7 +1388,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 224
+      "loc": 225
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1437,7 +1437,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1177
+      "loc": 1180
     },
     {
       "path": "web/src/main.tsx",
@@ -1528,14 +1528,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "kit (ui, primitives, overlays, criteria, Icon, legacy), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 1043
+      "loc": 1046
     },
     {
       "path": "web/src/core/strings/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1520
+      "loc": 1522
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1570,7 +1570,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "new-job steps and model",
-      "loc": 256
+      "loc": 268
     },
     {
       "path": "web/src/core/screens/guest/**",
