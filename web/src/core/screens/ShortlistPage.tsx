@@ -1,53 +1,206 @@
-import { Link } from 'react-router-dom';
+// Shortlists (contract C8 as amended by H5, H10, K2, K3, K5): who has answered, who decided what, and the one next step per person.
+import { Link, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api';
-import { absUrl, countdown, isKw } from '../util';
-import type { Shortlist } from '../types';
-import { BandBadge, ErrorState } from '../components/ui';
-import { CheckBanner, SECOND_ROLES, SecondPassChip } from './SecondCheck';
+import { flow } from '../api.flow';
+import type { Decision, FlowItem, FlowLink, FlowShortlist, ShortlistSummary, SubmittalStatus } from '../types.flow';
+import { ApprovalGraph, Button, Card, EmptyState, ErrorState, Flag, Icon, PageHead, Skeleton, Tag, type ApprovalState } from '../components/ui';
+import { absUrl, fmtTime } from '../util';
 import { useApp } from '../state';
+import { S } from '../strings';
+import { EV_DS } from '../strings/evidence';
+import { ShortlistModal } from './ShortlistModal';
+import '../styles/evidence.css';
 
-export const LAST_SHORTLIST = 'ats_last_shortlist';
 const LINK_URLS = 'ats_link_urls';
-/** The API returns a link's token once (only its hash is stored), so the browser keeps the URL from the create response. */
+/** The API returns a link's token once (only its hash is stored), so the browser keeps the URL from the send reply. */
 export function rememberLink(id: string | number, url: string) {
-  try { const m = JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}'); m[String(id)] = url; localStorage.setItem(LINK_URLS, JSON.stringify(m)); } catch { /* ignore */ }
+  try { const m = JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}'); m[String(id)] = url; localStorage.setItem(LINK_URLS, JSON.stringify(m)); } catch { /* storage blocked */ }
 }
 const knownLink = (id: string | number): string | null => { try { return JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}')[String(id)] ?? null; } catch { return null; } };
 
+type Outcome = 'ok' | 'hold' | 'no';
+const outcomeOf = (action: string): Outcome => (/declin|\bpass\b/i.test(action) ? 'no' : /hold|change/i.test(action) ? 'hold' : 'ok');
+const answerWord = (action: string): string => (/approve/i.test(action) ? S.evAnsApproved : /interview/i.test(action) ? S.evAnsInterview : /hold|change/i.test(action) ? S.evAnsHold : /declin/i.test(action) ? S.evAnsDeclined : /\bpass\b/i.test(action) ? S.evAnsPass : action);
+const RANK: Record<Outcome, number> = { ok: 0, hold: 1, no: 2 };
+const CLS: Record<Outcome, string> = { ok: 'sl-ok', hold: 'sl-hold', no: 'sl-no' };
+const answered = (it: FlowItem): Decision[] => (it.decisions ?? []).filter((d) => d.action);
+/** A person's standing so far: the least favourable answer any reviewer gave. */
+const worst = (it: FlowItem): Decision | null => answered(it).sort((a, b) => RANK[outcomeOf(b.action as string)] - RANK[outcomeOf(a.action as string)])[0] ?? null;
+
+const statusWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.stInterview : s === 'OFFER_ACCEPTED' ? S.stOffer : s === 'PLACED' ? S.stPlaced : S.stSubmitted);
+const nextWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.nextInterview : s === 'OFFER_ACCEPTED' ? S.nextOffer : S.nextPlaced);
+const hoursLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 3_600_000));
+const linkState = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.status !== 'active' || hoursLeft(l.expires_at) === 0 ? S.expired : S.expiresIn(hoursLeft(l.expires_at)));
+
+/** One node per reviewer (K3): Pending until that reviewer has answered everyone; then Approved, Declined, or Hold when the answers are mixed. */
+function reviewerNodes(d: FlowShortlist): { label: string; state: ApprovalState; by?: string }[] {
+  return d.links.filter((l) => l.audience).map((l) => {
+    const mine = d.items.map((it) => (it.decisions ?? []).find((x) => String(x.link_id) === String(l.id))).filter((x): x is Decision => !!x);
+    const done = mine.filter((x) => x.action);
+    const outs = done.map((x) => outcomeOf(x.action as string));
+    const state: ApprovalState = !mine.length || done.length < mine.length ? 'Pending' : outs.every((o) => o === 'ok') ? 'Approved' : outs.every((o) => o === 'no') ? 'Declined' : 'Hold';
+    return { label: l.audience as string, state, by: l.email ?? undefined };
+  });
+}
+
 export function ShortlistPage() {
-  const { toast, term, session } = useApp();
-  const [sl, setSl] = useState<Shortlist | null>(null);
+  const { toast, term, session, cfg } = useApp();
+  const [sp] = useSearchParams();
+  const wantJob = sp.get('job');
+  const [list, setList] = useState<ShortlistSummary[] | null>(null);
+  const [details, setDetails] = useState<Record<string, FlowShortlist>>({});
   const [err, setErr] = useState(false);
-  const id = localStorage.getItem(LAST_SHORTLIST);
-  const load = useCallback(() => { if (id) api.shortlist(id).then(setSl).catch(() => setErr(true)); }, [id]);
-  useEffect(load, [load]);
-  const pending = sl?.check?.status === 'pending';
-  useEffect(() => { if (!pending) return; const t = setTimeout(load, 1000); return () => clearTimeout(t); }, [pending, sl, load]);
-  if (!id) return <div className="page"><div className="empty"><span>Nobody shortlisted yet. Tick people on a ranked list.</span><Link className="btn btn-primary" to="/">Open ranked list</Link></div></div>;
-  if (err) return <div className="page"><ErrorState what="Could not load the shortlist" onRetry={() => { setErr(false); load(); }} /></div>;
-  if (!sl) return <div className="page muted">Loading</div>;
+  const [open, setOpen] = useState<string | null>(null);
+  const [sending, setSending] = useState<FlowShortlist | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const viewer = session.role === 'viewer';
+  const canMove = !viewer && (!cfg.permissions.submittal_status || cfg.permissions.submittal_status.includes(session.role));
+  const downstream = cfg.adapters.includes('bench_erp') ? 'Bench ERP' : 'VN-PaySync';
+
+  const load = useCallback(() => flow.shortlists(true).then(async (all) => {
+    const ds = await Promise.all(all.slice(0, 12).map((s) => flow.shortlist(s.id).catch(() => null)));
+    setList(all); setErr(false);
+    setDetails(Object.fromEntries(ds.filter((d): d is FlowShortlist => !!d).map((d) => [d.id, d])));
+    return all;
+  }).catch(() => { setErr(true); return null; }), []);
+  useEffect(() => {
+    void load().then((all) => { const hit = wantJob && all?.find((s) => s.sent_at && s.job_id === wantJob); if (hit) setOpen(hit.id); });
+    const t = setInterval(() => void load(), 5000);
+    return () => clearInterval(t);
+  }, [load, wantJob]);
+
+  const title = term('nav_3', S.navLinks);
+  if (err && !list) return <div className="page"><PageHead title={title} /><ErrorState title={S.shortlistsErr} onRetry={() => void load()} /></div>;
+  if (!list) return <div className="page"><PageHead title={title} /><Skeleton rows={4} /></div>;
+
+  const sent = list.filter((s) => s.sent_at);
+  const lastSent = (job: string) => sent.filter((s) => s.job_id === job).map((s) => String(s.sent_at)).sort().pop() ?? '';
+  const unsent = list.filter((s) => !s.sent_at && s.n_items > 0 && String(s.created_at ?? '') > lastSent(s.job_id))[0];
+  const unsentDetail = unsent ? details[unsent.id] : undefined;
+  const sendWord = term('send_shortlist', 'Send to Risk');
+
+  const copy = (url: string) => { void navigator.clipboard?.writeText(absUrl(url)); toast(S.linkCopied); };
+  const revoke = async (l: FlowLink) => { try { await flow.revoke(l.id); toast(S.linkRevoked); void load(); } catch { toast(S.saveFailed, 'err'); } };
+  const move = async (it: FlowItem) => {
+    if (it.submittal_id == null || !it.next_status) return;
+    setBusy(it.submittal_id);
+    try { await flow.move(it.submittal_id, it.next_status); toast(S.stepSaved); await load(); if (it.next_status === 'PLACED') setTimeout(() => void load(), 1300); }
+    catch { toast(S.stepFailed, 'err'); }
+    setBusy(null);
+  };
+
+  if (!sent.length && !unsent) {
+    return (
+      <div className="page">
+        <PageHead title={title} />
+        <EmptyState title={S.emptyShortlists} icon="send" action={<Link className="btn btn-primary" data-primary="" data-testid="primary-action" to="/">{S.openJobs(term('job_plural', S.navJobs))}</Link>} />
+      </div>
+    );
+  }
+
+  const rowTags = (d: FlowShortlist | undefined) => {
+    const counts = new Map<string, { n: number; out: Outcome }>();
+    (d?.items ?? []).forEach((it) => { const w = worst(it); if (!w) return; const k = answerWord(w.action as string); counts.set(k, { n: (counts.get(k)?.n ?? 0) + 1, out: outcomeOf(w.action as string) }); });
+    return [...counts.entries()].sort((a, b) => RANK[a[1].out] - RANK[b[1].out]).map(([k, v]) => <span key={k} className={`tag ${CLS[v.out]} num`} data-testid="tag">{v.n} {k}</span>);
+  };
+
+  const person = (it: FlowItem) => {
+    const alias = it.alias ?? it.ref ?? '';
+    const ds = it.decisions ?? [];
+    const go = !!it.decided && ds.every((x) => x.action && outcomeOf(x.action) === 'ok');
+    const moved = !!it.status && it.status !== 'SUBMITTED';
+    return (
+      <li key={it.cv_id} className="sl-person" data-testid="person">
+        <div className="sl-person-head">
+          <strong data-quote>{alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
+          {it.decided && <Tag icon="check">{S.decided}</Tag>}
+          {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
+          <span className="grow" />
+          {(go || moved) && it.status && <Tag>{statusWord(it.status)}</Tag>}
+          {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
+          {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)}</Button>}
+        </div>
+        <ul className="sl-decisions">
+          {ds.map((x) => {
+            const out = x.action ? outcomeOf(x.action) : null;
+            return (
+              <li key={String(x.link_id)} data-testid="decision">
+                <i className={`sl-dot ${out ?? ''}`} />
+                <span data-quote>{x.audience ?? S.openGuest}</span>
+                <span className={`tag ${out ? CLS[out] : ''}`}>{x.action ? answerWord(x.action) : S.ansPending}</span>
+                {x.at && <time data-quote className="num muted" {...fmtTime(x.at)} />}
+                {x.reason && <div className="sl-reason" data-quote>{x.reason}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      </li>
+    );
+  };
+
   return (
-    <div className="page stack">
-      <h1>{term('nav_3', 'Shortlists')}</h1>
-      {localStorage.getItem('ats_kw_notice') && <div className="banner banner-info" role="status">{localStorage.getItem('ats_kw_notice')}<button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => { localStorage.removeItem('ats_kw_notice'); setSl({ ...sl }); }}>Dismiss</button></div>}
-      {sl.check && <CheckBanner sid={sl.id} check={sl.check} items={sl.items} canWrite={SECOND_ROLES.includes(session.role)} onChanged={load} />}
-      <div className="card stack">
-        <h2>Candidates</h2>
-        {sl.items.map((r) => <div key={r.cv_id} className="row"><span className="grow">{r.display_name}</span><BandBadge band={r.band} score={r.score} keyword={isKw(r)} /><SecondPassChip sp={r.second_pass} />{r.held && <span className="badge badge-lock" title={r.held_reason ?? ''}>Held back: privacy check failed, not shown to the client</span>}<span className={`badge ${r.answer ? 'badge-info' : ''}`} title={r.answer?.reason ?? ''}>{r.answer?.action ?? 'Waiting'}</span></div>)}
-      </div>
-      <div className="card stack">
-        <h2>Links</h2>
-        {!sl.links?.length && <span className="muted">No links yet.</span>}
-        {sl.links?.map((l) => (
-          <div key={l.id} className="row">
-            <span className="mono grow">{l.url || knownLink(l.id) ? absUrl((l.url || knownLink(l.id)) as string) : 'Link issued. The URL was shown once when it was created.'}</span>
-            <span className={`badge ${l.status === 'active' ? 'badge-ok' : 'badge-lock'}`}>{l.status === 'active' ? 'Active' : l.status === 'revoked' ? 'Revoked' : 'Expired'}</span>
-            <span className="num muted">{countdown(l.expires_at)}</span>
-            {l.status === 'active' && <button className="btn btn-secondary btn-sm" onClick={() => api.revokeLink(l.id).then(() => { toast('Link revoked'); load(); })}>Revoke link</button>}
+    <>
+    <div className="page">
+      <PageHead title={title} />
+      {unsent && (
+        <Card>
+          <div className="sl-unsent" data-testid="not-sent">
+            <strong className="num">{S.notSent(unsent.n_items)}</strong>
+            <span className="sec" data-quote>{unsent.job_title}{unsentDetail ? ` · ${unsentDetail.items.map((i) => i.display_name).join(', ')}` : ''}</span>
+            <span className="grow" />
+            <Button variant="primary" icon="send" data-primary="" disabled={viewer || !unsentDetail} onClick={() => unsentDetail && setSending(unsentDetail)}>{`${sendWord} (${unsent.n_items})`}</Button>
           </div>
-        ))}
-      </div>
+        </Card>
+      )}
+      {sent.length > 0 && (
+        <Card title={S.sent} count={sent.length} flush>
+          <ul className="list" data-testid="list">
+            {sent.map((s) => {
+              const d = details[s.id]; const isOpen = open === s.id;
+              const nodes = d ? reviewerNodes(d) : [];
+              const live = s.links.some((l) => l.status === 'active' && hoursLeft(l.expires_at) > 0);
+              return (
+                <li key={s.id} className="sl-row-wrap">
+                  <div className={`list-row ${isOpen ? 'sel' : ''}`} data-testid="row" role="button" tabIndex={0} aria-expanded={isOpen} title={S.showAnswers}
+                    onClick={() => setOpen(isOpen ? null : s.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(isOpen ? null : s.id); } }}>
+                    <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
+                    <strong className="row-title sl-title" data-quote>{s.job_title}</strong>
+                    <span className="num">{S.answeredOf(s.answered, s.n_items)}</span>
+                    <span className="row-tags grow">{rowTags(d)}</span>
+                    {!live && s.links[0] && <Flag tone="lock">{linkState(s.links[0])}</Flag>}
+                  </div>
+                  {isOpen && d && (
+                    <div className="sl-detail">
+                      <div className="sl-top">
+                        {nodes.length > 1 && <ApprovalGraph nodes={nodes} />}
+                        <ul className="sl-links">
+                          {d.links.map((l) => {
+                            const url = l.url || knownLink(l.id); const on = l.status === 'active' && hoursLeft(l.expires_at) > 0;
+                            return (
+                              <li key={String(l.id)} data-testid="link-line" title={l.email ?? undefined}>
+                                <Icon name="link" size={14} />
+                                <span data-quote>{l.audience ?? S.openGuest}</span>
+                                <span className="muted num">{linkState(l)}</span>
+                                <span className="grow" />
+                                {on && url && <Button variant="icon" size="sm" icon="copy" title={S.copyLink} onClick={() => copy(url)} />}
+                                {on && url && <a className="btn btn-icon btn-sm" href={absUrl(url)} target="_blank" rel="noopener noreferrer" title={S.openGuest} aria-label={S.openGuest}><Icon name="external" /></a>}
+                                {on && !viewer && <Button variant="icon" size="sm" icon="trash" title={EV_DS.revokeLink} onClick={() => void revoke(l)} />}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                      <ul className="sl-people">{d.items.map(person)}</ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
     </div>
+    {sending && <ShortlistModal jobId={sending.job_id} jobTitle={sending.job_title ?? ''} rows={sending.items} shortlistId={sending.id} onClose={() => { setSending(null); void load(); }} />}
+    </>
   );
 }

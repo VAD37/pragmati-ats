@@ -1,0 +1,36 @@
+// Types for the send → review → decide → next-step flow (docs/ux/v2-api.md, "Links, reviewers, decisions, next step").
+import type { Job, Row, SendNotice, ShortlistCheck } from './types';
+
+export interface Reviewer { audience: string; email: string }
+export interface Delivery { status: 'sent' | 'queued' | 'failed' | 'none' | string; at: string | null }
+/** One review link. `url` and `token` come once, in the send reply; later reads give null. */
+export interface FlowLink {
+  id: string | number; url: string | null; token: string | null; expires_at: string; blind: boolean; status: 'active' | 'revoked' | 'expired' | string;
+  audience: string | null; email: string | null; delivery?: Delivery; keyword_only_count?: number;
+}
+export interface SendBody { expiry_hours: 24 | 48 | 72; blind: boolean; confirm_keyword_only?: boolean; confirm_unchecked?: boolean; recipients: Reviewer[] }
+export type SubmittalStatus = 'SUBMITTED' | 'INTERVIEW_FINAL' | 'OFFER_ACCEPTED' | 'PLACED' | 'WITHDRAWN' | 'REJECTED' | 'CANCELLED';
+export interface SendReply {
+  links: FlowLink[]; keyword_only_count: number; unchecked_count: number; check?: ShortlistCheck; notices: SendNotice[];
+  submittals?: { cv_id: string | number; candidate_id: string | number; submittal_id: number; status: SubmittalStatus }[];
+}
+/** One reviewer's latest answer for one person. `action: null` = pending. */
+export interface Decision { audience: string | null; link_id: string | number; link_status: string; action: string | null; reason: string | null; at: string | null }
+export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; attempts?: number; window_hours?: number }
+export interface FlowItem extends Row {
+  alias?: string; decisions?: Decision[]; decided?: boolean;
+  submittal_id?: number | null; status?: SubmittalStatus | null; next_status?: SubmittalStatus | null; sync?: Sync | null;
+}
+export interface FlowShortlist {
+  id: string; job_id: string; job_title?: string; unit?: string; created_at?: string; sent_at?: string | null; decided_count?: number;
+  links: FlowLink[]; items: FlowItem[]; check?: ShortlistCheck;
+}
+export interface ShortlistSummary {
+  id: string; job_id: string; job_title: string; unit?: string; created_at?: string; sent_at: string | null;
+  n_items: number; answered: number; decided: number; placed: number;
+  reviewers?: { audience: string | null; link_id: string | number; status: string; delivery: string; answered: number }[];
+  links: FlowLink[];
+}
+export interface MoveReply { id: number; status: SubmittalStatus; global_lock_status?: string; next_status: SubmittalStatus | null; moved: boolean; sync: Sync | null }
+export interface Position { id: string; free: number; slots: number }
+export type FlowJob = Job & { position?: Position };
