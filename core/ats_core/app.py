@@ -21,6 +21,7 @@ from ats_core import (
     degraded,
     erasure,
     export,
+    files,
     flow,
     integrity,
     locks,
@@ -563,6 +564,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "pii_masked": g["pii"], "injection_flagged": g["inj"], "flagged": g["flagged"]}
 
     # ---- evidence, override ---------------------------------------------------------------
+    files.mount(app, tenant, need)  # GET /api/cvs/{cv_id}/file: the original document (core/ats_core/files.py)
+
     @app.get("/api/cvs/{cv_id}")
     def cv(cv_id: int, request: Request, job_id: str | None = None, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
@@ -599,6 +602,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "masked_lines": [{"id": l["id"], "text": l["masked_text"]} for l in ls],
                     "pii_counts": d["pii_counts"], "flags": flags, "original_band": sc["band"],
                     "ingest": d["ingest"], "ingest_facts": views.ingest_facts(cur, [d]).get(cv_id),
+                    "file": files.info(cur, d, role in files.roles(tenant)),
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
                     "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
@@ -1293,6 +1297,7 @@ def intake_forget(cur, job_id: str) -> int:
     ids = [d["id"] for d in cur.fetchall()]
     if ids:  # the candidate master rows stay (other jobs or submittals may hold them); a re-pull finds the same person again
         cur.execute("DELETE FROM shortlist_items WHERE cv_id = ANY(%s)", (ids,))
+        files.forget(cur, ids)  # their original bytes too, unless another document uses them
         cur.execute("DELETE FROM cv_documents WHERE id = ANY(%s)", (ids,))
     cur.execute("DELETE FROM intake_items WHERE job_id=%s", (job_id,))
     return len(ids)

@@ -8,7 +8,7 @@ import re
 import time
 from datetime import UTC, datetime, timedelta
 
-from ats_core import allowance, degraded, integrity
+from ats_core import allowance, degraded, files, integrity
 from ats_core.cache import DbCache
 from ats_core.config import Tenant, automated_ai
 from ats_core.db import DB, J, set_setting, setting
@@ -319,6 +319,7 @@ class Engine:
                  J(counts), run_id),
             )
             cv_id = cur.fetchone()["id"]
+            files.store(cur, sha, filename, data)  # the original bytes, for "open the original" (content-addressed: one row per file)
             for ml in masked.lines:
                 rl = raw_lines.get(ml.id)
                 cur.execute(

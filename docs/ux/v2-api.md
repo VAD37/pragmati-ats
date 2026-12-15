@@ -250,3 +250,18 @@ Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench ro
 `GET /api/jobs` rows gain `"decided": 1, "placed": 0`:
 - `decided`: people on a sent shortlist of the job whom every live reviewer has answered for and whose submittal is still `SUBMITTED` (the next step is due: Home `Set next step`). It drops when the submittal moves.
 - `placed`: people whose submittal for the job is `PLACED`.
+
+## Original file (ux2-file)
+
+`GET /api/cvs/{cv_id}` gains `"file": {"available": true, "mime": "application/pdf", "size": 48213, "name": "nguyen-thi-hoai-teller.pdf"}`.
+- `available: false` (and no other key) when no bytes are stored (rows ingested before migration `119_cv_files.sql`, a file over 10 MB, an erased person) or when the caller's role may not open files (`viewer`, i.e. no role cookie).
+- `mime`: from the bytes first (`application/pdf`, `image/png|jpeg|gif|webp`), then the extension (`text/plain; charset=utf-8` for .txt/.md, the docx type), else `application/octet-stream`.
+
+`GET /api/cvs/{cv_id}/file` → the original bytes.
+- Headers: `Content-Type` (as above), `Content-Disposition: inline; filename="…"; filename*=UTF-8''…`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`, `Content-Security-Policy: sandbox`, `Referrer-Policy: no-referrer`. The file is untrusted content on the app's origin: the sandbox CSP stops script in it from running as the app.
+- Roles: `permissions.cv_file` in the tenant config, default every internal role of the deployment. Never `viewer` (403) and never a guest link (guest payloads stay masked; a token is not a role).
+- Scope: the document is read under RLS (job tier, pod). A pod lead asking for another pod's CV, or a role outside a restricted tier, gets `404 cv not found`. `cv_files` has its own policy (rows visible only through a visible `cv_documents` row).
+- `404 no original file stored for this CV` when the bytes are absent.
+- Each fetch logs `cv.file_opened` (role, cv id, job id, mime; never the file name).
+
+Storage: `cv_files(raw_sha256 PK, mime, size ≤ 10 MB, bytes, created_at)`, one row per distinct file. Every ingest path keeps the bytes (upload, demo batch, job-board pull, seed and bench roll-off on reset); a pool copy into another job reuses the same row. Erasure deletes the bytes, demo reset truncates them, an intake reset deletes the feed's files unless another document uses them.
