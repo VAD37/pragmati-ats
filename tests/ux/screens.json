@@ -178,8 +178,8 @@
    "steps": [
     {
      "check": [
-      "[data-testid=\"row\"] input[type=\"checkbox\"]",
-      "table.grid tbody tr input[type=\"checkbox\"]"
+      "[data-testid=\"row\"] input[type=\"checkbox\"]:not([disabled])",
+      "table.grid tbody tr input[type=\"checkbox\"]:not([disabled])"
      ],
      "optional": true,
      "limit": 3
@@ -218,8 +218,8 @@
    "steps": [
     {
      "check": [
-      "[data-testid=\"row\"] input[type=\"checkbox\"]",
-      "table.grid tbody tr input[type=\"checkbox\"]"
+      "[data-testid=\"row\"] input[type=\"checkbox\"]:not([disabled])",
+      "table.grid tbody tr input[type=\"checkbox\"]:not([disabled])"
      ],
      "optional": true,
      "limit": 3
@@ -279,8 +279,8 @@
    "steps": [
     {
      "check": [
-      "[data-testid=\"row\"] input[type=\"checkbox\"]",
-      "table.grid tbody tr input[type=\"checkbox\"]"
+      "[data-testid=\"row\"] input[type=\"checkbox\"]:not([disabled])",
+      "table.grid tbody tr input[type=\"checkbox\"]:not([disabled])"
      ],
      "optional": true,
      "limit": 3
