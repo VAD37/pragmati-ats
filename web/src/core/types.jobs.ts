@@ -1,0 +1,28 @@
+// Types for the jobs screen group (Home, New job). Shapes follow docs/ux/v2-api.md word for word.
+export interface CriterionDraft { id: string; text: string; keywords: string[] }
+export interface Criteria {
+  title: string;
+  role_family: string;
+  required_years: number;
+  must_haves: CriterionDraft[];
+  skills: string[];
+  nice_to_haves: CriterionDraft[];
+}
+export type DraftSource = 'ai' | 'keywords' | 'similar';
+export interface Draft {
+  title: string;
+  unit: string | null;
+  criteria: Criteria;
+  source: DraftSource;
+  similar_job_id: string | null;
+  cost_usd: number;
+  masked: number;
+  fallback_reason: string | null;
+}
+export interface SampleJd { title: string; unit: string; text: string }
+export interface NewJobBody { title: string; unit?: string | null; criteria: Criteria; jd_text?: string }
+export interface CreatedJob { id: string; title: string; unit: string | null }
+/** 202 with a run to poll, or 200 with run_id null when nothing is left to rank. */
+export interface ScorePool { run_id: string | number | null; n: number; already?: number; est_cost_usd?: number }
+/** 422 from POST /api/jobs. */
+export interface Refusal { detail: string; reasons: string[] }

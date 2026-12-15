@@ -60,6 +60,9 @@ REGISTRY: dict[str, str | None] = {
     "shortlist.check_failed": "guardrail_catch_rate",
     "shortlist.check_passed": None,
     "shortlist.sent_unchecked": None,
+    "job.drafted": None,
+    "job.created": "time_to_shortlist",
+    "job.pool_scored": None,
 }
 
 
@@ -128,4 +131,7 @@ TEMPLATES: dict[str, str] = {
     "shortlist.check_failed": "Shortlist {3} check failed: cv-{24} shows possible manipulation ({what})",
     "shortlist.check_passed": "Shortlist {3} check passed: {n} CVs, no possible manipulation open",
     "shortlist.sent_unchecked": "{actor} sent shortlist {3} with {n} CVs the second check could not read",
+    "job.drafted": "{actor} drafted job criteria from pasted text ({AI|keyword rules}), {$0.0021}",
+    "job.created": "{actor} created {job} with {n} must-haves",
+    "job.pool_scored": "{actor} ranked the existing pool for {job}: {n} CVs, about {$0.01}",
 }

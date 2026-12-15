@@ -1,5 +1,7 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
-import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, Guest, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
+import { jobsMock, resetJobs, type JobsCtx } from './jobs';
+import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
+import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Manifest, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
 function tenantId(): Tenant {
@@ -13,7 +15,7 @@ function tenantId(): Tenant {
 const CONFIG: Record<Tenant, TenantConfig> = {
   default: {
     theme: null, tenant_mode: 'with_hcm', roles: ['recruiter', 'branch_manager', 'admin', 'fde'], role_labels: { branch_manager: 'Branch manager' },
-    guest: { always_blind: false, wordmark_header: false, reason_min: { Decline: 20, 'Request Changes / Hold': 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
+    guest: { always_blind: false, wordmark_header: false, layout: 'packet', reason_min: { Decline: 20, 'Request Changes / Hold': 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
       shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
       terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
@@ -26,13 +28,13 @@ const CONFIG: Record<Tenant, TenantConfig> = {
   },
   silico: {
     theme: 'silico', tenant_mode: 'standalone', roles: ['recruiter', 'pod_lead', 'admin', 'fde'], role_labels: { pod_lead: 'Pod lead' },
-    guest: { always_blind: true, wordmark_header: true, reason_min: { Pass: 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['bench_erp'],
+    guest: { always_blind: true, wordmark_header: true, layout: 'split', reason_min: { Pass: 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['bench_erp'],
     ui: {
       shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false,
       terminology: {
         support_name: 'Support', support_inline: 'support', keyword_screened: '{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile.',
         job: 'Pod Demand', unit: 'Client Pod', hiring_manager: 'Client Engineering Lead', internal_source: 'Internal Bench (Rolling Off)',
-        nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform', job_plural: 'Active Demands', bench_chip: 'Include Bench Roll-Offs', sync_pill: 'Bench ERP (demo data)', isolation: 'Pod Isolation Active', send_shortlist: 'Send blind shortlist', create_link: 'Create client link', shortlist_title: 'Send {n} engineers to the client, blind', guest_strip: 'Scoped Read-Only Shortlist · Expires in {expiry} · Identity & Contact Info Stripped Server-Side', guest_prepared: 'Prepared for {unit} · {n} engineers',
+        nav_1: 'Active Demands', nav_2: 'Unified Talent Pool', nav_3: 'Shortlists & Guest Links', nav_4: 'ERP Webhooks', footer: 'Silico Talent Platform', job_plural: 'Active Demands', bench_chip: 'Include Bench Roll-Offs', sync_pill: 'Bench ERP (demo data)', isolation: 'Pod Isolation Active', send_shortlist: 'Send blind shortlist', create_link: 'Create client link', shortlist_title: 'Send {n} engineers to the client, blind', guest_strip: 'Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)', guest_prepared: 'Prepared for {unit} · {n} engineers', guest_reason_hint: '1-line tech reason',
       },
       brand: { productName: 'Silico Talent Platform', wordmark: 'SILICO|TALENT' },
       guestActions: ['Request Interview', 'Hold / Keep in Pool', 'Pass'],
@@ -99,7 +101,7 @@ const DEFAULT_W: Weights = { must_haves: 50, years: 20, skills: 20, nice: 10 };
 const MAXES = ['must_haves', 'years', 'skills', 'nice'] as const;
 
 const state = {
-  role: 'fde', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
+  role: 'recruiter', aiOn: true, fault: null as string | null, overrides: {} as Record<string, Band>,
   runs: {} as Record<string, { start: number; total: number }>, runSeq: 0, uploaded: false,
   links: {} as Record<string, Link & { shortlist: string; revoked: boolean }>, shortlists: {} as Record<string, { job_id: string; cv_ids: string[] }>,
   events: [] as InspectorEvent[], evSeq: 0, answered: 0,
@@ -149,6 +151,8 @@ const SUMMARY: Record<string, (p: Record<string, unknown>) => string> = {
   'cv.integrity_flagged': (p) => `${p.cv_id}: possible manipulation (${p.what})`,
   'cv.integrity_reviewed': (p) => `A person ${p.decision === 'confirmed' ? 'confirmed the flag and excluded' : 'cleared'} ${p.cv_id}.`,
   'second_pass.started': (p) => `Second check started on ${p.n} CVs (${p.model}).`, 'shortlist.check_failed': (p) => `Shortlist check failed: ${p.n} CVs show possible manipulation.`, 'shortlist.sent_unchecked': (p) => `Shortlist sent with ${p.n} CVs not checked.`,
+  'job.created': (p) => `Job ${p.job_id} created`, 'link.delivered': (p) => `Link sent to ${p.audience}`, 'decision.logged': (p) => `Decision logged: ${p.decision}`,
+  'submittal.moved': (p) => `Submittal moved to ${p.status}`, 'erp.placement_webhook': (p) => `${p.alias} placed`,
   'link.revoked': () => 'A review link was revoked.', 'ai.off': () => 'AI scoring was turned off.', 'ai.on': () => 'AI scoring was turned on.', 'fault.set': (p) => `Fault set: ${p.fault ?? 'cleared'}.`,
 };
 function ev(name: string, props: Record<string, unknown> = {}, metric: string | null = null) {
@@ -159,8 +163,13 @@ function ev(name: string, props: Record<string, unknown> = {}, metric: string | 
     summary: (SUMMARY[name] ?? (() => name))(props), actor: state.role, run_id: (props.run_id as string) ?? null, cv_id: (props.cv_id as string) ?? null,
   });
 }
-ev('run.finished', { run_id: 'r-seed', cost_usd: 0.31 }, 'cost_per_run');
+ev('job.created', { job_id: 'job-1' }, 'time_to_shortlist');
+ev('run.finished', { run_id: 'r-seed', cvs: 120, cost_usd: 0.031 }, 'cost_per_run');
 ev('guardrail.shown', { kind: 'injection' }, 'guardrail_catch_rate');
+ev('link.delivered', { audience: tenantId() === 'silico' ? 'Client lead' : 'Risk Committee' }, 'time_to_shortlist');
+ev('decision.logged', { decision: 'Approved', reviewers: tenantId() === 'silico' ? 1 : 2 }, 'time_to_shortlist');
+ev('submittal.moved', { status: 'Interview' }, 'time_to_placement');
+if (tenantId() === 'silico') ev('erp.placement_webhook', { alias: 'Engineer #04', status: 'Placed' }, 'time_to_placement');
 
 function scoreOf(s: Seed, w: Weights): number {
   const tot = w.must_haves + w.years + w.skills + w.nice || 1;
@@ -338,7 +347,48 @@ const MANIFEST: Manifest = {
   ],
 };
 
+/** Shared-core report in the shape of scripts/shared_core.py: capability units per axis, shared vs tenant-only. */
+function coreReport() {
+  const plan: [string, number, number, number, number][] = [
+    // axis, shared, carbon-only, silico-only, other (config)
+    ['functional_modules', 11, 3, 2, 0], ['core_workflows', 13, 3, 3, 1], ['backend_ai_services', 16, 2, 2, 1], ['api_contracts', 12, 2, 2, 1], ['base_ui_components', 9, 3, 3, 1],
+  ];
+  const capabilities: { id: string; name: string; axis: string; class: 'core' | 'adapter' | 'config'; tenant: string | null; evidence: string[] }[] = [];
+  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 1000) / 10;
+  const axes = plan.map(([axis, sh, ca, si, ot], k) => {
+    const add = (n: number, cls: 'core' | 'adapter' | 'config', tenant: string | null) => { for (let i = 0; i < n; i++) capabilities.push({ id: `${axis[0].toUpperCase()}${k}${capabilities.length}`, name: `${axis.split('_')[0]}-${capabilities.length}`, axis, class: cls, tenant, evidence: [`core/${axis}/${capabilities.length}.py`] }); };
+    add(sh, 'core', null); add(ca, 'adapter', 'carbon'); add(si, 'adapter', 'silico'); add(ot, 'config', null);
+    const n = sh + ca + si + ot;
+    return { axis, capabilities: n, core_pct: pct(sh, n), adapter_pct: pct(ca + si, n), config_pct: pct(ot, n), carbon_pct: pct(ca, n), silico_pct: pct(si, n) };
+  });
+  const n = capabilities.length; const cnt = (f: (c: typeof capabilities[number]) => boolean) => capabilities.filter(f).length;
+  return {
+    method: 'capability', axes, total_capabilities: n,
+    total_core_pct: pct(cnt((c) => c.class === 'core'), n), total_adapter_pct: pct(cnt((c) => c.class === 'adapter'), n), total_config_pct: pct(cnt((c) => c.class === 'config'), n),
+    total_carbon_pct: pct(cnt((c) => c.tenant === 'carbon'), n), total_silico_pct: pct(cnt((c) => c.tenant === 'silico'), n),
+    capabilities, units: MANIFEST.units,
+    loc_view: { axes: axes.map((a) => ({ axis: a.axis, loc: 900 + a.capabilities * 40, core_pct: 57, adapter_pct: 20, config_pct: 23 })), total_loc: 6200, total_core_pct: 57.4 },
+    target: { low: 60, high: 75, in_range: true },
+  };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** What the jobs mock (./jobs.ts) may read and start here. */
+function jobsCtx(t: Tenant): JobsCtx {
+  return {
+    tenant: t, role: state.role, aiOn: !causeNow() && state.fault !== 'ai_timeout', ranked,
+    pool: () => { const n = state.events.length; const seq = state.evSeq; const rows = ranked(new URLSearchParams()).rows; state.events.length = n; state.evSeq = seq; return rows; },
+    startRun: (total) => { const id = `run-${++state.runSeq}`; state.runs[id] = { start: Date.now(), total }; return id; },
+    runDone: (id) => runOf(id).status === 'done',
+    live: () => {
+      const on = Object.values(state.links).filter((l) => !l.revoked && state.shortlists[l.shortlist]?.job_id === 'job-1');
+      const sent = new Set(on.flatMap((l) => state.shortlists[l.shortlist].cv_ids.filter((c) => !(state.removed[l.shortlist] ?? []).includes(c))));
+      return { sent: sent.size, answered: Math.min(state.answered, sent.size), reviewed: Object.keys(state.reviews) };
+    },
+    emit: ev,
+  };
+}
 
 export async function handle(method: string, path: string, body?: unknown, files?: File[]): Promise<unknown> {
   await sleep(40);
@@ -351,11 +401,10 @@ export async function handle(method: string, path: string, body?: unknown, files
   if (pathname === '/api/health') return { ok: true, tenant_theme: CONFIG[t].theme, commit: 'mock', ai_mode: state.aiOn ? 'mock' : 'off', ai_on: state.aiOn, fault: state.fault, degraded: syncWindow() };
   if (pathname === '/api/session') {
     if (method === 'POST') state.role = String(b.role ?? state.role);
-    return { role: state.role, roles: CONFIG[t].roles, ops_roles: ['fde', 'admin', 'exec_hr'].filter((r) => CONFIG[t].roles.includes(r)), ops_configured: true };
+    return { role: state.role, roles: CONFIG[t].roles, ops_roles: [] }; // v2-api: first visit = recruiter, no ops code
   }
-  if (pathname === '/api/jobs') {
-    return [{ id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', cv_count: seedsOf(t).length, band_counts: { A: 2, B: 3, C: 2, D: 2 } }];
-  }
+  const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
+  if (jr !== undefined) return jr;
   if (pathname === '/api/jobs/job-1') {
     return { id: 'job-1', title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', confirmed: true, criteria: { must_haves: MUST[t].map((x, i) => ({ id: `m${i}`, text: x })) } };
   }
@@ -440,31 +489,35 @@ export async function handle(method: string, path: string, body?: unknown, files
   }
   if ((m = /^\/api\/shortlists\/([^/]+)$/.exec(pathname))) { const sl = state.shortlists[m[1]]; const c = checkOf(m[1]); return { id: m[1], job_id: sl?.job_id ?? 'job-1', items: c.items, check: c.check, links: Object.values(state.links).filter((l) => l.shortlist === m![1]) }; }
   if ((m = /^\/api\/links\/([^/]+)\/revoke$/.exec(pathname))) { const l = Object.values(state.links).find((x) => x.id === m![1]); if (l) { l.revoked = true; l.status = 'revoked'; } ev('link.revoked', { link_id: m[1] }); return l; }
-  if ((m = /^\/api\/guest\/([^/]+)\/answer$/.exec(pathname))) { state.answered++; ev('guest.answered', { action: b.action }); return { ok: true }; }
-  if ((m = /^\/api\/guest\/([^/]+)$/.exec(pathname))) {
+  if ((m = /^\/api\/guest\/([^/]+)\/answer$/.exec(pathname))) {
     const l = state.links[m[1]];
-    if (!l || l.revoked || new Date(l.expires_at).getTime() < Date.now()) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
-    ev('guest.opened', { link_id: l.id });
-    const sl = state.shortlists[l.shortlist];
-    const rows = ranked(new URLSearchParams()).rows.filter((r) => sl?.cv_ids.includes(r.cv_id));
-    const g: Guest = {
-      job_title: t === 'silico' ? 'Prepared for US FinTech Pod · Senior Go/K8s Engineers' : 'Credit Director · Hanoi Central Branch', expires_at: l.expires_at, blind: l.blind, actions: CONFIG[t].ui.guestActions,
-      profiles: rows.map((r, i) => ({ ref: l.blind ? `Engineer #${String(i + 1).padStart(2, '0')}` : r.display_name, score: r.score, band: r.band, reason: r.reason, keyword_only: !!state.shortlistKw[l.shortlist]?.includes(r.cv_id), evidence: evidenceOf(r.cv_id).score.parts, removed: { name: 1, phone: 1, email: 1, urls: 2, employers: 3 }, residual_pii_scan: 'PASS' })),
-      compliance: { masked_fields: ['Legal Name', 'National ID', 'Phone / Email', 'Compensation'], pii_tokens_masked_count: 14 },
-      disclosure: (state.shortlistKw[l.shortlist] ?? []).length ? { keyword_only_count: state.shortlistKw[l.shortlist].length, text_key: 'keyword_screened' } : null,
-    };
-    return g;
+    if (!m[1].startsWith('demo') && (!l || l.revoked)) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
+    const r = answerGuest(m[1], b, CONFIG[t]); state.answered++; ev('guest.answered', { action: b.action }); return r;
+  }
+  if ((m = /^\/api\/guest\/([^/]+)$/.exec(pathname))) {
+    const plan = demoPlan(m[1], t); // fixed mock tokens: /g/demo, /g/demo15, /g/demo-mixed, /g/demo-kw, /g/demo-empty, /g/expired
+    const l = state.links[m[1]];
+    if (!plan && (!l || l.revoked || new Date(l.expires_at).getTime() < Date.now())) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
+    ev('guest.opened', { link_id: l?.id ?? m[1] });
+    const sl = l ? state.shortlists[l.shortlist] : null;
+    const all = ranked(new URLSearchParams('include_bench=true')).rows;
+    return buildGuest({
+      t, token: m[1], cfg: CONFIG[t], plan, rows: plan ? all : all.filter((r) => sl?.cv_ids.includes(r.cv_id)), blind: l ? l.blind : t === 'silico',
+      expiresAt: l?.expires_at ?? new Date(Date.now() + 71 * 3_600_000 + 42 * 60_000).toISOString(), audience: (l as { audience?: string | null } | undefined)?.audience,
+      title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director', unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch',
+      kwIds: l ? state.shortlistKw[l.shortlist] ?? [] : [],
+    });
   }
   if (pathname === '/api/inspector/events') { const after = Number(q.get('after') ?? 0); return state.events.filter((e) => e.id > after); }
   if (pathname === '/api/inspector/runs') {
-    return [{ run_id: 'r-seed', cvs: 120, cache_hits: 88, ai_calls: 32, cost_usd: 0.31, duration_s: 94 }, ...Object.entries(state.runs).map(([id, r]) => ({ run_id: id, cvs: r.total, cache_hits: Math.floor(r.total * 0.4), ai_calls: Math.ceil(r.total * 0.6), cost_usd: Math.round(r.total * 0.031 * 100) / 100, duration_s: Math.round(r.total * 0.45) }))];
+    return [{ run_id: 'r-seed', cvs: 120, cache_hits: 88, ai_calls: 32, cost_usd: 0.031, duration_s: 94 }, ...Object.entries(state.runs).map(([id, r]) => ({ run_id: id, cvs: r.total, cache_hits: Math.floor(r.total * 0.4), ai_calls: Math.ceil(r.total * 0.6), cost_usd: Math.round(r.total * 0.031 * 100) / 100, duration_s: Math.round(r.total * 0.45) }))];
   }
   if (pathname === '/api/inspector/ai-calls') {
     const n = Number(q.get('run_id') === 'r-seed' ? 5 : 4);
     return Array.from({ length: n }, (_, i) => ({ model: 'mock-extractor-1', tokens_in: 1800 + i * 210, tokens_out: 240 + i * 17, cost_usd: i % 3 === 2 ? 0 : 0.0041, latency_ms: 620 + i * 85, cache_hit: i % 3 === 2, cv_id: `cv-${i + 1}` }));
   }
   if (pathname === '/api/inspector/metrics') {
-    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.31, cost_per_eval_cached_usd: 0.0031, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
+    const mt: Metrics = { time_to_shortlist_s: 412, cache_hit_rate: 0.92, cost_per_run_usd: 0.031, cost_per_eval_cached_usd: 0.0005, cost_per_eval_blended_usd: 0.0005, cost_per_cv_cold_usd: 0.0041, guardrail_caught: 3, guardrail_seeded: 3, guardrail_catch_rate: 1, override_rate: 0.08, budget: { spent_usd: state.spentUsd, cap_usd: state.capUsd }, roi: { minutes_saved: 214, usd_saved: Math.round((214 / 60) * (CONFIG[t].cost.recruiter_cost_per_hour_usd ?? 18)) } };
     return mt;
   }
   if (pathname === '/api/inspector/kill') {
@@ -494,16 +547,8 @@ export async function handle(method: string, path: string, body?: unknown, files
     return { current: cur, windows: w.slice().reverse().map((x) => ({ ...x, ticket: x.ticket_id ? { id: x.ticket_id, status: 'open', opened_at: x.started_at, target_minutes: 15 } : null, cvs_affected: state.kw.size })), incidents: [],
       degraded_minutes: Math.round(mins * 100) / 100, fallback_share: state.kw.size / Math.max(1, SEEDS[t].length), keyword_sent_share: 0 };
   }
-  if (pathname === '/api/core/manifest') {
-    return {
-      ...MANIFEST, method: 'capability', total_adapter_pct: 15, total_config_pct: 16.8,
-      axes: MANIFEST.axes.map((a) => ({ ...a, capabilities: 10, carbon_pct: 15, silico_pct: 15 })),
-      capabilities: MANIFEST.units.map((u, i) => ({ id: `C${i + 1}`, name: u.path, axis: u.axis, class: u.class, tenant: null, evidence: [u.path] })),
-      loc_view: { axes: MANIFEST.axes.map((a) => ({ axis: a.axis, loc: 1000, core_pct: 90, adapter_pct: 5, config_pct: 5 })), total_loc: 5000, total_core_pct: 90 },
-      target: { low: 60, high: 75, in_range: true },
-    };
-  }
+  if (pathname === '/api/core/manifest') return coreReport();
   if (pathname === '/api/events') { ev(String(b.name), (b.props ?? {}) as Record<string, unknown>); return { ok: true }; }
-  if (pathname === '/api/admin/reset') { state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; return { ok: true }; }
+  if (pathname === '/api/admin/reset') { resetJobs(); state.overrides = {}; state.uploaded = false; state.pulled = false; state.reviews = {}; state.kw.clear(); state.requests = []; state.capUsd = 25; state.fault = null; state.aiOn = true; state.shortlistKw = {}; state.spStart = {}; state.removed = {}; resetGuestAnswers(); return { ok: true }; }
   throw Object.assign(new Error(`mock: no route ${method} ${pathname}`), { status: 404 });
 }

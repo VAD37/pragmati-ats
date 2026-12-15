@@ -1,0 +1,5 @@
+{
+  "title": "Senior Data Engineer, Payments Platform",
+  "unit": "US FinTech Pod",
+  "text": "Senior Data Engineer, Payments Platform\nUS FinTech Pod (client: payments processor)\n\nWhat you'll do\nBuild and run the streaming and batch pipelines behind the client's payments reporting and fraud signals.\n\nRequirements\n- 5+ years building production data pipelines\n- Python and SQL for pipeline code and data modelling\n- Kafka streaming in production\n- Spark or PySpark batch processing at scale\n- Airflow orchestration and CI/CD for data jobs\n- AWS data services (S3, Glue, Redshift or similar)\n\nNice to have\n- dbt and Snowflake\n- Kubernetes and Docker for data workloads\n- Payments or fintech domain experience\n\nRate: up to $9,000 per month, B2B contract\nApply: send your CV to pods@example.com\n"
+}
