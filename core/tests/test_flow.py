@@ -23,7 +23,8 @@ def _no_desk(hcm):
 
 
 def shortlist(c, job, n=2, skip=0):
-    rows = c.get(f"/api/jobs/{job}/ranked").json()["rows"][skip:skip + n]
+    rows = [r for r in c.get(f"/api/jobs/{job}/ranked").json()["rows"] if (r.get("lock") or {}).get("status") not in ("HARD_LOCKED", "PLACED")]
+    rows = rows[skip:skip + n]  # a person hard-locked or placed elsewhere cannot be sent: test_locks covers that refusal
     sl = c.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]}).json()
     for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:  # a person clears the flag: these tests are about the send
         assert c.post(f"/api/cvs/{why['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked by hand"}).status_code == 200
