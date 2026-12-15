@@ -2,6 +2,7 @@
 // index.ts calls jobsMock() first and passes what it owns (the pool rows, runs, events) through JobsCtx.
 import type { Band, Job, JobSummary, Ranked, Row } from '../core/types';
 import type { Criteria, CriterionDraft, Draft, SampleJd } from '../core/types.jobs';
+import { claimRef, refOfJob, resetJobSource, sourceItem, sourceList } from './jobSource';
 
 type Tenant = 'default' | 'silico';
 export interface JobsCtx {
@@ -57,7 +58,7 @@ const SEEDED: Record<Tenant, MockJob[]> = {
 export const seededJobs = (t: Tenant): { id: string; title: string; unit: string; ranked: boolean }[] => SEEDED[t].map((j) => ({ id: j.id, title: j.title, unit: j.unit, ranked: j.pool !== 'none' }));
 const created: Record<Tenant, MockJob[]> = { default: [], silico: [] };
 /** Demo reset: jobs created live go away (contract C10). */
-export function resetJobs(): void { created.default = []; created.silico = []; }
+export function resetJobs(): void { created.default = []; created.silico = []; resetJobSource(); }
 
 const SAMPLE: Record<Tenant, SampleJd> = {
   default: {
@@ -187,7 +188,7 @@ function summary(j: MockJob, c: JobsCtx, base: Row[]): JobSummary {
   return {
     id: j.id, title: j.title, unit: j.unit, confidentiality: 'standard', demo_batch_size: 6, cv_count: rows.length, band_counts,
     created_at: j.created_at, created_by: j.created_by, flagged_open: flagged, sent: live ? live.sent : j.sent ?? 0, answered: live ? live.answered : j.answered ?? 0,
-    pool_ranked: rows.length > 0, ...(j.decided !== undefined ? { decided: j.decided, placed: j.placed ?? 0 } : {}),
+    pool_ranked: rows.length > 0, source_ref: refOfJob(c.tenant, j.id), ...(j.decided !== undefined ? { decided: j.decided, placed: j.placed ?? 0 } : {}),
   };
 }
 
@@ -197,6 +198,13 @@ export function jobsMock(method: string, pathname: string, q: URLSearchParams, b
   const writer = () => { if (c.role === 'viewer') throw fail(403, 'forbidden'); };
   if (pathname === '/api/jobs' && method === 'GET') { const base = c.pool(); return all(t).map((j) => summary(j, c, base)); }
   if (pathname === '/api/jobs/sample-jd') return SAMPLE[t];
+  if (pathname === '/api/job-source') return sourceList(t);
+  if (pathname.startsWith('/api/job-source/')) {
+    writer();
+    const it = sourceItem(t, decodeURIComponent(pathname.slice('/api/job-source/'.length)));
+    if (!it) throw fail(404, { detail: 'no such open item in the job source' });
+    return it;
+  }
   if (pathname === '/api/jobs/draft') {
     writer();
     const text = String(b.text ?? '');
@@ -215,9 +223,12 @@ export function jobsMock(method: string, pathname: string, q: URLSearchParams, b
     const renum = (xs: CriterionDraft[], p: string) => xs.filter((x) => x.text.trim()).map((x, i) => ({ id: `${p}${i + 1}`, text: x.text.trim(), keywords: x.keywords?.length ? x.keywords : keywordsOf(x.text) }));
     const criteria: Criteria = { ...(crit as Criteria), title, must_haves: renum(crit!.must_haves, 'm'), nice_to_haves: renum(crit!.nice_to_haves ?? [], 'n') };
     const unit = b.unit ? String(b.unit) : null;
+    const ref = typeof b.source_ref === 'string' ? b.source_ref : null;
+    if (ref && !sourceItem(t, ref)) throw fail(404, { detail: 'no such open item in the job source' });
+    if (ref) { const had = claimRef(t, ref, id); if (had) throw fail(409, { detail: { detail: 'already imported', job_id: had, ref } }); c.emit('job.imported', { job_id: id, ref }, 'time_to_shortlist'); }
     created[t].unshift({ id, title, unit: unit ?? '', created_at: new Date().toISOString(), created_by: c.role, pool: 'none', criteria });
     c.emit('job.created', { job_id: id }, 'time_to_shortlist');
-    return { id, title, unit, __status: 201 };
+    return { id, title, unit, source_ref: ref, __status: 201 };
   }
   const m = /^\/api\/jobs\/([^/]+)(\/score-pool|\/ranked)?$/.exec(pathname);
   if (!m) return undefined;
@@ -233,6 +244,6 @@ export function jobsMock(method: string, pathname: string, q: URLSearchParams, b
   }
   if (!j || j.id === 'job-1') return undefined; // job-1 detail and its ranked list stay with index.ts
   if (m[2] === '/ranked') { const r = c.ranked(q); return { ...r, rows: rowsOf(j, c, r.rows, c.pool()) }; }
-  const job: Job = { id: j.id, title: j.title, unit: j.unit, confirmed: true, criteria: { ...(j.criteria ?? { ...draftFrom(SAMPLE[t].text, true).criteria, title: j.title }) } };
+  const job: Job = { id: j.id, title: j.title, unit: j.unit, confirmed: true, source_ref: refOfJob(t, j.id), criteria: { ...(j.criteria ?? { ...draftFrom(SAMPLE[t].text, true).criteria, title: j.title }) } };
   return job;
 }

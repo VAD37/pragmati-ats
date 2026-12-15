@@ -38,6 +38,25 @@ class IntakePort(Protocol):
     def fetch_new(self, job_id: str, seen: frozenset[str] = frozenset()) -> list[dict]: ...
 
 
+class JobSourcePort(Protocol):
+    """Where open jobs already live (an HCM requisition list, an ERP demand list). Read-only: the ATS imports one as a draft.
+
+    Item: {ref, title, unit, headcount, budget?, opened_at, hiring_manager?}. `get` adds `text` (the job description)."""
+
+    def list_open(self) -> list[dict]: ...
+    def get(self, ref: str) -> dict | None: ...
+
+
+class CvSourcePort(Protocol):
+    """An external place CVs wait in (agency portal, HR mailbox). Same item shape as IntakePort."""
+
+    key: str
+    label: str
+
+    def items(self, job_id: str) -> list[dict]: ...
+    def fetch_new(self, job_id: str, seen: frozenset[str] = frozenset()) -> list[dict]: ...
+
+
 class MailPort(Protocol):
     """Where a review link goes to its reviewer. Called only through the outbox. The demo adapter records the message and sends nothing."""
 
@@ -52,12 +71,14 @@ class Ports:
     support: Any = None
     intake: Any = None
     mail: Any = None
+    job_source: Any = None
+    cv_sources: list = field(default_factory=list)  # extra CvSourcePort adapters, in config order
     routers: list = field(default_factory=list)
     loaded: list[str] = field(default_factory=list)
 
 
 PORT_ATTR = {"PositionBudgetPort": "budget", "HireEventPort": "hire", "BenchSupplyPort": "bench", "SupportPort": "support", "IntakePort": "intake",
-             "MailPort": "mail"}
+             "MailPort": "mail", "JobSourcePort": "job_source"}
 
 
 def port_by_name(ports: Ports, name: str):
@@ -72,6 +93,7 @@ def load_adapters(names: list[str], ctx: dict) -> Ports:
         for k, attr in PORT_ATTR.items():
             if built.get("ports", {}).get(k) is not None:
                 setattr(ports, attr, built["ports"][k])
+        ports.cv_sources += [p for p in built.get("ports", {}).get("CvSourcePorts") or [] if p is not None]
         if built.get("router") is not None:
             ports.routers.append(built["router"])
         ports.loaded.append(n)

@@ -103,7 +103,7 @@ export function StepCriteria({ form, onForm, unitLabel, budgetLabel, units, erro
           </label>
           {budgetLabel && (
             <label className="field"><span className="nj-label-row"><span className="field-label">{budgetLabel}</span></span>
-              <input className="input num" data-ds="position-budget" inputMode="numeric" list={`${id}-budget`} value={fmtVnd(form.budgetVnd ?? BUDGET_BANDS_VND[2])}
+              <input className="input num" data-ds="position-budget" inputMode="numeric" list={`${id}-budget`} value={fmtVnd(form.budgetVnd ?? form.budget?.amount ?? BUDGET_BANDS_VND[2])}
                 onChange={(e) => onForm({ ...form, budgetVnd: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
               <datalist id={`${id}-budget`}>{BUDGET_BANDS_VND.map((v) => <option key={v} value={fmtVnd(v)} />)}</datalist>
             </label>

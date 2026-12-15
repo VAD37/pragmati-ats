@@ -1,0 +1,103 @@
+{
+ "name": "PeopleCore",
+ "items": [
+  {
+   "ref": "REQ-2026-0412",
+   "title": "SME Relationship Manager",
+   "unit": "SME Banking, Ho Chi Minh City Branch",
+   "headcount": 2,
+   "budget": {
+    "amount": 42000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Branch Hiring Manager",
+   "opened_at": "2026-11-18",
+   "text": "SME Relationship Manager\nSME Banking, Ho Chi Minh City Branch\n\nAbout the role\nYou own a portfolio of about 60 small and medium business clients in District 1 and District 3. You grow lending and deposits, keep credit quality sound, and bring each new facility through credit appraisal with the branch credit team. You meet clients on site every week and report portfolio health to the branch director each month.\n\nRequirements\n- 5+ years in SME or commercial banking relationship management\n- Credit appraisal of SME loan proposals, including cash flow analysis\n- Financial statement analysis of business clients\n- Loan origination and collateral review for working capital and term loans\n- KYC and AML checks at onboarding and periodic review\n- Vietnamese and English working fluency\n\nNice to have\n- Trade finance products (letters of credit, guarantees)\n- IFRS 9 expected credit loss awareness\n- Experience with a core banking or loan origination system\n\nTwo headcount approved. Reports to the SME Banking director of the branch.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  },
+  {
+   "ref": "REQ-2026-0418",
+   "title": "Credit Risk Analyst",
+   "unit": "Risk Management Division, Head Office Hanoi",
+   "headcount": 1,
+   "budget": {
+    "amount": 31000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Head of Credit Risk",
+   "opened_at": "2026-11-21",
+   "text": "Credit Risk Analyst\nRisk Management Division, Head Office Hanoi\n\nAbout the role\nYou review corporate and SME credit proposals before they reach the credit committee. You check the borrower's financials, the collateral and the repayment capacity, write a clear risk opinion, and track early-warning signals on the existing book. You work with relationship managers in the branches and with the model validation team.\n\nRequirements\n- 3+ years in credit risk, credit appraisal or underwriting at a bank\n- Financial statement and cash flow analysis\n- Knowledge of SBV Circular 11/2021 loan classification and provisioning\n- Strong Excel; SQL to pull portfolio data\n- Clear written risk opinions in Vietnamese and English\n\nNice to have\n- IFRS 9 staging and expected credit loss\n- CFA level 1 or FRM\n- Python or R for portfolio analysis\n\nOne headcount, replacement. Based in Hanoi head office, hybrid two days a week.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  },
+  {
+   "ref": "REQ-2026-0423",
+   "title": "Branch Operations Supervisor",
+   "unit": "Retail Banking, Da Nang Branch",
+   "headcount": 1,
+   "budget": {
+    "amount": 26000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Branch Director",
+   "opened_at": "2026-11-25",
+   "text": "Branch Operations Supervisor\nRetail Banking, Da Nang Branch\n\nAbout the role\nYou run the daily operations of the branch: teller and back-office teams, cash management, vault control and the end-of-day close. You make sure every transaction follows the bank's procedures and SBV rules, coach a team of eight, and are the branch's first contact for internal audit.\n\nRequirements\n- 4+ years in branch operations at a Vietnamese commercial bank\n- Cash management, vault control and end-of-day reconciliation\n- Supervising a team of tellers or operations officers\n- Knowledge of KYC, AML and internal control procedures\n- Vietnamese fluency; working English\n\nNice to have\n- Experience with a core banking system (T24 or similar)\n- Internal audit or compliance exposure\n- Customer service quality programs\n\nOne headcount. Shift pattern includes alternate Saturday mornings.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  },
+  {
+   "ref": "REQ-2026-0427",
+   "title": "AML Compliance Officer",
+   "unit": "Compliance Division, Head Office Hanoi",
+   "headcount": 2,
+   "budget": {
+    "amount": 38000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Head of Compliance",
+   "opened_at": "2026-11-28",
+   "text": "AML Compliance Officer\nCompliance Division, Head Office Hanoi\n\nAbout the role\nYou screen and investigate alerts from the transaction monitoring system, file suspicious transaction reports, and keep the customer risk ratings up to date. You train branch staff on AML procedures and support the annual AML risk assessment and the SBV inspection.\n\nRequirements\n- 3+ years in AML, KYC or financial crime compliance at a bank\n- Transaction monitoring alert investigation\n- Suspicious transaction reporting under the Law on Anti-Money Laundering 2022\n- Customer due diligence and enhanced due diligence\n- Report writing in Vietnamese and English\n\nNice to have\n- CAMS certification\n- Sanctions screening tools\n- Data analysis with SQL or Python\n\nTwo headcount, one new and one replacement. Head office, on site.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  },
+  {
+   "ref": "REQ-2026-0431",
+   "title": "Personal Banking Officer",
+   "unit": "Retail Banking, Can Tho Branch",
+   "headcount": 3,
+   "budget": {
+    "amount": 18000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Branch Hiring Manager",
+   "opened_at": "2026-12-01",
+   "text": "Personal Banking Officer\nRetail Banking, Can Tho Branch\n\nAbout the role\nYou serve individual customers at the branch and by phone: current accounts, savings, cards, consumer loans and bancassurance. You meet monthly sales targets, keep every sale suitable for the customer, and complete KYC for each new account. You also join the branch's weekend events in local markets and schools.\n\nRequirements\n- 2+ years in retail banking sales or customer service\n- Consumer lending and card products\n- KYC at account opening\n- Meeting monthly sales targets\n- Vietnamese fluency\n\nNice to have\n- Bancassurance license\n- Working English\n- Experience in the Mekong Delta market\n\nThree headcount for the branch expansion. Base salary plus monthly incentive.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  },
+  {
+   "ref": "REQ-2026-0436",
+   "title": "Treasury Dealer, FX and Money Market",
+   "unit": "Treasury Division, Head Office Hanoi",
+   "headcount": 1,
+   "budget": {
+    "amount": 52000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Head of Treasury",
+   "opened_at": "2026-12-03",
+   "text": "Treasury Dealer, FX and Money Market\nTreasury Division, Head Office Hanoi\n\nAbout the role\nYou quote and execute FX spot, forward and swap deals for corporate clients and manage the bank's short-term VND and USD liquidity in the interbank market. You work inside approved limits and report positions to the market risk team every day.\n\nRequirements\n- 3+ years as a dealer in FX or money market at a bank\n- FX spot, forward and swap execution\n- Interbank liquidity management\n- Knowledge of SBV FX regulations\n- Bloomberg or Refinitiv terminals\n\nNice to have\n- ACI Dealing Certificate\n- Fixed income or government bond trading\n- Corporate client coverage\n\nOne headcount, replacement. Trading floor hours 8:00 to 17:00.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  },
+  {
+   "ref": "REQ-2026-0440",
+   "title": "Data Analyst, Retail Banking",
+   "unit": "Digital Banking Division, Ho Chi Minh City",
+   "headcount": 1,
+   "budget": {
+    "amount": 35000000,
+    "currency": "VND",
+    "period": "month"
+   },
+   "hiring_manager": "Head of Digital Banking",
+   "opened_at": "2026-12-08",
+   "text": "Data Analyst, Retail Banking\nDigital Banking Division, Ho Chi Minh City\n\nAbout the role\nYou turn customer and transaction data into dashboards and analyses that the retail product teams use every week: acquisition funnels, card spend, savings churn and campaign results. You own the data quality of the reports you publish.\n\nRequirements\n- 3+ years in data or business analysis, ideally in banking or fintech\n- SQL on large transaction tables\n- Power BI or Tableau dashboards\n- Python or R for analysis\n- Presenting findings to business teams\n\nNice to have\n- Customer segmentation and churn models\n- Experience with a data warehouse migration\n- Knowledge of Decree 13 personal data protection\n\nOne headcount, new. Hybrid, three days in the office.\n\nHow we hire\nA short call with HR, a case interview with the hiring manager, then an offer within the position budget. Background and reference checks follow the bank's policy. Personal data is handled under Decree 13.\n"
+  }
+ ]
+}

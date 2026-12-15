@@ -67,6 +67,8 @@ REGISTRY: dict[str, str | None] = {
     "job.drafted": None,
     "job.created": "time_to_shortlist",
     "job.pool_scored": None,
+    "job.imported": "time_to_shortlist",
+    "cvs.imported": "time_to_shortlist",
 }
 
 
@@ -142,4 +144,6 @@ TEMPLATES: dict[str, str] = {
     "job.drafted": "{actor} drafted job criteria from pasted text ({AI|keyword rules}), {$0.0021}",
     "job.created": "{actor} created {job} with {n} must-haves",
     "job.pool_scored": "{actor} ranked the existing pool for {job}: {n} CVs, about {$0.01}",
+    "job.imported": "{actor} imported {job} from {source} {ref}",
+    "cvs.imported": "{actor} imported {n} CVs from {source} for {job}",
 }

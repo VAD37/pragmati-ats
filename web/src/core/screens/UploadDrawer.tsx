@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
 import type { Estimate, Run, UploadSource } from '../types';
 import type { AddStart, ListRunItem } from '../types.list';
+import type { Batch, ImportSource } from '../types.imports';
+import { importsApi } from '../api.imports';
 import { useApp } from '../state';
 import { Button, Drawer, ErrorState, Icon, Modal } from '../components/ui';
 import { S } from '../strings';
@@ -9,14 +11,19 @@ import { LIST_DS } from '../strings/list';
 import { fmtTime, usd } from '../util';
 import { useWindow } from '../util.list';
 import '../styles/list.css';
+import '../styles/imports.css';
 
-const ACCEPT = '.pdf,.docx,.txt,.md';
+const ACCEPT = '.pdf,.docx,.txt,.md,.zip';
+const RECENT = 3;
 const FILE_H = 34;
 const failed = (it: ListRunItem) => it.stage === 'failed' || it.ingest === 'needs_ocr' || it.ingest === 'failed';
 
-/** DS ATS-AsyncBatchDrawer (480): pick files, watch the batch, end on `View ranked list` (contract C5, H6). */
-export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onLeave }: {
+/** DS ATS-AsyncBatchDrawer (480), as `Import CVs`: drop files or a .zip, import from a source, read recent imports; then watch the batch
+ * and end on `View ranked list` (contract C5, H6). */
+export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onShowFlagged, onLeave }: {
   jobId: string; start: AddStart; onClose: () => void; onDone: (r: Run) => void; onShowFlagged?: () => void;
+  /** The job has a demo batch: offered as one more source row. */
+  demo?: boolean;
   /** Closed while the batch still runs: the page keeps watching it. */
   onLeave?: (runId: string, total: number) => void;
 }) {
@@ -30,7 +37,11 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
   const [agency, setAgency] = useState('');
   const [over, setOver] = useState(false);
   const [gate, setGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; cached: number } | null>(null);
-  const [pulled, setPulled] = useState<number | null>(null); // applications received by an intake pull
+  const [pulled, setPulled] = useState<number | null>(null); // applications received by an intake pull or a source import
+  const [skipped, setSkipped] = useState(0); // files a .zip held that are not CVs
+  const [srcs, setSrcs] = useState<ImportSource[] | null>(null);
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [srcErr, setSrcErr] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const t0 = useRef(Date.now());
   const startedAt = useRef(new Date());
@@ -42,7 +53,8 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
     setGate(null); setErr(false); setBusy(true);
     last.current = () => void startRun(files, src);
     try {
-      const { run_id } = files ? await api.upload(jobId, files, src === 'external_direct' ? undefined : { source_type: src, agency: agency.trim() }) : await api.demoBatch(jobId);
+      const r = files ? await api.upload(jobId, files, src === 'external_direct' ? undefined : { source_type: src, agency: agency.trim() }) : await api.demoBatch(jobId);
+      const { run_id } = r; setSkipped((r as { skipped?: unknown[] }).skipped?.length ?? 0);
       t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(run_id));
     } catch { setErr(true); }
     setBusy(false);
@@ -62,6 +74,17 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
     setErr(false); setBusy(true); last.current = () => void pull();
     try { const r = await api.pullIntake(jobId); setPulled(r.received); t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(r.run_id)); }
     catch { setErr(true); }
+    setBusy(false);
+  };
+  const fromSource = async (key: string) => {
+    if (key === 'demo') { await begin(null); return; }
+    if (key === 'jobboard') { await pull(); return; } // the feed keeps its own route and events
+    setErr(false); setBusy(true); last.current = () => void fromSource(key);
+    try {
+      const r = await importsApi.start(jobId, key);
+      if (r.batch_id == null) setSrcs((xs) => xs?.map((x) => (x.key === key ? { ...x, waiting: 0 } : x)) ?? xs);
+      else { setPulled(r.n); t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(r.batch_id)); }
+    } catch { setErr(true); }
     setBusy(false);
   };
   const begun = useRef(false); // dev StrictMode runs effects twice: one batch per open
@@ -89,6 +112,19 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
     return () => { live = false; clearInterval(t); };
   }, [runId]);
 
+  const picking0 = !runId && start.kind === 'upload';
+  const runningRef = useRef(false);
+  runningRef.current = batches.some((b) => !b.finished_at);
+  useEffect(() => { // the source rows and recent imports, live while a batch runs
+    if (!picking0) return;
+    let live = true;
+    const load = () => Promise.all([importsApi.sources(jobId), importsApi.batches(jobId)])
+      .then(([s, b]) => { if (live) { setSrcs(s); setBatches(b); setSrcErr(false); } }).catch(() => { if (live) setSrcErr(true); });
+    void load();
+    const t = setInterval(() => { if (runningRef.current) void load(); }, 1500);
+    return () => { live = false; clearInterval(t); };
+  }, [jobId, picking0]);
+
   const onFiles = (fl: FileList | null) => { if (fl && fl.length && !(source === 'external_agency' && !agency.trim())) void begin(Array.from(fl)); };
   const finished = run?.status === 'done' || run?.status === 'partial';
   const items = (run?.items ?? []) as ListRunItem[];
@@ -98,7 +134,9 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
   const cached = run?.cached ?? 0;
   const fresh = run?.fresh ?? Math.max(0, (run?.total ?? 0) - cached);
   const quota = metrics ? Math.max(0, metrics.budget.cap_usd - metrics.budget.spent_usd) : null;
-  const picking = !runId && start.kind === 'upload';
+  const picking = picking0;
+  const rows = [...(srcs ?? []).filter((x) => x.key !== 'upload'), ...(demo ? [{ key: 'demo', label: S.imDemo, waiting: null, last_pull_at: null }] : [])];
+  const srcLabel = (b: Batch) => (b.source === 'upload' ? S.imUpload : b.label || b.source);
   const statusTone = run?.status === 'done' ? 'ok' : run?.status === 'partial' ? 'warn' : '';
   const time = fmtTime(startedAt.current);
   const close = () => { if (runId && !finished && !err) onLeave?.(runId, run?.total ?? 0); onClose(); };
@@ -135,8 +173,42 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onFiles(e.dataTransfer.files); }}>
             <Icon name="upload" size={20} />
-            <span>{S.dropHint}</span>
+            <span>{S.imDrop}</span>
           </div>
+          {srcErr && <ErrorState title={S.imErr} />}
+          {rows.length > 0 && (
+            <section className="im-sec" data-testid="import-sources" aria-label={S.imSources}>
+              <h3 className="field-label">{S.imSources}</h3>
+              {rows.map((x) => (
+                <div key={x.key} className="im-row" data-testid="import-source">
+                  <span className="grow im-label">{x.label}</span>
+                  {x.waiting != null && <span className="num im-fact">{S.imWaiting(x.waiting)}</span>}
+                  <Button size="sm" icon="download" busy={busy} disabled={x.waiting === 0} onClick={() => void fromSource(x.key)}>{S.imImport}</Button>
+                </div>
+              ))}
+            </section>
+          )}
+          {srcs && (
+            <section className="im-sec" data-testid="recent-imports" aria-label={S.imRecent}>
+              <h3 className="field-label">{S.imRecent}</h3>
+              {batches.length === 0 && <span className="im-fact">{S.imNone}</span>}
+              {batches.slice(0, RECENT).map((b) => {
+                const t = fmtTime(new Date(b.started_at));
+                const running = !b.finished_at;
+                return (
+                  <div key={b.id} className="im-batch" data-testid="import-batch">
+                    <div className="im-row"><span className="grow im-label">{srcLabel(b)}</span><time className="num im-fact" dateTime={t.dateTime} title={t.title}>{t.text}</time></div>
+                    {running
+                      ? <div className="im-row num"><div className="jl-progress grow" role="progressbar" aria-valuenow={b.done} aria-valuemin={0} aria-valuemax={b.total}><i style={{ width: `${b.total ? Math.round((b.done / b.total) * 100) : 0}%` }} /></div><span className="im-fact">{S.imRunning(b.done, b.total)}</span></div>
+                      : <div className="im-facts num">
+                          <span>{S.imScored(b.scored)}</span><span>{S.imDup(b.duplicates)}</span><span>{S.imNoText(b.no_text)}</span>
+                          {b.flagged > 0 && onShowFlagged ? <button type="button" className="im-link" onClick={onShowFlagged}>{S.imFlagged(b.flagged)}</button> : <span>{S.imFlagged(b.flagged)}</span>}
+                        </div>}
+                  </div>
+                );
+              })}
+            </section>
+          )}
         </>
       )}
       {!picking && !err && (
@@ -149,6 +221,7 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged, onL
           {run && run.total > 0 && (finops
             ? <div className="jl-split-line mono num" data-ds="run-split"><span>{LIST_DS.splitCached(cached)}</span><span>·</span><span>{LIST_DS.splitFresh(fresh, usd(run.cost_usd))}</span></div>
             : <div className="jl-split-line num">{S.splitQuiet(cached, fresh)}</div>)}
+          {skipped > 0 && <div className="jl-split-line num" data-testid="zip-skipped">{S.imSkipped(skipped)}</div>}
           {finished && pulled !== null && (
             <div className="jl-result num" role="status" data-testid="pull-result">
               <span className="grow">{pulled === 0 ? S.pullNone : S.pullDone(pulled, run?.flagged ?? 0)}</span>

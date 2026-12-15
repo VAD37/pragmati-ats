@@ -1,7 +1,7 @@
 // API calls of the jobs screen group (Home, New job). Shapes: docs/ux/v2-api.md.
 import { get, post } from './api';
 import type { Job } from './types';
-import type { CreatedJob, Draft, NewJobBody, Refusal, SampleJd, ScorePool } from './types.jobs';
+import type { CreatedJob, Draft, NewJobBody, Refusal, SampleJd, ScorePool, SourceItemFull, SourceList } from './types.jobs';
 
 export const jobsApi = {
   sampleJd: () => get<SampleJd>('/api/jobs/sample-jd'),
@@ -9,6 +9,8 @@ export const jobsApi = {
   create: (body: NewJobBody) => post<CreatedJob>('/api/jobs', body),
   scorePool: (id: string) => post<ScorePool>(`/api/jobs/${encodeURIComponent(id)}/score-pool`),
   job: (id: string) => get<Job>(`/api/jobs/${encodeURIComponent(id)}`),
+  source: () => get<SourceList>('/api/job-source'),
+  sourceItem: (ref: string) => get<SourceItemFull>(`/api/job-source/${encodeURIComponent(ref)}`),
 };
 
 /** The 422 body of POST /api/jobs ({detail, reasons[]}), or null for any other error. */

@@ -1,6 +1,6 @@
 // New job form state and its mapping to the API shapes (docs/ux/v2-api.md). No UI here.
 import type { Job } from '../../types';
-import type { Criteria, CriterionDraft, Draft, DraftSource, NewJobBody } from '../../types.jobs';
+import type { Criteria, CriterionDraft, Draft, DraftSource, NewJobBody, SourceBudget } from '../../types.jobs';
 import { placeReason } from '../../api.jobs';
 
 export interface Line { key: number; text: string; keywords: string[]; /** keywords still follow the text (a line the user added) */ auto: boolean }
@@ -10,6 +10,10 @@ export interface Form {
   source: DraftSource; copiedTitle: string | null; jdText: string;
   /** Position budget in VND, client-side only: `POST /api/jobs` has no budget field (docs/ux/v2-api.md). */
   budgetVnd?: number;
+  /** Set when the job came from the tenant's job source: the ref is sent as `source_ref` (one import per ref). */
+  sourceRef?: string | null;
+  /** The source's position budget, for the Position Budget field to prefill (VND per month on the HCM tenant). */
+  budget?: SourceBudget | null;
 }
 /** Preset position-budget bands (DS 2.5 VND); shown only where the tenant names a `position_budget` term. */
 export const BUDGET_BANDS_VND = [850_000_000, 1_200_000_000, 1_450_000_000, 1_800_000_000];
@@ -58,7 +62,7 @@ export function toBody(f: Form): { body: NewJobBody; mustKeys: number[]; niceKey
   const must = keep(f.must); const nice = keep(f.nice);
   const title = f.title.trim();
   const criteria: Criteria = { title, role_family: f.roleFamily, required_years: Number(f.years) || 0, must_haves: must.map(item('m')), skills: f.skills, nice_to_haves: nice.map(item('n')) };
-  return { body: { title, unit: f.unit.trim() || null, criteria, ...(f.jdText ? { jd_text: f.jdText } : {}) }, mustKeys: must.map((l) => l.key), niceKeys: nice.map((l) => l.key) };
+  return { body: { title, unit: f.unit.trim() || null, criteria, ...(f.jdText ? { jd_text: f.jdText } : {}), ...(f.sourceRef ? { source_ref: f.sourceRef } : {}) }, mustKeys: must.map((l) => l.key), niceKeys: nice.map((l) => l.key) };
 }
 
 /** Put each server reason on the line or field it names. */

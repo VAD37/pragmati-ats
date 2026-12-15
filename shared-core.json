@@ -187,6 +187,48 @@
    ]
   },
   {
+   "id": "F19",
+   "name": "job source adapter: open requisitions with budget",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": "carbon",
+   "evidence": [
+    "adapters/peoplecore_requisitions/__init__.py"
+   ]
+  },
+  {
+   "id": "F20",
+   "name": "job source adapter: client demands",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": "silico",
+   "evidence": [
+    "adapters/bench_demands/__init__.py"
+   ]
+  },
+  {
+   "id": "F21",
+   "name": "bulk CV source adapters (agency portal, HR mailbox)",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "tenant": null,
+   "evidence": [
+    "adapters/agency_portal_mock/__init__.py",
+    "adapters/hr_mailbox_mock/__init__.py"
+   ]
+  },
+  {
+   "id": "F22",
+   "name": "job import and bulk CV import (source list, zip upload, batches)",
+   "axis": "functional_modules",
+   "class": "core",
+   "tenant": null,
+   "evidence": [
+    "core/ats_core/imports.py",
+    "db/migrations/120_job_source_ref.sql"
+   ]
+  },
+  {
    "id": "W1",
    "name": "upload to ranked",
    "axis": "core_workflows",
@@ -1119,6 +1161,36 @@
    "axis": "backend_ai_services",
    "class": "core",
    "note": "db access"
+  },
+  {
+   "path": "adapters/peoplecore_requisitions/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "job source: open requisitions with budget"
+  },
+  {
+   "path": "adapters/bench_demands/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "job source: client demands"
+  },
+  {
+   "path": "adapters/agency_portal_mock/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "bulk CV source: agency portal"
+  },
+  {
+   "path": "adapters/hr_mailbox_mock/**",
+   "axis": "functional_modules",
+   "class": "adapter",
+   "note": "bulk CV source: HR mailbox"
+  },
+  {
+   "path": "core/ats_core/imports.py",
+   "axis": "functional_modules",
+   "class": "core",
+   "note": "job import and bulk CV import: sources, zip upload, batches"
   },
   {
    "path": "adapters/bench_erp/**",

@@ -222,11 +222,6 @@ export function RankedList() {
   const clearFilters = () => { setBands([]); setQ(''); setView('all'); };
   const toggleBand = (b: Band) => setBands((cur) => (cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b]));
 
-  const addItems: MenuItem[] = [
-    { id: 'upload', label: S.uploadFiles, icon: 'upload', disabled: viewOnly, onSelect: () => setAdd({ kind: 'upload' }) },
-    ...(cfg.intake?.enabled ? [{ id: 'pull', label: S.pullFrom(cfg.intake.source_label), icon: 'download' as const, disabled: viewOnly, onSelect: () => setAdd({ kind: 'pull' }) }] : []),
-    ...(summary?.demo_batch_size !== 0 ? [{ id: 'demo', label: S.demoBatch, icon: 'layers' as const, disabled: viewOnly, onSelect: () => setAdd({ kind: 'demo' }) }] : []),
-  ];
   const moreItems: MenuItem[] = [
     { id: 'weights', label: S.weights, icon: 'sliders', onSelect: () => setWOpen(true) },
     ...(secondOn ? [{ id: 'second', label: S.secondMenu(sel.size), icon: 'shield' as const, disabled: !secondRole || !sel.size || sel.size > secondMax, onSelect: () => void askSecond() }] : []),
@@ -238,6 +233,7 @@ export function RankedList() {
       {unit && <span data-quote>{unit}</span>}
       {nCvs != null && <span>{S.cvCount(nCvs)}</span>}
       {job?.position && <span>{S.positionFree(job.position.free)}</span>}
+      {job?.source_ref && cfg.job_source?.name && <span data-testid="source-fact">{S.sourceFact(cfg.job_source.name, job.source_ref)}</span>}
       {pool && <span className="jl-meta-run" role="status" data-testid="rank-progress"><i className="spin" />{pool.n > 0 && S.rankedProgress(pool.done, pool.n)}</span>}
     </span>
   );
@@ -247,7 +243,7 @@ export function RankedList() {
       <PageHead title={title} meta={meta} crumb={[{ label: term('job_plural', S.navJobs), to: '/' }]}
         secondary={
           <div className="jl-actions" ref={actionsRef}>
-            <Menu label={S.addCvs} icon="upload" items={addItems} />
+            <Button icon="upload" disabled={viewOnly} onClick={() => setAdd({ kind: 'upload' })}>{S.addCvs}</Button>
             <Menu label={S.more} icon="more" items={moreItems} />
             {wOpen && (
               <div className="jl-pop" role="dialog" aria-label={S.weights} data-testid="weights">
@@ -323,7 +319,7 @@ export function RankedList() {
       </div>
 
       {drag && <div className="jl-drop" data-testid="drop-overlay"><Icon name="upload" size={20} />{S.dropOverlay}</div>}
-      {add && <UploadDrawer jobId={id} start={add} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onLeave={watch} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
+      {add && <UploadDrawer jobId={id} start={add} demo={summary?.demo_batch_size !== 0} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onLeave={watch} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
       {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
       {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => setConfirmAsk(false)} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
       {shortlisting && (

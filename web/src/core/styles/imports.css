@@ -1,0 +1,11 @@
+/* Import CVs drawer: source rows and recent imports (UploadDrawer). Titles and facts only. */
+.im-sec { display: flex; flex-direction: column; gap: var(--prg-space-1); }
+.im-sec > h3 { margin: 0; }
+.im-row { display: flex; align-items: center; gap: var(--prg-space-2); min-height: 32px; }
+.im-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-fact { color: var(--prg-text-secondary); white-space: nowrap; }
+.im-batch { padding: var(--prg-space-1) 0; border-bottom: 1px solid var(--prg-border-default); }
+.im-batch:last-child { border-bottom: 0; }
+.im-facts { display: flex; flex-wrap: wrap; gap: var(--prg-space-1) var(--prg-space-3); color: var(--prg-text-secondary); }
+.im-link { all: unset; cursor: pointer; color: var(--prg-brand-primary); text-decoration: underline; }
+.im-link:focus-visible { outline: 2px solid var(--prg-brand-primary); outline-offset: 2px; }

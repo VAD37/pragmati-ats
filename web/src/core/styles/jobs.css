@@ -80,3 +80,16 @@
   .home-jobs-head, .home-job { grid-template-columns: minmax(0, 1fr) 48px 120px; }
   .home-jobs-head > :nth-child(2), .home-job > :nth-child(2) { display: none; }
 }
+/* Import from the job source: one row per open requisition or demand */
+.nj-src { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--prg-space-1); }
+.nj-src-row { display: flex; align-items: center; gap: var(--prg-space-2); width: 100%; padding: var(--prg-space-2) var(--prg-space-3); border: 1px solid var(--prg-border-subtle); border-radius: var(--prg-radius-md, 6px); background: var(--prg-bg-surface); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.nj-src-row:hover:not(:disabled) { border-color: var(--prg-brand-primary); text-decoration: none; }
+.nj-src-row:disabled { cursor: default; opacity: .7; }
+.nj-src-row .grow { display: grid; gap: 2px; min-width: 0; }
+.nj-src-row strong { font-weight: 600; }
+.nj-src-facts { color: var(--prg-text-secondary); font-size: var(--prg-text-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nj-src-row.is-done strong { color: var(--prg-text-secondary); }
+.nj-label-acts { display: flex; gap: var(--prg-space-2); }
+.home-title { display: grid; min-width: 0; }
+.home-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-src { color: var(--prg-text-secondary); font-size: var(--prg-text-label); font-weight: 400; }

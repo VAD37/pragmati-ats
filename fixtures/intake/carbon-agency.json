@@ -1,0 +1,188 @@
+{
+ "tenant": "carbon",
+ "source": "agency",
+ "note": "Demo agency source: synthetic, fictional people. Files are paths under fixtures/cvs/carbon/; items repeat past the pool size (duplicates). The pool already holds a no-text scan, agency-owned seed CVs and injection attempts.",
+ "agency": "Saigon Banking Search",
+ "items": [
+  {
+   "key": "ag-ca-001",
+   "file": "bui-thanh-tam-credit-officer-retail.pdf",
+   "received_at": "2026-12-15T08:00:00+07:00",
+   "display_name": "Bùi Thanh Tâm"
+  },
+  {
+   "key": "ag-ca-002",
+   "file": "dang-thu-trang-senior-credit-manager.pdf",
+   "received_at": "2026-12-15T08:02:00+07:00",
+   "display_name": "Đặng Thu Trang"
+  },
+  {
+   "key": "ag-ca-003",
+   "file": "do-hai-yen-sme-credit-appraiser.pdf",
+   "received_at": "2026-12-15T08:04:00+07:00",
+   "display_name": "Đỗ Hải Yến"
+  },
+  {
+   "key": "ag-ca-004",
+   "file": "hoang-gia-bao-credit-risk-manager.txt",
+   "received_at": "2026-12-15T08:06:00+07:00",
+   "display_name": "Hoàng Gia Bảo"
+  },
+  {
+   "key": "ag-ca-005",
+   "file": "le-thanh-phong-teller-trainee.txt",
+   "received_at": "2026-12-15T08:08:00+07:00",
+   "display_name": "Lê Thanh Phong"
+  },
+  {
+   "key": "ag-ca-006",
+   "file": "le-van-hung-senior-credit-analyst.pdf",
+   "received_at": "2026-12-15T08:10:00+07:00",
+   "display_name": "Lê Văn Hùng"
+  },
+  {
+   "key": "ag-ca-007",
+   "file": "ly-khanh-linh-fresh-graduate.pdf",
+   "received_at": "2026-12-15T08:12:00+07:00",
+   "display_name": "Lý Khánh Linh"
+  },
+  {
+   "key": "ag-ca-008",
+   "file": "mai-thi-kim-call-center-agent.pdf",
+   "received_at": "2026-12-15T08:14:00+07:00",
+   "display_name": "Mai Thị Kim"
+  },
+  {
+   "key": "ag-ca-009",
+   "file": "ngo-duc-thinh-software-engineer.pdf",
+   "received_at": "2026-12-15T08:16:00+07:00",
+   "display_name": "Ngô Đức Thịnh"
+  },
+  {
+   "key": "ag-ca-010",
+   "file": "nguyen-hoang-nam-deputy-cro.pdf",
+   "received_at": "2026-12-15T08:18:00+07:00",
+   "display_name": "Nguyễn Hoàng Nam"
+  },
+  {
+   "key": "ag-ca-011",
+   "file": "nguyen-thi-hoai-teller-vinh-long.pdf",
+   "received_at": "2026-12-15T08:20:00+07:00",
+   "display_name": "Nguyễn Thị Hoài"
+  },
+  {
+   "key": "ag-ca-012",
+   "file": "nguyen-thi-lan-anh-corporate-credit-director.pdf",
+   "received_at": "2026-12-15T08:22:00+07:00",
+   "display_name": "Nguyễn Thị Lan Anh"
+  },
+  {
+   "key": "ag-ca-013",
+   "file": "pham-minh-chau-relationship-manager-sme.txt",
+   "received_at": "2026-12-15T08:24:00+07:00",
+   "display_name": "Phạm Minh Châu"
+  },
+  {
+   "key": "ag-ca-014",
+   "file": "phan-van-khoa-treasury-dealer.pdf",
+   "received_at": "2026-12-15T08:26:00+07:00",
+   "display_name": "Phan Văn Khoa"
+  },
+  {
+   "key": "ag-ca-015",
+   "file": "scan-tran-thi-bich-ngoc-giao-dich-vien-can-tho.pdf",
+   "received_at": "2026-12-15T08:28:00+07:00",
+   "display_name": "Trần Thị Bích Ngọc"
+  },
+  {
+   "key": "ag-ca-016",
+   "file": "tran-quang-vinh-head-of-operational-risk.txt",
+   "received_at": "2026-12-15T08:30:00+07:00",
+   "display_name": "Trần Quang Vinh"
+  },
+  {
+   "key": "ag-ca-017",
+   "file": "truong-my-duyen-credit-analyst-3y.txt",
+   "received_at": "2026-12-15T08:32:00+07:00",
+   "display_name": "Trương Mỹ Duyên"
+  },
+  {
+   "key": "ag-ca-018",
+   "file": "vo-quoc-bao-head-of-corporate-banking.pdf",
+   "received_at": "2026-12-15T08:34:00+07:00",
+   "display_name": "Võ Quốc Bảo"
+  },
+  {
+   "key": "ag-ca-019",
+   "file": "intake/tran-thi-ngoc-mai-corporate-credit-manager.pdf",
+   "received_at": "2026-12-15T08:36:00+07:00",
+   "display_name": "Trần Thị Ngọc Mai"
+  },
+  {
+   "key": "ag-ca-020",
+   "file": "intake/do-van-hieu-sme-credit-specialist.docx",
+   "received_at": "2026-12-15T08:38:00+07:00",
+   "display_name": "Đỗ Văn Hiếu"
+  },
+  {
+   "key": "ag-ca-021",
+   "file": "intake/ngo-thi-thu-trang-bank-teller.pdf",
+   "received_at": "2026-12-15T08:40:00+07:00",
+   "display_name": "Ngô Thị Thu Trang"
+  },
+  {
+   "key": "ag-ca-022",
+   "file": "intake/pham-duc-long-model-risk-ai-validation.pdf",
+   "received_at": "2026-12-15T08:42:00+07:00",
+   "display_name": "Phạm Đức Long"
+  },
+  {
+   "key": "ag-ca-023",
+   "file": "intake/vu-hoang-anh-credit-officer.pdf",
+   "received_at": "2026-12-15T08:44:00+07:00",
+   "display_name": "Vũ Hoàng Anh"
+  },
+  {
+   "key": "ag-ca-024",
+   "file": "intake/le-quang-minh-credit-analyst.pdf",
+   "received_at": "2026-12-15T08:46:00+07:00",
+   "display_name": "Lê Quang Minh"
+  },
+  {
+   "key": "ag-ca-025",
+   "file": "intake/bui-thi-thanh-thao-chuyen-vien-tin-dung.docx",
+   "received_at": "2026-12-15T08:48:00+07:00",
+   "display_name": "Bùi Thị Thanh Thảo"
+  },
+  {
+   "key": "ag-ca-026",
+   "file": "intake/dinh-thi-hong-nhung-credit-assistant.pdf",
+   "received_at": "2026-12-15T08:50:00+07:00",
+   "display_name": "Đinh Thị Hồng Nhung"
+  },
+  {
+   "key": "ag-ca-027",
+   "file": "intake/hoang-minh-tuan-customer-service.pdf",
+   "received_at": "2026-12-15T08:52:00+07:00",
+   "display_name": "Hoàng Minh Tuấn"
+  },
+  {
+   "key": "ag-ca-028",
+   "file": "intake/cao-minh-khoa-senior-credit-manager.pdf",
+   "received_at": "2026-12-15T08:54:00+07:00",
+   "display_name": "Cao Minh Khoa"
+  },
+  {
+   "key": "ag-ca-029",
+   "file": "intake/ta-quoc-binh-credit-analyst.pdf",
+   "received_at": "2026-12-15T08:56:00+07:00",
+   "display_name": "Tạ Quốc Bình"
+  },
+  {
+   "key": "ag-ca-030",
+   "file": "bui-thanh-tam-credit-officer-retail.pdf",
+   "received_at": "2026-12-15T08:58:00+07:00",
+   "display_name": "Bùi Thanh Tâm"
+  }
+ ]
+}

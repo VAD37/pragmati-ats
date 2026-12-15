@@ -3,12 +3,12 @@
   "axes": [
     {
       "axis": "functional_modules",
-      "capabilities": 18,
-      "core_pct": 66.7,
-      "adapter_pct": 33.3,
+      "capabilities": 22,
+      "core_pct": 59.1,
+      "adapter_pct": 40.9,
       "config_pct": 0.0,
-      "carbon_pct": 16.7,
-      "silico_pct": 5.6
+      "carbon_pct": 18.2,
+      "silico_pct": 9.1
     },
     {
       "axis": "core_workflows",
@@ -47,54 +47,54 @@
       "silico_pct": 15.8
     }
   ],
-  "total_capabilities": 94,
-  "total_core_pct": 69.1,
-  "total_adapter_pct": 10.6,
-  "total_config_pct": 20.2,
-  "total_carbon_pct": 14.9,
-  "total_silico_pct": 13.8,
+  "total_capabilities": 98,
+  "total_core_pct": 67.3,
+  "total_adapter_pct": 13.3,
+  "total_config_pct": 19.4,
+  "total_carbon_pct": 15.3,
+  "total_silico_pct": 14.3,
   "loc_view": {
     "note": "secondary view; core is large because it is built once, adapters are thin mocks",
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1070,
-        "core_pct": 55.6,
-        "adapter_pct": 21.7,
-        "config_pct": 22.7
+        "loc": 1420,
+        "core_pct": 60.8,
+        "adapter_pct": 21.1,
+        "config_pct": 18.1
       },
       {
         "axis": "core_workflows",
-        "loc": 5168,
+        "loc": 5312,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3812,
+        "loc": 3820,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2339,
+        "loc": 2378,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4638,
+        "loc": 4722,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 17027,
-    "total_core_pct": 96.6,
-    "total_adapter_pct": 1.4,
+    "total_loc": 17652,
+    "total_core_pct": 96.3,
+    "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
   },
   "capabilities": [
@@ -281,6 +281,48 @@
       "tenant": null,
       "evidence": [
         "adapters/mail_mock/__init__.py"
+      ]
+    },
+    {
+      "id": "F19",
+      "name": "job source adapter: open requisitions with budget",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "tenant": "carbon",
+      "evidence": [
+        "adapters/peoplecore_requisitions/__init__.py"
+      ]
+    },
+    {
+      "id": "F20",
+      "name": "job source adapter: client demands",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "tenant": "silico",
+      "evidence": [
+        "adapters/bench_demands/__init__.py"
+      ]
+    },
+    {
+      "id": "F21",
+      "name": "bulk CV source adapters (agency portal, HR mailbox)",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "tenant": null,
+      "evidence": [
+        "adapters/agency_portal_mock/__init__.py",
+        "adapters/hr_mailbox_mock/__init__.py"
+      ]
+    },
+    {
+      "id": "F22",
+      "name": "job import and bulk CV import (source list, zip upload, batches)",
+      "axis": "functional_modules",
+      "class": "core",
+      "tenant": null,
+      "evidence": [
+        "core/ats_core/imports.py",
+        "db/migrations/120_job_source_ref.sql"
       ]
     },
     {
@@ -1117,7 +1159,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 497
+      "loc": 505
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1194,7 +1236,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1208
+      "loc": 1213
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1222,14 +1264,14 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "tenant loader",
-      "loc": 146
+      "loc": 147
     },
     {
       "path": "core/ats_core/ports.py",
       "axis": "functional_modules",
       "class": "core",
       "note": "ports and adapter loader",
-      "loc": 53
+      "loc": 67
     },
     {
       "path": "core/ats_core/db.py",
@@ -1237,6 +1279,41 @@
       "class": "core",
       "note": "db access",
       "loc": 71
+    },
+    {
+      "path": "adapters/peoplecore_requisitions/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "job source: open requisitions with budget",
+      "loc": 18
+    },
+    {
+      "path": "adapters/bench_demands/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "job source: client demands",
+      "loc": 6
+    },
+    {
+      "path": "adapters/agency_portal_mock/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "bulk CV source: agency portal",
+      "loc": 37
+    },
+    {
+      "path": "adapters/hr_mailbox_mock/**",
+      "axis": "functional_modules",
+      "class": "adapter",
+      "note": "bulk CV source: HR mailbox",
+      "loc": 7
+    },
+    {
+      "path": "core/ats_core/imports.py",
+      "axis": "functional_modules",
+      "class": "core",
+      "note": "job import and bulk CV import: sources, zip upload, batches",
+      "loc": 248
     },
     {
       "path": "adapters/bench_erp/**",
@@ -1299,21 +1376,21 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 243
+      "loc": 257
     },
     {
       "path": "web/src/core/api*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 184
+      "loc": 195
     },
     {
       "path": "web/src/core/types*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 317
+      "loc": 340
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1376,7 +1453,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 367
+      "loc": 363
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
@@ -1397,7 +1474,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 181
+      "loc": 253
     },
     {
       "path": "web/src/core/App.tsx",
@@ -1425,7 +1502,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 19
+      "loc": 20
     },
     {
       "path": "web/src/core/util*.ts",
@@ -1439,7 +1516,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1193
+      "loc": 1217
     },
     {
       "path": "web/src/main.tsx",
@@ -1467,7 +1544,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 353
+      "loc": 358
     },
     {
       "path": "adapters/__init__.py",
@@ -1537,7 +1614,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1530
+      "loc": 1589
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1565,14 +1642,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "create a job from pasted text",
-      "loc": 85
+      "loc": 112
     },
     {
       "path": "web/src/core/screens/newjob/**",
       "axis": "core_workflows",
       "class": "core",
       "note": "new-job steps and model",
-      "loc": 268
+      "loc": 317
     },
     {
       "path": "web/src/core/screens/guest/**",

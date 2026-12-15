@@ -1,0 +1,71 @@
+{
+ "name": "ERP",
+ "items": [
+  {
+   "ref": "DMD-2026-118",
+   "title": "Senior Java Engineer, Payments Backend",
+   "unit": "US FinTech Pod",
+   "headcount": 2,
+   "budget": null,
+   "hiring_manager": "Client Engineering Lead",
+   "opened_at": null,
+   "start_date": "2027-01-11",
+   "text": "Senior Java Engineer, Payments Backend\nUS FinTech Pod\n\nAbout the role\nYou join a pod of six building the client's card-payments authorization and settlement services. You design and ship Java services that handle thousands of transactions per second, write the tests, and take part in the on-call rotation with the client's team.\n\nRequirements\n- 6+ years of backend development in Java\n- Spring Boot microservices in production\n- PostgreSQL and data modelling for transactional systems\n- Kafka or another message broker\n- REST API design and integration testing\n- English for daily stand-ups with a US team\n\nNice to have\n- Payments or card-processing domain\n- Kubernetes and AWS\n- Observability with Prometheus and Grafana\n\nTwo seats. Overlap until 11:00 US Eastern twice a week.\n\nHow we staff\nA short screen with the delivery team, a technical interview with the pod lead, then a client introduction. Seats are filled from the bench first; external hires join on a full-time contract with a three-month probation, paid in VND, with a laptop and a learning budget.\n"
+  },
+  {
+   "ref": "DMD-2026-121",
+   "title": "Senior Data Engineer, Streaming",
+   "unit": "EU Retail Analytics Pod",
+   "headcount": 1,
+   "budget": null,
+   "hiring_manager": "Client Engineering Lead",
+   "opened_at": null,
+   "start_date": "2027-01-18",
+   "text": "Senior Data Engineer, Streaming\nEU Retail Analytics Pod\n\nAbout the role\nYou build and run the streaming and batch pipelines behind the client's retail analytics: store sales, stock levels and loyalty events. You own pipeline reliability and data quality for the datasets your pod publishes.\n\nRequirements\n- 5+ years building production data pipelines\n- Python and SQL\n- Kafka streaming in production\n- Spark or PySpark at scale\n- Airflow orchestration and CI/CD for data jobs\n- AWS or GCP data services\n\nNice to have\n- dbt and Snowflake\n- Retail or e-commerce domain\n- Terraform\n\nOne seat. Client is in the Netherlands; hours shifted to 10:00 to 19:00 ICT.\n\nHow we staff\nA short screen with the delivery team, a technical interview with the pod lead, then a client introduction. Seats are filled from the bench first; external hires join on a full-time contract with a three-month probation, paid in VND, with a laptop and a learning budget.\n"
+  },
+  {
+   "ref": "DMD-2026-124",
+   "title": "React Frontend Engineer",
+   "unit": "Japan Insurance Pod",
+   "headcount": 2,
+   "budget": null,
+   "hiring_manager": "Delivery Pod Lead",
+   "opened_at": null,
+   "start_date": "2027-02-01",
+   "text": "React Frontend Engineer\nJapan Insurance Pod\n\nAbout the role\nYou build the client's policy self-service portal: forms, document upload, payment flows and an accessible design system. You work with a designer and two backend engineers in the pod and review each other's code.\n\nRequirements\n- 4+ years of frontend development\n- React and TypeScript\n- Accessible UI and responsive layouts\n- Unit and end-to-end testing (Jest, Playwright or Cypress)\n- REST and GraphQL APIs\n\nNice to have\n- Insurance or financial services domain\n- Japanese reading at N3 or above\n- Next.js\n\nTwo seats. A Japanese-speaking pod lead handles client meetings.\n\nHow we staff\nA short screen with the delivery team, a technical interview with the pod lead, then a client introduction. Seats are filled from the bench first; external hires join on a full-time contract with a three-month probation, paid in VND, with a laptop and a learning budget.\n"
+  },
+  {
+   "ref": "DMD-2026-127",
+   "title": "DevOps Engineer, Kubernetes",
+   "unit": "Singapore Logistics Pod",
+   "headcount": 1,
+   "budget": null,
+   "hiring_manager": "Client Engineering Lead",
+   "opened_at": null,
+   "start_date": "2027-01-25",
+   "text": "DevOps Engineer, Kubernetes\nSingapore Logistics Pod\n\nAbout the role\nYou run the client's container platform: Kubernetes clusters, CI/CD pipelines, monitoring and cost control on AWS. You automate environment setup with infrastructure as code and support six product squads.\n\nRequirements\n- 4+ years in DevOps or platform engineering\n- Kubernetes in production\n- Terraform or another infrastructure-as-code tool\n- CI/CD with GitHub Actions, GitLab CI or Jenkins\n- AWS networking and IAM\n- Linux and shell scripting\n\nNice to have\n- Helm and Argo CD\n- Prometheus, Grafana and alerting\n- Cost optimisation on AWS\n\nOne seat. On-call one week in six.\n\nHow we staff\nA short screen with the delivery team, a technical interview with the pod lead, then a client introduction. Seats are filled from the bench first; external hires join on a full-time contract with a three-month probation, paid in VND, with a laptop and a learning budget.\n"
+  },
+  {
+   "ref": "DMD-2026-130",
+   "title": "QA Automation Engineer",
+   "unit": "US FinTech Pod",
+   "headcount": 1,
+   "budget": null,
+   "hiring_manager": "Delivery Pod Lead",
+   "opened_at": null,
+   "start_date": "2027-02-08",
+   "text": "QA Automation Engineer\nUS FinTech Pod\n\nAbout the role\nYou own test automation for the pod's payments services and the merchant dashboard: API tests, UI tests and the regression suite in CI. You work with developers to make every change testable before it ships.\n\nRequirements\n- 3+ years in test automation\n- Java or TypeScript test code\n- API testing (REST Assured, Postman or similar)\n- UI automation with Playwright, Selenium or Cypress\n- CI pipelines and test reporting\n\nNice to have\n- Performance testing with k6 or JMeter\n- Payments domain\n- ISTQB certification\n\nOne seat, joining the same pod as DMD-2026-118.\n\nHow we staff\nA short screen with the delivery team, a technical interview with the pod lead, then a client introduction. Seats are filled from the bench first; external hires join on a full-time contract with a three-month probation, paid in VND, with a laptop and a learning budget.\n"
+  },
+  {
+   "ref": "DMD-2026-133",
+   "title": "Mobile Engineer, Flutter",
+   "unit": "Australia Health Pod",
+   "headcount": 2,
+   "budget": null,
+   "hiring_manager": "Client Engineering Lead",
+   "opened_at": null,
+   "start_date": "2027-02-15",
+   "text": "Mobile Engineer, Flutter\nAustralia Health Pod\n\nAbout the role\nYou build the client's patient app for iOS and Android: bookings, telehealth video and secure messaging. You ship features end to end with the pod's backend engineers and keep the app fast and accessible.\n\nRequirements\n- 3+ years of mobile development\n- Flutter and Dart in production apps\n- State management (Bloc, Riverpod or similar)\n- REST APIs and offline storage\n- App Store and Google Play releases\n\nNice to have\n- Native iOS or Android experience\n- Health or regulated-data domain\n- WebRTC video\n\nTwo seats. Client is in Sydney; morning overlap.\n\nHow we staff\nA short screen with the delivery team, a technical interview with the pod lead, then a client introduction. Seats are filled from the bench first; external hires join on a full-time contract with a three-month probation, paid in VND, with a laptop and a learning budget.\n"
+  }
+ ]
+}

@@ -67,11 +67,18 @@ guest:
     - {audience: Risk Committee, email: risk.committee@carbonbank.example}
 candidate_master:
   agency_ownership_days: 180
-adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock, jobboard_mock, mail_mock]
+adapters: [peoplecore_budget, vn_paysync, matrix_approval, support_mock, jobboard_mock, mail_mock, agency_portal_mock, hr_mailbox_mock, peoplecore_requisitions]
+job_source:
+  name: PeopleCore  # shown on `Import from {name}` and on imported jobs; the adapter in `adapters:` serves the list
 intake:
   enabled: true
   source_label: "Job board feed (demo)"  # shown on the pull button and in events; never a real job-board brand
   pull_roles: [recruiter, fde, admin]
+  max_files: 200          # per upload or import batch; a .zip counts its CVs
+  max_total_mb: 50        # per upload request, after unzip
+  sources:                # the Import CVs drawer rows besides upload and the job board; labels never name a real brand
+    agency: {label: "Agency portal · Saigon Banking Search (demo)"}
+    mailbox: {label: "HR mailbox (demo)"}
 second_pass:
   enabled: true
   model: claude-sonnet-5-5

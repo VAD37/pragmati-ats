@@ -32,6 +32,8 @@ export interface TenantConfig {
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
   intake?: { enabled: boolean; source_label: string };
+  /** The tenant's job source (HCM requisitions, ERP demands): `Import from {name}`. Absent = no import button. */
+  job_source?: { name: string | null } | null;
   /** Optional: absent means the second check is offered; the server answers 404 when a tenant has it off. */
   second_pass?: { enabled: boolean; label?: string; model?: string; max_cvs?: number };
 }
@@ -57,8 +59,10 @@ export interface JobSummary {
   created_at?: string; created_by?: string | null; flagged_open?: number; sent?: number; answered?: number; pool_ranked?: boolean; decided?: number; placed?: number;
   /** people still waiting on a live reviewer; sent shortlists with anyone still waiting (real API; the mock may leave them out) */
   awaiting?: number; waiting_shortlists?: number;
+  /** Ref in the tenant's job source when the job was imported (requisition, demand). */
+  source_ref?: string | null;
 }
-export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean }
+export interface Job { id: string; title: string; unit: string; criteria: { must_haves?: { id: string; text: string }[]; [k: string]: unknown }; confirmed: boolean; source_ref?: string | null }
 
 export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply' | 'ai_unassessed' | 'truncated';
 export interface Finding { kind: FindingKind | string; label: string; line_refs: string[]; action: string }

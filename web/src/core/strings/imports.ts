@@ -1,0 +1,36 @@
+// Copy for the Import CVs drawer (bulk CV import). One owner per file; en and vi carry the same keys; ../strings.ts merges them into S.
+// Titles and facts only (contract A).
+export const en = {
+  imDrop: 'Drop files or a .zip',
+  imSources: 'Sources',
+  imWaiting: (n: number) => `${n} waiting`,
+  imImport: 'Import',
+  imRecent: 'Recent imports',
+  imNone: 'No imports yet',
+  imScored: (n: number) => `${n} scored`,
+  imDup: (n: number) => `${n} ${n === 1 ? 'duplicate' : 'duplicates'}`,
+  imNoText: (n: number) => `${n} no text`,
+  imFlagged: (n: number) => `${n} flagged`,
+  imRunning: (d: number, t: number) => `${d} / ${t}`,
+  imSkipped: (n: number) => `${n} skipped`,
+  imUpload: 'Upload',
+  imDemo: 'Demo batch',
+  imErr: 'Sources did not load',
+};
+export const vi: typeof en = {
+  imDrop: 'Thả tệp hoặc tệp .zip',
+  imSources: 'Nguồn',
+  imWaiting: (n: number) => `${n} đang chờ`,
+  imImport: 'Nhập',
+  imRecent: 'Lần nhập gần đây',
+  imNone: 'Chưa có lần nhập',
+  imScored: (n: number) => `${n} đã chấm`,
+  imDup: (n: number) => `${n} trùng`,
+  imNoText: (n: number) => `${n} không có chữ`,
+  imFlagged: (n: number) => `${n} bị gắn cờ`,
+  imRunning: (d: number, t: number) => `${d} / ${t}`,
+  imSkipped: (n: number) => `${n} bỏ qua`,
+  imUpload: 'Tải lên',
+  imDemo: 'Lô mẫu',
+  imErr: 'Không tải được nguồn',
+};

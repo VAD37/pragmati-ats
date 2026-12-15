@@ -59,11 +59,13 @@ describe('ranked list (mock api)', () => {
     await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(9), { timeout: 3000 });
   });
 
-  it('Add CVs › Pull: drawer runs, ends on the result and View ranked list; Show flagged lands on the tab', async () => {
+  it('Import CVs › job board row: drawer runs, ends on the result and View ranked list; Show flagged lands on the tab', async () => {
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
-    fireEvent.click(screen.getByText('Pull from VietJobs board'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Import CVs' }, { timeout: 3000 }));
     const drawer = await screen.findByTestId('drawer');
+    const row = (await within(drawer).findByText('VietJobs board', {}, { timeout: 3000 })).closest('[data-testid="import-source"]') as HTMLElement;
+    expect(row.textContent).toContain('11 waiting');
+    fireEvent.click(within(row).getByText('Import'));
     const res = await within(drawer).findByTestId('pull-result', {}, { timeout: 9000 });
     expect(res.textContent).toContain('10 new · 6 flagged');
     expect(within(drawer).getByTestId('run-status').textContent).toBe('Completed');
@@ -73,13 +75,19 @@ describe('ranked list (mock api)', () => {
     expect(screen.queryByTestId('drawer')).toBeNull();
   }, 20000);
 
-  it('Add CVs › Upload files shows the drop target, the source and one primary', async () => {
+  it('Import CVs shows the drop target, the source, the source rows, recent imports and one primary', async () => {
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
-    fireEvent.click(screen.getByText('Upload files'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Import CVs' }, { timeout: 3000 }));
     const drawer = await screen.findByTestId('drawer');
-    expect(within(drawer).getByText('Drop PDF, DOCX or TXT')).toBeTruthy();
+    expect(within(drawer).getByText('Drop files or a .zip')).toBeTruthy();
     expect(within(drawer).getByLabelText('Source')).toBeTruthy();
+    await waitFor(() => expect(within(drawer).getAllByTestId('import-source').length).toBe(4), { timeout: 3000 }); // feed, agency, mailbox, demo batch
+    const recent = within(drawer).getAllByTestId('import-batch');
+    expect(recent.length).toBe(3);
+    expect(recent[0].querySelector('[role="progressbar"]')).toBeTruthy(); // the running batch shows its progress
+    expect(recent[1].textContent).toContain('29 scored');
+    expect(recent[1].textContent).toContain('3 duplicates');
+    expect(recent[1].textContent).toContain('1 no text');
     expect(drawer.querySelectorAll('[data-primary]').length).toBe(1);
   });
 
