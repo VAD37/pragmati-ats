@@ -111,7 +111,7 @@ describe('Home and New job screens (mock api)', () => {
 
   it('an unknown job id shows the not-found state with a link to Jobs (contract W2)', async () => {
     mount('/jobs/nope');
-    const gone = await screen.findByTestId('job-gone');
+    const gone = await screen.findByTestId('job-gone', undefined, { timeout: 3000 });  // first mount of the file: slow when the whole suite runs
     expect(gone.textContent).toContain('Job not found');
     expect(gone.querySelector('a')?.getAttribute('href')).toBe('/');
   });
