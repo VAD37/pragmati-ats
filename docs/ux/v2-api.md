@@ -192,6 +192,31 @@ With `recipients` -> `200`
 - `sync.state` in this reply: `queued` (handed to the outbox; it is `sent` within about a second, re-read the shortlist) or `held` (the downstream system is locked right now: `Sync held`).
 - `400` unknown status; `403` role not allowed; `404` not found (or another pod's); `409 {detail}` illegal move (`"SUBMITTED to SUBMITTED..."`, backwards, final state, `"already placed with another pod"`). `409 {detail, reason: "locked_elsewhere", lock: {status}}`: a move to `INTERVIEW_FINAL` or beyond while another pod holds the person (a hard lock or placement; on Silico also a finalist: first finalist wins). Two finalists held from before the rule: the first to move on wins. A move to `REJECTED` or `WITHDRAWN` that frees the person emits `lock.released`.
 - Also accepted from any open state: `WITHDRAWN`, `REJECTED`.
+- Since 15 Dec the steps take data and keep the order: see "Hire steps" below. The bodies above without `interview` / `offer` now answer `400`.
+
+### Hire steps (core/ats_core/steps.py, migration 124; contract T)
+
+Config `hire_steps` per tenant, also on `GET /api/tenant` (without the role list):
+`{"approve": "Approve Candidate", "hold": "Request Changes / Hold", "offer": {"field": "amount", "currency": "VND", "period": "month"}}` (Carbon) ·
+`{"approve": "Request Interview", "hold": "Hold / Keep in Pool", "offer": {"field": "start_date"}}` (Silico).
+
+**Order.** A forward move goes one step at a time (`409 {detail: "SUBMITTED to OFFER_ACCEPTED skips a step: next is INTERVIEW_FINAL"}`), and only once every live reviewer gave the `approve` answer for the person on the newest sent shortlist of the job that holds them. Else
+`409 {"detail": "waiting for Branch Manager", "reason": "not_approved", "waiting": ["Branch Manager"], "answers": [{"audience": "Risk Committee", "action": "Request Changes / Hold"}], "frozen": false}`.
+A person never sent through a review link (seeded or imported submittal) has nobody to wait for. `REJECTED` / `WITHDRAWN` stay open from any non-final state.
+
+**Step bodies** on `POST /api/submittals/{id}/status`:
+- `{"status": "INTERVIEW_FINAL", "interview": {"at": "2026-12-21T09:30:00+07:00", "place": "Room 2"}}`: `at` with a zone (`400` without); `place` optional, ≤ 120.
+- `{"status": "OFFER_ACCEPTED", "offer": {"amount": 42000000, "start_date": "2027-01-04"}}` where `offer.field` is `amount`: whole positive amount, monthly, tenant currency; `start_date` optional. The position-budget port checks it: over 15 % above the requisition's band → `409 {"detail": "the offer is above the position budget", "reason": "over_budget"}`.
+- `{"status": "OFFER_ACCEPTED", "offer": {"start_date": "2027-01-04"}}` where `offer.field` is `start_date`: an `amount` → `400 "this deployment takes a start date, not an amount"`.
+- The reply and every shortlist item carry `"interview": {"at", "place"} | null` and `"offer": {"start_date", "amount", "currency", "period"} | null`. `amount` only for roles in `hire_steps.offer.see` (Carbon: recruiter, exec_hr, fde, admin); other roles get `{"start_date", "amount_hidden": true}`. Never an amount on a `start_date` tenant.
+- Shortlist items also carry `"waiting": ["Branch Manager"]` (reviewers who owe an answer) and `"frozen": false`.
+- `submittal.moved` gains `interview_at`, `start_date`, `offer_set: true`. Never the amount or the place. The CSV trail gains `interview_at`, `start_date`.
+
+**Salary-edit freeze.** `POST /api/submittals/{id}/offer {"amount": 44000000}` (roles in `submittal_status` and in `offer.see`; `404` on a `start_date` tenant; `409` unless `OFFER_ACCEPTED`; same budget `409`) ->
+`{"id", "status", "changed": true, "relocked": "Risk Committee", "interview", "offer", "frozen": true, "waiting": ["Risk Committee"]}`.
+A changed amount after the `offer.relock` reviewer approved reopens that reviewer's answer for the person (`answer_resets`, kind `offer_changed`) and mails them (no amount, no link: "approve again"). Every forward move needs all approvals, so `PLACED` answers `409 not_approved` with `frozen: true` until that reviewer approves again on the same link (`revise: true`). The rule of the old `adapters/matrix_approval` mock now lives here; the mock is not called. Events: `offer.changed {submittal_id, candidate_id, job_id, relocked}`, `answer.reopened {shortlist_id, job_id, ref, audience, kind}`.
+
+**Ask again.** `POST /api/shortlists/{sid}/ask-again {"ref": "Candidate #02", "audience": "Risk Committee", "note": "Loan book attached"}` (roles in `submittal_status`) -> `{"ref", "decisions": [...]}`. Only on a reviewer whose answer is the tenant `hold` (`409` otherwise) on a live link (`409 "reissue it first"`); note 1–200 characters (`400`). The answer counts as pending again; the reviewer gets one mail with the note. The decision entry carries `"reset": {"kind": "ask_again" | "offer_changed", "note", "at"}` while pending; `null` otherwise.
 
 ### Position (Carbon) and ingest facts
 

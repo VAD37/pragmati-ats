@@ -33,6 +33,7 @@ from ats_core import (
     outbox,
     readcache,
     security,
+    steps,
     submittals,
     support,
     views,
@@ -240,7 +241,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/tenant")
     def get_tenant():
-        return tenant.public()
+        return tenant.public() | {"hire_steps": steps.public(tenant)}  # what the shortlist steps take (core/ats_core/steps.py)
 
     @app.get("/api/tenant.js")
     def tenant_js():
@@ -1073,6 +1074,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.post("/api/submittals/{sid}/status")
     async def submittal_status(sid: int, request: Request, role: str = Depends(need(*tenant.permission("submittal_status")))):
         body = await request.json()
+        body = body if isinstance(body, dict) else {}
         status = body.get("status")
         if status not in submittals.SETTABLE:
             raise HTTPException(400, f"status must be one of {', '.join(sorted(submittals.SETTABLE))}")
@@ -1085,6 +1087,16 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             why = submittals.verdict(s["status"], status)
             if why not in ("ok", "noop"):
                 raise HTTPException(409, why)
+            cols: dict = {}
+            if why == "ok" and status in submittals.FLOW:  # a forward step: its data, every reviewer's approval, the budget (steps.py)
+                try:
+                    cols = steps.fields(tenant, status, body)
+                except steps.StepError as e:
+                    raise HTTPException(e.status, e.msg) from None
+                if blk := steps.gate(cur, tenant, s):
+                    return JSONResponse(blk, status_code=409)
+                if blk := steps.budget_refusal(cur, st(request).ports, s["job_id"], cols.get("offer_amount")):
+                    return JSONResponse(blk, status_code=409)
             if why == "ok" and (blk := locks.move_blocked(cur, s, status, tenant)):
                 return JSONResponse(blk, status_code=409)
             if why == "ok" and status == "PLACED":
@@ -1094,8 +1106,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if why == "ok":
                 why_out = str(body.get("reason") or "").strip()[:200] if status in submittals.EXITS else ""  # the one-line reason for leaving the flow
                 cur.execute("UPDATE submittals SET status=%s, exit_reason=%s WHERE id=%s", (status, why_out or None, sid))
+                steps.write(cur, sid, cols)
                 emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
-                                              "from": s["status"], "to": status})
+                                              "from": s["status"], "to": status, **steps.event_props(cols)})
             key = flow.placement_key(s["candidate_id"], sid)
             if status == "PLACED":  # a repeat of PLACED re-runs the cancel and the keyed enqueue: both no-ops the second time
                 cur.execute("SELECT cancel_other_submittals(%s, %s)", (s["candidate_id"], sid))
@@ -1107,8 +1120,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             now = locks.recompute(cur, s["candidate_id"])
             if why == "ok":
                 locks.released(cur, tenant, s, status, now)  # a finalist or offer let go: free in every pod again
+            cur.execute("SELECT * FROM submittals WHERE id=%s", (sid,))
             return {"id": sid, "status": status, "global_lock_status": now,
-                    "next_status": submittals.next_of(status), "moved": why == "ok", "sync": sync}
+                    "next_status": submittals.next_of(status), "moved": why == "ok", "sync": sync, **steps.facts(tenant, role, cur.fetchone())}
 
     # ---- degraded mode: health, probe, allowance, re-score ---------------------------------------
     @app.get("/api/inspector/health")
@@ -1255,6 +1269,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     export.register(app)
     chase.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), shortlist_view=shortlist_view)
+    steps.register(app, tenant, st=st, need=need, limit=lambda r: limited(link_limit, r))  # ask a reviewer again, change the offer amount
     mailtpl.register(app, tenant, st=st, reader=need(), writer=writer)  # review email: preview before send, the sent copy per reviewer
     linksec.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), job_of=job_or_404)
     __import__("ats_core.pool", fromlist=["register"]).register(app, tenant, st=st, need=need, limited=limited, rate=security.RateLimit(60, 60))  # GET /api/pool

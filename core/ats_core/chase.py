@@ -27,7 +27,7 @@ DEFAULT_ESCALATE_H = 48
 # the stage words the shortlist screen shows (web/src/core/strings/evidence.ts), not the raw enum
 STAGE_LABEL = {"SUBMITTED": "Submitted", "INTERVIEW_FINAL": "Interview", "OFFER_ACCEPTED": "Offer accepted", "PLACED": "Placed",
                "REJECTED": "Rejected", "WITHDRAWN": "Withdrawn", "CANCELLED": "Cancelled"}
-CSV_COLUMNS = ("job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason")
+CSV_COLUMNS = ("job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason", "interview_at", "start_date")
 
 
 def owing(dec: dict[str, list[dict]]) -> dict[int, int]:
@@ -73,7 +73,8 @@ def trail_rows(tenant, role: str, view: dict) -> list[dict]:
     out = []
     for it in view["items"]:
         base = {"job": view["job_title"], "unit": view["unit"], "person": it.get("alias") or it.get("ref"),
-                "name": it.get("display_name") if named else "", "stage": STAGE_LABEL.get(it.get("status") or "", it.get("status") or ""), "stage_reason": it.get("exit_reason") or ""}
+                "name": it.get("display_name") if named else "", "stage": STAGE_LABEL.get(it.get("status") or "", it.get("status") or ""), "stage_reason": it.get("exit_reason") or "",
+                "interview_at": (it.get("interview") or {}).get("at") or "", "start_date": (it.get("offer") or {}).get("start_date") or ""}  # never the amount
         for d in it.get("decisions") or [{}]:
             out.append({**base, "reviewer": d.get("audience") or "", "decision": d.get("action") or ("Pending" if d else ""),
                         "reason": d.get("reason") or "", "answered_at": d.get("at") or ""})

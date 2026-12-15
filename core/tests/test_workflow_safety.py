@@ -91,12 +91,15 @@ def test_session_rejects_unknown_pod(sa, fde):
 
 
 # ---- 2. submittal state machine --------------------------------------------------------------------------------
-def _fresh_submittal(sa, job="si-java", pod="pod-us"):
+def _fresh_submittal(sa, job="si-java", pod="pod-us", status="SUBMITTED"):
     with sa.app_.state.db.tx() as cur:
         cur.execute("INSERT INTO candidates(dedupe_hash, display_name) VALUES (%s,'T') RETURNING id", (os.urandom(8).hex(),))
         cid = cur.fetchone()["id"]
-        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id) VALUES (%s,%s,%s) RETURNING id", (cid, job, pod))
+        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,%s,%s,%s) RETURNING id", (cid, job, pod, status))
         return cid, cur.fetchone()["id"]
+
+
+STEP = {"INTERVIEW_FINAL": {"interview": {"at": "2026-12-21T09:30:00+00:00"}}, "OFFER_ACCEPTED": {"offer": {"start_date": "2027-01-04"}}}  # steps.py
 
 
 def test_state_machine_table():
@@ -104,12 +107,14 @@ def test_state_machine_table():
     assert v("SUBMITTED", "INTERVIEW_FINAL") == "ok" and v("INTERVIEW_FINAL", "OFFER_ACCEPTED") == "ok"
     assert v("OFFER_ACCEPTED", "SUBMITTED") != "ok" and v("PLACED", "WITHDRAWN") != "ok"
     assert v("SUBMITTED", "WITHDRAWN") == "ok" and v("OFFER_ACCEPTED", "REJECTED") == "ok"
+    assert "skips a step" in v("SUBMITTED", "PLACED") and "skips a step" in v("SUBMITTED", "OFFER_ACCEPTED")  # one step at a time
     assert v("WITHDRAWN", "SUBMITTED") != "ok" and v("PLACED", "PLACED") == "noop"
 
 
 def test_illegal_moves_409_and_forward_ok(sa, fde):
     _cid, sid = _fresh_submittal(sa)
-    go = lambda st: sa.post(f"/api/submittals/{sid}/status", json={"status": st})
+    go = lambda st: sa.post(f"/api/submittals/{sid}/status", json={"status": st, **STEP.get(st, {})})
+    assert go("OFFER_ACCEPTED").status_code == 409  # skips a step
     assert go("INTERVIEW_FINAL").status_code == 200
     assert go("SUBMITTED").status_code == 409  # backwards
     assert go("CANCELLED").status_code == 400  # system only
@@ -120,7 +125,7 @@ def test_illegal_moves_409_and_forward_ok(sa, fde):
 
 
 def test_placed_cancels_others_idempotent_and_blocks_second_placement(sa, fde):
-    cid, a = _fresh_submittal(sa, "si-java", "pod-us")
+    cid, a = _fresh_submittal(sa, "si-java", "pod-us", "OFFER_ACCEPTED")  # the step before: placement is the move under test
     with sa.app_.state.db.tx() as cur:
         cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id) VALUES (%s,'si-go','pod-eu') RETURNING id", (cid,))
         b = cur.fetchone()["id"]
@@ -135,7 +140,7 @@ def test_placed_cancels_others_idempotent_and_blocks_second_placement(sa, fde):
         assert cur.fetchone()["n"] == 1
     as_role(sa, "fde")
     with sa.app_.state.db.tx() as cur:
-        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id) VALUES (%s,'si-sre-us','pod-us') RETURNING id", (cid,))
+        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,'si-sre-us','pod-us','OFFER_ACCEPTED') RETURNING id", (cid,))
         c = cur.fetchone()["id"]
     assert sa.post(f"/api/submittals/{c}/status", json={"status": "PLACED"}).status_code == 409  # already placed
 

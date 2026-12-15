@@ -215,6 +215,12 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             if not x.get("from") or x.get("from") not in SUBMITTAL:
                 return f"cand-{x.get('candidate_id')} {to.lower()} for {job()}" if x.get("to") == "SUBMITTED" else f"{a} moved cand-{x.get('candidate_id')} to {to} for {job()}"
             return f"{a} moved cand-{x.get('candidate_id')} from {SUBMITTAL[x['from']]} to {to} for {job()}"
+        if name == "offer.changed":
+            again = f"; {str(x['relocked'])[:30]} must approve again" if x.get("relocked") else ""
+            return f"{a} changed the offer for cand-{x.get('candidate_id')} on {job()}{again}"
+        if name == "answer.reopened":
+            why = "the offer changed" if x.get("kind") == "offer_changed" else "asked again"
+            return f"{str(x.get('audience') or 'Reviewer')[:30]} reopened for {x.get('ref')} on {job()}: {why}"
         if name == "outbox.sent":
             what = f"cand-{x['candidate_id']} placed" if x.get("candidate_id") is not None else "message sent"
             if x.get("kind") == "review_link":

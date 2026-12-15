@@ -11,6 +11,13 @@ from conftest import as_role as _as_role
 from conftest import sa  # noqa: F401
 from fastapi.testclient import TestClient
 
+STEP = {"INTERVIEW_FINAL": {"interview": {"at": "2026-12-21T09:30:00+00:00"}}, "OFFER_ACCEPTED": {"offer": {"start_date": "2027-01-04"}}}  # steps.py
+
+
+def mv(to):
+    """The body of a move: the status plus the data its step takes (an interview time, Silico's start date)."""
+    return {"status": to, **STEP.get(to, {})}
+
 
 def pod_client(sa, pod):
     c = TestClient(sa.app_)  # no lifespan: the module client already started the app
@@ -75,11 +82,11 @@ def test_two_pods_race_one_person_one_wins(sa, pods, to):
     cid, (a, b) = person(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
     if to == "PLACED":  # walk both to the step before
         for c, s in ((us, a), (eu, b)):
-            assert c.post(f"/api/submittals/{s}/status", json={"status": "OFFER_ACCEPTED"}).status_code in (200, 409)
+            assert c.post(f"/api/submittals/{s}/status", json=mv("OFFER_ACCEPTED")).status_code in (200, 409)
         with sa.app_.state.db.tx() as cur:  # set both to OFFER_ACCEPTED directly: the race is the placement
             cur.execute("UPDATE submittals SET status='OFFER_ACCEPTED' WHERE id = ANY(%s)", ([a, b],))
-    r1, r2 = race(sa, cid, [lambda: us.post(f"/api/submittals/{a}/status", json={"status": to}),
-                            lambda: eu.post(f"/api/submittals/{b}/status", json={"status": to})])
+    r1, r2 = race(sa, cid, [lambda: us.post(f"/api/submittals/{a}/status", json=mv(to)),
+                            lambda: eu.post(f"/api/submittals/{b}/status", json=mv(to))])
     codes = sorted([r1.status_code, r2.status_code])
     assert codes == [200, 409], (r1.text, r2.text)
     lost = r1 if r1.status_code == 409 else r2
@@ -114,15 +121,15 @@ def test_soft_locks_coexist_by_default(sa, pods, finalist_default):
     us, eu = pods
     _cid, (a, b) = _submitted(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
     for c, s in ((us, a), (eu, b)):
-        assert c.post(f"/api/submittals/{s}/status", json={"status": "INTERVIEW_FINAL"}).status_code == 200
+        assert c.post(f"/api/submittals/{s}/status", json=mv("INTERVIEW_FINAL")).status_code == 200
 
 
 def test_two_pods_race_to_finalist_first_wins(sa, pods):
     """Silico locks from the final interview: two pods move the same person to INTERVIEW_FINAL at once. One 200, one 409, no 500."""
     us, eu = pods
     cid, (a, b) = _submitted(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
-    r1, r2 = race(sa, cid, [lambda: us.post(f"/api/submittals/{a}/status", json={"status": "INTERVIEW_FINAL"}),
-                            lambda: eu.post(f"/api/submittals/{b}/status", json={"status": "INTERVIEW_FINAL"})])
+    r1, r2 = race(sa, cid, [lambda: us.post(f"/api/submittals/{a}/status", json=mv("INTERVIEW_FINAL")),
+                            lambda: eu.post(f"/api/submittals/{b}/status", json=mv("INTERVIEW_FINAL"))])
     assert sorted([r1.status_code, r2.status_code]) == [200, 409], (r1.text, r2.text)
     lost = r1 if r1.status_code == 409 else r2
     assert lost.json()["reason"] == "locked_elsewhere" and lost.json()["lock"] == {"status": "SOFT_LOCKED"}
@@ -132,17 +139,17 @@ def test_two_pods_race_to_finalist_first_wins(sa, pods):
     won, other = (a, b) if r1.status_code == 200 else (b, a)
     assert rows[won] == "INTERVIEW_FINAL" and rows[other] == "SUBMITTED" and g == "SOFT_LOCKED"
     loser = eu if won == a else us
-    for to in ("OFFER_ACCEPTED", "INTERVIEW_FINAL"):  # nor any step beyond
-        r = loser.post(f"/api/submittals/{other}/status", json={"status": to})
-        assert r.status_code == 409 and r.json()["reason"] == "locked_elsewhere", r.text
+    r = loser.post(f"/api/submittals/{other}/status", json=mv("INTERVIEW_FINAL"))
+    assert r.status_code == 409 and r.json()["reason"] == "locked_elsewhere", r.text
+    assert loser.post(f"/api/submittals/{other}/status", json=mv("OFFER_ACCEPTED")).status_code == 409  # nor any step beyond (one step at a time)
 
 
 def test_old_double_finalists_first_to_move_on_wins(sa, pods):
     """Two finalists held before the rule (old data): neither is stuck; the first offer wins, the other is then blocked."""
     us, eu = pods
     _cid, (a, b) = person(sa, ("si-java", "pod-us"), ("si-go", "pod-eu"))
-    assert us.post(f"/api/submittals/{a}/status", json={"status": "OFFER_ACCEPTED"}).status_code == 200
-    r = eu.post(f"/api/submittals/{b}/status", json={"status": "OFFER_ACCEPTED"})
+    assert us.post(f"/api/submittals/{a}/status", json=mv("OFFER_ACCEPTED")).status_code == 200
+    r = eu.post(f"/api/submittals/{b}/status", json=mv("OFFER_ACCEPTED"))
     assert r.status_code == 409 and r.json()["lock"] == {"status": "HARD_LOCKED"}
 
 
@@ -165,7 +172,7 @@ def _lock_elsewhere(sa, cid, job, pod, status):
         sid = cur.fetchone()["id"]
     if status == "PLACED":
         c = pod_client(sa, pod)
-        assert c.post(f"/api/submittals/{sid}/status", json={"status": "PLACED"}).status_code == 200
+        assert c.post(f"/api/submittals/{sid}/status", json=mv("PLACED")).status_code == 200
     return sid
 
 
@@ -221,7 +228,7 @@ def test_answer_racing_a_placement_is_never_stored_after(sa):
                     "ON CONFLICT (candidate_id, job_id, pod_id) DO UPDATE SET status='OFFER_ACCEPTED' RETURNING id", (cid,))
         sid = cur.fetchone()["id"]
     us, guest = pod_client(sa, "pod-us"), TestClient(sa.app_)
-    rp, ra = race(sa, cid, [lambda: us.post(f"/api/submittals/{sid}/status", json={"status": "PLACED"}),
+    rp, ra = race(sa, cid, [lambda: us.post(f"/api/submittals/{sid}/status", json=mv("PLACED")),
                             lambda: guest.post(f"/api/guest/{link['token']}/answer", json={"ref": ref, "action": g["actions"][0]})])
     assert rp.status_code == 200 and ra.status_code in (200, 409), (rp.text, ra.text)
     with sa.app_.state.db.tx() as cur:
@@ -246,7 +253,7 @@ def _finalist_elsewhere(sa, cid, job="si-java", pod="pod-us"):
                     "ON CONFLICT (candidate_id, job_id, pod_id) DO UPDATE SET status='SUBMITTED' RETURNING id", (cid, job, pod))
         sid = cur.fetchone()["id"]
     c = pod_client(sa, pod)
-    assert c.post(f"/api/submittals/{sid}/status", json={"status": "INTERVIEW_FINAL"}).status_code == 200
+    assert c.post(f"/api/submittals/{sid}/status", json=mv("INTERVIEW_FINAL")).status_code == 200
     return sid, c
 
 
