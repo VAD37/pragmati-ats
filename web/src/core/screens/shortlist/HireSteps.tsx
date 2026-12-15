@@ -8,15 +8,18 @@ import { fmtTime } from '../../util';
 import { S } from '../../strings';
 import { HIRE } from '../../strings/hire';
 
-const p2 = (n: number) => String(n).padStart(2, '0');
-const localDay = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-/** Next working day, 09:00 local, as a datetime-local value. */
+// Every time in the app reads in ICT (fmtTime), so the fields are read in ICT too, whatever zone the browser is in.
+const ictPlus = (now: Date, days: number) => new Date(now.getTime() + 7 * 3_600_000 + days * 86_400_000);  // its UTC fields hold the ICT date
+const day = (d: Date) => d.toISOString().slice(0, 10);
+/** Next working day, 09:00 ICT, as a datetime-local value. */
 export function nextWorkday(now = new Date()): string {
-  const d = new Date(now); d.setDate(d.getDate() + 1);
-  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-  return `${localDay(d)}T09:00`;
+  let n = 1;
+  while ([0, 6].includes(ictPlus(now, n).getUTCDay())) n += 1;
+  return `${day(ictPlus(now, n))}T09:00`;
 }
-export const inTwoWeeks = (now = new Date()): string => { const d = new Date(now); d.setDate(d.getDate() + 14); return localDay(d); };
+export const inTwoWeeks = (now = new Date()): string => day(ictPlus(now, 14));
+/** A datetime-local value typed as ICT, as an ISO instant. */
+export const ictInstant = (v: string): string => new Date(`${v.slice(0, 16)}:00+07:00`).toISOString();
 /** 42000000 → "42,000,000". */
 export const fmtAmount = (n: number): string => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const fmtDay = (iso: string): string => { const t = fmtTime(`${iso}T12:00:00Z`).text; return t.split(',')[0]; };
@@ -40,7 +43,7 @@ export function StepRow({ it, offer, busy, onSend, max, over = false }: { it: Fl
   const [start, setStart] = useState(() => (offer?.field === 'amount' ? '' : inTwoWeeks()));
   if (it.next_status === 'INTERVIEW_FINAL') {
     return (
-      <form className="sl-reject sl-step" data-testid="step" onSubmit={(e) => { e.preventDefault(); if (at) onSend({ interview: { at: new Date(at).toISOString(), ...(place.trim() ? { place: place.trim() } : {}) } }); }}>
+      <form className="sl-reject sl-step" data-testid="step" onSubmit={(e) => { e.preventDefault(); if (at) onSend({ interview: { at: ictInstant(at), ...(place.trim() ? { place: place.trim() } : {}) } }); }}>
         <input className="input" type="datetime-local" required aria-label={HIRE.interviewTime} title={HIRE.interviewTime} value={at} onChange={(e) => setAt(e.target.value)} />
         <input className="input" maxLength={120} aria-label={HIRE.place} placeholder={HIRE.place} value={place} onChange={(e) => setPlace(e.target.value)} />
         <Button size="sm" icon="clock" type="submit" busy={busy} disabled={!at}>{HIRE.setInterview}</Button>

@@ -6,7 +6,7 @@ import { App } from '../core/App';
 import { api } from '../core/api';
 import { flow } from '../core/api.flow';
 import * as hire from '../core/strings/hire';
-import { nextWorkday } from '../core/screens/shortlist/HireSteps';
+import { ictInstant, nextWorkday } from '../core/screens/shortlist/HireSteps';
 
 const mount = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
 const IV = { interview: { at: '2026-12-21T02:30:00.000Z' } };
@@ -19,8 +19,10 @@ describe('hire strings', () => {
     for (const b of [hire.en.askAgain, hire.en.setInterview, hire.en.offerAccepted, hire.en.save, hire.en.send]) expect(b.split(' ').length).toBeLessThanOrEqual(3);
   });
   it('the interview is prefilled for the next working day at 09:00', () => {
-    expect(nextWorkday(new Date(2026, 11, 18, 15))).toBe('2026-12-21T09:00'); // Friday → Monday
-    expect(nextWorkday(new Date(2026, 11, 15, 15))).toBe('2026-12-16T09:00');
+    expect(nextWorkday(new Date('2026-12-18T15:00:00+07:00'))).toBe('2026-12-21T09:00'); // Friday → Monday
+    expect(nextWorkday(new Date('2026-12-15T15:00:00+07:00'))).toBe('2026-12-16T09:00');
+    expect(nextWorkday(new Date('2026-12-16T00:30:00+07:00'))).toBe('2026-12-17T09:00'); // already the 16th in Vietnam, still the 15th in UTC
+    expect(ictInstant('2026-12-21T09:00')).toBe('2026-12-21T02:00:00.000Z'); // typed as ICT in any browser zone
   });
 });
 
