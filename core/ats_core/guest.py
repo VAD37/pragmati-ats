@@ -12,6 +12,7 @@ from ats_core import memo
 from ats_core.db import J
 from ats_core.engine import load_extraction
 from ats_core.pipeline import Line, ParsedDoc, Score, blind_profile, residual_pii_scan
+from ats_core.pipeline.mask import KINDS, _name_patterns, mask_text
 from ats_core.pipeline.redact import looks_like_dates
 from ats_core.pipeline.redact import (
     residual_pii_scan as _scan_extra,  # the reviewer-view extras get their own check (below)
@@ -133,6 +134,36 @@ def _blind_one(r: dict, lns: list[dict], sc: Score, p: dict, aliases: dict) -> t
     return None if got is None else (json.loads(got[0]), dict(got[1]), got[2])  # a fresh payload per read: callers add keys
 
 
+def names_shown(tenant) -> bool:
+    """`guest.show_names`: a named (not blind) link may carry the person's legal name. Default false: no reviewer link, page or
+    email ever carries it; the reviewer reads the alias (`Candidate #01`), as the guest strip and the send dialog promise."""
+    return bool(tenant.guest.get("show_names", False)) and not tenant.guest.get("always_blind")
+
+
+def person_names(r: dict) -> list[str]:
+    """Every name a CV row is known by (display name, names the parser found)."""
+    return [n for n in [r.get("display_name"), *((r.get("parsed_meta") or {}).get("names") or [])] if isinstance(n, str) and n.strip()]
+
+
+def scrub_names(payload, names: list[str]):
+    """`payload` (any JSON value) with every name and name token in `names` replaced by [NAME]: free text a person or the AI wrote
+    (a band note, a reason, a quote, a CV line the masker missed) never carries the legal name to a reviewer."""
+    pats = _name_patterns(names)
+    if not pats:
+        return payload
+    s = json.dumps(payload, ensure_ascii=False)
+    for p_ in pats:
+        s = p_.sub("[NAME]", s)
+    return json.loads(s)
+
+
+def reviewer_text(text: str | None, names: list[str]) -> str | None:
+    """A recruiter's note as a reviewer may read it: names, contacts, ids and amounts masked (pipeline.mask)."""
+    if not text:
+        return text
+    return mask_text(text, {k: 0 for k in KINDS}, _name_patterns(names))
+
+
 def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, keyword_ids: list[int] | None = None,
              link_id: int | None = None, live: dict[int, dict] | None = None) -> tuple[list[dict], dict]:
     """`link_id`: the reviewer's own link; each profile then carries the answer that link already holds (`answer`).
@@ -147,6 +178,7 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
     if link_id is not None:
         cur.execute("SELECT DISTINCT ON (ref) ref, action, reason, created_at FROM guest_answers WHERE link_id=%s ORDER BY ref, id DESC", (link_id,))
         own = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
+    named = not blind and names_shown(tenant)
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
     job_id = (cur.fetchone() or {}).get("job_id")
     refs = job_refs(cur, tenant, job_id) if job_id else {}
@@ -185,10 +217,14 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
             masked_fields.update(k for k, v in removed.items() if v)
             pii_total += n_masked
             p["masked_count"] = n_masked
-        else:
-            p.update(display_name=r["display_name"], evidence=[x for x in r["detail"].get("parts", [])], removed={}, residual_pii_scan="PASS",
+        else:  # a named link: the lines the AI saw (PII placeholders), never the raw text
+            p.update(evidence=[x for x in r["detail"].get("parts", [])], removed={}, residual_pii_scan="PASS",
                      masked_count=sum(v for v in (r["pii_counts"] or {}).values() if isinstance(v, int)),
-                     **reviewer_extras(sc, [{"id": x["line_id"], "text": x["text"]} for x in text[r["cv_id"]]], []))  # a named link: the lines the AI saw (PII placeholders), never the raw text
+                     **reviewer_extras(sc, [{"id": x["line_id"], "text": x["text"]} for x in text[r["cv_id"]]], []))
+            if named:
+                p["display_name"] = r["display_name"]
+            else:  # names withheld (guest.show_names): the free text too, not only the name field
+                p = scrub_names(p, person_names(r))
         f = ing.get(r["cv_id"]) or {}
         p.update(ingest=r["ingest"], ingest_pages=f.get("pages_parsed"), ingest_pages_total=f.get("pages_total"), ingest_chars=f.get("chars"),
                  answer=own.get(ref))

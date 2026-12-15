@@ -5,7 +5,7 @@ one template per audience, one reminder template); this module only fills them a
 
 - Context: job title, unit, the job's source ref, a short job block (role, years asked, must-haves), one line per person, what the
   audience is asked to decide, answer-by (the reviewer SLA chase.py escalates on), link expiry, the sender.
-- One line per person: the alias on a blind link, the name on a named link; score; must-haves met k of n; one flag at most.
+- One line per person: the alias (the name only on a named link of a tenant with `guest.show_names`); score; must-haves met k of n; one flag at most.
   The person data comes from the guest payload (guest.profiles), so a blind email holds no more than the blind guest page,
   and the person lines go through the residual PII scan again before they are used.
 - Smart links: one `Open shortlist` button (the reviewer's own link) and one deep link per person (`/g/<token>?c=<ref>`).
@@ -138,21 +138,22 @@ def people(cur, tenant, shortlist_id: int, blind: bool, keyword_ids: list[int] |
     profs, _ = guestmod.profiles(cur, tenant, shortlist_id, blind, notify=False, keyword_ids=keyword_ids)
     refs = guestmod.cv_refs(cur, tenant, shortlist_id)
     gone = {refs[c] for c in locksmod.withdrawn_on(cur, shortlist_id) if c in refs}
+    hide = blind or not guestmod.names_shown(tenant)  # the alias, never the legal name (guest.show_names)
     names: list[str] = []
-    if blind:  # every name the person data could carry, for the scan below
+    if hide:  # every name the person data could carry, for the scan below
         cur.execute("SELECT d.display_name, d.parsed_meta FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s",
                     (shortlist_id,))
         for r in cur.fetchall():
-            names += [r["display_name"], *((r["parsed_meta"] or {}).get("names") or [])]
+            names += guestmod.person_names(r)
     out = []
     for p in profs:
         w = p["ref"] in gone
         dead = bool(p.get("held") or p.get("erased") or w)
         musts = [m for m in p.get("must_haves") or [] if isinstance(m, dict)]
-        e = {"ref": p["ref"], "label": p["ref"] if blind or dead else (p.get("display_name") or p["ref"]),
+        e = {"ref": p["ref"], "label": p["ref"] if hide or dead else (p.get("display_name") or p["ref"]),
              "score": None if dead else p.get("score"), "met": None if dead else sum(1 for m in musts if m.get("verdict") == "met"),
              "total": None if dead else len(musts), "flag": _flag(tenant, p, w), "open": not dead}
-        if blind and (residual_pii_scan({"l": e["label"], "f": e["flag"] or ""}, names) != "PASS"
+        if hide and (residual_pii_scan({"l": e["label"], "f": e["flag"] or ""}, names) != "PASS"
                       or guestmod.EMAIL.search(e["label"]) or guestmod.PHONE.search(e["label"])):
             e = {"ref": p["ref"], "label": p["ref"], "score": None, "met": None, "total": None, "flag": _flag(tenant, {"held": True}, False), "open": False}
         out.append(e)

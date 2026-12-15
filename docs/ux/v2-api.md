@@ -180,6 +180,7 @@ With `recipients` -> `200`
 ### Guest page
 
 `GET /api/guest/{token}` gains `"audience": "Risk Committee"` (`null` for a link made without `recipients`). Nothing else changes; no `email`, no other reviewer's answers.
+No profile carries `display_name` unless the tenant sets `guest.show_names: true` (default false; Carbon false): a named link withholds the legal name too, in every free-text field (names become `[NAME]`), in the review email, the preview, the sent-mail view and the ask-again mail (its note also has contacts, ids and amounts masked). The alias (`Candidate #01`) is the person's label everywhere a reviewer looks.
 `POST /api/guest/{token}/answer` is unchanged (`{ref, action, reason, revise?}` -> `{ok, revised}`).
 
 ### Next step after an answer
