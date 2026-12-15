@@ -78,7 +78,7 @@ describe('evidence group screens (mock)', () => {
     mount('/jobs/job-1');
     fireEvent.click(await screen.findByText('Le Hoang Nam', {}, { timeout: 3000 }));
     const pane = await screen.findByTestId('evidence');
-    await within(pane).findByText('Partial Match — Verify Gaps');
+    await within(pane).findByTitle(/Partial Match — Verify Gaps/);
     expect(within(pane).queryByText('RLS Context Verified')).toBeNull();
     const items = within(pane).getAllByTestId('musthave');
     expect(items[0].className).toContain('crit-miss');

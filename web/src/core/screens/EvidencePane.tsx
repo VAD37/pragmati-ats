@@ -8,7 +8,7 @@ import { BandChip, Button, Disclosure, Drawer, ErrorState, Facts, Flag, Icon, In
 import { guideDone } from '../components/Guide';
 import { useRailCollapse } from '../components/Shell';
 import { fmtTime, isKw, num1, shortModel, spanLabel } from '../util';
-import { BAND_TEXT, DS, S, SECOND, roleLabel } from '../strings';
+import { DS, S, SECOND, roleLabel } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { IntegrityReport } from './IntegrityReport';
 import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection } from './SecondCheck';
@@ -215,18 +215,13 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           <div className="ev-card-score">
             <BandChip band={current} score={manual ? null : ev.score.score} keyword={kw && !manual} />
             <SecondChip sp={sp} size="md" />
-            <strong data-ds="band-label">{BAND_TEXT[current]}</strong>
-            <span className="grow" />
-            <Menu label={S.more} icon="more" iconOnly items={menu} />
-          </div>
-          <div className="ev-card-chips">
-            {!partial && <Ingest ev={ev} onRaw={() => setTab('masked')} />}
             {ev.codility && <span className={`ingest mono num ${ev.codility.pass ? '' : 'ingest-warn'}`} data-ds="codility" title={S.evTipCodility}>{EV_DS.codility(ev.codility.pass, ev.codility.score, ev.codility.age_days)}</span>}
-            {ev.english && <span className="ingest mono" data-ds="english" title={S.evTipEnglish}>{EV_DS.english(ev.english)}</span>}
             {(ev.lock || ev.codility) && lock !== 'soft' && <span className={`ingest mono ${lock === 'hard' ? 'ingest-lock' : ''}`} data-ds="pod-lock" title={lock === 'hard' ? EV_DS.hardLockedWhy : undefined}>{lock === 'hard' ? EV_DS.hardLocked : lock === 'placed' ? EV_DS.placed : EV_DS.available}</span>}
             {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench" title={S.evTipBench}>{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
             {ev.agency && <span className="ingest mono num" data-ds="agency" title={S.evTipAgency}>{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
             {lock === 'soft' && <span className="ev-collision" role="note" data-ds="collision">{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span>}
+            <span className="grow" />
+            <Menu label={S.more} icon="more" iconOnly items={menu} />
           </div>
         </header>
         <div className="ev-card-body">
@@ -296,6 +291,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
               <dt>cache_hit</dt><dd>{ev.extraction.cache_hit ? <span data-ds="cache" title={S.tipCached}>{DS.cachedInstant}</span> : 'false'}</dd>
               <dt>pii</dt><dd><span data-ds="pii" title={S.evTipPii(masked)}>{DS.piiRedacted}</span></dd>
               <dt>scan</dt><dd><span data-ds="scan" title={S.evTipScan}>{EV_DS.scanPass(masked)}</span></dd>
+              {!partial && <><dt>parsed</dt><dd><Ingest ev={ev} onRaw={() => setTab('masked')} /></dd></>}
+              {ev.english && <><dt>english</dt><dd><span data-ds="english" title={S.evTipEnglish}>{EV_DS.english(ev.english)}</span></dd></>}
               <dt>rls</dt><dd><span data-ds="rls" title={S.evTipRls}>{DS.rlsVerified}</span></dd>
               <dt>{EV_DS.auditKeys[0]}</dt><dd>—</dd>
               <dt>{EV_DS.auditKeys[1]}</dt><dd>{ev.extraction.prompt_hash ?? '—'}</dd>

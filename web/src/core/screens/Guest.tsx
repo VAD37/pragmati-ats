@@ -168,7 +168,7 @@ export function GuestPage() {
               ? <span className="gp-fail" role="alert"><Icon name="x" size={14} />{S.gNotSaved}<Button size="sm" icon="refresh" busy={busy} onClick={() => void save(failed.action, failed.reason)}>{S.retry}</Button></span>
               : open.length > 0 && k >= open.length
                 ? <strong className="gp-done num"><Icon name="check" size={14} />{S.gAllAnswered(open.length)}</strong>
-                : <span className="gp-scope">{g.audience && <span data-quote>{g.audience}</span>}<span>{S.gScope}</span><span className="num">{S.gAnswered(k, open.length)}</span></span>}
+                : <span className="gp-scope">{g.audience && <span data-quote>{g.audience}</span>}<span className="num">{S.gAnswered(k, open.length)}</span></span>}
           </div>
           {p && !p.held && open.length > 0 && (ask ? (
             <div className="gp-actions">

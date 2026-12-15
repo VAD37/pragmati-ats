@@ -289,11 +289,18 @@ function rowOf(s: Seed, w: Weights): Row {
 }
 
 function cvLines(s: Seed): { id: string; text: string }[] {
-  const L = [
-    'Senior engineer with a long record in regulated environments.', 'Led credit analysis and portfolio review for a regional team.',
-    'Built Go services on Kubernetes serving 40k requests per second.', 'Owned Basel II reporting for 120 corporate clients.',
-    'Managed a loan portfolio of $48M with arrears under 1.2 percent.', 'Wrote design docs for distributed queues and retries.',
-    'Mentored 6 engineers; ran quarterly risk reviews.', 'Languages: Vietnamese (native), English (C1).', 'Certification: CFA Level II.',
+  // Each tenant's CV lines belong to its own jobs: banking for Carbon, engineering for Silico (a Go line on a Credit Director cost trust).
+  const L = tenantId() === 'silico' ? [
+    'Senior backend engineer with 8 years in regulated fintech.', 'Led a team of 5 on payment services in Java and Spring.',
+    'Built Go services on Kubernetes serving 40k requests per second.', 'Owned PCI-DSS controls for the card gateway.',
+    'Cut p99 latency from 900 ms to 180 ms on the ledger API.', 'Wrote design docs for distributed queues and retries.',
+    'Mentored 6 engineers; ran the on-call rota.', 'Languages: Vietnamese (native), English (C1).', 'Certification: CKA (Kubernetes).',
+    'Education: B.Sc. Computer Science.', 'Contact: [EMAIL] [PHONE]', 'Address: [ADDRESS]',
+  ] : [
+    'Senior credit officer with a long record in regulated banking.', 'Led credit analysis and portfolio review for a regional team.',
+    'Approved SME loans up to $2M under the branch credit policy.', 'Owned Basel II reporting for 120 corporate clients.',
+    'Managed a loan portfolio of $48M with arrears under 1.2 percent.', 'Wrote the branch guide on collateral checks.',
+    'Mentored 6 analysts; ran quarterly risk reviews.', 'Languages: Vietnamese (native), English (C1).', 'Certification: CFA Level II.',
     'Education: B.Sc. Banking and Finance.', 'Contact: [EMAIL] [PHONE]', 'Address: [ADDRESS]',
   ];
   const lines = L.map((t, i) => ({ id: `p${i < 6 ? 1 : 2}.L${i + 1}`, text: t }));

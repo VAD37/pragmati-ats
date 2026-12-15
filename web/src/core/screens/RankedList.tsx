@@ -342,11 +342,11 @@ const TAG_TIP = (t: RowTag, r: ListRow): string => ({
   bench: r.bench_rolloff_date ? S.tipBenchFrom(day(r.bench_rolloff_date)) : S.tipBench, locked: S.tipLocked, codility: S.tipCodility,
 })[t.kind];
 const FLAG_TEXT = (f: RowFlag): string => ({
-  manipulation: S.flagManip, scores_differ: S.scoresDiffer, partial: LIST_DS.partial, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
+  manipulation: S.flagManip, scores_differ: S.scoresDiffer, partial: S.partlyRead, duplicate: S.flagDuplicate, band_changed: S.flagBandChanged, approved: S.ansApproved, hold: S.ansHold,
   declined: S.ansDeclined, interview: S.ansInterview, pass: S.ansPass, sent: S.ansSent,
 })[f.kind];
 const FLAG_TIP = (f: RowFlag): string => ({
-  manipulation: S.tipManip, scores_differ: S.tipScoresDiffer, partial: S.tipPartial, duplicate: S.tipDuplicate, band_changed: S.tipBandChanged, approved: S.tipApproved, hold: S.tipHold,
+  manipulation: S.tipManip, scores_differ: S.tipScoresDiffer, partial: `${LIST_DS.partial} · ${S.tipPartial}`, duplicate: S.tipDuplicate, band_changed: S.tipBandChanged, approved: S.tipApproved, hold: S.tipHold,
   declined: S.tipDeclined, interview: S.tipInterview, pass: S.tipPass, sent: S.tipSent,
 })[f.kind];
 
@@ -354,7 +354,7 @@ const FLAG_TIP = (f: RowFlag): string => ({
 function ScoreChip({ r }: { r: ListRow }) {
   const band = bandOf(r);
   if (noText(r)) return <span className="score score-d" data-testid="band-chip" data-band="D" title={S.tipNoText} aria-label={`Band D · ${BAND_TEXT.D}`}>{S.noText}</span>;
-  if (isKw(r)) return <span className="score score-kw" data-testid="band-chip" data-band={band} data-ds="keyword" title={S.tipKeyword} aria-label={`Band ${band} · ${BAND_TEXT[band]} · ${Math.round(r.score)}`}>{LIST_DS.keywordChip}</span>;
+  if (isKw(r)) return <span className="score score-kw" data-testid="band-chip" data-band={band} data-ds="keyword" title={`${LIST_DS.keywordChip} · ${S.tipKeyword}`} aria-label={`Band ${band} · ${BAND_TEXT[band]} · ${Math.round(r.score)}`}>{S.kwPlain}</span>;
   return <BandChip band={band} score={r.score} />;
 }
 
@@ -382,7 +382,7 @@ function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; 
       <span className="jl-c-score"><ScoreChip r={r} /><SecondChip sp={r.second_pass} /></span>
       <span className="jl-c-tags">
         <span className="row-tags">{tags.map((t) => <Tag key={t.kind} title={TAG_TIP(t, r)}>{TAG_TEXT(t)}</Tag>)}</span>
-        {flag && <Flag tone={flag.tone} title={flag.title && (flag.kind === 'band_changed' || flag.kind === 'scores_differ') ? `${FLAG_TIP(flag)} · ${flag.title}` : FLAG_TIP(flag)}>{flag.kind === 'partial' ? <span data-ds="ingest">{FLAG_TEXT(flag)}</span> : FLAG_TEXT(flag)}</Flag>}
+        {flag && <Flag tone={flag.tone} title={flag.title && (flag.kind === 'band_changed' || flag.kind === 'scores_differ') ? `${FLAG_TIP(flag)} · ${flag.title}` : FLAG_TIP(flag)}>{FLAG_TEXT(flag)}</Flag>}
       </span>
       <IngestGlyph r={r} />
     </div>

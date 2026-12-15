@@ -91,7 +91,7 @@ function Tools({ rail, guide }: { rail: boolean; guide: GuideMode }) {
         : <>
             {cfg.adapters.includes('bench_erp') && (erpLocked
               ? <span className="flag flag-warn num" data-ds="erp-sync" title={`${DS.erpLocked} · ${S.demoData}`}><span className="wide-only">{DS.erpLocked}</span><span className="tight-only">{DS.erpLockedShort}</span></span>
-              : <span className="tag num" data-ds="erp-sync" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" /><span className="wide-only">{DS.erpPill}</span><span className="tight-only">{DS.erpPillShort}</span></span>)}
+              : <span className="tag num" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" />{S.benchErp}</span>)}
             {isFde && <span className="tag" data-ds="isolation" title={DS.isolation}><Icon name="lock" size={12} /><span className="wide-only">{DS.isolation}</span></span>}
           </>}
       <LangToggle />

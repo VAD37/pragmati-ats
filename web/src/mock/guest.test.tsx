@@ -21,10 +21,10 @@ describe('guest page (mock api)', () => {
     expect(text()).toContain('Read-Only Scoped Review · Expires in 71h');
     expect(screen.getByTestId('page-title').textContent).toBe('FromHR, Hanoi Central BranchforRisk CommitteeCredit Director');
     expect(screen.getByText('Candidate 1 of 3')).toBeTruthy();
-    expect(screen.getByText('96% · Strong Criteria Match')).toBeTruthy();
+    expect(screen.getByTitle('Band A · Strong Criteria Match')).toBeTruthy();
     expect(screen.queryByText('PII Redacted Pre-Inference')).toBeNull();
     expect(screen.queryByText('RLS Context Verified')).toBeNull();
-    expect(screen.getByText(/Parsed: 4\/4 pages \(11,420 chars\)/)).toBeTruthy();
+    expect(screen.getByTitle(/Parsed: 4\/4 pages \(11,420 chars\)/)).toBeTruthy();
     expect(document.querySelector('.gp-packet .two-col')).toBeTruthy();
     expect(primary().length).toBe(1);
     expect(primary()[0].textContent).toBe('Approve Candidate');
@@ -170,7 +170,7 @@ describe('guest page (mock api)', () => {
       await ready();
       expect(screen.getByText('Từ')).toBeTruthy();
       expect(screen.getByText('Đã trả lời 0 trên 3')).toBeTruthy();
-      expect(screen.getByText('96% · Strong Criteria Match')).toBeTruthy();
+      expect(screen.getByTitle('Band A · Strong Criteria Match')).toBeTruthy();
       expect(primary()[0].textContent).toBe('Approve Candidate');
     } finally { setLang('en'); }
   });

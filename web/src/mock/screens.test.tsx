@@ -18,7 +18,7 @@ describe('screens (mock api)', () => {
     expect(screen.queryByText(/Cached \(\$0\.00\)/)).toBeNull(); // trust labels live in the audit block only
     fireEvent.click(screen.getByText('Nguyen Thi Lan'));
     const pane = await screen.findByTestId('evidence');
-    await within(pane).findByText('Strong Criteria Match');
+    await within(pane).findByTitle(/Strong Criteria Match/);
     expect(within(pane).queryByText('PII Redacted Pre-Inference')).toBeNull();
     expect(within(pane).getAllByTestId('musthave').length).toBe(5);
     fireEvent.click(within(pane).getByText('CV text'));
