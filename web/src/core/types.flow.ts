@@ -23,6 +23,8 @@ export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; a
 export interface FlowItem extends Row {
   alias?: string; decisions?: Decision[]; decided?: boolean;
   submittal_id?: number | null; status?: SubmittalStatus | null; next_status?: SubmittalStatus | null; sync?: Sync | null;
+  /** The one-line reason typed when the submittal was rejected or withdrawn. */
+  exit_reason?: string | null;
 }
 export interface FlowShortlist {
   id: string; job_id: string; job_title?: string; unit?: string; created_at?: string; sent_at?: string | null; decided_count?: number;

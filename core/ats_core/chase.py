@@ -24,7 +24,7 @@ REMIND_KIND = "review_reminder"
 GAP = timedelta(hours=1)
 REMINDED, ESCALATED = "Auto-Reminder Sent", "SLA Escalated"
 DEFAULT_ESCALATE_H = 48
-CSV_COLUMNS = ("job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage")
+CSV_COLUMNS = ("job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason")
 
 
 def owing(dec: dict[str, list[dict]]) -> dict[int, int]:
@@ -70,7 +70,7 @@ def trail_rows(tenant, role: str, view: dict) -> list[dict]:
     out = []
     for it in view["items"]:
         base = {"job": view["job_title"], "unit": view["unit"], "person": it.get("alias") or it.get("ref"),
-                "name": it.get("display_name") if named else "", "stage": it.get("status") or ""}
+                "name": it.get("display_name") if named else "", "stage": it.get("status") or "", "stage_reason": it.get("exit_reason") or ""}
         for d in it.get("decisions") or [{}]:
             out.append({**base, "reviewer": d.get("audience") or "", "decision": d.get("action") or ("Pending" if d else ""),
                         "reason": d.get("reason") or "", "answered_at": d.get("at") or ""})

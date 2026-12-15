@@ -395,9 +395,9 @@ const linkOut = (l: (typeof state.links)[string], once = false) => ({
 });
 function submittalOf(job: string, cv: string) {
   const s = state.submittals[`${job}:${cv}`];
-  if (!s) return { submittal_id: null, status: null, next_status: null, sync: null };
+  if (!s) return { submittal_id: null, status: null, next_status: null, sync: null, exit_reason: null };
   const sync = s.status !== 'PLACED' ? null : { state: s.held ? 'held' : Date.now() - (s.placed_at ?? 0) > 1000 ? 'sent' : 'queued', attempts: s.held ? 0 : 1, window_hours: 48 };
-  return { submittal_id: s.id, status: s.status, next_status: NEXT[s.status] ?? null, sync };
+  return { submittal_id: s.id, status: s.status, next_status: NEXT[s.status] ?? null, sync, exit_reason: (s as { exit_reason?: string | null }).exit_reason ?? null };
 }
 function flowItems(sid: string) {
   const t = tenantId(); const sl = state.shortlists[sid]; const links = linksOf(sid);
@@ -646,15 +646,16 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     if (!state.shortlists[m[1]]) throw fail(404, 'shortlist not found');
     if ((q.get('format') ?? 'csv') !== 'csv') throw fail(400, 'format must be csv');
     const sum = flowSummary(m[1]); const named = state.role !== 'viewer' && !CONFIG[t].guest.always_blind;
-    const lines = [['job', 'unit', 'person', 'name', 'reviewer', 'decision', 'reason', 'answered_at', 'stage']];
+    const lines = [['job', 'unit', 'person', 'name', 'reviewer', 'decision', 'reason', 'answered_at', 'stage', 'stage_reason']];
     flowItems(m[1]).forEach((it) => (it.decisions.length ? it.decisions : [null]).forEach((d) => lines.push([sum.job_title ?? '', sum.unit ?? '', it.alias, named ? it.display_name : '',
-      d?.audience ?? '', d ? d.action ?? 'Pending' : '', d?.reason ?? '', d?.at ?? '', String((it as { status?: string | null }).status ?? '')])));
+      d?.audience ?? '', d ? d.action ?? 'Pending' : '', d?.reason ?? '', d?.at ?? '', String((it as { status?: string | null }).status ?? ''), String((it as { exit_reason?: string | null }).exit_reason ?? '')])));
     return lines.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
   }
   if ((m = /^\/api\/submittals\/(\d+)\/status$/.exec(pathname))) {
     const s = Object.values(state.submittals).find((x) => x.id === Number(m![1])); if (!s) throw fail(404, 'not found');
-    const to = String(b.status ?? ''); if (!(to in NEXT)) throw fail(400, 'unknown status');
-    if (NEXT[s.status] !== to) throw fail(409, `${s.status} to ${to} is not a legal move`);
+    const to = String(b.status ?? ''); const exit = to === 'REJECTED' || to === 'WITHDRAWN'; if (!(to in NEXT) && !exit) throw fail(400, 'unknown status');
+    if (exit ? !NEXT[s.status] : NEXT[s.status] !== to) throw fail(409, `${s.status} to ${to} is not a legal move`);
+    if (exit) (s as { exit_reason?: string | null }).exit_reason = String(b.reason ?? '').trim().slice(0, 200) || null;
     ev('submittal.moved', { submittal_id: s.id, from: s.status, to });
     s.status = to; if (to === 'PLACED') { s.placed_at = Date.now(); s.held = state.fault === 'payroll_lock' || state.fault === 'erp_lock'; }
     const key = Object.keys(state.submittals).find((k) => state.submittals[k] === s) as string; const [job, cv] = key.split(':');

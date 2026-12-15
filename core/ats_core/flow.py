@@ -200,7 +200,7 @@ def submittals_for(cur, job: dict, candidate_ids: list[int]) -> dict[int, dict]:
     ids = [c for c in candidate_ids if c is not None]
     if not ids:
         return {}
-    cur.execute("SELECT id, candidate_id, status FROM submittals WHERE job_id=%s AND candidate_id = ANY(%s) AND pod_id IS NOT DISTINCT FROM %s",
+    cur.execute("SELECT id, candidate_id, status, exit_reason FROM submittals WHERE job_id=%s AND candidate_id = ANY(%s) AND pod_id IS NOT DISTINCT FROM %s",
                 (job["id"], ids, job.get("pod_id")))
     return {r["candidate_id"]: r for r in cur.fetchall()}
 
@@ -239,7 +239,7 @@ def item_fields(cur, tenant, ports, job: dict, shortlist_id: int, items: list[di
         d = dec.get(it["ref"], [])
         s = subs.get(it.get("candidate_id"))
         it.update(alias=it["ref"], decisions=d, decided=decided(d), submittal_id=s["id"] if s else None, status=s["status"] if s else None,
-                  next_status=submittals.next_of(s["status"]) if s else None,
+                  next_status=submittals.next_of(s["status"]) if s else None, exit_reason=s.get("exit_reason") if s else None,
                   sync=sync.get(placement_key(it["candidate_id"], s["id"])) if s and s["status"] == "PLACED" else None)
         n += it["decided"]
     return n

@@ -127,9 +127,11 @@
 
 /* Expanded shortlist: one line for the shared expiry and the export menu. */
 .sl-detail-head { display: flex; align-items: center; gap: var(--prg-space-3); }
+.sl-reject { display: flex; align-items: center; gap: var(--prg-space-2); margin-top: var(--prg-space-2); }
+.sl-reject .input { flex: 1 1 auto; min-width: 0; }
 /* Print (Export > Print): the open shortlist only, no shell, no controls. */
 @media print {
-  .sl-print aside, .sl-print nav, .sl-print header, .sl-print footer, .sl-print .btn, .sl-print .menu, .sl-print [role="status"], .sl-print .sl-unsent { display: none !important; }
+  .sl-print aside, .sl-print nav, .sl-print header, .sl-print footer, .sl-print .btn, .sl-print .menu, .sl-print [role="status"], .sl-print .sl-unsent, .sl-print .sl-reject { display: none !important; }
   .sl-print .sl-row-wrap:not(.sl-open) { display: none !important; }
   .sl-print .sl-mail { display: none !important; } /* the trail that leaves the app names reviewers by audience only */
   .sl-print .page, .sl-print main { margin: 0 !important; padding: 0 !important; max-width: none !important; }

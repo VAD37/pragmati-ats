@@ -9,7 +9,7 @@ export const flow = {
   /** One link per reviewer; the mock mail port delivers it. */
   send: (sid: string, body: SendBody) => post<SendReply>(`/api/shortlists/${sid}/links`, body),
   revoke: (id: string | number) => post<FlowLink>(`/api/links/${id}/revoke`),
-  move: (submittalId: number, status: SubmittalStatus) => post<MoveReply>(`/api/submittals/${submittalId}/status`, { status }),
+  move: (submittalId: number, status: SubmittalStatus, reason?: string) => post<MoveReply>(`/api/submittals/${submittalId}/status`, reason ? { status, reason } : { status }),
   job: (id: string) => get<FlowJob>(`/api/jobs/${id}`),
   /** One more message to a reviewer who still owes an answer. 409 inside the hour after the last one. */
   remind: (sid: string, linkId: string | number) => post<FlowLink>(`/api/shortlists/${sid}/links/${linkId}/remind`),

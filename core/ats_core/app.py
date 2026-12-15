@@ -1029,7 +1029,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 if cur.fetchone():
                     raise HTTPException(409, "already placed with another pod")
             if why == "ok":
-                cur.execute("UPDATE submittals SET status=%s WHERE id=%s", (status, sid))
+                why_out = str(body.get("reason") or "").strip()[:200] if status in submittals.EXITS else ""  # the one-line reason for leaving the flow
+                cur.execute("UPDATE submittals SET status=%s, exit_reason=%s WHERE id=%s", (status, why_out or None, sid))
                 emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
                                               "from": s["status"], "to": status})
             key = flow.placement_key(s["candidate_id"], sid)

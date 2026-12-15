@@ -212,12 +212,23 @@ describe('evidence group screens (mock)', () => {
     await expect(flow.remind(sl.id, rc.id)).rejects.toMatchObject({ status: 409 });
     const csv = await flow.exportCsv(sl.id);
     const rows = csv.trim().split('\n');
-    expect(rows[0]).toBe('job,unit,person,name,reviewer,decision,reason,answered_at,stage');
+    expect(rows[0]).toBe('job,unit,person,name,reviewer,decision,reason,answered_at,stage,stage_reason');
     expect(rows.length).toBe(5);
-    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,SUBMITTED$/);
+    expect(rows[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,Nguyen Thi Lan,Branch Manager,Approve Candidate,,.+,SUBMITTED,$/);
     expect(rows[2]).toContain(',Risk Committee,Pending,');
     expect(csv).not.toContain('@');
     expect(csv).not.toContain(String(rc.token));
+    // Reject… asks for one line and will not go without it; the stage, the reason and the CSV then agree
+    const first = screen.getAllByTestId('person')[0];
+    fireEvent.click(within(first).getByText('Reject…'));
+    const form = within(first).getByTestId('reject');
+    expect((within(form).getByText('Reject').closest('button') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(form).getByLabelText('Reason, one line'), { target: { value: 'Failed the committee interview' } });
+    fireEvent.click(within(form).getByText('Reject'));
+    await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByTestId('exit-line').textContent).toBe('RejectedFailed the committee interview'), { timeout: 4000 });
+    expect(within(screen.getAllByTestId('person')[0]).getByTestId('stage').textContent).toBe('StageRejected');
+    expect(within(screen.getAllByTestId('person')[0]).queryByText('Reject…')).toBeNull();
+    expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/,REJECTED,Failed the committee interview$/);
     await api.setRole('viewer');
     expect((await flow.exportCsv(sl.id)).split('\n')[1]).toMatch(/^Credit Director,Hanoi Central Branch,Candidate #01,,Branch Manager,/);
     await expect(flow.remind(sl.id, sent.links[1].id)).rejects.toMatchObject({ status: 403 });

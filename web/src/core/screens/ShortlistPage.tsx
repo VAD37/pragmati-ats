@@ -49,12 +49,13 @@ export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
   return { people, tags, nodes };
 }
 
-const statusWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.stInterview : s === 'OFFER_ACCEPTED' ? S.stOffer : s === 'PLACED' ? S.stPlaced : S.stSubmitted);
+const OUT_WORD: Partial<Record<SubmittalStatus, () => string>> = { REJECTED: () => S.evRejected, WITHDRAWN: () => S.evWithdrawn, CANCELLED: () => S.evCancelled };
+const statusWord = (s: SubmittalStatus): string => OUT_WORD[s]?.() ?? (s === 'INTERVIEW_FINAL' ? S.stInterview : s === 'OFFER_ACCEPTED' ? S.stOffer : s === 'PLACED' ? S.stPlaced : S.stSubmitted);
 const nextWord = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.nextInterview : s === 'OFFER_ACCEPTED' ? S.nextOffer : S.nextPlaced);
 const hoursLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 3_600_000));
 const linkState = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.status !== 'active' || hoursLeft(l.expires_at) === 0 ? S.expired : S.expiresIn(hoursLeft(l.expires_at)));
 
-const stageTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
+const stageTip = (s: SubmittalStatus): string => (OUT_WORD[s] ? S.evTipOut : s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
 const nextTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evNextTipInterview : s === 'OFFER_ACCEPTED' ? S.evNextTipOffer : S.evNextTipPlaced);
 /** What happened to the mail for this link, from `delivery.status`. */
 export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.delivery?.status === 'queued' ? S.evQueued : l.delivery?.status === 'failed' ? S.evFailed : S.sent);
@@ -88,6 +89,7 @@ export function ShortlistPage() {
   const downstream = cfg.adapters.includes('bench_erp') ? 'Bench ERP' : 'VN-PaySync';
   const downTerm = term('downstream', downstream);
   const [chasing, setChasing] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState<{ id: number; why: string } | null>(null);
 
   const load = useCallback(() => flow.shortlists(true).then(async (all) => {
     const ds = await Promise.all(all.slice(0, 12).map((s) => flow.shortlist(s.id).catch(() => null)));
@@ -132,6 +134,13 @@ export function ShortlistPage() {
     const done = () => { root.classList.remove('sl-print'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done); window.print();
   };
+  const reject = async () => {
+    if (!rejecting || !rejecting.why.trim()) return;
+    setBusy(rejecting.id);
+    try { await flow.move(rejecting.id, 'REJECTED', rejecting.why.trim()); toast(S.stepSaved); setRejecting(null); await load(); }
+    catch { toast(S.stepFailed, 'err'); }
+    setBusy(null);
+  };
   const move = async (it: FlowItem) => {
     if (it.submittal_id == null || !it.next_status) return;
     setBusy(it.submittal_id);
@@ -162,8 +171,23 @@ export function ShortlistPage() {
           {it.sync && <Tag icon={it.sync.state === 'sent' ? 'check' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : S.syncQueued}</Tag>}
           {it.status && <span className="ev-dots sl-stage" title={`${stageTip(it.status)} · ${statusWord('PLACED')} → ${downTerm}`} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
           {(go || moved) && it.next_status && it.submittal_id != null && canMove && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{it.next_status === 'PLACED' ? <>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></> : nextWord(it.next_status)}</Button>}
+          {it.next_status && it.submittal_id != null && canMove && rejecting?.id !== it.submittal_id && <Button size="sm" variant="ghost" onClick={() => setRejecting({ id: it.submittal_id as number, why: '' })}>{S.evReject}</Button>}
         </div>
+        {rejecting && rejecting.id === it.submittal_id && (
+          <form className="sl-reject" data-testid="reject" onSubmit={(e) => { e.preventDefault(); void reject(); }}>
+            <input className="input" autoFocus required maxLength={200} aria-label={S.evRejectWhy} placeholder={S.evRejectWhy} value={rejecting.why} onChange={(e) => setRejecting({ id: rejecting.id, why: e.target.value })} />
+            <Button size="sm" variant="danger" type="submit" disabled={!rejecting.why.trim()} busy={busy === it.submittal_id}>{S.evRejectDo}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setRejecting(null)}>{S.cancel}</Button>
+          </form>
+        )}
         <ul className="sl-decisions">
+          {it.status && OUT_WORD[it.status] && (
+            <li data-testid="exit-line">
+              <i className="sl-dot no" />
+              <span className="tag sl-no">{statusWord(it.status)}</span>
+              {it.exit_reason && <div className="sl-reason" data-quote>{it.exit_reason}</div>}
+            </li>
+          )}
           {lines.map((x) => {
             const out = x.out;
             return (
