@@ -59,7 +59,8 @@ echo "== docker CI on $SHA ($REF)"
 
 if [ "$PY" -eq 1 ]; then
   T0=$(date +%s)
-  dk network create "$NET" >/dev/null
+  # Docker's default address pools run out when many stacks are up: then take an explicit small range.
+  dk network create "$NET" >/dev/null 2>&1 || dk network create --subnet "10.241.$(( $$ % 250 + 1 )).0/24" "$NET" >/dev/null
   dk run -d --name "$PG" --network "$NET" -e POSTGRES_USER=ats -e POSTGRES_PASSWORD=ats -e POSTGRES_DB=ats postgres:16 >/dev/null
   # TCP check: the init-time server listens on the unix socket only, so this waits for the real one.
   n=0
