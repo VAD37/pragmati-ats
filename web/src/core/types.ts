@@ -1,3 +1,5 @@
+import type { GuestExtra, GuestLayout, GuestProfileExtra } from './types.guest';
+
 export type Band = 'A' | 'B' | 'C' | 'D';
 export type Verdict = 'met' | 'partial' | 'not_found' | string;
 
@@ -22,7 +24,7 @@ export interface TenantConfig {
   };
   roles: string[];
   role_labels?: Record<string, string>;
-  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number> };
+  guest: { default_hours?: number; always_blind: boolean; wordmark_header?: boolean; reason_min: Record<string, number>; layout?: GuestLayout };
   permissions: { show_cost?: string[]; submittal_status?: string[] };
   adapters: string[];
   intake?: { enabled: boolean; source_label: string };
@@ -104,12 +106,12 @@ export interface Shortlist { id: string; job_id: string; items: Row[]; check?: S
 export interface Link { id: string; url: string; token: string; expires_at: string; blind: boolean; status: string; notices?: SendNotice[] }
 export interface NeedsConfirm { needs_confirm: true; keyword_only_count: number }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
-export interface GuestProfile {
+export interface GuestProfile extends GuestProfileExtra {
   held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean; band_note?: string;
-  ref: string; score: number; band: Band; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
+  ref: string; score: number | null; band: Band | null; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
 }
-export interface Guest {
+export interface Guest extends GuestExtra {
   job_title: string; unit?: string; expires_at: string; blind: boolean; actions: string[]; profiles: GuestProfile[];
   compliance: { masked_fields: string[]; pii_tokens_masked_count: number };
   disclosure?: { keyword_only_count: number; text_key: string } | null;
