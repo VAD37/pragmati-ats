@@ -106,7 +106,9 @@ export function GuestPage() {
   }
   if (!g) return <div className="gp" data-layout={layout}><main className="gp-state"><Skeleton rows={6} /></main></div>;
 
-  const answerOf = (ref: string) => (answers[ref] ? <AnswerTag action={answers[ref].action} tone={tone(answers[ref].action)} /> : null);
+  const answerOf = (ref: string) => (answers[ref] ? <AnswerTag short action={answers[ref].action} tone={tone(answers[ref].action)} /> : null);
+  // Who sent it, in the tenant's words ("HR, {unit}" or the firm's name); else the firm for an always-blind tenant, the unit otherwise.
+  const sender = term('guest_sender', cfg.guest.always_blind ? brand.productName : g.unit || brand.productName).replace('{unit}', g.unit ?? '').replace(/[,\s]+$/, '');
   const mine = p ? answers[p.ref] : undefined;
   const min = ask ? minFor(ask) : 0;
   const ready = why.trim().length >= min;
@@ -133,9 +135,11 @@ export function GuestPage() {
         <div className="gp-in">
           {Mark}
           <h1 className="gp-title" data-testid="page-title">
-            <span className="gp-pre">{S.gPrepared}</span>
+            <span className="gp-pre">{S.gFrom}</span>
+            <span className="gp-from" data-quote>{sender}</span>
+            {g.audience && <span className="gp-pre gp-sep">{S.gFor}</span>}
             {g.audience && <span className="gp-aud" data-quote>{g.audience}</span>}
-            <span className="gp-job" data-quote>{g.job_title}</span>
+            <span className="gp-job gp-sep" data-quote>{g.job_title}</span>
           </h1>
         </div>
       </header>
@@ -155,6 +159,7 @@ export function GuestPage() {
           </>
         )}
       </main>
+      <div className="gp-bottom">
       {Foot}
       <div className="gp-bar">
         <div className="gp-in">
@@ -177,15 +182,16 @@ export function GuestPage() {
               <Button variant="primary" icon="send" data-primary busy={busy} disabled={!ready} onClick={() => void save(ask, why.trim())}>{S.gSend}</Button>
             </div>
           ) : mine && !changing ? (
-            <div className="gp-actions"><AnswerTag action={mine.action} tone={tone(mine.action)} /><Button icon="refresh" onClick={() => setChanging(true)}>{S.gChange}</Button></div>
+            <div className="gp-actions"><Button icon="refresh" onClick={() => setChanging(true)}>{S.gChange}</Button></div>
           ) : (
             <div className="gp-actions">
               {no && <Button className="gp-quiet" icon="x" disabled={busy} onClick={() => choose(no)}><span data-ds="action">{no}</span></Button>}
-              {hold && <Button icon="clock" disabled={busy} onClick={() => choose(hold)}><span data-ds="action">{hold}</span></Button>}
+              {hold && <Button icon="clock" title={term('guest_hold_hint', S.gHoldHint)} disabled={busy} onClick={() => choose(hold)}><span data-ds="action">{hold}</span></Button>}
               {yes && <Button variant="primary" icon="check" data-primary busy={busy} onClick={() => choose(yes)}><span data-ds="action">{yes}</span></Button>}
             </div>
           ))}
         </div>
+      </div>
       </div>
     </div>
   );

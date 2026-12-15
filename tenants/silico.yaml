@@ -27,6 +27,7 @@ ui:
     create_link: Create client link
     shortlist_title: Send {n} engineers to the client, blind
     guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)
+    guest_sender: Silico Talent  # guest page header: who sent the link
     guest_prepared: Prepared for {unit} · {n} engineers
     people_plural: engineers
     job_plural: Active Demands

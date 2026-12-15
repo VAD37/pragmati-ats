@@ -1,5 +1,7 @@
 // Mock guest payload (group G). index.ts routes /api/guest/* here. Fixed tokens, mock only: /g/demo, /g/demo15 (15 must-haves),
-// /g/demo-mixed (a Band C person and one held back), /g/demo-kw (keyword rows), /g/demo-empty, /g/expired, /g/revoked.
+// /g/demo-mixed (a Band C person, a must-have whose line was dropped, one held back), /g/demo-kw (keyword rows),
+// /g/demo-signals (Codility and English pills, which the real API does not send), /g/demo-empty, /g/expired, /g/revoked.
+// Shapes follow docs/ux/v2-api.md "Guest page: full view fields".
 import type { Guest, GuestAnswer, GuestProfile, Line, Row, ScorePart, TenantConfig } from '../core/types';
 import type { GuestMustHave } from '../core/types.guest';
 
@@ -21,8 +23,8 @@ const MUST: Record<Tenant, string[]> = {
     'gRPC APIs', 'PostgreSQL at scale', 'Terraform', 'On-call ownership', 'CI/CD pipelines',
     'Observability (Prometheus)', 'Kafka or NATS', 'Design docs', 'Mentoring', 'US time-zone overlap'],
 };
-const VERDICT15 = ['met', 'met', 'met', 'partial', 'met', 'not_found', 'met', 'met', 'not_found', 'met', 'partial', 'not_found', 'met', 'not_found', 'met'];
-/** Server-redacted lines. Carbon keeps employers and masks identity; Silico is the blind profile (aliases, no links). */
+const VERDICT15 = ['met', 'met', 'met', 'partial', 'met', 'missing', 'met', 'met', 'missing', 'met', 'partial', 'missing', 'met', 'missing', 'met'];
+/** Server-redacted lines with the API's placeholders. Carbon keeps employers; Silico is the blind profile (employers as aliases). */
 const LINES: Record<Tenant, string[]> = {
   default: [
     '[NAME] · Senior Credit Manager, Corporate Banking',
@@ -36,10 +38,10 @@ const LINES: Record<Tenant, string[]> = {
     'Certification: CFA Level II.',
     'Education: B.Sc. Banking and Finance.',
     'Contact: [EMAIL] · [PHONE]',
-    'National ID: [CCCD] · Expected salary: [COMPENSATION]',
+    'National ID: [ID] · Expected salary: [SALARY]',
   ],
   silico: [
-    'Staff backend engineer, 9 years.',
+    '[NAME]',
     'Built Go services serving 40k requests per second in production.',
     'Ran Kubernetes clusters of 300 nodes across 3 regions.',
     'Designed distributed queues with idempotent retries.',
@@ -47,39 +49,41 @@ const LINES: Record<Tenant, string[]> = {
     'Codility: 92/100, passed.',
     'Mentored 6 engineers; wrote the on-call runbook.',
     'Wrote design docs for every service boundary.',
-    'Employer: [Fintech A], 2019 to 2026.',
-    'Employer: [E-commerce B], 2016 to 2019.',
-    'Open source: [LINK REMOVED]',
-    'Education: B.Eng. Computer Science.',
+    'Fintech A, staff backend engineer, 2019 to 2026.',
+    'E-commerce B, backend engineer, 2016 to 2019.',
+    'Open source: [URL]',
+    'Contact: [EMAIL] | [PHONE] | [ADDRESS]',
   ],
 };
 const cvLines = (t: Tenant): Line[] => LINES[t].map((text, i) => ({ id: `p${i < 6 ? 1 : 2}.L${i + 1}`, text }));
 
-interface Plan { ids: string[]; fifteen: boolean; held: boolean; kw: boolean }
+interface Plan { ids: string[]; fifteen: boolean; held: boolean; kw: boolean; signals: boolean }
 /** A fixed demo token, or null for a token the link store must resolve. Throws 410 for the dead ones. */
 export function demoPlan(token: string, t: Tenant): Plan | null {
   if (token === 'expired' || token === 'revoked') {
-    throw fail(410, { status: token, at: new Date(Date.now() - 3 * 3_600_000).toISOString(), sender_unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', sender_role: 'Recruiter' });
+    throw fail(410, { message: 'link expired or revoked', status: token, at: new Date(Date.now() - 3 * 3_600_000).toISOString(), sender_unit: t === 'silico' ? 'US FinTech Pod' : 'Hanoi Central Branch', sender_role: 'recruiter', job_title: t === 'silico' ? 'Senior Go/K8s Engineers' : 'Credit Director' });
   }
   if (!token.startsWith('demo')) return null;
-  if (token === 'demo-empty') return { ids: [], fifteen: false, held: false, kw: false };
+  if (token === 'demo-empty') return { ids: [], fifteen: false, held: false, kw: false, signals: false };
   const mixed = token === 'demo-mixed';
-  return { ids: mixed ? [...DEMO[t], LOW[t]] : DEMO[t], fifteen: token === 'demo15', held: mixed, kw: token === 'demo-kw' };
+  return { ids: mixed ? [...DEMO[t], LOW[t]] : DEMO[t], fifteen: token === 'demo15', held: mixed, kw: token === 'demo-kw', signals: token === 'demo-signals' };
 }
 
 const answers: Record<string, Record<string, GuestAnswer>> = {};
 export function resetGuestAnswers(): void { for (const k of Object.keys(answers)) delete answers[k]; }
 
-function mustOf(t: Tenant, verdicts: string[], lines: Line[]): GuestMustHave[] {
-  return verdicts.map((v, i) => {
-    const ln = v === 'not_found' ? null : lines[(i % 8) + 1];
+/** `dropped`: index of a must-have whose supporting line failed the PII scan and was dropped (quote and line_id null, verdict kept). */
+function mustOf(t: Tenant, verdicts: string[], lines: Line[], dropped = -1): GuestMustHave[] {
+  return verdicts.map((raw, i) => {
+    const v = raw === 'not_found' ? 'missing' : raw;
+    const ln = v === 'missing' || i === dropped ? null : lines[(i % 8) + 1];
     return { id: `m${i}`, text: MUST[t][i] ?? `Criterion ${i + 1}`, verdict: v, quote: ln?.text ?? null, line_id: ln?.id ?? null };
   });
 }
 
-function profileOf(t: Tenant, r: Row, i: number, prefix: string, opts: { fifteen: boolean; kw: boolean; answer?: GuestAnswer }): GuestProfile {
+function profileOf(t: Tenant, r: Row, i: number, prefix: string, opts: { fifteen: boolean; kw: boolean; signals: boolean; dropped: boolean; answer?: GuestAnswer }): GuestProfile {
   const lines = cvLines(t);
-  const must = mustOf(t, opts.fifteen ? VERDICT15 : (r.must_haves as string[]), lines);
+  const must = mustOf(t, opts.fifteen ? VERDICT15 : (r.must_haves as string[]), lines, opts.dropped ? 4 : -1);
   const n = (re: RegExp, d: number) => Number(re.exec(r.reason)?.[1] ?? d);
   const years = n(/(\d+) years/, 0); const skills = n(/(\d+)\/9 skills/, 0); const nice = n(/(\d+)\/3 nice/, 0);
   const spans = (k: number) => lines.slice(1, 1 + k).map((l) => ({ line_id: l.id, quote: l.text }));
@@ -95,8 +99,10 @@ function profileOf(t: Tenant, r: Row, i: number, prefix: string, opts: { fifteen
     flags: r.flags.filter((f) => f === 'assessment_failed' || f === 'needs_ocr'), evidence: t === 'silico' ? { parts } : parts,
     removed: { name: 1, phone: 1, email: 1, urls: 2, employers: t === 'silico' ? 2 : 0 }, residual_pii_scan: 'PASS',
     must_haves: must, facts: { years: { have: years, asked: 7 }, skills: { met: skills, total: 9 }, nice: { met: nice, total: 3 } },
-    cv_lines: lines, ingest: 'complete', ingest_pages: 4, ingest_pages_total: 4, ingest_chars: 11420, masked_count: t === 'silico' ? 14 : 5,
-    ...(t === 'silico' ? { codility: failed ? { score: 41, passed: false } : { score: 92 - i * 7, passed: true }, english: i === 2 ? 'B2 Client-Ready' : 'C1 Client-Ready', availability: r.flags.includes('bench') || r.source_type === 'bench' ? 'bench' : 'available' } : {}),
+    cv_lines: opts.dropped ? lines.filter((l) => l.id !== 'p1.L6') : lines, ingest: 'complete', ingest_pages: 4, ingest_pages_total: 4, ingest_chars: 11420, masked_count: t === 'silico' ? 14 : 5,
+    // availability: bench or available; absent for a locked person and on tenants without pods. Codility and English only on /g/demo-signals.
+    ...(t === 'silico' && !r.lock ? { availability: r.flags.includes('bench') || r.source_type === 'bench' ? 'bench' : 'available' } : {}),
+    ...(opts.signals ? { codility: failed ? { score: 41, passed: false } : { score: 92 - i * 7, passed: true }, english: i === 2 ? 'B2 Client-Ready' : 'C1 Client-Ready' } : {}),
     answer: opts.answer ?? null,
   };
 }
@@ -118,7 +124,7 @@ export function buildGuest(a: {
   const profiles = rows.map((r, i) => {
     const kw = a.plan ? a.plan.kw && i === 1 : a.kwIds.includes(r.cv_id);
     const ref = `${prefix} #${String(i + 1).padStart(2, '0')}`;
-    return profileOf(t, r, i, prefix, { fifteen: !!a.plan?.fifteen && i === 0, kw, answer: saved[ref] });
+    return profileOf(t, r, i, prefix, { fifteen: !!a.plan?.fifteen && i === 0, kw, signals: !!a.plan?.signals, dropped: !!a.plan?.held && i === 3, answer: saved[ref] });
   });
   if (a.plan?.held) profiles.push(held(`${prefix} #${String(profiles.length + 1).padStart(2, '0')}`));
   const k = profiles.filter((p) => p.keyword_only).length;

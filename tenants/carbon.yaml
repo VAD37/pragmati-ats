@@ -28,6 +28,7 @@ ui:
     create_link: Create review link
     shortlist_title: Send {n} candidates to Risk Committee
     guest_strip: Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13
+    guest_sender: "HR, {unit}"  # guest page header: who sent the link
     guest_prepared: Prepared for Risk Committee · {unit} · {n} candidates
     people_plural: candidates
     job_plural: Job Requisitions
