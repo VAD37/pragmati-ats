@@ -1,0 +1,36 @@
+# Pragmati ATS demo: telemetry for AI agents
+
+> Two live deployments (carbon, silico) of one applicant-tracking prototype on a shared core. All telemetry here is public, read-only, needs no login and no setup, and carries no candidate names, emails, phones or file names.
+
+One GET per deployment returns everything: `/api/telemetry/export?what=all&format=json`. Field meanings, event names and copy-paste recipes are in agents.md.
+
+## Start here
+
+- [agents.md](https://ats.vad37.com/agents.md): schema of every field, every event name, recipes (curl and jq, DuckDB, Python)
+- [carbon: everything](https://ats-carbon.vad37.com/api/telemetry/export?what=all&format=json): one JSON object: meta, metrics, events, runs, ai_calls, registry, shared_core
+- [silico: everything](https://ats-silico.vad37.com/api/telemetry/export?what=all&format=json): one JSON object: meta, metrics, events, runs, ai_calls, registry, shared_core
+
+## Every read-only URL (same paths on both hosts)
+
+- [carbon /api/telemetry/export?what=all&format=json](https://ats-carbon.vad37.com/api/telemetry/export?what=all&format=json): everything in one JSON object: meta, metrics, events, runs, ai_calls, registry, shared_core. Start here
+- [carbon /api/telemetry/export?what=all&format=jsonl](https://ats-carbon.vad37.com/api/telemetry/export?what=all&format=jsonl): the same, one line per row: {"kind": ..., "data": ...}
+- [carbon /api/telemetry/export?what=metrics&format=json](https://ats-carbon.vad37.com/api/telemetry/export?what=metrics&format=json): headline metrics (a list with one object)
+- [carbon /api/telemetry/export?what=events&format=jsonl](https://ats-carbon.vad37.com/api/telemetry/export?what=events&format=jsonl): events, one JSON object per line
+- [carbon /api/telemetry/export?what=events&format=csv](https://ats-carbon.vad37.com/api/telemetry/export?what=events&format=csv): events as CSV (props as a JSON string)
+- [carbon /api/telemetry/export?what=runs&format=json](https://ats-carbon.vad37.com/api/telemetry/export?what=runs&format=json): scoring runs
+- [carbon /api/telemetry/export?what=ai_calls&format=json](https://ats-carbon.vad37.com/api/telemetry/export?what=ai_calls&format=json): AI calls, cache hits and keyword fallbacks
+- [carbon /api/telemetry/registry](https://ats-carbon.vad37.com/api/telemetry/registry): every event name with its metric, level and sentence template
+- [silico /api/telemetry/export?what=all&format=json](https://ats-silico.vad37.com/api/telemetry/export?what=all&format=json): everything in one JSON object: meta, metrics, events, runs, ai_calls, registry, shared_core. Start here
+- [silico /api/telemetry/export?what=all&format=jsonl](https://ats-silico.vad37.com/api/telemetry/export?what=all&format=jsonl): the same, one line per row: {"kind": ..., "data": ...}
+- [silico /api/telemetry/export?what=metrics&format=json](https://ats-silico.vad37.com/api/telemetry/export?what=metrics&format=json): headline metrics (a list with one object)
+- [silico /api/telemetry/export?what=events&format=jsonl](https://ats-silico.vad37.com/api/telemetry/export?what=events&format=jsonl): events, one JSON object per line
+- [silico /api/telemetry/export?what=events&format=csv](https://ats-silico.vad37.com/api/telemetry/export?what=events&format=csv): events as CSV (props as a JSON string)
+- [silico /api/telemetry/export?what=runs&format=json](https://ats-silico.vad37.com/api/telemetry/export?what=runs&format=json): scoring runs
+- [silico /api/telemetry/export?what=ai_calls&format=json](https://ats-silico.vad37.com/api/telemetry/export?what=ai_calls&format=json): AI calls, cache hits and keyword fallbacks
+- [silico /api/telemetry/registry](https://ats-silico.vad37.com/api/telemetry/registry): every event name with its metric, level and sentence template
+
+## Optional
+
+- [MCP server](https://ats.vad37.com/mcp): the same data as 8 tools for MCP chat clients; needs a connector added first
+- [Grafana](https://ats.vad37.com/telemetry/): dashboards for people
+- [Judge page](https://ats.vad37.com/): the human landing page

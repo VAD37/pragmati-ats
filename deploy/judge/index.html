@@ -5,12 +5,18 @@
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1a1a1a}code{background:#f2f2f2;padding:.1em .35em;border-radius:3px}h2{margin-top:2rem}</style>
 <h1>Pragmati ATS: judge page</h1>
 <p>Two live deployments on one shared core. Telemetry is public and read-only. It carries no candidate names or contact details.</p>
+<h2>For AI agents: start here</h2>
+<ul>
+  <li><a href="/llms.txt">llms.txt</a>: every read-only URL, one line each.</li>
+  <li><a href="/agents.md">agents.md</a>: every field, every event name, recipes (curl and jq, DuckDB, Python).</li>
+  <li>One fetch per deployment gets everything: <a href="https://ats-carbon.vad37.com/api/telemetry/export?what=all&amp;format=json">Carbon</a>, <a href="https://ats-silico.vad37.com/api/telemetry/export?what=all&amp;format=json">Silico</a>. No login, no setup.</li>
+</ul>
 <h2>The two deployments</h2>
 <ul>
   <li><a href="https://ats-carbon.vad37.com">ats-carbon.vad37.com</a> (Carbon Bank)</li>
   <li><a href="https://ats-silico.vad37.com">ats-silico.vad37.com</a> (Silico)</li>
 </ul>
-<h2>Ask Claude about the telemetry (MCP)</h2>
+<h2>Optional: ask Claude in a chat client (MCP)</h2>
 <p>URL: <code>https://ats.vad37.com/mcp</code></p>
 <ul>
   <li>Claude Desktop or claude.ai: Settings, Connectors, Add custom connector, paste the URL.</li>
