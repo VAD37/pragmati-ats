@@ -34,6 +34,18 @@ ui:
     support_inline: support
     keyword_screened: "{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile."
     bench_chip: Include Bench Roll-Offs
+    # words the v2 screens read through term(); Vietnamese in web/src/core/strings/terms.ts
+    new_job: New demand
+    job_word: demand
+    job_word_plural: demands
+    person: Engineer
+    reviewer: Client
+    approver_gate: Delivery Pod Lead + Client Review
+    internal: Internal Bench (Rolling Off)
+    downstream: Bench-Allocation ERP Sync
+    crumb_root: Silico Talent
+    guest_reason_hint: 1-line tech reason
+    guest_hold_hint: Returns to sender
     sync_pill: Bench ERP (demo data)
   sibling: {name: Carbon Bank demo, url: "https://ats-carbon.vad37.com"}  # the other demo deployment, for the guide link; ATS_SIBLING_URL overrides the url
   brand:

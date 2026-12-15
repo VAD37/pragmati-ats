@@ -9,7 +9,7 @@ ui:
   showRecruiterFinOpsPopups: true
   terminology:
     job: Job Requisition
-    unit: Branch / Org Unit
+    unit: Branch
     hiring_manager: Branch Hiring Manager
     review_route: Branch + Risk Committee
     internal_source: Internal Mobility Transfer
@@ -33,6 +33,18 @@ ui:
     people_plural: candidates
     job_plural: Job Requisitions
     support_inline: Pragmati support
+    # words the v2 screens read through term(); Vietnamese in web/src/core/strings/terms.ts
+    new_job: New job
+    job_word: job
+    job_word_plural: jobs
+    person: Candidate
+    reviewer: Operational Risk Committee
+    approver_gate: Branch + Risk Committee
+    internal: Internal Mobility Transfer
+    downstream: VN-PaySync Pre-Payroll Handoff
+    crumb_root: TalentFlow ATS
+    guest_reason_hint: Reason, one line
+    guest_hold_hint: Returns to sender
     keyword_screened: "{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV."
   sibling: {name: Silico demo, url: "https://ats-silico.vad37.com"}  # the other demo deployment, for the guide link; ATS_SIBLING_URL overrides the url
   brand:
