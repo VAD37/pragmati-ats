@@ -387,3 +387,39 @@ The email a reviewer receives, from the tenant's template for that audience (`re
 ### Mock mail
 - `GET /mock/mail/messages` (unchanged): `[{id, at, to: "r***@domain", audience, subject, link_id}]`, never the link.
 - `GET /mock/mail/messages/{id}` (new): `{id, at, to, audience, subject, link_id, text, html}` with the key masked (`/g/3fJ…`). `404` unknown id.
+
+## Hand-offs (ux4-sync, 15 Dec)
+
+What happens downstream when a person is placed. Shared core (`core/ats_core/handoff.py`); which systems receive the hire is adapter and config only. Screen: contract U.
+
+### On `PLACED`
+`POST /api/submittals/{id}/status {"status": "PLACED"}` (unchanged reply; `sync` now also carries `outbox_id` and, once delivered, `ref`):
+1. **Position bind** (deployments with a position-budget adapter that can bind, Carbon): the hire takes one slot of its position in the PeopleCore mock, once per event id. `GET /api/jobs/{id}` then reads `position.free` one lower (`0` = `No free position`). The position is the job's `source_ref` (an imported `REQ-…`, slots = its headcount) or the job id (1 slot). `position.id` is that ref.
+2. **Hire event** on the outbox (`kind: placement`, port `HireEventPort`, key `placement-{candidate_id}-{submittal_id}`, signed, idempotent):
+```json
+{"schema": "placement.v1", "event_id": "placement-12-7", "candidate_id": 12, "person_ref": "CAND-12", "submittal_id": 7,
+ "requisition_id": "REQ-2026-0412", "position_id": "REQ-2026-0412", "job_id": "cb-teller", "job_title": "…", "unit": "…", "pod_id": null,
+ "placed_at": "2026-12-15T14:05:00+00:00", "start_date": "2027-01-11", "engineer_ref": "ENG-…"}
+```
+- `requisition_id` / `position_id`: the job's source ref (`REQ-…`, `DMD-…`), else the job id. `person_ref`: the bench supplier's engineer id when the person came from a roll-off (matched by the roll-off's CV file), else `CAND-{id}`. No name, email or phone.
+- Optional facts ride along only when the submittal row has them (columns named `interview_*`, `start_*`, `offer_*`) and the receiving adapter asks for them (`wants` by prefix): VN-PaySync takes `start_*` and `offer_*`; the Bench ERP takes `start_*` and `interview_*`, never pay. An imported demand's own `start_date` fills in when the submittal has none.
+
+### List
+`GET /api/handoffs` (any role; submittal and job RLS apply, so a pod lead sees only the pod's):
+```json
+{"system": "VN-PaySync", "source": "PeopleCore", "locked": false, "counts": {"sent": 1, "held": 0, "failed": 1, "queued": 0},
+ "items": [{"id": 31, "submittal_id": 7, "candidate_id": 12, "who": "Lê Thu Hà", "job_id": "cb-teller", "job_title": "…", "pod_id": null,
+            "position_ref": "REQ-2026-0412", "person_ref": "CAND-12", "system": "VN-PaySync", "state": "sent", "attempts": 2,
+            "at": "2026-12-15T07:05:00+00:00", "ref": "PS-0001", "error": null}]}
+```
+- `state`: `sent` (receiver took it, a 409 duplicate counts), `held` (pending after a refusal such as a lock or the maintenance window, or the receiver is locked now), `failed` (dead letter after 13 tries), `queued` (not tried yet). `who` is `Engineer #NN` on a blind tenant. `ref` = the receiver's own reference (`PS-0001`, `ERP-PL-0001`). `error` = its last answer while not sent. `at` = delivered, last try, or queued time.
+- `POST /api/handoffs/{outbox_id}/retry` (roles in `permissions.submittal_status`, rate-limited): a failed hand-off goes again now, same key. Replies with the row. `404` not visible, `409` not failed, `403` role.
+
+### Downstream locks (Inspector faults)
+`POST /api/inspector/fault {"fault": "payroll_lock"}` (Carbon) or `{"fault": "erp_lock"}` (Silico), FDE: the name the hire adapter declares (`lock_fault`); any other name `400`. It locks the receiver and leaves AI scoring alone (the `fault` setting stays null; `/api/health` and `/api/inspector/metrics` report the lock as `fault`). A lock and an AI fault are exclusive, as the Inspector shows one. `{"fault": null}` or an AI fault releases the lock: the held hire events are made due and delivered at once. Payroll answers 423 with `retry_after_s` = time left of its 48 h window, so a held event waits instead of burning its 13 tries.
+
+### Mock receivers
+- `GET /mock/vn-paysync/hires`: payroll records received (`ref`, `event_id`, refs, `start_*`, `offer_*`). 409 on a repeated event id, with the first record's `ref`.
+- `GET /mock/peoplecore/positions/{id}` `{position_id, slots, slots_free, hires}`; `GET /mock/peoplecore/hires`.
+- `GET /mock/bench-erp/placements`; `GET /mock/bench-erp/demands/{ref}` `{ref, seats, filled, status: open|filled}`; `GET /mock/bench-erp/engineers/{ref}` `{status: bench|placed, placement}`; roll-offs carry `status`. `POST /mock/bench-erp/_control {"locked": true}` (ops) is the same demo lock. 409 on a repeated event id carries the first placement's `ref`.
+- A demo reset empties all of them and turns the locks off.

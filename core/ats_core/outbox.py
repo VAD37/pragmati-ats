@@ -35,6 +35,12 @@ def enqueue(cur, kind: str, port: str, payload: dict, key: str) -> None:
     )
 
 
+def receipt_of(answer) -> str | None:
+    """The downstream system's own reference for what it received (a payroll record, an ERP placement id), when it gave one."""
+    ref = answer.get("ref") if isinstance(answer, dict) else None
+    return str(ref)[:80] if ref else None
+
+
 def body_of(payload: dict) -> bytes:
     return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
 
@@ -80,7 +86,8 @@ class Outbox:
                 if it["kind"] == "review_link":
                     from ats_core import flow
                     flow.mark_delivered(cur, it)
-                cur.execute("UPDATE outbox SET status='sent', attempts=attempts+1, last_error=NULL WHERE id=%s", (it["id"],))
+                cur.execute("UPDATE outbox SET status='sent', attempts=attempts+1, last_error=NULL, receipt=coalesce(%s, receipt), tried_at=now(), done_at=now()"
+                            " WHERE id=%s", (receipt_of(answer), it["id"]))
                 emit(cur, "outbox.sent", {"outbox_id": it["id"], "kind": it["kind"], "attempts": it["attempts"] + 1, "duplicate": dup,
                                         "candidate_id": (it["payload"] or {}).get("candidate_id")})
             else:
@@ -90,7 +97,7 @@ class Outbox:
                 after = (answer or {}).get("retry_after_s") if isinstance(answer, dict) else None  # the downstream's own closed window, via the adapter
                 if isinstance(after, (int, float)) and after > 0:
                     wait = max(wait, float(after))  # never retry inside the window
-                cur.execute("UPDATE outbox SET status=%s, attempts=%s, next_at=now() + make_interval(secs => %s), last_error=%s WHERE id=%s",
+                cur.execute("UPDATE outbox SET status=%s, attempts=%s, next_at=now() + make_interval(secs => %s), last_error=%s, tried_at=now() WHERE id=%s",
                             ("dead" if dead else "pending", n, wait, err, it["id"]))
                 emit(cur, "outbox.retry", {"outbox_id": it["id"], "kind": it["kind"], "attempts": n, "error": err, "dead": dead,
                                         "max": MAX_ATTEMPTS, "next_s": round(wait)})
@@ -115,3 +122,10 @@ def retry_dead(cur, outbox_id: int) -> bool:
     """Put a dead letter back in the queue with a fresh attempt count. The idempotency key stays, so the receiver still dedupes."""
     cur.execute("UPDATE outbox SET status='pending', attempts=0, next_at=now(), last_error=NULL WHERE id=%s AND status='dead' RETURNING id", (outbox_id,))
     return cur.fetchone() is not None
+
+
+def due_now(cur, port: str, kind: str | None = None) -> list[str]:
+    """Make this port's waiting rows due now (the downstream system reopened). Returns their keys, for an immediate delivery."""
+    cur.execute("UPDATE outbox SET next_at=now() WHERE status='pending' AND port=%s AND (%s::text IS NULL OR kind=%s) RETURNING idempotency_key",
+                (port, kind, kind))
+    return [r["idempotency_key"] for r in cur.fetchall()]

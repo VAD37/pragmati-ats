@@ -1,5 +1,8 @@
 """Bench-Allocation ERP mock (standalone tenant). Roll-off intake + placement webhook receiver.
-Quirks: 409 on a repeated event id, 423 during the 01:00-01:30 ICT maintenance lock, HMAC-SHA256 signature."""
+Quirks: 409 on a repeated event id (with the first placement's reference: already received = delivered), 423 during the 01:00-01:30 ICT
+maintenance lock (or while the demo lock is on: Inspector fault `erp_lock`), HMAC-SHA256 signature.
+A received placement fills one seat of its demand (the demand reads `filled` when no seat is left) and takes the engineer off the bench.
+`GET /mock/bench-erp/placements`, `/demands/{ref}` and `/engineers/{ref}` show what the ERP holds."""
 from __future__ import annotations
 
 import json
@@ -10,8 +13,10 @@ from typing import ClassVar
 import httpx
 from ats_core.config import fixtures_dir
 from ats_core.outbox import verify
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
+
+from adapters.peoplecore_requisitions import FixtureJobSource
 
 ICT = timezone(timedelta(hours=7))
 
@@ -29,6 +34,17 @@ class State:
     seen: ClassVar[set[str]] = set()
     now_override: datetime | None = None
     placements: ClassVar[list[dict]] = []
+    locked: bool = False  # demo lock (Inspector fault): behaves like the maintenance window
+    filled: ClassVar[dict[str, int]] = {}  # demand ref -> seats filled
+    placed: ClassVar[dict[str, dict]] = {}  # engineer ref -> placement
+
+
+def clear_state() -> None:
+    State.seen.clear()
+    State.placements.clear()
+    State.filled.clear()
+    State.placed.clear()
+    State.locked = False
 
 
 def now_ict() -> datetime:
@@ -48,10 +64,32 @@ def seconds_to_window_end(t: datetime) -> int:
 
 def build(ctx: dict) -> dict:
     router = APIRouter(prefix="/mock/bench-erp")
+    demands = FixtureJobSource(ctx["tenant"], "ERP")
+
+    def demand(ref: str) -> dict:
+        d = demands.get(ref) or {}
+        seats = max(int(d.get("headcount") or 1), 1)
+        n = State.filled.get(ref, 0)
+        return {"ref": ref, "seats": seats, "filled": n, "status": "filled" if n >= seats else "open"}
 
     @router.get("/rolloffs")
     def rolloffs():
-        return rolloffs_data()
+        return [{**b, "status": "placed" if b["external_id"] in State.placed else "bench"} for b in rolloffs_data()]
+
+    @router.get("/placements")
+    def list_placements():
+        return {"items": list(State.placements)}
+
+    @router.get("/demands/{ref}")
+    def get_demand(ref: str):
+        return demand(ref)
+
+    @router.get("/engineers/{ref}")
+    def get_engineer(ref: str):
+        p = State.placed.get(ref)
+        if p is None and ref not in {b["external_id"] for b in rolloffs_data()}:
+            raise HTTPException(404, "no such engineer")
+        return {"ref": ref, "status": "placed" if p else "bench", "placement": p}
 
     @router.post("/_control")
     async def control(request: Request):
@@ -60,10 +98,14 @@ def build(ctx: dict) -> dict:
         State.now_override = datetime.fromisoformat(n) if n else None
         if body.get("reset_seen"):
             State.seen.clear()
-        return {"ok": True}
+        if "locked" in body:
+            State.locked = bool(body["locked"])
+        return {"ok": True, "locked": State.locked}
 
     @router.post("/placements")
     async def placements(request: Request):
+        if State.locked:
+            return JSONResponse({"error": "ERP locked", "retry_after_s": 30}, status_code=423)
         if in_lock_window(now_ict()):
             return JSONResponse({"error": "maintenance window 01:00-01:30 ICT"}, status_code=423)
         raw = await request.body()
@@ -72,12 +114,36 @@ def build(ctx: dict) -> dict:
         ev = json.loads(raw)
         eid = ev.get("event_id") or request.headers.get("idempotency-key")
         if eid in State.seen:
-            return JSONResponse({"error": "duplicate event id", "event_id": eid}, status_code=409)
+            first = next((p for p in State.placements if p.get("event_id") == eid), None)
+            return JSONResponse({"error": "duplicate event id", "event_id": eid, **({"ref": first["ref"]} if first else {})}, status_code=409)
         State.seen.add(eid)
-        State.placements.append(ev)
-        return {"ok": True, "event_id": eid}
+        ref = f"ERP-PL-{len(State.placements) + 1:04d}"
+        dref = ev.get("requisition_id") or ev.get("job_id")
+        if dref:
+            State.filled[dref] = State.filled.get(dref, 0) + 1
+        rec = {**ev, "ref": ref, "received_at": datetime.now(ICT).isoformat(), "demand": demand(dref) if dref else None}
+        if ev.get("engineer_ref"):
+            State.placed[ev["engineer_ref"]] = {"ref": ref, "demand": dref, "at": rec["received_at"]}
+        State.placements.append(rec)
+        return {"ok": True, "event_id": eid, "ref": ref, "demand": rec["demand"]}
 
     class Hire:
+        name = "Bench ERP"
+        lock_fault = "erp_lock"  # the Inspector fault that toggles the demo lock
+        wants = ("start_", "interview_")  # the ERP books the engineer's start; it never gets pay
+
+        def locked(self) -> bool:
+            return State.locked
+
+        def set_lock(self, on: bool) -> None:
+            State.locked = bool(on)
+
+        def received(self) -> list[dict]:
+            return list(State.placements)
+
+        def clear(self) -> None:
+            clear_state()
+
         async def deliver(self, payload: bytes, headers: dict) -> tuple[int, dict]:
             url = os.environ.get("BENCH_ERP_URL")
             if url:

@@ -5,7 +5,7 @@ import json
 import logging
 import os
 
-from ats_core import criteria_lint, flow
+from ats_core import criteria_lint, flow, handoff
 from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
@@ -100,6 +100,7 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     mail = getattr(ports, "mail", None)
     if mail is not None and hasattr(mail, "clear"):  # the mock mailbox is demo state too
         mail.clear()
+    handoff.clear(ports)  # and what the mock payroll, ERP and HCM received from earlier hand-offs, locks off
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
     with db.tx(None) as cur:
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")
