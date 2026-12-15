@@ -251,6 +251,8 @@ DESCRIPTIONS = {
     "link.revoked": "Guest link revoked.",
     "link.delivered": "The outbox handed a review link to the mail port for one named reviewer; the shortlist is now in the reviewer's hands.",
     "link.reminded": "A person sent one more message to a reviewer who still owes an answer (at most one per link per hour).",
+    "link.reissued": "A person replaced a reviewer's review link: the old key is revoked at once and a new link is mailed to the same address.",
+    "link.audit_exported": "A person downloaded a shortlist's link audit as CSV (sent, delivered, opened, answered, reminded, revoked, expired; no token).",
     "shortlist.exported": "A person downloaded a shortlist's decision trail as CSV (aliases, reviewer audiences, decisions; no address, no link).",
     "decision.logged": "Every live reviewer has answered for one person on a shortlist; stops the time-to-decision clock (emitted once per person).",
     "submittal.moved": "A submittal was created at send (Submitted) or a person moved it to the next step (Interview, Offer accepted, Placed).",

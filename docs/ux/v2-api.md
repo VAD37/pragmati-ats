@@ -251,6 +251,77 @@ Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench ro
 - `decided`: people on a sent shortlist of the job whom every live reviewer has answered for and whose submittal is still `SUBMITTED` (the next step is due: Home `Set next step`). It drops when the submittal moves.
 - `placed`: people whose submittal for the job is `PLACED`.
 
+## Link security (ux3-seclink, 15 Dec)
+
+Backend `core/ats_core/linksec.py`, migration `db/migrations/122_link_access.sql`. A review link is a bearer key: 192 random bits (`secrets.token_urlsafe(24)`), only its SHA-256 stored, one link per reviewer, scoped to one shortlist, read and answer only, 24/48/72 h, revocable. Everything below is additive.
+
+### Every link the recruiter side reads
+
+`GET /api/shortlists/{sid}`, `GET /api/shortlists`, `POST /api/links/{id}/revoke`, the remind reply and the send reply: each link gains
+```json
+{"scope": {"shortlist_id": 3, "audience": "Risk Committee", "view": "blind", "actions": ["read", "answer"]},
+ "opens": 3, "first_opened_at": "2026-12-15T09:12:00+00:00", "last_opened_at": "2026-12-15T10:42:00+00:00", "blocked": 1, "replaces": null}
+```
+- `scope.actions`: `[]` once the link is revoked or expired. `view`: `blind` (no name, contact, ids, links, employers) or `named` (Carbon, masked lines the AI saw).
+- `opens`: successful guest opens. `blocked`: refused tries on this link: opens or answers after revoke or expiry, and answers outside the link's scope (a ref not on the shortlist, an action not in the tenant enum, a bad body). Unknown tokens belong to no link and are not counted here.
+- `replaces`: the link id this one replaced (`Reissue`), else `null`.
+
+### Guest page
+
+`GET /api/guest/{token}` gains `"scope": {"view": "blind", "actions": ["read", "answer"], "people": 3}` (no shortlist id, no address).
+- Every reply under `/api/guest/` (200, 404, 410, 429) carries `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow`. The `/g/*` page gets the same three headers from Caddy (`deploy/Caddyfile`) and the page adds `<meta name="referrer" content="no-referrer">` and `<meta name="robots" content="noindex, nofollow">`.
+- `404 {"detail": "link not found"}`: unknown token, or a token that cannot be one (not 16–128 of `A–Z a–z 0–9 _ -`; no database read). The stored hash is compared with `hmac.compare_digest`.
+- `410` dead link (as before); the try is logged on the link with result `revoked` or `expired`.
+- `429 {"detail": "too many requests: wait a few minutes"}`: an IP with 20 unknown tokens in 10 minutes gets 429 on every guest route (real keys too) until the window rolls; any IP gets 429 past 120 guest calls a minute.
+- `POST /api/guest/{token}/answer`: a refused answer (`400` unknown profile or action, `422` reason too short, `409` already answered or person withdrawn) is logged with result `refused`; a body that is not JSON is `400`, not a server error.
+
+### Access log
+
+`link_access(link_id, kind open|answer, result ok|expired|revoked|refused, client, ip_tag, ref, at)`, row security through its link (like `guest_answers`).
+- `client`: browser family and OS only (`Chrome · Windows`, `Safari · iOS`, `Script or bot` for curl, link previewers and headless browsers, `Unknown`).
+- `ip_tag`: HMAC-SHA-256 of the IP with `APP_SECRET_KEY`, 12 hex. The same IP reads the same within a deployment; the raw IP is never stored.
+- `ref`: the alias on an answer row (`Candidate #02`), only when it is on the link's shortlist. Never a name, never the token.
+
+### Reissue
+
+`POST /api/links/{id}/reissue {"expiry_hours"?: 24|48|72}` (writer roles, 20 per 10 min per IP like a send) -> `200`, the new link with `url` and `token` **once**:
+```json
+{"id": 9, "url": "/g/Xk2...", "token": "Xk2...", "expires_at": "2026-12-18T11:00:00+00:00", "blind": true, "status": "active",
+ "audience": "Risk Committee", "email": "risk.committee@carbonbank.example", "delivery": {"status": "sent", "at": "..."},
+ "scope": {"shortlist_id": 3, "audience": "Risk Committee", "view": "blind", "actions": ["read", "answer"]},
+ "opens": 0, "first_opened_at": null, "last_opened_at": null, "blocked": 0, "replaces": 8, "sla": null, "keyword_only_count": 0, "rescored_note": null}
+```
+- One transaction: the old link is revoked (its key is dead at once: `410`), its queued mail is stopped, a new link is made for the same audience, address, blind setting and keyword list, the reviewer's answers are copied to it, and the mail is queued on the outbox (the send path: `flow.queue_mail`), then delivered at once.
+- Expiry: `expiry_hours`, else the old link's window (24/48/72).
+- Works on a live, revoked or expired link. `409 {detail}`: the link has no reviewer address (an old single link), or a newer link exists for that reviewer. `404` not found or another pod's. `400` bad `expiry_hours`. `503` no mail adapter.
+- Events: `link.revoked {link_id, shortlist_id, reissued: true}`, then `link.reissued {link_id, old_link_id, shortlist_id, job_id, audience, expiry_hours}`.
+
+`POST /api/links/{id}/revoke` now also stops a mail for that link that has not gone out (outbox row -> `dead`, `last_error: "link revoked"`, `url` and `body` cut).
+
+### Audit export for the CISO
+
+`GET /api/shortlists/{sid}/link-audit.csv` (every role that may read the shortlist) -> `text/csv`, `Content-Disposition: attachment; filename="link-audit-{sid}.csv"`, `Cache-Control: no-store`.
+```
+time,event,link_id,audience,address,actor,result,client,ip_tag,person
+2026-12-15T09:00:00Z,sent,7,Risk Committee,r***@carbonbank.example,recruiter,ok,,,
+2026-12-15T09:00:01Z,delivered,7,Risk Committee,r***@carbonbank.example,system,ok,,,
+2026-12-15T09:12:00Z,opened,7,Risk Committee,r***@carbonbank.example,guest,ok,Chrome · Windows,5e1d9a07c2b4,
+2026-12-15T09:14:00Z,answered,7,Risk Committee,r***@carbonbank.example,guest,ok,Chrome · Windows,5e1d9a07c2b4,Candidate #01
+2026-12-15T11:00:00Z,revoked,7,Risk Committee,r***@carbonbank.example,recruiter,reissued,,,
+2026-12-15T11:00:00Z,sent,9,Risk Committee,r***@carbonbank.example,recruiter,reissue,,,
+```
+- `event`: `sent` | `delivered` | `opened` | `answered` | `reminded` | `revoked` | `expired` (an expiry is listed only when the link was not revoked first). Oldest first, times in UTC.
+- `result` on `opened`/`answered`: `ok` | `expired` | `revoked` | `refused`; on `revoked`: `reissued` when Reissue did it; on `sent`: `reissue` for a replacement link.
+- No token, address masked (`r***@domain`), people by alias only (no name on any tenant). Cells that start with `= + - @` are quoted against spreadsheet formulas.
+- `404` shortlist not found or not visible. Emits `link.audit_exported {shortlist_id, job_id, n}`.
+
+### Where the key can and cannot be seen
+
+- Database: hash only. Events, stdout event lines, `link_access`: never. Outbox: only while the mail is pending; cut once the mail port took it, and on revoke.
+- App logs: the uvicorn access log line is rewritten to `/api/guest/<token>` (`linksec.TokenLogFilter`).
+- Reverse proxy: Caddy has no `log` directive, so it writes no access log. If one is added, use the `filter` encoder in the comment in `deploy/Caddyfile`. Cloudflare terminates TLS and sees the full URL; its request logs (if Logpush is on) hold keys until they expire.
+- Browser: the page and API answers are `no-store` and send no Referer.
+
 ## Original file (ux2-file)
 
 `GET /api/cvs/{cv_id}` gains `"file": {"available": true, "mime": "application/pdf", "size": 48213, "name": "nguyen-thi-hoai-teller.pdf"}`.

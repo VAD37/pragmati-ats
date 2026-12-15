@@ -54,7 +54,7 @@ def test_one_send_makes_a_link_per_reviewer_and_delivers(hcm):
     as_role(hcm, "recruiter")
     sl, rows = shortlist(hcm, "cb-ccm", 2)
     n_sent = len(events(hcm, "guest.link_sent"))
-    r = hcm.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": [BM, RC]}, headers={"origin": "https://demo.test"})
+    r = hcm.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": [BM, RC]}, headers={"origin": "https://demo.test", "host": "demo.test"})
     assert r.status_code == 200, r.text
     out = r.json()
     assert [l["audience"] for l in out["links"]] == ["Branch Manager", "Risk Committee"]

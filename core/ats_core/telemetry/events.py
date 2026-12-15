@@ -194,6 +194,10 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"Guest {'revised the answer to' if x.get('revised') else 'chose'} {x.get('action')} for profile {x.get('ref')}"
         if name == "link.revoked":
             return f"{a} revoked the guest link for {job()}"
+        if name == "link.reissued":
+            return f"{a} reissued the review link for {str(x.get('audience') or 'the reviewer')[:30]} on {job()}"
+        if name == "link.audit_exported":
+            return f"{a} exported the link audit for {job()}: {x.get('n', 0)} rows"
         if name == "link.reminded":
             return f"{a} reminded {str(x.get('audience') or 'the reviewer')[:30]} about the {job()} shortlist"
         if name == "candidate.withdrawn":

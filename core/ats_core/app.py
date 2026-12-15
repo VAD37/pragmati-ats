@@ -26,6 +26,7 @@ from ats_core import (
     flow,
     imports,
     integrity,
+    linksec,
     locks,
     metrics,
     outbox,
@@ -203,6 +204,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     # Open demo hardening (15 Dec): anything that can spend the tenant's AI budget or send mail is limited per IP.
     upload_limit, batch_limit, intake_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
     link_limit, MAX_UPLOAD_FILES = security.RateLimit(20, 600), int((tenant.raw.get("uploads") or {}).get("max_files") or 25)
+    guard = linksec.Guard()  # guest routes: unknown-token flood -> 429, and a cap on all guest calls per IP
 
     def limited(lim, request: Request, key: str = ""):
         if not lim.allow(key or security.client_ip(request)):
@@ -915,7 +917,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(400, str(e)) from None
             if s.ports.mail is None:
                 raise HTTPException(503, "mail delivery is not set up")
-        base_url = os.environ.get("PUBLIC_URL") or request.headers.get("origin") or str(request.base_url)
+        base_url = linksec.public_base(request)  # never a host the client picked
         with s.db.tx(role) as cur:
             cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
             sl = cur.fetchone()
@@ -980,10 +982,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             l = cur.fetchone()
             if not l:
                 raise HTTPException(404, "link not found")
+            linksec.scrub_mail(cur, lid)  # a mail still queued for this link never goes out, and its key leaves the outbox
             emit(cur, "link.revoked", {"link_id": lid, "shortlist_id": l["shortlist_id"]})
             return flow.public_links(cur, [l])[0]
 
     def live_link(cur, token):
+        """Inside the request's transaction, after guard.link() passed: a link revoked in between still gets its 410."""
         l = guestmod.find(cur, token)
         if not l:
             raise HTTPException(404, "link not found")
@@ -993,6 +997,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/guest/{token}")
     def guest_get(token: str, request: Request):
+        guard.link(st(request).db, token, "open", request)  # 429 / 404 / 410 (a dead link's attempt is logged on the link)
         with st(request).db.tx("admin") as cur:  # token-authenticated; no recruiter role involved
             l = live_link(cur, token)
             cur.execute("SELECT s.job_id, j.title, j.unit FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
@@ -1002,22 +1007,33 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             profs = locks.mask_withdrawn(cur, tenant, l, profs)  # a person locked elsewhere: {ref, withdrawn: true}, nothing else
             disclosure = {"keyword_only_count": l["keyword_only_count"], "text_key": "keyword_screened"} if l["keyword_only_count"] else None
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
+            linksec.record(cur, l["id"], "open", "ok", request)
             return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
                     "audience": l.get("audience"),  # who this link was prepared for; never the address, never another reviewer's answers
+                    "scope": {"view": "blind" if l["blind"] else "named", "actions": list(linksec.ACTIONS), "people": len(profs)},
                     "actions": tenant["ui"]["guestActions"], "profiles": profs, "compliance": comp, "disclosure": disclosure}
 
     @app.post("/api/guest/{token}/answer")
     async def guest_answer(token: str, request: Request):
-        body = await request.json()
+        guard.link(st(request).db, token, "answer", request)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001  not JSON: refused below like any bad body
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        ref = body.get("ref") if isinstance(body.get("ref"), str) else None
         with st(request).db.tx("admin") as cur:
             l = live_link(cur, token)
-            if blk := locks.answer_blocked(cur, tenant, l, (body or {}).get("ref") if isinstance(body, dict) else None):
+            if blk := locks.answer_blocked(cur, tenant, l, ref):
+                linksec.record(cur, l["id"], "answer", "refused", request, ref)
                 return JSONResponse(blk, status_code=409)
             try:
-                out = guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
-            except guestmod.AnswerError as e:
-                raise HTTPException(e.status, e.msg) from None
-            flow.after_answer(cur, tenant, l, body["ref"])  # decision.logged, once, when every live reviewer has answered
+                out = guestmod.record_answer(cur, tenant, l, body)
+            except guestmod.AnswerError as e:  # outside the link's scope or a bad body: logged on the link, nothing else kept
+                linksec.record(cur, l["id"], "answer", "refused", request, ref if ref in guestmod.shortlist_refs(cur, tenant, l["shortlist_id"]) else None)
+                return JSONResponse({"detail": e.msg}, status_code=e.status)
+            linksec.record(cur, l["id"], "answer", "ok", request, ref)
+            flow.after_answer(cur, tenant, l, ref)  # decision.logged, once, when every live reviewer has answered
             return out
 
     # ---- pod locks, submittals -------------------------------------------------------------
@@ -1212,6 +1228,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     export.register(app)
     chase.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), shortlist_view=shortlist_view)
+    linksec.register(app, tenant, st=st, writer=writer, reader=need(), limit=lambda r: limited(link_limit, r), job_of=job_or_404)
     __import__("ats_core.pool", fromlist=["register"]).register(app, tenant, st=st, need=need, limited=limited, rate=security.RateLimit(60, 60))  # GET /api/pool
 
     # ---- inspector -------------------------------------------------------------------------

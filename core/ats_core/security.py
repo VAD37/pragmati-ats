@@ -72,6 +72,11 @@ class RateLimit:
                 self.hits.pop(k, None)
         return True
 
+    def full(self, key: str) -> bool:
+        """True while `key` has used its n hits in the window (a peek: records nothing)."""
+        now, q = time.monotonic(), self.hits.get(key)
+        return bool(q) and sum(1 for t in q if now - t <= self.per_s) >= self.n
+
 
 # What the browser may report. Every prop has a validator; the server builds the sentence and sets source=ui.
 def _int(lo, hi):
