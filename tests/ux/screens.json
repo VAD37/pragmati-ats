@@ -416,6 +416,24 @@
    "require": [
     "[data-testid=\"page-title\"]"
    ]
+  },
+  {
+   "name": "pool",
+   "path": "/pool",
+   "budget": {
+    "primary": [
+     0,
+     0
+    ],
+    "words_above_list": 30,
+    "clickables_above_list": 14,
+    "row_band_chips": null
+   },
+   "shape_exempt": [
+    "[data-testid=\"filters\"]",
+    ".jl-meta",
+    "[data-testid=\"row\"]"
+   ]
   }
  ]
 }

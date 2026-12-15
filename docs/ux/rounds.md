@@ -55,3 +55,8 @@ Decisions:
 - Stage and next-step button sit together; the graph derives from the decisions.
 
 Gate config changes this round: send flow clicks `Send link` and waits for the sent line; the second-check section is exempt from the tenant shape check (its tag shows only when the second check disagrees); the guest state opens the mock demo link.
+
+Later in round 2 (16:45), after an independent review of the gates:
+- Tightened: new-job step 2 now has a budget (25 words, 6 clickables); Inspector and shared core are required, a skip fails.
+- Ranked list stays at 10 clickables above the list (9 plus the Bench chip on a bench-staffing tenant); `gate.md` says so.
+- New state `pool` (contract O): 0 primaries, 30 words, 14 clickables. Exempt from the tenant shape check: the pod filter, the pod count in the facts line and the row (a tenant without pods has none of them). A row carries 0 to 3 percent chips, so the one-chip rule is off for this screen.

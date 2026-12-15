@@ -1383,6 +1383,12 @@
    "note": "dev-only kit reference page"
   },
   {
+   "path": "web/src/core/screens/Pool.tsx",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "talent pool page: every person, where ranked, lock state"
+  },
+  {
    "path": "web/src/core/screens/Soon.tsx",
    "axis": "base_ui_components",
    "class": "core",
