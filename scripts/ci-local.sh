@@ -6,6 +6,10 @@
 #   scripts/ci-local.sh --promote   ...and, only if all pass, move `live` to HEAD and run the deploy check
 #
 # It checks a clean `git worktree` of HEAD, so other agents' uncommitted edits cannot make it pass or fail.
+#
+# Windows: the Python suite fails here for platform reasons only (symlinks, cp1252, file locks, uv's Python 3.15).
+# Use scripts/ci-docker.sh from Git Bash instead: the same checks, with Python on Linux in Docker.
+# It has no --promote; promote with this script on the Mac.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SHA=$(git -C "$ROOT" rev-parse HEAD)

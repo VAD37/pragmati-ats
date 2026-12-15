@@ -30,8 +30,9 @@ describe('screens (mock api)', () => {
 
   it('renders the shared-core panel', async () => {
     mount('/core');
-    await waitFor(() => expect(screen.getByText('Split per axis')).toBeTruthy(), { timeout: 3000 });
-    expect(screen.getByText(/% core across/)).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('core-pct')).toBeTruthy(), { timeout: 3000 });
+    expect(screen.getByText('target 60–75%')).toBeTruthy();
+    expect(screen.getByText('shared-core.json · checked in CI')).toBeTruthy();
   });
 
   it('uses the topnav shell without HCM chrome for the standalone tenant', async () => {

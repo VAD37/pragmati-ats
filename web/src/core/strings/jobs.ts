@@ -1,10 +1,129 @@
-// Copy for the jobs screen group. One owner per file. en and vi carry the same keys; ../strings.ts merges them into S.
+// Copy for the jobs screen group (Home, New job). One owner per file. en and vi carry the same keys; ../strings.ts merges them into S.
+// Titles and facts only: no sentence explains, reassures or instructs (contract A). Keys carry a home/nj prefix so they never shadow another group's.
+import { getLang } from './lang';
+
 export const en = {
   jobsErr: 'Jobs did not load',
-  noJobs: 'No open jobs',
+  noJobs: 'No jobs yet',
   newJob: 'New job',
   cvCount: (n: number) => `${n} ${n === 1 ? 'CV' : 'CVs'}`,
+  // Home (C2, H3, H4, E, K5)
+  homeErr: (jobs: string) => `${jobs} did not load`,
+  homeEmpty: (jobs: string) => `No ${jobs} yet`,
+  homeFactRanked: 'CVs ranked with evidence',
+  homeFactMasked: 'PII masked before AI',
+  homeTileOpen: (jobs: string) => `Open ${jobs}`,
+  homeTileCvs: 'CVs',
+  homeTileFlagged: 'Flagged',
+  homeTileAwaiting: 'Awaiting answer',
+  homeNeeds: 'Needs you',
+  homeNothing: 'Nothing waiting',
+  homeReview: (n: number) => `Review ${n} flagged`,
+  homeAnswers: (n: number) => `Read ${n} ${n === 1 ? 'answer' : 'answers'}`,
+  homeNext: 'Set next step',
+  homeRank: 'Rank the CV pool',
+  homeRankFailed: 'Ranking not started',
+  homeColCvs: 'CVs',
+  homeColBands: 'Bands A–D',
+  homeNotRanked: 'Not ranked',
+  // New job (C3, H7, H11, H12, K8)
+  njStepText: (job: string) => `${job} text`,
+  njStepCriteria: 'Criteria',
+  njStartFrom: 'Start from',
+  njPasted: 'Pasted text',
+  njExisting: (job: string) => `An existing ${job}`,
+  njUseSample: 'Use sample',
+  njCopyFrom: 'Copy from',
+  njDraft: 'Draft criteria',
+  njDrafting: 'Drafting',
+  njCopy: 'Copy criteria',
+  njMinChars: '40+ characters',
+  njDraftFailed: 'Draft failed',
+  njSampleFailed: 'Sample not loaded',
+  njTitle: 'Title',
+  njYears: 'Years',
+  njSrcAi: 'AI draft',
+  njSrcKeywords: 'Keyword draft',
+  njSrcCopied: (title: string) => `Copied from ${title}`,
+  njMust: 'Must-haves',
+  njSkills: 'Skills',
+  njNice: 'Nice-to-haves',
+  njAddLine: 'Add a line',
+  njAddSkill: 'Add a skill',
+  njRemove: 'Remove',
+  njKeywords: 'Keywords',
+  njAddKeyword: 'Add a keyword',
+  njCreateRank: 'Create and rank',
+  njCreateOnly: 'Create only',
+  njFix: (n: number) => `Fix ${n} ${n === 1 ? 'line' : 'lines'}`,
+  njCreateFailed: 'Not created',
 };
-/** Vietnamese: same keys as en (type-checked). Starts as a copy; the owner of this file translates it. Full diacritics, sentence case, DS literals stay English. */
-export const vi: typeof en = { ...en };
 
+/** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, DS literals stay English. */
+export const vi: typeof en = {
+  jobsErr: 'Không tải được danh sách',
+  noJobs: 'Chưa có việc làm',
+  newJob: 'Việc làm mới',
+  cvCount: (n: number) => `${n} CV`,
+  homeErr: (jobs: string) => `Không tải được ${jobs.toLowerCase()}`,
+  homeEmpty: (jobs: string) => `Chưa có ${jobs.toLowerCase()}`,
+  homeFactRanked: 'CV xếp hạng kèm bằng chứng',
+  homeFactMasked: 'Ẩn dữ liệu cá nhân trước khi AI đọc',
+  homeTileOpen: (jobs: string) => `${jobs.charAt(0).toUpperCase()}${jobs.slice(1)} đang mở`,
+  homeTileCvs: 'CV',
+  homeTileFlagged: 'Bị gắn cờ',
+  homeTileAwaiting: 'Chờ trả lời',
+  homeNeeds: 'Cần bạn xử lý',
+  homeNothing: 'Không có gì đang chờ',
+  homeReview: (n: number) => `Xem ${n} CV bị gắn cờ`,
+  homeAnswers: (n: number) => `Đọc ${n} câu trả lời`,
+  homeNext: 'Đặt bước tiếp theo',
+  homeRank: 'Xếp hạng kho CV',
+  homeRankFailed: 'Chưa bắt đầu xếp hạng',
+  homeColCvs: 'CV',
+  homeColBands: 'Nhóm A–D',
+  homeNotRanked: 'Chưa xếp hạng',
+  njStepText: (job: string) => `Nội dung ${job.toLowerCase()}`,
+  njStepCriteria: 'Tiêu chí',
+  njStartFrom: 'Bắt đầu từ',
+  njPasted: 'Văn bản dán vào',
+  njExisting: (job: string) => `Một ${job} đã có`,
+  njUseSample: 'Dùng mẫu',
+  njCopyFrom: 'Sao chép từ',
+  njDraft: 'Soạn tiêu chí',
+  njDrafting: 'Đang soạn',
+  njCopy: 'Sao chép tiêu chí',
+  njMinChars: 'Từ 40 ký tự',
+  njDraftFailed: 'Soạn không thành công',
+  njSampleFailed: 'Không tải được mẫu',
+  njTitle: 'Tiêu đề',
+  njYears: 'Số năm',
+  njSrcAi: 'Bản nháp AI',
+  njSrcKeywords: 'Bản nháp từ khóa',
+  njSrcCopied: (title: string) => `Sao chép từ ${title}`,
+  njMust: 'Bắt buộc',
+  njSkills: 'Kỹ năng',
+  njNice: 'Ưu tiên',
+  njAddLine: 'Thêm một dòng',
+  njAddSkill: 'Thêm kỹ năng',
+  njRemove: 'Xóa',
+  njKeywords: 'Từ khóa',
+  njAddKeyword: 'Thêm từ khóa',
+  njCreateRank: 'Tạo và xếp hạng',
+  njCreateOnly: 'Chỉ tạo',
+  njFix: (n: number) => `Sửa ${n} dòng`,
+  njCreateFailed: 'Chưa tạo được',
+};
+
+/** The short words for a job (contract H11): Carbon job, Silico demand. Server terminology wins when it carries them. */
+type Mode = 'with_hcm' | 'standalone';
+const WORDS: Record<'en' | 'vi', Record<Mode, { job: string; jobs: string; newJob: string }>> = {
+  en: { with_hcm: { job: 'job', jobs: 'jobs', newJob: 'New job' }, standalone: { job: 'demand', jobs: 'demands', newJob: 'New demand' } },
+  vi: { with_hcm: { job: 'việc làm', jobs: 'việc làm', newJob: 'Việc làm mới' }, standalone: { job: 'nhu cầu', jobs: 'nhu cầu', newJob: 'Nhu cầu mới' } },
+};
+export interface JobWords { job: string; Job: string; jobs: string; newJob: string }
+export function jobWords(mode: Mode, term: (key: string, fallback: string) => string): JobWords {
+  const w = (WORDS[getLang()] ?? WORDS.en)[mode] ?? WORDS.en.with_hcm;
+  const job = term('job_word', w.job);
+  return { job, Job: job.charAt(0).toUpperCase() + job.slice(1), jobs: term('job_word_plural', w.jobs), newJob: term('new_job', w.newJob) };
+}
