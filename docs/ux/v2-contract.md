@@ -566,6 +566,7 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 | `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7 |
 | `RankedList.test`, `ListParts.test` | tests of the row above |
 | `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5 |
+| `shortlist/LinkSecurity` | Q1, Q2 |
 | `Guest`, `guest/parts` | C9, I2, I3, K2 |
 | `Inspector`, `inspector/EventsTab`, `inspector/ControlsTab`, `inspector/HealthTab`, `inspector/eventFacts`, `inspector/inspector.test` | C10, K11 |
 | `CorePanel` | C11 |
@@ -624,3 +625,21 @@ Carbon's Branch Manager and Risk Committee have no ATS seat and approve from Out
 **Q3. Guest (C9): `?c={ref}`.** `/g/:token?c=Candidate%20%2303` opens with that person selected; an unknown or held ref falls back to the first unanswered person. No other change; the answer still needs the click on the bar.
 
 Cold read of Q1–Q2 (15 Dec, three fresh readers: Carbon recruiter, Silico recruiter, jury): all three named both screens' job and the next click (`Preview email`, then `Send link`; `View email`, then `Remind`). Two of three read `Link hidden` as revoked or disabled: renamed `Link not stored here`.
+
+## R. Link security (teacher review, 15 Dec evening; overrules C8, C9 and P5 where they differ)
+
+Teacher: "secure link (not just password but real tokenized feature)" and "security issue". Carbon's CISO holds the renewal until he sees an isolated, audited reviewer link. Backend: `docs/ux/v2-api.md` "Link security". Persona P-CR (and P-J watching); question: "Is each reviewer link scoped, used, and still live?"
+
+**R1. Shortlists, each reviewer link line** (`link-line`, existing). Unchanged facts first (audience, address, delivery, `Reminded`). Then one security line, `data-testid="link-sec"`:
+- Live link: `Read-only · this shortlist · expires {time}`; `title` = `{Blind | Named} view · read, answer`. Dead link: the facts line above already reads `Revoked` or `Expired`, so the security line keeps only the use facts below (no fact twice).
+- `Opened {n} · last {time}`, or `Not opened`. Add `· {k} refused` when attempts after revoke, expiry or out of scope exist (`title`: `Tries after revoke, expiry or out of scope`).
+- Actions on the line: `Reissue` (secondary, small, icon `refresh`, `title` `New link mailed · old one revoked`) on the newest link of a reviewer with an address, live or dead. Revoke stays the trash icon that asks once. After `Reissue`: toast `Old link revoked`; the new line appears (old line reads `Revoked`); copy and open-as-guest work for the new link in this browser.
+- `Expires` leaves the expanded head: each link carries its own expiry (a reissued link has a new one). Overrules P5 "`Expires` shows once per shortlist".
+- Another builder's `View email` sits on the same line; the security line is its own element under the facts, so the two never share a node.
+
+**R2. Shortlists, expanded head.** `Export` menu: `CSV`, `Link audit`, `Print`. `Link audit` downloads `link-audit-{id}.csv`. Error toast `Export failed`.
+
+**R3. Guest page (C9).** No new element. The strip (`guest_strip`, both tenants) stays the one place for scope and expiry; its `title` gives the exact expiry (`fmtTime`). The page sets `noindex` and `no-referrer` meta tags (not visible).
+
+Budgets: the Shortlists budget (≤ 15 words, ≤ 2 clickables above the list) is unchanged: Q adds nothing above the list. A link line is ≤ 14 words outside `data-quote`.
+Cold read, 15 Dec (Haiku playing Carbon recruiter, Silico recruiter, jury; element list only): all three read the security line right (scope, expiry, opens). Misses, fixed above before the build: `blocked` had no cause (now `refused` with the cause in `title`); none could tell that `Reissue` kills the old link (now the toast says `Old link revoked` and the button `title` says it). Not ours: `Open as guest` was guessed by two readers (C7/C8 wording).

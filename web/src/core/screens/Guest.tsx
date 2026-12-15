@@ -14,6 +14,16 @@ import { countdown, fmtTime } from '../util';
 import { S } from '../strings';
 import { AnswerTag, CvCard, EvidenceCard, PersonHead, PersonList, PersonStepper, viewOf } from './guest/parts';
 
+/** The key is in the URL: no Referer leaves this page and no crawler indexes it (contract R3). Removed when the page unmounts. */
+function keepKeyPrivate(): () => void {
+  const tags = [['referrer', 'no-referrer'], ['robots', 'noindex, nofollow']].map(([name, content]) => {
+    const m = Object.assign(document.createElement('meta'), { name, content });
+    document.head.appendChild(m);
+    return m;
+  });
+  return () => tags.forEach((m) => m.remove());
+}
+
 interface Saved { action: string; reason: string | null; at?: string }
 const WHY_MIN = 20;
 
@@ -52,6 +62,7 @@ export function GuestPage() {
     }).catch((e: unknown) => setGone(goneOf(e)));
   }, [token, focus]);
   useEffect(load, [load]);
+  useEffect(() => keepKeyPrivate(), []);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (ask) askBox.current?.querySelector<HTMLElement>('textarea, input')?.focus(); }, [ask]);
 
@@ -134,7 +145,7 @@ export function GuestPage() {
 
   return (
     <div className="gp" data-layout={layout}>
-      <div className="gp-strip" role="status" data-ds="guest-strip"><Icon name="lock" size={14} /><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', countdown(g.expires_at, now))}</span></div>
+      <div className="gp-strip" role="status" data-ds="guest-strip" title={fmtTime(g.expires_at).text}><Icon name="lock" size={14} /><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', countdown(g.expires_at, now))}</span></div>
       <header className="gp-head">
         <div className="gp-in">
           {Mark}

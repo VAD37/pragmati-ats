@@ -8,9 +8,13 @@
 	encode zstd gzip
 	header {
 		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		# "?" = a default: the guest replies set their own no-referrer (core/ats_core/linksec.py), and it must win.
+		?Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	# No `log` directive here on purpose: Caddy writes no access log, so review-link keys (/g/<token>, /api/guest/<token>) are never
+	# written to disk by the proxy. If an access log is ever added, filter the key out of the URI:
+	#   log { format filter { request>uri regexp "^/(g|api/guest)/[^/?]+" "/$1/<token>" } }
 	# web/public/llms.txt (points agents at https://ats.vad37.com/llms.txt): any origin may read it.
 	header /llms.txt Access-Control-Allow-Origin *
 	handle /deploy-version {
@@ -24,6 +28,15 @@
 	}
 	handle /mock/* {
 		reverse_proxy {args[0]}:8000
+	}
+	# The reviewer page: the key is in the path, so it is never cached, never sent on as a Referer, never indexed.
+	handle /g/* {
+		root * /srv/www
+		header Cache-Control no-store
+		header Referrer-Policy no-referrer
+		header X-Robots-Tag "noindex, nofollow"
+		rewrite * /index.html
+		file_server
 	}
 	handle {
 		root * /srv/www

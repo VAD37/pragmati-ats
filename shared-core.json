@@ -1553,6 +1553,12 @@
    "note": "Original tab of the evidence pane"
   },
   {
+   "path": "web/src/core/screens/shortlist/**",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "link security line on a reviewer link: scope, expiry, opens, reissue"
+  },
+  {
    "path": "core/ats_core/pool.py",
    "axis": "core_workflows",
    "class": "core",
@@ -1581,6 +1587,12 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV"
+  },
+  {
+   "path": "core/ats_core/linksec.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "link security: access log per review link, scope, reissue, CISO audit CSV, guest-route guard"
   },
   {
    "path": "adapters/mail_mock/**",

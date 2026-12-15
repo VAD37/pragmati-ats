@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -68,9 +69,18 @@ def gone_info(cur, row: dict) -> dict:
             "sender_role": who["actor"] if who else None, "job_title": j.get("title")}
 
 
+TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]{16,128}")  # secrets.token_urlsafe(24) gives 32 of these
+
+
 def find(cur, token: str) -> dict | None:
-    cur.execute("SELECT * FROM guest_links WHERE token_hash=%s", (thash(token),))
-    return cur.fetchone()
+    """The link for a token, or None. A token of the wrong shape is unknown without a read. The lookup is by SHA-256 of the token
+    (the caller cannot steer the hash, so index timing says nothing about the token); the stored hash is then compared in constant time."""
+    if not isinstance(token, str) or not TOKEN_SHAPE.fullmatch(token):
+        return None
+    h = thash(token)
+    cur.execute("SELECT * FROM guest_links WHERE token_hash=%s", (h,))
+    row = cur.fetchone()
+    return row if row is not None and hmac.compare_digest(str(row["token_hash"]), h) else None
 
 
 def _doc(cur, cv_id: int, d: dict) -> ParsedDoc:

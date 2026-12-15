@@ -1,0 +1,7 @@
+/* Link security line under a reviewer link (contract R1). */
+.sl-links li:has(> .ls-line) { flex-wrap: wrap; row-gap: 0; }
+.ls-line { flex: 1 1 100%; display: flex; align-items: center; gap: var(--prg-space-3); min-height: 26px; padding-left: 22px;
+  font-size: var(--prg-text-label); color: var(--prg-text-secondary); }
+.ls-facts, .ls-use { font-variant-numeric: tabular-nums; }
+.ls-refused { color: var(--prg-lock-text); font-weight: 600; }
+@media print { .ls-line .btn { display: none !important; } }

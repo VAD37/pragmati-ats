@@ -13,6 +13,10 @@ export const flow = {
   job: (id: string) => get<FlowJob>(`/api/jobs/${id}`),
   /** One more message to a reviewer who still owes an answer. 409 inside the hour after the last one. */
   remind: (sid: string, linkId: string | number) => post<FlowLink>(`/api/shortlists/${sid}/links/${linkId}/remind`),
+  /** Revoke a reviewer's link and mail a new one to the same address. The reply carries the new `url` once. */
+  reissue: (id: string | number) => post<FlowLink>(`/api/links/${id}/reissue`, {}),
+  /** The link audit as CSV text: one row per link event (sent, delivered, opened, answered, reminded, revoked, expired). */
+  linkAudit: (sid: string): Promise<string> => csvText(`/api/shortlists/${sid}/link-audit.csv`),
   /** The decision trail as CSV text: one line per person and reviewer. */
   exportCsv: async (sid: string): Promise<string> => {
     const path = `/api/shortlists/${sid}/export?format=csv`;
@@ -22,3 +26,10 @@ export const flow = {
     return r.text();
   },
 };
+
+async function csvText(path: string): Promise<string> {
+  if (MOCK) return String(await (await import('../mock')).handle('GET', path));
+  const r = await fetch(path, { credentials: 'same-origin' });
+  if (!r.ok) throw Object.assign(new Error(`export failed (${r.status})`), { status: r.status });
+  return r.text();
+}

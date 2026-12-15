@@ -11,6 +11,14 @@
 	handle /mock/* {
 		reverse_proxy {args[0]}:8000
 	}
+	handle /g/* {
+		root * /srv/www
+		header Cache-Control no-store
+		header Referrer-Policy no-referrer
+		header X-Robots-Tag "noindex, nofollow"
+		rewrite * /index.html
+		file_server
+	}
 	handle {
 		root * /srv/www
 		try_files {path} /index.html

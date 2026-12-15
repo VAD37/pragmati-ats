@@ -135,9 +135,11 @@ def link_rows(cur, shortlist_id: int) -> list[dict]:
 
 
 def public_links(cur, rows: list[dict]) -> list[dict]:
-    """Links as the recruiter side reads them: no token, with the reviewer and the delivery state."""
+    """Links as the recruiter side reads them: no token, with the reviewer, the delivery state, and the link's scope and use (linksec)."""
+    from ats_core import linksec  # local: linksec builds on this module
+
     dv = delivery(cur, rows)
-    return [{**guestmod.public_link(l), "delivery": dv[l["id"]]} for l in rows]
+    return linksec.decorate(cur, rows, [{**guestmod.public_link(l), "delivery": dv[l["id"]]} for l in rows])
 
 
 # ---- answers per reviewer ------------------------------------------------------------------------
