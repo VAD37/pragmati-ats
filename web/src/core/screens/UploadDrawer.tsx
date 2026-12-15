@@ -62,7 +62,10 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged }: {
     catch { setErr(true); }
     setBusy(false);
   };
+  const begun = useRef(false); // dev StrictMode runs effects twice: one batch per open
   useEffect(() => {
+    if (begun.current) return;
+    begun.current = true;
     if (start.kind === 'files') void begin(start.files, 'external_direct');
     else if (start.kind === 'demo') void begin(null);
     else if (start.kind === 'pull') void pull();
@@ -136,7 +139,7 @@ export function UploadDrawer({ jobId, start, onClose, onDone, onShowFlagged }: {
       {!picking && !err && (
         <>
           <div className="jl-run-head">
-            <span className="jl-count num grow" data-testid="run-count">{S.parsedLine(run?.done ?? 0, run?.total ?? 0, eta)}</span>
+            <span className="jl-count num grow" data-testid="run-count">{finished && run?.total === 0 && pulled !== null ? '' : S.parsedLine(run?.done ?? 0, run?.total ?? 0, eta)}</span>
             <span className={`jl-pill ${statusTone}`} data-ds="run-status" data-testid="run-status">{LIST_DS.runStatus[run?.status ?? 'queued'] ?? LIST_DS.runStatus.queued}</span>
           </div>
           <div className="jl-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>

@@ -48,7 +48,7 @@
 .jl-pill.quiet { border-color: var(--prg-border-default); background: var(--prg-bg-muted); color: var(--prg-text-secondary); font-weight: 500; }
 
 /* ---- weights popover (More) ---- */
-.jl-pop { position: absolute; right: 0; top: calc(100% + 4px); width: 280px; padding: var(--prg-space-3); display: flex; flex-direction: column; gap: var(--prg-space-2); background: var(--prg-bg-surface); border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-md); box-shadow: var(--prg-shadow-overlay); z-index: var(--prg-z-drawer); }
+.jl-pop { position: absolute; right: 0; top: calc(100% + 4px); width: 304px; padding: var(--prg-space-3); display: flex; flex-direction: column; gap: var(--prg-space-2); background: var(--prg-bg-surface); border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-md); box-shadow: var(--prg-shadow-overlay); z-index: var(--prg-z-drawer); }
 .jl-pop-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
 .jl-w { display: grid; grid-template-columns: 96px 1fr 28px; align-items: center; gap: var(--prg-space-2); font-size: var(--prg-text-label); color: var(--prg-text-secondary); }
 .jl-w input { width: 100%; accent-color: var(--prg-brand-primary); }
@@ -91,3 +91,5 @@
 .sc-chip.quiet { border-color: var(--prg-border-default); background: var(--prg-bg-muted); color: var(--prg-text-secondary); }
 .sc-chip.warn { border-color: var(--prg-band-b-border); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); }
 .cb-line { display: flex; align-items: center; gap: var(--prg-space-2); }
+/* tags that do not fit drop whole, never cut mid-word (pane open, narrow list) */
+.jl-row .row-tags { flex-wrap: wrap; height: 22px; align-content: flex-start; row-gap: 22px; }
