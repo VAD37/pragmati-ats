@@ -65,21 +65,21 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 5479,
+        "loc": 5575,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3828,
+        "loc": 3830,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2395,
+        "loc": 2406,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,7 +92,7 @@
         "config_pct": 2.2
       }
     ],
-    "total_loc": 17917,
+    "total_loc": 18026,
     "total_core_pct": 96.3,
     "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
@@ -1159,7 +1159,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 513
+      "loc": 515
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1187,7 +1187,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate lock recompute",
-      "loc": 12
+      "loc": 106
     },
     {
       "path": "core/ats_core/reset.py",
@@ -1236,7 +1236,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1216
+      "loc": 1227
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1439,7 +1439,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 188
+      "loc": 189
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1474,7 +1474,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 277
+      "loc": 278
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
