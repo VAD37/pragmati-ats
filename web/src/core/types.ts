@@ -75,7 +75,7 @@ export interface ShortlistCheck { status: 'passed' | 'pending' | 'failed' | 'una
 export interface PullResult { run_id: string; received: number; already_ingested: number }
 
 export interface Row {
-  cv_id: string; candidate_id: string; display_name: string; score: number; band: Band; bucket: string; reason: string;
+  cv_id: string; candidate_id: string; display_name: string; alias?: string | null; score: number; band: Band; bucket: string; reason: string;
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
   fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'refusal' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
   years_check?: { claimed: number; dated: number } | null; duplicate_note?: string | null;
@@ -101,7 +101,7 @@ export interface Score { score: number; band: Band; bucket: string; reason: stri
   sort_by?: 'fit' | 'checklist'; fit?: number | null; fit_reason?: string; fit_evidence?: Span[]; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null }
 export interface Line { id: string; text: string }
 export interface Evidence {
-  cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; score: Score;
+  cv_id: string; job_id: string; candidate_id?: number | null; display_name: string; alias?: string | null; score: Score;
   extraction: { screened_by: string; model: string | null; cache_hit: boolean; cost_usd: number; fallback_reason: string | null; prompt_version?: string | null; prompt_hash?: string | null };
   /** Hash of the stored file, when the API sends one (it does not yet). */
   raw_sha256?: string | null;

@@ -600,7 +600,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             integ["reviewed"] = views.reviews_for(cur, jid).get(cv_id)
             sp_row = secondpass.latest(cur, jid).get(cv_id)
             emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
-            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"], "score": sc["detail"],
+            return {"cv_id": cv_id, "job_id": jid, "candidate_id": d["candidate_id"], "display_name": d["display_name"],
+                    "alias": views.aliases(cur, tenant, jid).get(cv_id), "score": sc["detail"],
                     "extraction": {"screened_by": ex.get("screened_by"), "model": ex.get("model"), "cache_hit": ex.get("cache_hit"),
                                    "cost_usd": ex.get("cost_usd"), "fallback_reason": ex.get("fallback_reason")},
                     "lines": [{"id": l["id"], "text": l["text"]} for l in ls],

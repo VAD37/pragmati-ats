@@ -365,6 +365,11 @@
       "source_type": "external_direct"
     }
   ],
+  "desk": [
+    {"job_id": "cb-ccm", "n": 3, "answers": ["Approve Candidate", "Approve Candidate", "Decline"],
+     "reason": "Limited corporate credit exposure for this grade", "move_first_to": "INTERVIEW_FINAL"},
+    {"job_id": "cb-teller", "n": 2, "answers": ["Approve Candidate", "Approve Candidate"], "answered_by": ["Branch Manager"]}
+  ],
   "submittals": [],
   "bench_rolloffs": []
 }
