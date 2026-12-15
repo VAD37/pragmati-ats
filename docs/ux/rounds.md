@@ -60,3 +60,23 @@ Later in round 2 (16:45), after an independent review of the gates:
 - Tightened: new-job step 2 now has a budget (25 words, 6 clickables); Inspector and shared core are required, a skip fails.
 - Ranked list stays at 10 clickables above the list (9 plus the Bench chip on a bench-staffing tenant); `gate.md` says so.
 - New state `pool` (contract O): 0 primaries, 30 words, 14 clickables. Exempt from the tenant shape check: the pod filter, the pod count in the facts line and the row (a tenant without pods has none of them). A row carries 0 to 3 percent chips, so the one-chip rule is off for this screen.
+
+## Round 3 (15 Dec 2026, 16:50–17:40)
+
+Trigger: the owner's review ("why can't I preview the original pdf", "why is the second AI check a filter", "where is the module to import a job from PeopleCore", "where is the massive external import", "what is PII masked, why is it listed everywhere", "if this text is removed does the website stay the same?").
+
+New gate steps (gate.md): the missing-work walk and the deletion test. Both were run once, by a cold reader per tenant, on the round-2 screenshots.
+
+Missing-work walk, 20 tasks per persona:
+- Carbon recruiter: outside the app for PeopleCore import, bulk CVs from boards and agencies, second score at a glance, chasing a reviewer, payroll handover (not found, though it exists), audit export, cross-job search, notes.
+- Silico recruiter: outside the app for chasing the client, export, notes, bulk import; could not tell for original file, second check, lock effect on a sent shortlist.
+- Built this round: original file tab, second score on the row, job import from the HCM/ERP source, one Import CVs drawer with sources and batches, Remind, CSV/Print export, Reject with a reason, downstream named on the last step.
+- Not built: notes for a colleague, cross-job search, "opened" status on a link, real job-board adapters, Zalo intake.
+
+Deletion test: about 80 strings named by the two readers. Removed for the recruiter role: Home slogans, trust and privacy chips on list, evidence header and guest page, cost and cache labels, scope rows, repeated counts. Privacy terms visible per screen: Home 3 → 0, list 2 → 0, evidence 7 → 0, send modal 3 → 1 (Carbon; Silico the same or better).
+Left: Guide pill, product name three times in the chrome, `ICT` on every time, Home tile `Flagged` vs list `Needs review`, mock numbers that differ between the pool and a demand's list.
+
+Data fixes found by the walks: one `#NN` per person per job on every screen; `Awaiting answer` counted at the source; approval graph, row chips and decision lines from one function; mock CV lines match the job's domain.
+
+Gate on the merged branch: Python in Docker 565 passed, 2 skipped (commit `c8f0ed3`); shared-core 67.3% of 98 units; guard eval passed; web 122 tests; strict UX gate PASS on all 13 states, both tenants (commit `d5c4aac`).
+Not yet run on this build: cold comprehension walks and the design critique on the new drawers and the Shortlists additions; a browser walk of the new features on the real backend is in progress.
