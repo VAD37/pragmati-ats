@@ -70,7 +70,7 @@
 .gp-cv-head { display: flex; align-items: center; gap: var(--prg-space-2); width: 100%; min-height: 44px; padding: 0 var(--prg-gutter); border: 0; border-bottom: 1px solid var(--prg-border-default); background: var(--prg-bg-surface); color: var(--prg-text-secondary); text-align: left; }
 .gp-cv-toggle { cursor: pointer; }
 .gp-cv-toggle[aria-expanded='false'] { border-bottom-color: transparent; }
-.gp-cv-title { margin: 0; font-size: var(--prg-text-body); font-weight: 600; color: var(--prg-text-primary); }
+.gp-cv-title { margin: 0; white-space: nowrap; font-size: var(--prg-text-body); font-weight: 600; color: var(--prg-text-primary); }
 .gp-lines { list-style: none; margin: 0; padding: var(--prg-space-2) 0; max-height: 460px; overflow: auto; }
 .gp-line { display: flex; align-items: baseline; gap: var(--prg-space-3); padding: 5px var(--prg-gutter); border-left: 3px solid transparent; font-size: var(--prg-text-table); line-height: var(--prg-lh-body); }
 .gp-line-ref { flex: none; width: 64px; color: var(--prg-text-disabled); }
@@ -133,4 +133,23 @@
   .gp-actions .btn { flex: 1 1 0; padding: 0 var(--prg-space-2); }
   .gp-head .gp-in { flex-direction: column; align-items: flex-start; gap: var(--prg-space-1); }
   .gp-mark { border-right: 0; }
+}
+
+/* motion: state changes only, 120ms */
+.gp-line, .gp-item, .gp-pip, .gp-cite { transition: background var(--prg-transition-fast), border-color var(--prg-transition-fast), color var(--prg-transition-fast); }
+/* phones: the link is opened from mail */
+@media (max-width: 760px) {
+  .gp-strip { padding-top: 6px; padding-bottom: 6px; }
+  .gp-stepper { flex-wrap: wrap; }
+  .gp-pips { margin-left: 0; }
+  .gp-crit-quote { display: none; }
+  .gp-ask { left: var(--prg-gutter); width: auto; }
+  .gp-rail { position: static; }
+  .gp-actions { width: 100%; }
+  .gp-actions .btn { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; padding: var(--prg-space-1) var(--prg-space-2); white-space: normal; }
+  .gp-actions .btn > .ico { display: none; }
+  .gp-packet .two-col > .gp-cv { order: 2; }
+  .gp-ai-head, .gp-cv-head { flex-wrap: wrap; padding-top: var(--prg-space-2); padding-bottom: var(--prg-space-2); }
+  .gp-trust { margin-left: 0; flex-wrap: wrap; }
+  .gp-body { overflow-x: clip; }
 }
