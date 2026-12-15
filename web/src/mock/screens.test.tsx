@@ -15,14 +15,14 @@ describe('screens (mock api)', () => {
   it('renders the ranked list and opens the evidence pane', async () => {
     mount('/jobs/job-1');
     await waitFor(() => expect(screen.getByText('Nguyen Thi Lan')).toBeTruthy(), { timeout: 3000 });
-    expect(screen.getByText(/Cached \(\$0\.00\)/)).toBeTruthy();
+    expect(screen.queryByText(/Cached \(\$0\.00\)/)).toBeNull(); // trust labels live in the audit block only
     fireEvent.click(screen.getByText('Nguyen Thi Lan'));
     const pane = await screen.findByTestId('evidence');
-    await within(pane).findByText('Strong Criteria Match');
-    expect(within(pane).getByText('PII Redacted Pre-Inference')).toBeTruthy();
+    await within(pane).findByTitle(/Strong Criteria Match/);
+    expect(within(pane).queryByText('PII Redacted Pre-Inference')).toBeNull();
     expect(within(pane).getAllByTestId('musthave').length).toBe(5);
-    fireEvent.click(within(pane).getByText('Masked CV'));
-    expect(within(pane).getByText('5 details masked')).toBeTruthy();
+    fireEvent.click(within(pane).getByText('CV text'));
+    expect(within(pane).queryByText(/details masked/)).toBeNull();
   });
 
   it('shows manual review for scanned CVs', async () => {

@@ -24,13 +24,13 @@ describe('ranked list (mock api)', () => {
       expect(within(r).queryAllByTestId('flag').length).toBeLessThanOrEqual(1);
     }
     expect(within(rowOf('Nguyen Thi Lan')).getByTestId('band-chip').textContent).toBe('96%');
-    expect(within(rowOf('Pham Thu Ha')).getAllByTestId('tag').map((t) => t.textContent)).toEqual(['5 yrs', 'Missing 3 must-haves', 'Agency']);
+    expect(within(rowOf('Pham Thu Ha')).getAllByTestId('tag').map((t) => t.textContent)).toEqual(['5 yrs', 'Missing 3 must-haves', 'Agency-owned']);
     expect(within(rowOf('Do Quoc Bao')).getByTestId('flag').textContent).toBe('Possible manipulation');
     expect(within(rowOf('Scan_Teller_0412.pdf')).getByTestId('band-chip').textContent).toBe('No text');
-    expect(screen.getByText('Shortlist · 2')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /\(2\)$/ }).hasAttribute('data-primary')).toBe(true);
+    expect(screen.getByRole('button', { name: /^Send.*\(2\)$/ })).toBeTruthy(); // the count lives on the send button only
+    expect(screen.getByRole('button', { name: /^Send.*\(2\)$/ }).hasAttribute('data-primary')).toBe(true);
     fireEvent.click(screen.getByLabelText('Shortlist Le Hoang Nam'));
-    expect(screen.getByText('Shortlist · 3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Send.*\(3\)$/ })).toBeTruthy();
     expect(rowOf('Le Hoang Nam').className).toContain('ticked');
   });
 
@@ -42,7 +42,7 @@ describe('ranked list (mock api)', () => {
     fireEvent.click(within(filters).getByTitle(/^Band A/));
     expect(screen.getAllByTestId('row').length).toBe(2);
     fireEvent.click(within(filters).getByTitle(/^Band A/));
-    fireEvent.click(within(filters).getByText('Flagged'));
+    fireEvent.click(within(filters).getByText('Needs review'));
     expect(screen.getAllByTestId('row').length).toBe(1);
     expect(screen.getByTestId('flagged-panel').textContent).toContain('Flagged · 1');
     fireEvent.click(screen.getByText('All CVs'));
@@ -106,10 +106,10 @@ describe('ranked list (mock api)', () => {
     localStorage.setItem('mock_tenant', 'silico');
     await api.kill(false, 'test'); await api.setRole('recruiter');
     mount();
-    await waitFor(() => expect(screen.getAllByText('Keyword Match (BM25)').length).toBeGreaterThan(0), { timeout: 3000 });
-    expect(screen.getByText('Shortlist · 0')).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByTitle(/Keyword Match \(BM25\)/).length).toBeGreaterThan(0), { timeout: 3000 });
+    expect(screen.getByRole('button', { name: /^Send[^(]*$/ })).toBeTruthy();
     fireEvent.click(screen.getAllByLabelText(/^Shortlist /)[0]);
-    fireEvent.click(screen.getByRole('button', { name: /\(1\)$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Send.*\(1\)$/ }));
     const dlg = await screen.findByRole('dialog', { name: 'Keyword scores only' });
     expect(dlg.textContent).toContain('1 of 1 ranked by keyword rules');
     await api.kill(true, 'restore');

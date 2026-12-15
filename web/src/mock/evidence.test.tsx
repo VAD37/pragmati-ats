@@ -78,8 +78,8 @@ describe('evidence group screens (mock)', () => {
     mount('/jobs/job-1');
     fireEvent.click(await screen.findByText('Le Hoang Nam', {}, { timeout: 3000 }));
     const pane = await screen.findByTestId('evidence');
-    await within(pane).findByText('Partial Match — Verify Gaps');
-    expect(within(pane).getByText('RLS Context Verified')).toBeTruthy();
+    await within(pane).findByTitle(/Partial Match — Verify Gaps/);
+    expect(within(pane).queryByText('RLS Context Verified')).toBeNull();
     const items = within(pane).getAllByTestId('musthave');
     expect(items[0].className).toContain('crit-miss');
     expect(items.map((i) => i.getAttribute('data-group')).filter(Boolean)).toEqual(['Missing', 'Partly met', 'Met']);
@@ -126,7 +126,7 @@ describe('evidence group screens (mock)', () => {
     fireEvent.click(within(pane).getByLabelText('More'));
     fireEvent.click(await screen.findByText('Blind CV'));
     const drawer = await screen.findByTestId('drawer');
-    expect(within(drawer).getByText('Residual PII Scan: PASS (5 tokens stripped)')).toBeTruthy();
+    expect(within(drawer).queryByText(/Residual PII Scan/)).toBeNull();
     expect(drawer.querySelectorAll('[data-primary]').length).toBe(1);
     fireEvent.click(within(drawer).getByText('Add to Client Guest Shortlist'));
     await within(pane).findByText('On shortlist');
@@ -143,7 +143,7 @@ describe('evidence group screens (mock)', () => {
     expect(mail.value).toBe('risk.committee@carbonbank.example');
     const send = within(dlg).getByText('Send link').closest('button') as HTMLButtonElement;
     await waitFor(() => expect(send.disabled).toBe(false), { timeout: 4000 });
-    expect(within(dlg).getByText('Position: 1 free')).toBeTruthy();
+    expect(within(dlg).getByText('1 open position')).toBeTruthy();
     fireEvent.change(mail, { target: { value: '' } });
     expect(send.disabled).toBe(true);
     fireEvent.change(mail, { target: { value: 'risk@carbonbank.example' } });

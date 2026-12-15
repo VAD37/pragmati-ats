@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Band, GuestProfile, Line, ScorePart, Span } from '../../types';
 import type { GuestMustHave } from '../../types.guest';
-import { BandChip, Button, Icon, IngestBadge, MustMeter, Tag, TrustChip } from '../../components/ui';
-import { BAND_TEXT, DS, S } from '../../strings';
+import { BandChip, Button, Icon, IngestBadge, MustMeter, Tag } from '../../components/ui';
+import { BAND_TEXT, S } from '../../strings';
 import { num1, spanLabel } from '../../util';
 
 export const partsOf = (p: GuestProfile): ScorePart[] => (Array.isArray(p.evidence) ? p.evidence : p.evidence?.parts ?? []);
@@ -49,7 +49,7 @@ export function Masked({ text }: { text: string }) {
 /** Evidence card badge (DS 5.3.3): the one place the band label is spelled out. */
 export function BandBadge({ band, score, keyword }: { band: Band; score: number | null; keyword?: boolean }) {
   if (keyword) return <BandChip band={band} keyword />;
-  return <span className={`score score-${band.toLowerCase()} gp-badge`} data-testid="band-chip" data-band={band} data-ds="band">{score == null ? band : `${Math.round(score)}%`} · {BAND_TEXT[band]}</span>;
+  return <span className={`score score-${band.toLowerCase()} gp-badge`} data-testid="band-chip" data-band={band} data-ds="band" title={`Band ${band} · ${BAND_TEXT[band]}`}>{score == null ? band : `${Math.round(score)}%`}</span>;
 }
 
 /** An answer as a tag. Full = the DS action literal (feedback card, reason box). `short` = one past-tense word (stepper, list). */
@@ -130,7 +130,6 @@ export function EvidenceCard({ p, v, onCite, note }: { p: GuestProfile; v: Perso
     <section className="gp-card gp-ai">
       <header className="gp-ai-head">
         <BandBadge band={p.band ?? 'D'} score={p.score} keyword={!!p.keyword_only} />
-        <span className="gp-trust"><TrustChip>{DS.piiRedacted}</TrustChip><TrustChip icon="lock">{DS.rlsVerified}</TrustChip></span>
       </header>
       <div className="gp-card-body" data-testid="musthaves">
         {v.total > 0 && <MustMeter met={v.met} total={v.total} partial={v.partial} label={S.gMustHaves} />}
@@ -170,12 +169,12 @@ export function CvCard({ p, v, cite, title, collapsible }: { p: GuestProfile; v:
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
   }, [cite, open]);
   const pages = p.ingest_pages_total ?? p.ingest_pages;
-  const badge = p.ingest === 'complete' && p.ingest_pages && p.ingest_chars
-    ? <span className="ingest mono num" data-ds="ingest">Parsed: {p.ingest_pages}/{pages} pages ({p.ingest_chars.toLocaleString('en-US')} chars)</span>
-    : p.ingest ? <IngestBadge ingest={p.ingest} pages={p.ingest_pages} /> : null;
+  // A CV read in full needs no badge (its page count sits in the title); a partly read one keeps its warning.
+  const badge = p.ingest && p.ingest !== 'complete' ? <IngestBadge ingest={p.ingest} pages={p.ingest_pages} /> : null;
+  const parsed = p.ingest === 'complete' && p.ingest_pages && p.ingest_chars ? `Parsed: ${p.ingest_pages}/${pages} pages (${p.ingest_chars.toLocaleString('en-US')} chars)` : '';
   const head = <><Icon name="file" /><h3 className="gp-cv-title">{title}</h3><span className="gp-grow" />{badge}</>;
   return (
-    <section className="gp-card gp-cv" title={p.masked_count ? S.gMasked(p.masked_count) : undefined}>
+    <section className="gp-card gp-cv" title={[parsed, p.masked_count ? S.gMasked(p.masked_count) : ''].filter(Boolean).join(' · ') || undefined}>
       {collapsible
         ? <button type="button" className="gp-cv-head gp-cv-toggle" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />{head}</button>
         : <header className="gp-cv-head">{head}</header>}

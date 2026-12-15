@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 5312,
+        "loc": 5313,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -86,13 +86,13 @@
       },
       {
         "axis": "base_ui_components",
-        "loc": 4722,
+        "loc": 4748,
         "core_pct": 97.8,
         "adapter_pct": 0.0,
         "config_pct": 2.2
       }
     ],
-    "total_loc": 17652,
+    "total_loc": 17679,
     "total_core_pct": 96.3,
     "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
@@ -1404,7 +1404,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 326
+      "loc": 321
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1428,6 +1428,13 @@
       "loc": 124
     },
     {
+      "path": "web/src/core/screens/listSecond.tsx",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "",
+      "loc": 13
+    },
+    {
       "path": "web/src/core/screens/Guest.tsx",
       "axis": "core_workflows",
       "class": "core",
@@ -1439,7 +1446,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 129
+      "loc": 128
     },
     {
       "path": "web/src/core/screens/Inspector.tsx",
@@ -1453,14 +1460,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 363
+      "loc": 359
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 219
+      "loc": 218
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
@@ -1509,14 +1516,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "pure helpers (util.ts, util.list.ts)",
-      "loc": 172
+      "loc": 175
     },
     {
       "path": "web/src/core/styles/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1217
+      "loc": 1224
     },
     {
       "path": "web/src/main.tsx",
@@ -1614,7 +1621,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1589
+      "loc": 1605
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1656,7 +1663,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest review parts",
-      "loc": 234
+      "loc": 233
     },
     {
       "path": "web/src/core/screens/inspector/**",

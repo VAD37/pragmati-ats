@@ -18,7 +18,7 @@ describe('degraded mode (mock api)', () => {
     await waitFor(() => expect(screen.getByText(/AI Scoring Paused/)).toBeTruthy());
     const t = document.body.innerText ?? document.body.textContent ?? '';
     expect(t).not.toMatch(/\$|quota|allowance|limit|Pragmati|provider/i);
-    expect(screen.getAllByText('Keyword Match (BM25)').length).toBeGreaterThan(0); // DS 5.2 L1 chip; the keyword score sits in its title
+    expect(screen.getAllByTitle(/Keyword Match \(BM25\)/).length).toBeGreaterThan(0); // DS 5.2 L1 chip; the keyword score sits in its title
   });
 
   it('provider limit: one banner line for every role, no $ or provider', async () => {

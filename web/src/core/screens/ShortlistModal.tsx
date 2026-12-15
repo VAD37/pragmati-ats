@@ -109,7 +109,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   people.filter((p) => p.flags.includes('pod_lock')).forEach((p) => facts.push({ text: S.softLocked(p.display_name), title: p.lock?.message }));
   const kwN = people.filter((p) => isKw(p)).length;
   if (kwN > 0) facts.push({ text: S.kwOnly(kwN) });
-  if (position) facts.push(position.free > 0 ? { text: S.evPositionFree(position.free), ok: true } : { text: S.noPosition });
+  if (position) facts.push(position.free > 0 ? { text: S.evPositionFree(position.free), ok: true } : { text: S.noPosition }); // shown here only, where sending uses it
   // After sending: one flat list, same shape on both tenants. Expiry first, then the tenant's own facts.
   const after: { text: string; title?: string; ds?: string; tone?: 'ok' | 'bad' | 'plain' }[] = [{ text: S.expiresIn(hours), tone: 'plain' }];
   notices.forEach((x) => {
@@ -209,17 +209,16 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
                 {([24, 48, 72] as const).map((h) => <option key={h} value={h}>{h}h</option>)}
               </select>
             ) : <span className="num" data-quote>{hours}h</span>}
-            <span className="field-label">{S.scope}</span>
-            {editing && !alwaysBlind ? (
+            {editing && !alwaysBlind && <span className="field-label">{S.scope}</span>}
+            {editing && !alwaysBlind && (
               <select className="select" aria-label={S.scope} data-ds="scope" value={blind ? 'shortlist' : 'single'} onChange={(e) => setBlind(e.target.value === 'shortlist')}>
                 <option value="single">{EV_DS.scopeSingle}</option>
                 <option value="shortlist">{EV_DS.scopeShortlist}</option>
               </select>
-            ) : <span data-ds="scope">{alwaysBlind || blind ? EV_DS.scopeShortlist : EV_DS.scopeSingle}</span>}
+            )}
             <span className="field-label">{S.masked}</span>
-            <div className="sm-chips" data-ds="masked">
-              {(alwaysBlind || blind ? EV_DS.maskedBlind : EV_DS.maskedPacket).map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}
-            </div>
+            {/* One plain line; the design-system literals (scope and each hidden field) live in its title. */}
+            <span data-ds="masked" title={[alwaysBlind || blind ? EV_DS.scopeShortlist : EV_DS.scopeSingle, ...(alwaysBlind || blind ? EV_DS.maskedBlind : EV_DS.maskedPacket)].join(' · ')}>{alwaysBlind || blind ? S.hiddenBlind : S.hiddenPacket}</span>
           </div>
           {facts.length > 0 && <ul className="sm-facts">{facts.map((f) => <li key={f.text} className={f.ok ? 'ok' : ''} title={f.title}>{f.text}</li>)}</ul>}
         </>

@@ -67,9 +67,9 @@ function LangToggle() {
 
 /** Top-nav shell (SIL 3.1): the pod scope switcher, "{pod} · Isolated RLS". */
 function PodSwitch() {
-  const { session, setRole } = useApp();
+  const { session, setRole, isFde } = useApp();
   const pods = (session.pod_roles ?? []).includes(session.role) ? session.pods ?? [] : [];
-  const name = (n: string) => `${n} · ${DS.isolatedRls}`;
+  const name = (n: string) => (isFde ? `${n} · ${DS.isolatedRls}` : n); // the DS literal is for the engineer view only
   return pods.length > 1
     ? <select className="select select-sm pod" aria-label={S.pod} data-ds="pod-switcher" value={session.pod ?? ''} onChange={(e) => { void setRole(session.role, e.target.value).catch(() => undefined); }}>{pods.map((p) => <option key={p.id} value={p.id}>{name(p.name)}</option>)}</select>
     : <span className="pod" data-ds="pod-switcher">{name(pods[0]?.name ?? S.allPods)}</span>;
@@ -87,12 +87,12 @@ function Tools({ rail, guide }: { rail: boolean; guide: GuideMode }) {
         ? <span className="flag flag-warn num" data-ds="quota">{DS.quotaWarn(used)}</span>
         : <span className="tag num" data-ds="quota">{S.quota(money(b.spent_usd), money(b.cap_usd), used)}</span>)}
       {rail
-        ? <span className="tag" data-ds="security" title={DS.securityLiteral}><Icon name="shield" size={12} />{DS.securityChip}</span>
+        ? isFde && <span className="tag" data-ds="security" title={DS.securityLiteral}><Icon name="shield" size={12} />{DS.securityChip}</span>
         : <>
             {cfg.adapters.includes('bench_erp') && (erpLocked
               ? <span className="flag flag-warn num" data-ds="erp-sync" title={`${DS.erpLocked} · ${S.demoData}`}><span className="wide-only">{DS.erpLocked}</span><span className="tight-only">{DS.erpLockedShort}</span></span>
-              : <span className="tag num" data-ds="erp-sync" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" /><span className="wide-only">{DS.erpPill}</span><span className="tight-only">{DS.erpPillShort}</span></span>)}
-            <span className="tag" data-ds="isolation" title={DS.isolation}><Icon name="lock" size={12} /><span className="wide-only">{DS.isolation}</span></span>
+              : <span className="tag num" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" />{S.benchErp}</span>)}
+            {isFde && <span className="tag" data-ds="isolation" title={DS.isolation}><Icon name="lock" size={12} /><span className="wide-only">{DS.isolation}</span></span>}
           </>}
       <LangToggle />
       <GuideButton mode={guide} />

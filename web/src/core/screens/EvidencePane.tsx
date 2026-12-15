@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fire } from '../api';
 import type { Band, Evidence, Integrity, IntegrityReview, MustHave, ScorePart, SecondPassEstimate } from '../types';
 import { useApp } from '../state';
-import { BandChip, Button, Disclosure, Drawer, ErrorState, Facts, Flag, Icon, IngestBadge, Menu, Modal, MustMeter, Segmented, Skeleton, SlideOver, Tag, TrustChip, WhyBox, type MenuItem } from '../components/ui';
+import { BandChip, Button, Disclosure, Drawer, ErrorState, Facts, Flag, Icon, IngestBadge, Menu, Modal, MustMeter, Segmented, Skeleton, SlideOver, Tag, WhyBox, type MenuItem } from '../components/ui';
 import { guideDone } from '../components/Guide';
 import { useRailCollapse } from '../components/Shell';
 import { fmtTime, isKw, num1, shortModel, spanLabel } from '../util';
-import { BAND_TEXT, DS, S, SECOND, roleLabel } from '../strings';
+import { DS, S, SECOND, roleLabel } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { IntegrityReport } from './IntegrityReport';
 import { OriginalFile } from './evidence/OriginalFile';
 import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection } from './SecondCheck';
+import { SecondChip } from './listSecond';
 import '../styles/evidence.css';
 
 type Tab = 'evidence' | 'masked' | 'original';
@@ -214,20 +215,14 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
         <header className="ev-card-head">
           <div className="ev-card-score">
             <BandChip band={current} score={manual ? null : ev.score.score} keyword={kw && !manual} />
-            <strong data-ds="band-label">{BAND_TEXT[current]}</strong>
-            <span className="grow" />
-            <Menu label={S.more} icon="more" iconOnly items={menu} />
-          </div>
-          <div className="ev-card-chips">
-            <TrustChip>{DS.piiRedacted}</TrustChip>
-            <TrustChip icon="check">{DS.rlsVerified}</TrustChip>
-            {!partial && <Ingest ev={ev} onRaw={() => setTab('masked')} />}
+            <SecondChip sp={sp} size="md" />
             {ev.codility && <span className={`ingest mono num ${ev.codility.pass ? '' : 'ingest-warn'}`} data-ds="codility" title={S.evTipCodility}>{EV_DS.codility(ev.codility.pass, ev.codility.score, ev.codility.age_days)}</span>}
-            {ev.english && <span className="ingest mono" data-ds="english" title={S.evTipEnglish}>{EV_DS.english(ev.english)}</span>}
             {(ev.lock || ev.codility) && lock !== 'soft' && <span className={`ingest mono ${lock === 'hard' ? 'ingest-lock' : ''}`} data-ds="pod-lock" title={lock === 'hard' ? EV_DS.hardLockedWhy : undefined}>{lock === 'hard' ? EV_DS.hardLocked : lock === 'placed' ? EV_DS.placed : EV_DS.available}</span>}
             {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench" title={S.evTipBench}>{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
             {ev.agency && <span className="ingest mono num" data-ds="agency" title={S.evTipAgency}>{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
             {lock === 'soft' && <span className="ev-collision" role="note" data-ds="collision">{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span>}
+            <span className="grow" />
+            <Menu label={S.more} icon="more" iconOnly items={menu} />
           </div>
         </header>
         <div className="ev-card-body">
@@ -272,7 +267,6 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             </>
           ) : (
             <div className="ev-masked">
-              <span className="muted num">{S.maskedN(masked)}</span>
               <div className="ev-cv mono" data-quote aria-label={S.tabMasked}>
                 {ev.masked_lines.map((l) => (
                   <div key={l.id} ref={(el) => { lineRefs.current[l.id] = el; }} className={`ev-cv-line ${hit === l.id ? 'hit' : ''}`}>
@@ -295,7 +289,12 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
               <dt>model</dt><dd>{ev.extraction.model ?? '—'}</dd>
               <dt>rule_version</dt><dd>{ev.score.rule_version || '—'}</dd>
               <dt>screened_by</dt><dd>{ev.extraction.screened_by || '—'}</dd>
-              <dt>cache_hit</dt><dd>{String(ev.extraction.cache_hit)}</dd>
+              <dt>cache_hit</dt><dd>{ev.extraction.cache_hit ? <span data-ds="cache" title={S.tipCached}>{DS.cachedInstant}</span> : 'false'}</dd>
+              <dt>pii</dt><dd><span data-ds="pii" title={S.evTipPii(masked)}>{DS.piiRedacted}</span></dd>
+              <dt>scan</dt><dd><span data-ds="scan" title={S.evTipScan}>{EV_DS.scanPass(masked)}</span></dd>
+              {!partial && <><dt>parsed</dt><dd><Ingest ev={ev} onRaw={() => setTab('masked')} /></dd></>}
+              {ev.english && <><dt>english</dt><dd><span data-ds="english" title={S.evTipEnglish}>{EV_DS.english(ev.english)}</span></dd></>}
+              <dt>rls</dt><dd><span data-ds="rls" title={S.evTipRls}>{DS.rlsVerified}</span></dd>
               <dt>{EV_DS.auditKeys[0]}</dt><dd>—</dd>
               <dt>{EV_DS.auditKeys[1]}</dt><dd>{ev.extraction.prompt_hash ?? '—'}</dd>
               <dt>{EV_DS.auditKeys[2]}</dt><dd>{musts.find((m) => m.line_ids[0])?.line_ids[0] ?? '—'}</dd>
@@ -327,10 +326,6 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             <Button icon="refresh" title={S.evTipBlindPdf} onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
             <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { fire('blind_cv.saved', { cv_id: cvId, chars: blindText.length }); if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
           </>}>
-          <div className="ev-blind-strip">
-            <span className="trust" data-ds="scan" title={S.evTipScan}><Icon name="shield" size={12} />{EV_DS.scanPass(masked)}</span>
-            <span className="sm-chips" data-ds="masked">{EV_DS.maskedBlind.map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}</span>
-          </div>
           <div className="ev-blind">
             <div className="ev-cv mono" data-quote aria-label={S.tabMasked}>
               {ev.masked_lines.map((l) => <div key={l.id} className="ev-cv-line"><span className="ev-ln num">{spanLabel(l.id)}</span><span><Masked text={l.text} /></span></div>)}

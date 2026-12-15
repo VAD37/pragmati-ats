@@ -43,11 +43,15 @@ export function rowTags(r: ListRow, bench: boolean): RowTag[] {
   return out.slice(0, 3);
 }
 
-export type FlagKind = 'manipulation' | 'partial' | 'duplicate' | 'band_changed' | 'approved' | 'hold' | 'declined' | 'interview' | 'pass' | 'sent';
+/** The second AI check put this person in another band. */
+export const scoresDiffer = (r: ListRow): boolean => r.second_pass?.status === 'done' && !!r.second_pass.band && !noText(r) && r.second_pass.band !== bandOf(r);
+
+export type FlagKind = 'manipulation' | 'scores_differ' | 'partial' | 'duplicate' | 'band_changed' | 'approved' | 'hold' | 'declined' | 'interview' | 'pass' | 'sent';
 export interface RowFlag { kind: FlagKind; tone: 'warn' | 'lock' | 'info'; title?: string }
 /** The one flag a row may carry: the first match wins. Everything else shows in the pane. */
 export function rowFlag(r: ListRow, was?: string): RowFlag | null {
   if (isFlagged(r)) return { kind: 'manipulation', tone: 'warn' };
+  if (scoresDiffer(r)) return { kind: 'scores_differ', tone: 'warn', title: `${bandOf(r)} → ${r.second_pass?.band}` };
   if (r.ingest === 'partial') return { kind: 'partial', tone: 'warn' };
   if (r.flags.includes('duplicate')) return { kind: 'duplicate', tone: 'info', title: r.duplicate_note ?? undefined };
   if (r.overridden_band && r.overridden_band !== (r.original_band ?? r.band)) return { kind: 'band_changed', tone: 'info', title: `${r.original_band ?? r.band} → ${r.overridden_band}` };
