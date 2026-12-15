@@ -565,8 +565,9 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 | `NewJob`, `newjob/StepText`, `newjob/StepCriteria`, `newjob/model` | C3, H7, H11, H12, K8 |
 | `RankedList`, `FlaggedPanel`, `KeywordConfirm`, `UploadDrawer`, `IntegrityReport`, `SecondCheck` | C4, C5, C6 finding and second check, H1, H3, H6, H9, K6, K7, S2 |
 | `RankedList.test`, `ListParts.test` | tests of the row above |
-| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5, S1, S2, S4 |
+| `EvidencePane`, `ShortlistModal`, `ShortlistPage` | C6, C7, C8, H5, H10, I5, K1–K5, S1, S2, S4, T |
 | `shortlist/LinkSecurity` | R1, R2 |
+| `shortlist/HireSteps` | T1–T3 |
 | `Guest`, `guest/parts` | C9, I2, I3, K2 |
 | `Inspector`, `inspector/EventsTab`, `inspector/ControlsTab`, `inspector/HealthTab`, `inspector/eventFacts`, `inspector/inspector.test` | C10, K11 |
 | `CorePanel` | C11 |
@@ -664,3 +665,24 @@ Teacher: "workflows of multipod" and "client mock data of shared engineer pool. 
 **S4. Shortlists** (C8, K5). Stage words `Submitted`, `Finalist`, `Offer accepted`, `Placed`. Next-step button `Mark finalist` (was `Set interview`). A move refused because another pod got there first: toast `Locked elsewhere`; the row reloads.
 
 **S5. The path per pod, clicks only:** pod control → `New demand` → `Import from ERP` → `Create and rank` → tick → `Send blind shortlist` → the client answers on the guest link → `Mark finalist` (now locked for every other pod) → `Offer accepted` → `Mark placed → Bench ERP` → `Sent to Bench ERP`. `Reject…` on a finalist frees the engineer for every pod.
+
+## T. Hire steps after the answers (teacher review, 15 Dec evening: "a full end to end workflow"; overrules C8, K5, S4 where they differ)
+
+Teacher: "a full end to end workflow". Today `Interview`, `Offer accepted` and `Placed` are labels with no date, no amount, no rule. Backend: `docs/ux/v2-api.md` "Hire steps". One layout for both tenants; the offer field is config (`hire_steps.offer.field`): Carbon an amount, Silico a start date. Persona P-CR, P-SR. Question: "Who still owes an answer, and what is this person's next step?"
+
+**T1. Shortlists, person line** (C8 expanded, `data-testid="person"`). One next thing per person, in this order:
+- Someone still owes an answer: status `Waiting: {audience}` (`data-testid="waiting"`, ≤ 6 words; more than one: `Waiting: {a}, {b}`). No step button.
+- A reviewer answered hold: on that decision line, secondary `Ask again` (icon `send`). It opens one inline row: input `Note for {audience}` (required, ≤ 200), `Send`, `Cancel`. After: toast `Asked again`; the decision line reads `Asked again` (pending tag) with the note under it (`data-quote`). `Reject…` stays on the person head.
+- Every reviewer approved, stage `Submitted`: one inline step row (`data-testid="step"`): `datetime-local` (aria-label `Interview time`, prefilled next working day 09:00), input `Place or link` (optional), secondary `Set interview`. One click sets it. Overrules S4's `Mark finalist`; the stage word stays `Finalist`.
+- Stage `Finalist`: step row: Carbon number input `Offer, VND/month` + date `Start date` (optional); Silico date `Start date` (prefilled +14 days). Secondary `Offer accepted`.
+- Stage `Offer accepted`: `Mark placed → {downstream}` (unchanged).
+- Toasts: `Interview set`, `Offer saved`, `Asked again`; refused: `Not approved yet`, `Above position budget`, `Locked elsewhere`.
+
+**T2. Step facts** (one `ev-dots` line under the person head, `data-testid="step-facts"`, only the facts that exist): `Interview {time}` · `{place}` (`data-quote`) · Carbon `Offer {amount} VND/month` (roles that may see salary; others `Offer set`) · `Start {date}`. Silico never shows an amount or a currency.
+
+**T3. Salary-edit freeze, Carbon** (stage `Offer accepted`, salary roles only). Icon button `Edit offer` (pencil) beside the amount: inline number input + `Save` + `Cancel`. A change after Risk approved: toast `Offer saved` and `Waiting: Risk Committee`; Risk's decision line reads `Offer changed` (pending tag, `title` = `Risk Committee approval reopened`); `Mark placed` is hidden until Risk approves again on the same link. No separate flag: the fact shows once.
+
+**T4. Send modal, sent state** (C7 after send). One line under the sent lines: `Answers in` + link `{links}` to `/shortlist?job={id}` (opens that job's row). Nothing else changes.
+
+Budgets: Shortlists unchanged above the list (≤ 15 words, ≤ 2 clickables): T adds nothing above the list. Per person: ≤ 1 step row, ≤ 3 clickables in it, status ≤ 6 words. Send modal sent state: +1 line, +1 link.
+Cold read, 15 Dec (fresh Haiku as Carbon recruiter, Silico recruiter, jury; element list only): all three named the part's job and the next click at each stage (`Set interview` → `Offer accepted` → `Mark placed`) and the hold path (`Ask again`, note, `Send`). Miss fixed before build: `Over budget` read as "whose budget?" → `Above position budget`. Guessed labels not from T: `VN-PaySync`, `Bench ERP`, `Locked elsewhere` (S4 and K5 words).
