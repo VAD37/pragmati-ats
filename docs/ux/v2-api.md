@@ -210,3 +210,13 @@ Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench ro
 - `link.delivered` `{link_id, shortlist_id, job_id, audience}`: "Review link for {job} delivered to {audience}".
 - `decision.logged` `{shortlist_id, job_id, ref, reviewers}`: once per person, when every live reviewer has answered.
 - `submittal.moved` `{submittal_id, candidate_id, job_id, from, to}`: at send (`from: null`, `to: "SUBMITTED"`) and at every status change.
+
+### Settled after the build (ux2-flow, merged with `ux2-api`)
+
+- Silico's default reviewer address is `client.lead@client-pod.example` (not `...@northwind.example`: the client behind a pod never leaves the server). Read the defaults from `GET /api/tenant`, do not hard-code them.
+- `GET /api/tenant` also gives `guest.layout`: `"packet"` (Carbon) or `"split"` (Silico), and `ui.sibling`: `{"name": "Silico Talent", "url": "https://ats-silico.vad37.com"}` on Carbon, `{"name": "Pragmati TalentFlow", "url": "https://ats-carbon.vad37.com"}` on Silico (the other demo deployment, for the guide link).
+- A submittal belongs to (person, job), not to one shortlist: an item on a shortlist that was never sent can already show `submittal_id` and `status` when that person was sent for the same job from another shortlist.
+- Agency-owned rows (`agency`, `owned_until`) appear on Carbon after the demo batch is added (the seed's agency CVs are in the demo batch). Silico's one agency CV is a duplicate of a direct applicant, so it has no `owned_until`; it carries `duplicate_note` instead.
+- The link reply's `links[].delivery.status` is `sent` in the normal case because the send delivers at once; `queued` only when the mail port fails (the outbox retries; re-read the shortlist).
+- `GET /api/inspector/metrics` gains `time_to_decision_s` (send → every live reviewer answered, mean; `null` until one person is decided).
+- `GET /mock/mail/messages` -> `[{"id": "MAIL-0001", "at": "...", "to": "risk.committee@carbonbank.example", "audience": "Risk Committee", "subject": "Shortlist for review: Corporate Credit Manager", "link_id": 8}]` (every role; never the link).
