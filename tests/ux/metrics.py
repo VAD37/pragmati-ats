@@ -75,9 +75,11 @@ counted.forEach((x) => { const h = res.find((re) => re.test(x.t)); if (h) out.ba
 out.long_strings = counted.filter((x) => words(x.t) > a.maxWords).map((x) => `${words(x.t)}w ${x.t.slice(0, 90)}`);
 // DOM shape: tag + data-testid, no text or classes, shell excluded, repeated rows and identical siblings collapsed
 const rowSet = new Set(rows), exempt = new Set(a.shapeExempt.length ? [...document.querySelectorAll(a.shapeExempt.join(','))] : []);
+// shape_optional: a block that exists only when the data has something to say (e.g. a facts list); left out of the shape on both tenants
+const optional = new Set(a.shapeOptional.length ? [...document.querySelectorAll(a.shapeOptional.join(','))] : []);
 const shape = (el) => { const kids = []; let prev = null, seenRow = false;
   for (const k of el.children) {
-    if (['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(k.tagName) || !vis(k) || inShell(k)) continue;
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(k.tagName) || !vis(k) || inShell(k) || optional.has(k)) continue;
     if (rowSet.has(k)) { if (seenRow) continue; seenRow = true; }
     const node = [k.tagName.toLowerCase() + (k.dataset.testid ? '#' + k.dataset.testid : '') + (exempt.has(k) ? '#exempt' : ''), k.tagName === 'svg' || exempt.has(k) ? [] : shape(k)];
     const s = JSON.stringify(node); if (s === prev) continue; prev = s; kids.push(node); }
@@ -87,9 +89,9 @@ return out; }"""
 
 
 def measure(page, cfg, screen):
-    d = {**cfg.get("defaults", {}), **{k: v for k, v in screen.items() if k in ("list_selector", "row_selector", "scope", "shape_exempt")}}
+    d = {**cfg.get("defaults", {}), **{k: v for k, v in screen.items() if k in ("list_selector", "row_selector", "scope", "shape_exempt", "shape_optional")}}
     args = {"shell": cfg["shell"], "rowSel": as_list(d.get("row_selector")), "listSel": as_list(d.get("list_selector")), "scopeSel": as_list(d.get("scope")),
-            "shapeExempt": as_list(d.get("shape_exempt")), "surfaces": cfg.get("surfaces", []), "primary": PRIMARY, "clickable": CLICKABLE,
+            "shapeExempt": as_list(d.get("shape_exempt")), "shapeOptional": as_list(d.get("shape_optional")), "surfaces": cfg.get("surfaces", []), "primary": PRIMARY, "clickable": CLICKABLE,
             "banned": BANNED, "maxWords": budget(cfg, screen)["max_string_words"]}
     m = page.evaluate(JS, args)
     shape = m.pop("shape"); m["dom_shape_hash"] = hashlib.sha1(json.dumps(shape).encode()).hexdigest()[:10]

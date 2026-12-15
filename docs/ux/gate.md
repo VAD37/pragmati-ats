@@ -30,6 +30,7 @@ The contract (`v2-contract.md`) was amended after this file was written. These a
 - **P2, second score chip.** A row may show a second chip `2nd {n}%` (test id `second-chip`) once a second check exists, plus the one flag `Scores differ`. Why: the owner asked for the second AI score to be visible on the list, not only in the pane. The first chip stays the only `band-chip`; the metrics script counts the second one apart.
 - **P5, human reject.** `Reject…` (with a required one-line reason) is allowed on Shortlists. Why: a person closing out a finalist is an action, not a recommendation. The banned `reject\w*` pattern still applies to every other string, and `Rejected` reads only as a stage word.
 - **J, ingest glyph.** Every row ends with an icon-only ingest glyph (`CV-INGEST-BADGE`, DS 6.3); the DS literal is its `aria-label`. Why: the design system requires it on every row, and the owner's four-part row (name, chip, tags, flag) predates it. It adds no visible words.
+- **Send dialog, facts list (15 Dec).** The dialog's facts list (`ul.sm-facts`: `Position: n free`, a failed test, a keyword-only count) exists only when there is a fact, so the shape check leaves it out on both tenants (`shape_optional` in `tests/ux/screens.json`). The send-dialog screens open with the rows the app pre-ticks; the script ticks nothing itself, because a person locked by another pod cannot be ticked. Why: these follow the data, not the tenant.
 
 ## 3. Before merge to `main`
 

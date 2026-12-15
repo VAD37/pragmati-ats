@@ -177,14 +177,6 @@
    "path": "/jobs/{first_job}",
    "steps": [
     {
-     "check": [
-      "[data-testid=\"row\"] input[type=\"checkbox\"]:not([disabled])",
-      "table.grid tbody tr input[type=\"checkbox\"]:not([disabled])"
-     ],
-     "optional": true,
-     "limit": 3
-    },
-    {
      "click": [
       "[data-testid=\"primary-action\"]",
       "[data-primary]",
@@ -209,22 +201,16 @@
     "row_tags": null
    },
    "shape_exempt": [
-    "[data-testid=\"list\"]",
-    "[data-testid=\"codility-caution\"]"
+    "[data-testid=\"list\"]"
+   ],
+   "shape_optional": [
+    "ul.sm-facts"
    ]
   },
   {
    "name": "link-created",
    "path": "/jobs/{first_job}",
    "steps": [
-    {
-     "check": [
-      "[data-testid=\"row\"] input[type=\"checkbox\"]:not([disabled])",
-      "table.grid tbody tr input[type=\"checkbox\"]:not([disabled])"
-     ],
-     "optional": true,
-     "limit": 3
-    },
     {
      "click": [
       "[data-testid=\"primary-action\"]",
@@ -256,8 +242,7 @@
     "row_tags": null
    },
    "shape_exempt": [
-    "[data-testid=\"list\"]",
-    "[data-testid=\"codility-caution\"]"
+    "[data-testid=\"list\"]"
    ]
   },
   {
