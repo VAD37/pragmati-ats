@@ -1,7 +1,8 @@
 """Roles and abuse limits. The role cookie is `<role>.<hmac>`; anything else is a `viewer` (read-only).
 
-Ops roles (fde, admin) and every role that reads a restricted tier need the ops code once, at POST /api/session.
-Recruiter-type roles are free (the demo needs them); RLS still applies to them.
+Demo: every tenant role is a plain choice at POST /api/session, with no code (DECISIONS 15 Dec, "open role switching").
+What bounds the ops roles now: RLS per role, per-IP rate limits on every state-changing ops route, the tenant AI cap
+(AI_BUDGET_USD, which approved allowance requests cannot lift) and ATS_AUTOMATED_AI=off on live.
 """
 from __future__ import annotations
 
@@ -16,8 +17,7 @@ from fastapi import Request
 
 VIEWER = "viewer"
 PUBLIC = "public"  # the role of anonymous exports: no restricted tier
-FREE_ROLES = {VIEWER, "recruiter", "branch_manager", "pod_lead", "risk_committee"}
-OPS_ROLES = ("fde", "admin")
+OPS_ROLES = ("fde", "admin")  # money and demo-state routes stay limited to these roles; picking one needs no code
 _FALLBACK_KEY = secrets.token_hex(32)  # no APP_SECRET_KEY: cookies die with the process, never forgeable
 
 
@@ -36,15 +36,6 @@ def verify_role(cookie: str | None) -> str | None:
     return role if hmac.compare_digest(sig, sign_role(role).rsplit(".", 1)[1]) else None
 
 
-def needs_ops_code(role: str) -> bool:
-    return role not in FREE_ROLES
-
-
-def ops_code_ok(given) -> bool:
-    want = os.environ.get("ATS_OPS_CODE") or ""
-    return bool(want) and isinstance(given, str) and hmac.compare_digest(given.encode(), want.encode())
-
-
 def client_ip(request: Request) -> str:
     h = request.headers
     return (h.get("cf-connecting-ip") or (h.get("x-forwarded-for") or "").split(",")[0].strip()
@@ -53,6 +44,14 @@ def client_ip(request: Request) -> str:
 
 def is_https(request: Request) -> bool:
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").split(",")[0].strip() == "https"
+
+
+def demo_role(tenant) -> str:
+    """The role a fresh visitor gets: the tenant's default_role when it can write, else its recruiter role."""
+    d = tenant.default_role
+    if d in tenant.roles:
+        return d
+    return "recruiter" if "recruiter" in tenant.roles else (tenant.roles[0] if tenant.roles else VIEWER)
 
 
 class RateLimit:

@@ -29,8 +29,10 @@ async function req<T>(method: string, path: string, body?: unknown, files?: File
   const text = await res.text();
   return (text ? JSON.parse(text) : {}) as T;
 }
-const get = <T>(p: string) => req<T>('GET', p);
-const post = <T>(p: string, b?: unknown) => req<T>('POST', p, b ?? {});
+export const get = <T>(p: string) => req<T>('GET', p);
+export const post = <T>(p: string, b?: unknown) => req<T>('POST', p, b ?? {});
+/** Raw request, for per-group api files (`api.<group>.ts`) that add their own calls. */
+export const request = req;
 
 export interface RankedQuery { w_must?: number; w_years?: number; w_skills?: number; w_nice?: number; band?: string; min_score?: number; q?: string; include_bench?: boolean }
 function qs(o: object): string {

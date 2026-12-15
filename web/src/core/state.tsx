@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, fire } from './api';
 import type { Allowance, Degraded, Health, Metrics, Session, TenantConfig } from './types';
+import { useLang, type Lang } from './strings/lang';
+import { TERMS_VI } from './strings/terms';
 
 export interface Toast { id: number; msg: string; kind: 'ok' | 'err' }
 /** What the ranked list tells the shell: keyword rows left on this job, and how to re-score them. */
@@ -29,6 +31,8 @@ export interface Ctx {
   toast: (msg: string, kind?: 'ok' | 'err') => void;
   toasts: Toast[];
   dismissToast: (id: number) => void;
+  /** Current UI language. Being in the context value, a switch re-renders every screen. */
+  lang: Lang;
   term: (key: string, fallback: string) => string;
   isFde: boolean;
   canInspect: boolean;
@@ -52,6 +56,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
   const [requestOpen, setRequestOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);
+  const lang = useLang();
 
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const toast = useCallback((msg: string, kind: 'ok' | 'err' = 'ok') => {
@@ -91,12 +96,13 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
       cfg, session, health, aiOff, metrics,
       budgetHeld: !!metrics && metrics.budget.cap_usd > 0 && metrics.budget.spent_usd >= metrics.budget.cap_usd,
       inspectorOpen, setInspectorOpen, setRole, setAiOn: (v) => { setAiOverride(v); setTimeout(() => refresh.current(), 300); }, toast, toasts, dismissToast,
-      term: (k, f) => cfg.ui.terminology[k] ?? f,
+      lang,
+      term: (k, f) => (lang === 'vi' ? TERMS_VI[cfg.tenant_mode]?.[k] : undefined) ?? cfg.ui.terminology[k] ?? f,
       isFde: role === 'fde',
       canInspect: role === 'fde' || role === 'admin' || role === 'viewer',
       showCost: cfg.ui.showRecruiterFinOpsPopups || (cfg.permissions.show_cost ?? []).includes(role),
     };
-  }, [cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);
+  }, [lang, cfg, session, health, aiOverride, metrics, allowance, kw, requestOpen, refreshAllowance, inspectorOpen, setInspectorOpen, setRole, toast, toasts, dismissToast]);
 
   return <C.Provider value={value}>{children}</C.Provider>;
 }

@@ -547,3 +547,10 @@ Every builder works in this order and commits after each tier, so a late cut los
 - **P1:** every J line tagged with the builder's group; `vi` strings.
 - **P2:** polish of rare states (parse error, 409 lock, scan fail), motion.
 Cut order when time runs out, decided by the orchestrator only: K10 contact, K4 job-page position fact, `SIL-BlindCVRedactor` drawer, `Coming soon` pages beyond title and tag. Never cut: Home, new job, ranked list, evidence pane, send, shortlists with the decision log, guest, guide, Inspector, language toggle.
+
+## M. Test ids and marks the gate reads (`tests/ux/metrics.py`; builders must set them)
+
+- `data-testid`: `page-title` (h1), `list` (the main list or table), `row`, `band-chip` (exactly one per candidate row), `tag`, `flag`, `filters`, `needs-you`, `evidence` (the pane), `musthaves`, `musthave`, `guest-body`, `inspector`, `drawer`, `guide`, `role-switch`, `shell-nav`.
+- `data-primary` on the one primary button of each surface. `data-surface` on every drawer and modal root (modals also carry `role="dialog"`).
+- `data-quote` on text that comes from data (CV lines, criteria, names, job titles, guest reasons). `data-ds` on design-system literal strings. Both are exempt from word, duplicate and banned-pattern checks, so never put your own copy inside them.
+- Budgets live in `tests/ux/screens.json`. A builder who needs a budget raised says so in the report; only the orchestrator edits that file.

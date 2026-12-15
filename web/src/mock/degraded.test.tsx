@@ -21,16 +21,16 @@ describe('degraded mode (mock api)', () => {
     expect(document.querySelectorAll('.band-score .s').length).toBeGreaterThan(0); // recruiter list shows the keyword score; guest cards never do
   });
 
-  it('provider limit: recruiter wording has no $ or provider; admin sees the ticket', async () => {
+  it('provider limit: one banner line for every role, no $ or provider', async () => {
     await api.setRole('recruiter');
     await api.fault('provider_limit');
     mount('/jobs/job-1');
-    await waitFor(() => expect(screen.getByText(/support is restoring it/)).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText(/AI budget reached — Keyword Triage Active/)).toBeTruthy(), { timeout: 3000 });
     expect(document.body.textContent).not.toMatch(/\$|provider|quota/i);
     cleanup();
     await api.setRole('admin');
     mount('/jobs/job-1');
-    await waitFor(() => expect(screen.getByText(/Support is on it · ticket SUP-/)).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText(/AI budget reached — Keyword Triage Active/)).toBeTruthy(), { timeout: 3000 });
   });
 
   it('sending keyword-only people asks first', async () => {

@@ -1,165 +1,252 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Wordmark } from '../tenantSlot';
 import { useApp } from '../state';
+import { api } from '../api';
 import { money } from '../util';
-import { Banner, Toasts } from './ui';
+import { Banner } from './legacy';
+import { Toasts } from './overlays';
+import { Icon, type IconName } from './Icon';
+import { Guide, guideDone, openGuide } from './Guide';
+import { ShellContext, type ShellHead } from './shellCtx';
 import { AllowanceModal, DegradedBanner } from './DegradedBanner';
-import { S, roleLabel } from '../strings';
+import { DS, GUIDE, S, roleLabel, setLang } from '../strings';
 import { Inspector } from '../screens/Inspector';
 
-const Layout = createContext<(v: boolean) => void>(() => undefined);
-/** Screens call this with true while a split-pane inspector is open. */
-export const useRailCollapse = () => useContext(Layout);
-
-const CrumbCtx = createContext<(t: string | null) => void>(() => undefined);
-/** A screen calls this with its title so the page crumb reads "Job Requisitions / {title}". */
-export const useCrumbTitle = () => useContext(CrumbCtx);
+export { useRailCollapse } from './shellCtx';
+const noop = (_t: string | null) => undefined;
+/** Pre-v2: the page title now lives in PageHead and reaches the breadcrumb from there. Kept so old screens compile. */
+export const useCrumbTitle = () => noop;
 export const INSPECTOR_TAB_KEY = 'ats_inspector_tab';
+/** Inspector demo faults the shell reacts to (contract J): the Carbon payroll lock banner and the Silico ERP maintenance pill. */
+export const FAULT_PAYROLL_LOCK = 'payroll_lock';
+export const FAULT_ERP_LOCK = 'erp_lock';
 
-function AvatarMenu() {
-  const { session, setRole, cfg, canInspect, toast } = useApp();
+/** The demo shows two views. Any other role the server lists stays reachable only if it is the current one. */
+const DEMO_ROLES = ['recruiter', 'fde'];
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const MODULE_ICON: IconName[] = ['users', 'file', 'clock', 'refresh'];
+
+/** Avatar + "Viewing as" menu: the demo's persona switch. A plain menu; no login, no code, no toast. */
+function RoleMenu() {
+  const { session, setRole, cfg, isFde } = useApp();
+  const all = session.roles.length ? session.roles : cfg.roles;
+  const roles = all.filter((r) => DEMO_ROLES.includes(r) || r === session.role);
+  const rl = (r: string, short = false) => (r === 'fde' ? (short ? S.roleFdeShort : S.roleFde) : r === 'recruiter' ? S.roleRecruiter : cfg.role_labels?.[r] ?? roleLabel(r));
   const [open, setOpen] = useState(false);
-  const rl = (r: string) => cfg.role_labels?.[r] ?? roleLabel(r);
-  const initials = session.role.slice(0, 2).toUpperCase();
   return (
-    <div style={{ position: 'relative' }}>
-      <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`${S.roleLabel}: ${rl(session.role)}`} onClick={() => setOpen(!open)}>{initials}</button>
+    <div className="menu-wrap" data-testid="role-switch" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
+      <button type="button" className="btn btn-ghost btn-sm role-btn" aria-haspopup="menu" aria-expanded={open} title={`${S.viewingAs}: ${rl(session.role)}`} onClick={() => setOpen(!open)}>
+        <span className="avatar" aria-hidden="true">{rl(session.role, true)[0]}</span>
+        <span className="role-now">{rl(session.role, true)}</span>
+        <Icon name="chevron-down" size={14} />
+      </button>
       {open && (
-        <div className="menu" role="menu">
-          <div className="menu-title">{S.roleLabel}: {rl(session.role)}</div>
-          {(session.roles.length ? session.roles : cfg.roles).map((r) => (
-            <button key={r} role="menuitemradio" aria-checked={r === session.role} className="menu-item"
-              onClick={() => {
-                const needsCode = (session.ops_roles ?? []).includes(r);
-                if (needsCode && session.ops_configured === false) { toast(S.opsNotConfigured, 'err'); setOpen(false); return; }
-                const code = needsCode ? window.prompt(S.opsCodePrompt) : undefined;
-                if (needsCode && !code) { toast(S.opsCodeNeeded, 'err'); setOpen(false); return; }
-                setRole(r, code ?? undefined).then(() => toast(`Role set to ${rl(r)}`)).catch(() => toast(needsCode ? S.opsCodeWrong : 'Could not change role', 'err'));
-                setOpen(false);
-              }}>
-              <span>{rl(r)}</span>{r === session.role && <span>✓</span>}
+        <div className="menu" role="menu" aria-label={S.viewingAs}>
+          <div className="menu-title">{S.viewingAs}</div>
+          {roles.map((r) => (
+            <button key={r} type="button" role="menuitemradio" aria-checked={r === session.role} data-role={r} className="menu-item" onClick={() => { setOpen(false); void setRole(r).catch(() => undefined); }}>
+              <span className="grow">{rl(r)}</span>{r === session.role && <Icon name="check" />}
             </button>
           ))}
-          {(session.pod_roles ?? []).includes(session.role) && (session.pods ?? []).map((p) => (
-            <button key={p.id} role="menuitemradio" aria-checked={p.id === session.pod} className="menu-item"
-              onClick={() => { setRole(session.role, undefined, p.id).then(() => toast(`Pod set to ${p.name}`)).catch(() => toast('Could not change pod', 'err')); setOpen(false); }}>
-              <span>{p.name}</span>{p.id === session.pod && <span>✓</span>}
-            </button>
-          ))}
-          {canInspect && cfg.ui.shellLayout === 'topnav' && (
-            <Link to="/core" className="menu-item" role="menuitem" onClick={() => setOpen(false)}>{S.sharedCore}</Link>
-          )}
+          {isFde && cfg.ui.shellLayout === 'topnav' && <Link to="/core" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon name="layers" /><span className="grow">{S.sharedCore}</span></Link>}
         </div>
       )}
     </div>
   );
 }
 
-function TopBar({ crumbTitle }: { crumbTitle: string | null }) {
-  const { cfg, canInspect, inspectorOpen, setInspectorOpen, metrics, term } = useApp();
-  const loc = useLocation();
-  const topnav = cfg.ui.shellLayout === 'topnav';
-  const brand = (
-    <Link to="/" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
-      <Wordmark id={cfg.ui.brand.wordmark} name={cfg.ui.brand.productName} />
-    </Link>
-  );
-  // Quota pill: only where the tenant shows FinOps popups, and only to fde and admin.
-  const { degraded, persona, setRequestOpen } = useApp();
-  const pctUsed = metrics && metrics.budget.cap_usd > 0 ? Math.round((metrics.budget.spent_usd / metrics.budget.cap_usd) * 100) : 0;
-  const pill = cfg.ui.showRecruiterFinOpsPopups && canInspect && metrics && (
-    degraded && degraded.cause !== 'slow_ai'
-      ? <span className="badge badge-warn" title="AI scoring state">AI paused · keyword triage</span>
-      : persona === 'admin' && pctUsed >= 80
-        ? <button className="badge badge-warn num" onClick={() => setRequestOpen(true)}>AI Quota: {pctUsed}% Used — Request more</button>
-        : <span className="badge num" title="AI spend against the monthly cap">AI Quota: {money(metrics.budget.spent_usd)} of {money(metrics.budget.cap_usd)} ({pctUsed}%)</span>
-  );
-  const onJobs = loc.pathname === '/' || loc.pathname.startsWith('/jobs');
-  const links = [
-    { to: '/', label: term('nav_1', 'Active Demands'), active: onJobs },
-    { to: '/soon/pool', label: term('nav_2', 'Unified Talent Pool'), active: loc.pathname.startsWith('/soon/pool') },
-    { to: '/shortlist', label: term('nav_3', 'Shortlists & Guest Links'), active: loc.pathname.startsWith('/shortlist') },
-    { to: '/soon/sync', label: term('nav_4', 'ERP Webhooks'), active: loc.pathname.startsWith('/soon/sync') },
-  ];
-  const where = loc.pathname.startsWith('/core') ? S.sharedCore : loc.pathname.startsWith('/shortlist') ? term('nav_3', 'Shortlists') : term('job_plural', term('nav_1', 'Jobs'));
-  const crumb = onJobs && crumbTitle ? `${where} / ${crumbTitle}` : where;
-  const sync = term('sync_pill', '');
+function LangToggle() {
+  const { lang } = useApp();
   return (
-    <header className={`topbar ${topnav ? 'topnav' : ''}`}>
-      {brand}
-      {topnav ? (
-        <nav className="topnav-links" aria-label="Main">
-          {links.map((l) => <Link key={l.to} to={l.to} aria-current={l.active ? 'page' : undefined} className={l.active ? 'active' : ''}>{l.label}</Link>)}
-        </nav>
-      ) : (
-        <span className="crumbs grow">{crumb}</span>
-      )}
-      {!topnav && <span className="grow" />}
-      {pill}
-      {sync && <span className="badge badge-ok" title="Simulated Bench ERP: this demo does not connect to a live system"><i className="dot" /> {sync}</span>}
-      <span className="badge" title={cfg.ui.showCoreHcmChrome ? 'Personal details are masked before every AI call' : "Pod leads see only their own pod's requisitions; the database enforces it"}>{term('isolation', cfg.ui.showCoreHcmChrome ? S.vpc : S.isolation)}</span>
-      {canInspect && (
-        <button className="btn btn-secondary btn-sm" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>{S.inspector}</button>
-      )}
-      <AvatarMenu />
-    </header>
+    <div className="lang" role="radiogroup" aria-label={S.language} data-testid="lang">
+      {(['en', 'vi'] as const).map((l) => <button key={l} type="button" role="radio" aria-checked={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
+    </div>
   );
 }
 
-function Rail({ collapsed }: { collapsed: boolean }) {
-  const { cfg, term, canInspect } = useApp();
-  const item = (to: string, ico: string, label: string, end = false) => (
-    <NavLink to={to} end={end} className={({ isActive }) => `rail-item ${isActive ? 'active' : ''}`} title={label}>
-      <span className="rail-ico">{ico}</span><span className="rail-label">{label}</span>
-    </NavLink>
-  );
+/** Top-nav shell (SIL 3.1): the pod scope switcher, "{pod} · Isolated RLS". */
+function PodSwitch() {
+  const { session, setRole } = useApp();
+  const pods = (session.pod_roles ?? []).includes(session.role) ? session.pods ?? [] : [];
+  const name = (n: string) => `${n} · ${DS.isolatedRls}`;
+  return pods.length > 1
+    ? <select className="select select-sm pod" aria-label={S.pod} data-ds="pod-switcher" value={session.pod ?? ''} onChange={(e) => { void setRole(session.role, undefined, e.target.value).catch(() => undefined); }}>{pods.map((p) => <option key={p.id} value={p.id}>{name(p.name)}</option>)}</select>
+    : <span className="pod" data-ds="pod-switcher">{name(pods[0]?.name ?? S.allPods)}</span>;
+}
+
+/** Right side of the top bar, in DS order (DS 3.1, SIL 3.1). Every DS literal carries data-ds and shows once. */
+function Tools({ rail }: { rail: boolean }) {
+  const { cfg, isFde, metrics, health, inspectorOpen, setInspectorOpen } = useApp();
+  const b = metrics?.budget;
+  const used = b && b.cap_usd > 0 ? Math.round((b.spent_usd / b.cap_usd) * 100) : 0;
+  const erpLocked = health?.fault === FAULT_ERP_LOCK;
   return (
-    <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Modules">
-      <div className="rail-group">{term('rail_group', cfg.ui.brand.productName)}</div>
-      {item('/', 'R', term('job_plural', term('nav_1', 'Jobs')), true)}
-      {item('/shortlist', 'S', term('nav_3', 'Shortlists'))}
-      {canInspect && item('/core', 'C', S.sharedCore)}
-      {cfg.ui.showCoreHcmChrome && (
-        <>
-          <div className="rail-group">{term('rail_group_hcm', 'Modules')}</div>
-          {(cfg.ui.hcmModules ?? []).map((m) => (
-            <span key={m} className="rail-item off" title={S.notDemo}><span className="rail-ico">{m[0]}</span><span className="rail-label">{m}</span></span>
-          ))}
-        </>
-      )}
+    <>
+      {rail && cfg.ui.showRecruiterFinOpsPopups && isFde && b && b.cap_usd > 0 && (used >= 80
+        ? <span className="flag flag-warn num" data-ds="quota">{DS.quotaWarn(used)}</span>
+        : <span className="tag num" data-ds="quota">{S.quota(money(b.spent_usd), money(b.cap_usd), used)}</span>)}
+      {rail
+        ? <span className="tag" data-ds="security" title={DS.securityLiteral}><Icon name="shield" size={12} />{DS.securityChip}</span>
+        : <>
+            {cfg.adapters.includes('bench_erp') && (erpLocked
+              ? <span className="flag flag-warn num" data-ds="erp-sync" title={`${DS.erpLocked} · ${S.demoData}`}><span className="wide-only">{DS.erpLocked}</span><span className="tight-only">{DS.erpLockedShort}</span></span>
+              : <span className="tag num" data-ds="erp-sync" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" /><span className="wide-only">{DS.erpPill}</span><span className="tight-only">{DS.erpPillShort}</span></span>)}
+            <span className="tag" data-ds="isolation"><Icon name="lock" size={12} />{DS.isolation}</span>
+          </>}
+      <LangToggle />
+      <button type="button" className="btn btn-ghost btn-sm" title={GUIDE.open} onClick={openGuide}><Icon name="help" size={14} /><span className="tool-label">{GUIDE.open}</span></button>
+      <RoleMenu />
+      {isFde && <button type="button" className="btn btn-ghost btn-sm" title={S.navInspector} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}><Icon name="activity" size={14} /><span className="tool-label">{S.navInspector}</span></button>}
+    </>
+  );
+}
+
+function Brand({ compact }: { compact?: boolean }) {
+  const { cfg } = useApp();
+  const name = cfg.ui.brand.productName;
+  return (
+    <Link to="/" className="brand" title={name}>
+      <span className="brand-mark" aria-hidden="true">{name[0]}</span>
+      {!compact && <span className="brand-name"><Wordmark id={cfg.ui.brand.wordmark} name={name} /></span>}
+    </Link>
+  );
+}
+
+interface NavEntry { to: string; icon: IconName; label: string; on: boolean; soon?: boolean; count?: number }
+
+/** Contract K9: guest answers the recruiter has not seen yet. Total from GET /api/jobs (`answered`); seen = total at the last visit to /shortlist. */
+function useUnreadAnswers(): number {
+  const { pathname } = useLocation();
+  const { session } = useApp();
+  const [total, setTotal] = useState(0);
+  const [seen, setSeen] = useState(() => Number(localStorage.getItem('ats_answers_seen') ?? 0));
+  useEffect(() => {
+    let live = true;
+    const tick = () => { api.jobs().then((j) => { if (live) setTotal(j.reduce((n, x) => n + ((x as { answered?: number }).answered ?? 0), 0)); }).catch(() => undefined); };
+    tick();
+    const t = setInterval(tick, 8000);
+    return () => { live = false; clearInterval(t); };
+  }, [session.role, pathname]);
+  useEffect(() => {
+    if (pathname.startsWith('/shortlist') && total !== seen) { localStorage.setItem('ats_answers_seen', String(total)); setSeen(total); }
+  }, [pathname, total, seen]);
+  return Math.max(0, total - seen);
+}
+/** Every item the specs name (contract I4). Unbuilt ones open /soon/:key. */
+function useNav(unread = 0): { main: NavEntry[]; modules: NavEntry[] } {
+  const { cfg, isFde, term } = useApp();
+  const { pathname } = useLocation();
+  const at = (p: string) => pathname.startsWith(p);
+  const jobs: NavEntry = { to: '/', icon: 'briefcase', label: term('job_plural', term('nav_1', S.navJobs)), on: pathname === '/' || at('/jobs') };
+  const links: NavEntry = { to: '/shortlist', icon: 'send', label: term('nav_3', S.navLinks), on: at('/shortlist'), count: unread };
+  const core: NavEntry[] = isFde ? [{ to: '/core', icon: 'layers', label: S.sharedCore, on: at('/core') }] : [];
+  if (cfg.ui.shellLayout === 'topnav') {
+    return { main: [jobs, { to: '/soon/pool', icon: 'users', label: term('nav_2', S.navPool), on: at('/soon/pool'), soon: true }, links, { to: '/soon/sync', icon: 'refresh', label: term('nav_4', S.navSync), on: at('/soon/sync'), soon: true }], modules: [] }; // Shared core sits in the role menu here: the 56px bar holds the four SIL links
+  }
+  const modules = cfg.ui.showCoreHcmChrome ? (cfg.ui.hcmModules ?? DS.modules).map((m, i) => ({ to: `/soon/${slug(m)}`, icon: MODULE_ICON[i % MODULE_ICON.length], label: m, on: at(`/soon/${slug(m)}`), soon: true })) : [];
+  return { main: [jobs, links, ...core], modules };
+}
+/** Title for /soon/:key: the nav item's own name. */
+export function useSoonTitle(key: string): string {
+  const nav = useNav();
+  return [...nav.main, ...nav.modules].find((n) => n.to === `/soon/${key}`)?.label ?? key;
+}
+function NavItems({ items, cls }: { items: NavEntry[]; cls: string }) {
+  return <>{items.map((n) => (
+    <NavLink key={n.to} to={n.to} data-tip={n.label} title={cls === 'topnav-item' ? n.label : undefined} aria-current={n.on ? 'page' : undefined} className={`${cls} ${n.on ? 'active' : ''} ${n.soon ? 'soon' : ''}`}>
+      <Icon name={n.icon} /><span className="nav-label">{n.label}</span>
+      {!!n.count && <span className="count-chip num" data-testid="answers-count">{n.count}</span>}
+    </NavLink>
+  ))}</>;
+}
+
+function Rail({ collapsed, toggle }: { collapsed: boolean; toggle: () => void }) {
+  const nav = useNav(useUnreadAnswers());
+  const { term } = useApp();
+  const footer = term('footer', '');
+  return (
+    <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Main">
+      <div className="rail-brand"><Brand compact={collapsed} /></div>
+      <div className="rail-nav">
+        <div className="rail-group">{S.railGroup}</div>
+        <NavItems items={nav.main} cls="rail-item" />
+        {nav.modules.length > 0 && <div className="rail-sep" />}
+        <NavItems items={nav.modules} cls="rail-item" />
+      </div>
+      <div className="rail-foot">
+        {footer && !collapsed && <div className="rail-brandline" data-ds="footer-brand">{footer}</div>}
+        <button type="button" className="rail-item rail-toggle" data-tip={collapsed ? S.expandRail : S.collapseRail} aria-label={collapsed ? S.expandRail : S.collapseRail} onClick={toggle}>
+          <Icon name="panel" /><span className="nav-label">{S.collapseRail}</span>
+        </button>
+      </div>
     </nav>
   );
 }
 
+/** Rail shell (DS 3.1): "TalentFlow ATS / {jobs} / {job title}" in the top bar. */
+function Breadcrumb({ head }: { head: ShellHead | null }) {
+  const { term } = useApp();
+  return (
+    <nav className="crumb grow" aria-label="Breadcrumb">
+      <span>{term('crumb_root', S.crumbRoot)}</span>
+      {(head?.crumb ?? []).map((c) => <Link key={c.to} to={c.to}>{c.label}</Link>)}
+      {head?.title && <span aria-current="page">{head.title}</span>}
+    </nav>
+  );
+}
+
+function TopLinks() {
+  const nav = useNav(useUnreadAnswers());
+  return <nav className="topnav-links" aria-label="Main"><NavItems items={nav.main} cls="topnav-item" /></nav>;
+}
+
 export function Shell({ children }: { children: ReactNode }) {
-  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health } = useApp();
+  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health, term } = useApp();
   const [inspecting, setInspecting] = useState(false);
-  const [crumbTitle, setCrumbTitle] = useState<string | null>(null);
+  const [head, setHead] = useState<ShellHead | null>(null);
+  const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
   const [wide, setWide] = useState(window.innerWidth >= 1440);
   useEffect(() => {
     const h = () => setWide(window.innerWidth >= 1440);
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);
   }, []);
+  useEffect(() => { if (inspectorOpen) guideDone('inspector'); }, [inspectorOpen]);
+  const collapseRail = useCallback((v: boolean) => setInspecting(v), []);
+  const ctx = useMemo(() => ({ setHead, collapseRail }), [collapseRail]);
   const rail = cfg.ui.shellLayout === 'rail';
+  const collapsed = userCollapsed ?? (inspecting && !wide);
+  const back = head?.crumb?.length ? head.crumb[head.crumb.length - 1] : null;
   return (
-    <Layout.Provider value={setInspecting}>
-      <CrumbCtx.Provider value={setCrumbTitle}>
-      <div className="app">
-        <TopBar crumbTitle={crumbTitle} />
-        <DegradedBanner openControls={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }} openHealth={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'health'); setInspectorOpen(true); }} />
-        {!degraded && isFde && health?.fault && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest} · fault injected, new CVs fall back to keyword rules</Banner>}
-        <div className="app-body">
-          {rail && <Rail collapsed={inspecting && !wide} />}
-          <main className="main">{children}</main>
+    <ShellContext.Provider value={ctx}>
+      <div className={`app ${rail ? 'app-rail' : 'app-topnav'}`}>
+        {rail && <Rail collapsed={collapsed} toggle={() => setUserCollapsed(!collapsed)} />}
+        <div className="app-col">
+          {rail ? (
+            <header className="topbar"><Breadcrumb head={head} /><Tools rail /></header>
+          ) : (
+            <header className="topbar topnav">
+              <Brand />
+              <PodSwitch />
+              <TopLinks />
+              <span className="grow" />
+              <Tools rail={false} />
+            </header>
+          )}
+          <DegradedBanner openControls={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }} openHealth={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'health'); setInspectorOpen(true); }} />
+          {rail && cfg.ui.showCoreHcmChrome && health?.fault === FAULT_PAYROLL_LOCK && <Banner kind="lock"><span data-ds="payroll-lock">{DS.payrollLock}</span><span className="banner-note">{DS.payrollLockLink}</span></Banner>}
+          {!degraded && isFde && health?.fault && health.fault !== FAULT_PAYROLL_LOCK && health.fault !== FAULT_ERP_LOCK && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest}</Banner>}
+          <main className="main">
+            {!rail && back && <div className="crumb-line"><nav className="crumb" aria-label="Breadcrumb"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav></div>}
+            {children}
+            {!rail && term('footer', '') && <footer className="app-foot" data-ds="footer-brand">{term('footer', '')}</footer>}
+          </main>
         </div>
         {inspectorOpen && <Inspector />}
         {requestOpen && <AllowanceModal onClose={() => setRequestOpen(false)} />}
-        <Toasts />
+        <div className="dock"><Toasts /><Guide /></div>
       </div>
-      </CrumbCtx.Provider>
-    </Layout.Provider>
+    </ShellContext.Provider>
   );
 }
-

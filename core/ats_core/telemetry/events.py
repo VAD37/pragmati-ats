@@ -283,6 +283,13 @@ def describe(name: str, p: dict, actor: str | None = None, job_title: str | None
             return f"{a} sent shortlist {x.get('shortlist_id')} with {x.get('n', 0)} CVs the second check could not read"
         if name == "rating.given":
             return f"{a} rated {x.get('score')}/5 on {x.get('screen')}"
+        if name == "job.drafted":
+            how = {"ai": "AI", "keywords": "keyword rules", "similar": "a similar job"}.get(x.get("source"), "keyword rules")
+            return f"{a} drafted job criteria from pasted text ({how}{', cached' if x.get('cached') else ''}), {_usd(x.get('cost_usd'))}"
+        if name == "job.created":
+            return f"{a} created {job()} with {x.get('n_must', 0)} must-haves"
+        if name == "job.pool_scored":
+            return f"{a} ranked the existing pool for {job()}: {x.get('n', 0)} CVs, about {_usd2(x.get('estimate_usd'))}"
         return name
 
     try:
@@ -340,7 +347,7 @@ def _lookup(cur, name: str, p: dict) -> tuple[str | None, dict]:
         if name == "run.started":
             extra["cached"] = 0
     if name == "guest.link_sent" and jid:
-        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name IN ('cvs.uploaded', 'intake.pulled') AND props->>'job_id'=%s", (jid,))
+        cur.execute("SELECT extract(epoch FROM (now() - min(ts))) AS s FROM events WHERE name IN ('job.created', 'cvs.uploaded', 'intake.pulled') AND props->>'job_id'=%s", (jid,))
         r = cur.fetchone()
         if r and r["s"] is not None:
             extra["after_s"] = float(r["s"])

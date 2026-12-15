@@ -79,3 +79,19 @@ export function shortModel(model: string | undefined): string {
   const m = /(haiku|sonnet|opus)/i.exec(model ?? '');
   return m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : (model ?? 'AI');
 }
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** DS 2.5: every timestamp reads "12 Dec 2026, 14:35 ICT"; `title` carries ISO-8601 UTC. Use: <time {...fmtTime(iso)} /> or fmtTime(iso).text. */
+export function fmtTime(iso: string | number | Date | null | undefined): { text: string; title: string; dateTime: string; children: string } {
+  const d = iso == null ? new Date(NaN) : new Date(iso);
+  if (isNaN(d.getTime())) return { text: '--', title: '', dateTime: '', children: '--' };
+  const t = new Date(d.getTime() + 7 * 3_600_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const text = `${p(t.getUTCDate())} ${MON[t.getUTCMonth()]} ${t.getUTCFullYear()}, ${p(t.getUTCHours())}:${p(t.getUTCMinutes())} ICT`;
+  const utc = d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return { text, title: utc, dateTime: utc, children: text };
+}
+/** DS 2.5: VND with dot thousands separators, "1.450.000.000 ₫". */
+export function fmtVnd(n: number | null | undefined): string {
+  return n == null || isNaN(n) ? '--' : `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ₫`;
+}
