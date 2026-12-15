@@ -1,0 +1,383 @@
+{
+ "_doc": "Config for tests/ux/metrics.py and shots.py (see README.md). Selectors: string or list of fallbacks (first with a visible match wins; list/row/scope/surfaces are plain CSS). Steps: click, check <sel> (+limit N), fill [sel,value], press, wait ms, copy_to <var>, nav <path> (client-side). optional:true on a step skips it silently. require: selectors that must be visible (an entry that is a list = any one), else the state is SKIPPED. optional:true on a screen = a SKIPPED state does not fail --strict. gate:false = measured, not gated. budget = contract B as amended by H3/H2; screen budgets override the global one; null = not checked. scope = measure only inside that element. shape_exempt = subtree excluded from the Carbon/Silico shape check.",
+ "settle_ms": 900,
+ "boot_steps": [
+  {
+   "click": "button:text-is(\"EN\")",
+   "optional": true
+  }
+ ],
+ "shell": {
+  "primary": "[data-testid=\"shell-nav\"]",
+  "fallback": [
+   "nav",
+   "header.topbar",
+   "aside:not(.pane-inspector):not([data-testid=\"evidence\"])"
+  ]
+ },
+ "surfaces": [
+  "[role=\"dialog\"]",
+  "[data-surface]",
+  "[data-testid=\"drawer\"]",
+  "[data-testid=\"evidence\"]",
+  "aside.pane-inspector"
+ ],
+ "budget": {
+  "words_above_list": 30,
+  "clickables_above_list": 9,
+  "row_words": 10,
+  "row_flags": 1,
+  "row_tags": 3,
+  "row_band_chips": null,
+  "max_string_words": 8,
+  "primary": [
+   1,
+   1
+  ],
+  "shape": true
+ },
+ "defaults": {
+  "list_selector": [
+   "[data-testid=\"list\"]",
+   "table.grid",
+   "[role=\"table\"]"
+  ],
+  "row_selector": [
+   "[data-testid=\"row\"]",
+   "table.grid tbody tr"
+  ]
+ },
+ "screens": [
+  {
+   "name": "home",
+   "path": "/",
+   "expect_path": "*",
+   "list_selector": [
+    "[data-testid=\"needs-you\"]"
+   ],
+   "budget": {
+    "words_above_list": 30,
+    "clickables_above_list": 1,
+    "row_words": 6,
+    "row_flags": 0,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "jobs-new",
+   "path": "/jobs/new",
+   "require": [
+    "[data-testid=\"page-title\"]"
+   ],
+   "budget": {
+    "words_above_list": 25,
+    "clickables_above_list": 6,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "ranked",
+   "path": "/jobs/{first_job}",
+   "budget": {
+    "row_band_chips": 1
+   }
+  },
+  {
+   "name": "evidence",
+   "path": "/jobs/{first_job}",
+   "steps": [
+    {
+     "click": [
+      "[data-testid=\"row\"]",
+      "table.grid tbody tr"
+     ]
+    },
+    {
+     "wait": 700
+    }
+   ],
+   "require": [
+    [
+     "[data-testid=\"evidence\"]",
+     ".pane-inspector"
+    ]
+   ],
+   "scope": [
+    "[data-testid=\"evidence\"]",
+    "aside.pane-inspector"
+   ],
+   "list_selector": [
+    "[data-testid=\"musthaves\"]"
+   ],
+   "row_selector": [
+    "[data-testid=\"evidence\"] [data-testid=\"musthave\"]"
+   ],
+   "budget": {
+    "words_above_list": 45,
+    "clickables_above_list": 7,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "send-modal",
+   "path": "/jobs/{first_job}",
+   "steps": [
+    {
+     "check": [
+      "[data-testid=\"row\"] input[type=\"checkbox\"]",
+      "table.grid tbody tr input[type=\"checkbox\"]"
+     ],
+     "optional": true,
+     "limit": 3
+    },
+    {
+     "click": [
+      "[data-testid=\"primary-action\"]",
+      "[data-primary]",
+      "button.btn-primary:has-text(\"Send\")"
+     ]
+    },
+    {
+     "wait": 1200
+    }
+   ],
+   "require": [
+    "[role=\"dialog\"]"
+   ],
+   "scope": [
+    "[role=\"dialog\"]"
+   ],
+   "budget": {
+    "words_above_list": 30,
+    "clickables_above_list": 7,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "link-created",
+   "path": "/jobs/{first_job}",
+   "steps": [
+    {
+     "check": [
+      "[data-testid=\"row\"] input[type=\"checkbox\"]",
+      "table.grid tbody tr input[type=\"checkbox\"]"
+     ],
+     "optional": true,
+     "limit": 3
+    },
+    {
+     "click": [
+      "[data-testid=\"primary-action\"]",
+      "[data-primary]",
+      "button.btn-primary:has-text(\"Send\")"
+     ]
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+    },
+    {
+     "wait": 800
+    }
+   ],
+   "require": [
+    "text=Copy link"
+   ],
+   "scope": [
+    "[role=\"dialog\"]"
+   ],
+   "budget": {
+    "words_above_list": 30,
+    "clickables_above_list": 7,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "shortlist",
+   "path": "/shortlist",
+   "budget": {
+    "words_above_list": 15,
+    "clickables_above_list": 2,
+    "row_words": 8,
+    "row_flags": null,
+    "row_tags": null,
+    "primary": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "name": "shortlist-with-link",
+   "path": "/jobs/{first_job}",
+   "steps": [
+    {
+     "check": [
+      "[data-testid=\"row\"] input[type=\"checkbox\"]",
+      "table.grid tbody tr input[type=\"checkbox\"]"
+     ],
+     "optional": true,
+     "limit": 3
+    },
+    {
+     "click": [
+      "[data-testid=\"primary-action\"]",
+      "[data-primary]",
+      "button.btn-primary:has-text(\"Send\")"
+     ]
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "click": "text=Done"
+    },
+    {
+     "nav": "/shortlist"
+    },
+    {
+     "wait": 800
+    }
+   ],
+   "expect_path": "*",
+   "budget": {
+    "words_above_list": 15,
+    "clickables_above_list": 2,
+    "row_words": 8,
+    "row_flags": null,
+    "row_tags": null,
+    "primary": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "name": "guest",
+   "path": "/jobs/{first_job}",
+   "steps": [
+    {
+     "check": [
+      "[data-testid=\"row\"] input[type=\"checkbox\"]",
+      "table.grid tbody tr input[type=\"checkbox\"]"
+     ],
+     "optional": true,
+     "limit": 3
+    },
+    {
+     "click": [
+      "[data-testid=\"primary-action\"]",
+      "[data-primary]",
+      "button.btn-primary:has-text(\"Send\")"
+     ]
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+    },
+    {
+     "wait": 800
+    },
+    {
+     "click": "text=Copy link"
+    },
+    {
+     "copy_to": "link"
+    },
+    {
+     "click": "text=Done"
+    },
+    {
+     "nav": "{link}"
+    },
+    {
+     "wait": 1000
+    }
+   ],
+   "expect_path": "*",
+   "shape_exempt": [
+    "[data-testid=\"guest-body\"]"
+   ],
+   "budget": {
+    "words_above_list": 40,
+    "clickables_above_list": null,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "inspector",
+   "path": "/jobs/{first_job}",
+   "optional": true,
+   "steps": [
+    {
+     "click": [
+      "[data-testid=\"inspector-open\"]",
+      "button:has-text(\"Inspector\")",
+      "a:has-text(\"Inspector\")"
+     ]
+    },
+    {
+     "wait": 800
+    }
+   ],
+   "require": [
+    [
+     "[data-testid=\"inspector\"]",
+     "[data-testid=\"drawer\"]"
+    ]
+   ],
+   "scope": [
+    "[data-testid=\"inspector\"]",
+    "[data-testid=\"drawer\"]"
+   ],
+   "budget": {
+    "words_above_list": 30,
+    "clickables_above_list": 6,
+    "row_words": 8,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "core",
+   "path": "/core",
+   "optional": true,
+   "budget": {
+    "words_above_list": 25,
+    "clickables_above_list": 1,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
+  },
+  {
+   "name": "kit",
+   "path": "/kit",
+   "optional": true,
+   "gate": false,
+   "require": [
+    "[data-testid=\"page-title\"]"
+   ]
+  }
+ ]
+}

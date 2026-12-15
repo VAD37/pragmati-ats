@@ -12,8 +12,10 @@ SHA=$(git -C "$ROOT" rev-parse HEAD)
 WT="${TMPDIR:-/tmp}/ats-ci-$SHA"
 PG=ats-ci-pg
 PORT=55499
+VPID=
 
 cleanup() {
+  [ -z "$VPID" ] || kill "$VPID" >/dev/null 2>&1 || true
   docker rm -f "$PG" >/dev/null 2>&1 || true
   git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true
 }
@@ -34,6 +36,32 @@ ATS_AI=mock DATABASE_URL="postgresql://ats:ats@localhost:$PORT/ats" uv run pytes
 
 echo "== web"
 (cd web && npm ci --silent && npx tsc --noEmit && npx vitest run && npm run build)
+
+echo "== ux"
+# Contract before code (pilot rule U8): every screen file changed since origin/main needs a section in the contract.
+UXFAIL=0
+if git rev-parse --verify -q origin/main >/dev/null; then
+  MISSING=
+  for f in $(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- web/src/core/screens/); do
+    b=$(basename "$f"); b=${b%.*}
+    grep -qw "$b" docs/ux/v2-contract.md || MISSING="$MISSING $b"
+  done
+  if [ -n "$MISSING" ]; then echo "ux: screens changed with no mention in docs/ux/v2-contract.md:$MISSING"; UXFAIL=1; fi
+else
+  echo "ux: origin/main not found, contract-before-code check skipped"
+fi
+# Budgets from the contract (tests/ux/metrics.py): mock UI from this clean worktree, killed by its own pid.
+UXPORT=$(uv run --no-project python -c "import socket; s = socket.socket(); s.bind(('127.0.0.1', 0)); print(s.getsockname()[1])")
+VITE_MOCK=1 node web/node_modules/vite/bin/vite.js web --port "$UXPORT" --strictPort --mode mock >"$WT/ux-vite.log" 2>&1 &
+VPID=$!
+n=0
+until curl -sf "http://localhost:$UXPORT/" >/dev/null 2>&1; do
+  n=$((n + 1))
+  if [ "$n" -gt 60 ]; then echo "ux: vite did not answer on $UXPORT"; cat "$WT/ux-vite.log"; exit 1; fi
+  sleep 1
+done
+uv run --no-project --with playwright python -I tests/ux/metrics.py --strict --base "http://localhost:$UXPORT" || UXFAIL=1
+[ "$UXFAIL" -eq 0 ] || { echo "== ux FAILED"; exit 1; }
 
 echo "== shared-core"
 uv run python scripts/shared_core.py
