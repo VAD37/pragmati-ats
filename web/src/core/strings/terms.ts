@@ -13,6 +13,6 @@ export const TERMS_VI: Record<'with_hcm' | 'standalone', Record<string, string>>
     nav_4: 'Webhook ERP', unit: 'Nhóm khách hàng', hiring_manager: 'Trưởng nhóm kỹ thuật của khách', internal_source: 'Nhân sự nội bộ sắp rảnh',
     reviewer: 'Khách hàng', approver_gate: 'Trưởng nhóm triển khai và khách duyệt', internal: 'Nhân sự nội bộ sắp rảnh', downstream: 'Đồng bộ ERP phân bổ nhân sự',
     bench_chip: 'Gồm nhân sự sắp rảnh', send_shortlist: 'Gửi danh sách ẩn danh', create_link: 'Tạo liên kết cho khách', shortlist_title: 'Gửi {n} kỹ sư cho khách, ẩn danh',
-    new_job: 'Nhu cầu mới', job_word: 'nhu cầu', job_word_plural: 'nhu cầu', person: 'Kỹ sư', crumb_root: 'Silico Talent', guest_reason_hint: 'Lý do kỹ thuật, một dòng', guest_hold_hint: 'Trả về người gửi',
+    new_job: 'Nhu cầu mới', job_word: 'nhu cầu', job_word_plural: 'nhu cầu', person: 'Kỹ sư', guest_reason_hint: 'Lý do kỹ thuật, một dòng', guest_hold_hint: 'Trả về người gửi',
   },
 };
