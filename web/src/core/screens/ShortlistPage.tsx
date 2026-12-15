@@ -9,6 +9,7 @@ import { useApp } from '../state';
 import { S } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { ShortlistModal } from './ShortlistModal';
+import { ViewEmail } from './mail/EmailView';
 import '../styles/evidence.css';
 
 const LINK_URLS = 'ats_link_urls';
@@ -274,6 +275,7 @@ export function ShortlistPage() {
                                 </span>
                                 {l.sla?.state === EV_DS.slaEscalated && nodes.length < 2 && <span className={`tag ${l.sla.state === EV_DS.slaEscalated ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{l.sla.state}</span>}
                                 <span className="grow" />
+                                <ViewEmail sid={d.id} link={l} url={url} />
                                 {on && !viewer && !remindedLately(l) && nodes.find((n) => String(n.link_id) === String(l.id))?.owes && <Button size="sm" icon="send" title={S.evRemindTip} busy={chasing === String(l.id)} onClick={() => void remind(d.id, l)}>{S.evRemind}</Button>}
                                 {on && <LinkActions url={url} onCopy={() => url && copy(url)} onRevoke={viewer ? undefined : () => void revoke(l)} />}
                               </li>

@@ -2,6 +2,7 @@
 import { jobsMock, resetJobs, type JobsCtx } from './jobs';
 import { importsMock } from './imports';
 import { poolMock } from './pool';
+import { mailMock, type MailCtx } from './mail';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
 import { mockFileBlob, mockFileInfo } from './files';
@@ -512,6 +513,32 @@ function seedFlow(t: Tenant) {
   state.answered = 2;
 }
 
+/** What the review email mock (./mail.ts) reads: the shortlist's people in guest order, and one link with its token. */
+function mailCtx(t: Tenant): MailCtx {
+  const FLAG: Record<string, string> = { assessment_failed: t === 'silico' ? 'Codility: failed' : 'Assessment failed', needs_ocr: 'Scanned CV, partly read' };
+  return {
+    tenant: t,
+    shortlist: (sid, blind) => {
+      const sl = state.shortlists[sid]; if (!sl) return null;
+      const sum = flowSummary(sid); const prefix = CONFIG[t].guest.ref_prefix ?? 'Candidate';
+      const n = state.events.length; const seq = state.evSeq; // the guest page's rows (bench included), without an Inspector event
+      const rows = ranked(new URLSearchParams('include_bench=true')).rows.filter((r) => sl.cv_ids.includes(r.cv_id) && !(state.removed[sid] ?? []).includes(r.cv_id));
+      state.events.length = n; state.evSeq = seq;
+      const people = rows.map((r, i) => {
+        const ref = `${prefix} #${String(i + 1).padStart(2, '0')}`; const musts = (r.must_haves ?? []) as string[];
+        const flag = r.keyword_only ? 'Keyword match only' : r.flags.map((f) => FLAG[f]).find(Boolean) ?? null;
+        return { ref, label: blind ? ref : r.display_name, score: r.keyword_only ? null : r.score, met: musts.filter((v) => v === 'met').length, total: musts.length, flag };
+      });
+      return { job_title: sum.job_title ?? '', unit: sum.unit ?? '', people };
+    },
+    link: (sid, lid) => {
+      const hit = Object.entries(state.links).find(([, l]) => l.shortlist === sid && String(l.id) === lid); if (!hit) return null;
+      const [token, l] = hit;
+      return { token, audience: l.audience ?? null, blind: l.blind, made_at: l.made_at, expires_at: l.expires_at, delivery: l.delivery };
+    },
+  };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** What the jobs mock (./jobs.ts) may read and start here. */
@@ -548,6 +575,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     return { role: state.role, roles: CONFIG[t].roles, ops_roles: [] }; // v2-api: first visit = recruiter, no ops code
   }
   if (pathname === '/api/pool') return poolMock(t, q); // pool group: the shared talent pool
+  const mr = mailMock(method, pathname, b, state.role, mailCtx(t)); if (mr !== undefined) return mr; // review email: preview, sent copy
   const jr = jobsMock(method, pathname, q, b, jobsCtx(t)); // jobs group: list, sample JD, draft, create, score-pool, created and extra seeded jobs
   if (jr !== undefined) return jr;
   const im = importsMock(method, pathname, b, jobsCtx(t), CONFIG[t].intake); if (im !== undefined) return im; // Import CVs drawer: sources, import, batches

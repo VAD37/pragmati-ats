@@ -1,8 +1,8 @@
-// Guest review page /g/:token (contract C9 as amended by I2, I3, J [G], K2). No rail, no nav, no link into the app.
+// Guest review page /g/:token (contract C9 as amended by I2, I3, J [G], K2, Q3). No rail, no nav, no link into the app.
 // One component for both tenants: strip, header, evidence card, must-haves, action bar and states are shared;
 // only the body arrangement (packet | split) differs, and it comes from tenant config.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import '../styles/guest.css';
 import { api, ApiError } from '../api';
 import type { Guest, GuestProfile } from '../types';
@@ -25,6 +25,7 @@ function goneOf(e: unknown): GuestGone | 'error' {
 
 export function GuestPage() {
   const { token = '' } = useParams();
+  const focus = useSearchParams()[0].get('c');  // deep link from the review email (Q3): opens on that person; selecting records nothing
   const { cfg, term } = useApp();
   const [g, setG] = useState<Guest | null>(null);
   const [gone, setGone] = useState<GuestGone | 'error' | null>(null);
@@ -45,10 +46,11 @@ export function GuestPage() {
       const d = { ...raw, profiles: raw.profiles.map((p) => (p.withdrawn ? { ...p, held: true } : p)) };  // withdrawn: no data, no answer
       setG(d);
       setAnswers(Object.fromEntries(d.profiles.filter((p) => p.answer).map((p) => [p.ref, p.answer as Saved])));
+      const asked = focus ? d.profiles.findIndex((p) => p.ref === focus && !p.held) : -1;
       const first = d.profiles.findIndex((p) => !p.held && !p.answer);
-      setCur(first >= 0 ? first : Math.max(0, d.profiles.findIndex((p) => !p.held)));
+      setCur(asked >= 0 ? asked : first >= 0 ? first : Math.max(0, d.profiles.findIndex((p) => !p.held)));
     }).catch((e: unknown) => setGone(goneOf(e)));
-  }, [token]);
+  }, [token, focus]);
   useEffect(load, [load]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (ask) askBox.current?.querySelector<HTMLElement>('textarea, input')?.focus(); }, [ask]);
