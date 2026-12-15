@@ -282,7 +282,7 @@ export function RankedList() {
 
           {codilityRow && (
             <div className="jl-inline" role="status" data-testid="codility-caution">
-              <Icon name="flag" size={14} /><span data-quote>{codilityRow.display_name}</span>
+              <Icon name="flag" size={14} /><span data-quote>{codilityRow.alias ?? codilityRow.display_name}</span>
               <span className="num" data-ds="codility">{LIST_DS.codilityFail(codilityRow.codility?.score ?? 41, codilityRow.codility?.days_ago ?? 4)}</span>
             </div>
           )}
@@ -379,9 +379,9 @@ function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; 
     <div className={cx('list-row jl-row', ticked && 'ticked', open && 'sel')} data-testid="row" role="button" tabIndex={0} aria-pressed={open} onClick={onOpen}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(); } }}>
       <span className="jl-c-tick" onClick={(e) => e.stopPropagation()}>
-        <input type="checkbox" className="check" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={S.tickAria(r.display_name)} />
+        <input type="checkbox" className="check" checked={ticked} onChange={(e) => onTick(e.target.checked)} aria-label={S.tickAria(r.alias ?? r.display_name)} />
       </span>
-      <strong className="row-title jl-c-name" data-quote>{r.display_name}</strong>
+      <strong className="row-title jl-c-name" data-quote>{r.alias ?? r.display_name}</strong>
       <span className="jl-c-score"><ScoreChip r={r} /></span>
       <span className="jl-c-tags">
         <span className="row-tags">{tags.map((t) => <Tag key={t.kind} title={TAG_TIP(t, r)}>{TAG_TEXT(t)}</Tag>)}</span>

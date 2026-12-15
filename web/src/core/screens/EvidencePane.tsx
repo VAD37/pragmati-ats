@@ -201,7 +201,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
 
   return (
     <>
-    <SlideOver title={ev.display_name} onClose={onClose}
+    <SlideOver title={ev.alias ?? ev.display_name} meta={ev.alias ? <span className="muted" data-quote>{ev.display_name}</span> : undefined} onClose={onClose}
       footer={<>
         {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={setWhy} rows={2} /></div>}
         {blockCause}

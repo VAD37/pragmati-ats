@@ -44,6 +44,16 @@ def weights_from(q: dict) -> dict | None:
     return {**DEFAULT_W, **w} if w else None
 
 
+def aliases(cur, tenant, job_id: str) -> dict:
+    """{cv_id: "<ref_prefix> #NN"} for a tenant whose guests are always blind: one stable number per CV of the job (upload order).
+    Empty for other tenants, whose rows keep the name. The name itself stays in the payload for the evidence pane header."""
+    if not tenant.guest.get("always_blind"):
+        return {}
+    prefix = tenant.guest.get("ref_prefix", "Candidate")
+    cur.execute("SELECT id FROM cv_documents WHERE job_id=%s ORDER BY id", (job_id,))
+    return {r["id"]: f"{prefix} #{n:02d}" for n, r in enumerate(cur.fetchall(), 1)}
+
+
 def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None = None, min_score: float | None = None,
            q: str | None = None, include_bench: bool = False, emit_event: bool = True) -> dict:
     cur.execute(
@@ -129,6 +139,9 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
             r["bucket"] = BUCKET_OF_BAND[o["band"]]
             r["override"] = {"band": o["band"], "reason": o["reason"], "by_role": o["role"],
                              "note": f"Band changed by {o['role']}: {o['reason']}"}
+    al = aliases(cur, tenant, job["id"])
+    for r in rows:  # blind tenant: the row shows the alias, not the name
+        r["alias"] = al.get(r["cv_id"])
     bench_count = sum(1 for r in rows if r["source_type"] == "internal_bench")
     if not include_bench:
         rows = [r for r in rows if r["source_type"] != "internal_bench"]
