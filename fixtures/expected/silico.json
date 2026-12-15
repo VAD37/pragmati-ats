@@ -295,6 +295,1055 @@
       ],
       "rank_hint": "top1",
       "why": "Same engineer in the US pod (INTERVIEW_FINAL, soft lock)."
+    },
+    {
+      "file": "phan-thi-hong-nhung-java-backend-engineer.pdf",
+      "job_id": "si-java",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "dang-huu-phuoc-java-tech-lead.pdf",
+      "job_id": "si-java",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 8,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "mac-duc-thinh-java-backend-engineer.txt",
+      "job_id": "si-java",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "vo-dinh-khoi-java-backend-engineer.pdf",
+      "job_id": "si-java",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [
+        "bench"
+      ],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "tran-nhat-minh-go-backend-engineer.pdf",
+      "job_id": "si-go",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "pham-gia-hung-go-backend-engineer.pdf",
+      "job_id": "si-go",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "do-thi-ngan-platform-engineer.pdf",
+      "job_id": "si-go",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "le-thi-thanh-van-site-reliability-engineer.pdf",
+      "job_id": "si-go",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "nguyen-bao-long-devops-engineer.pdf",
+      "job_id": "si-go",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "le-thi-thanh-van-site-reliability-engineer.pdf",
+      "job_id": "si-sre-us",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "nguyen-bao-long-devops-engineer.pdf",
+      "job_id": "si-sre-us",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "do-thi-ngan-platform-engineer.pdf",
+      "job_id": "si-sre-us",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "cu-minh-tri-systems-engineer.txt",
+      "job_id": "si-sre-us",
+      "bucket": "bad_fit",
+      "band_range": [
+        "C",
+        "D"
+      ],
+      "score_range": [
+        5,
+        54
+      ],
+      "relevant_years": 3,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, weak for this demand (wide range on purpose)."
+    },
+    {
+      "file": "vo-thi-cam-tu-senior-frontend-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "dinh-quoc-bao-frontend-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "truong-hai-nam-software-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "D"
+      ],
+      "score_range": [
+        0,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, mixed for this demand (wide range on purpose)."
+    },
+    {
+      "file": "ngo-thi-phuong-anh-frontend-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 3,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "kieu-anh-tuan-web-developer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "ly-hoang-son-junior-frontend-developer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "junior",
+      "band_range": [
+        "C",
+        "B"
+      ],
+      "score_range": [
+        20,
+        69
+      ],
+      "relevant_years": 1,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, junior for this demand (wide range on purpose)."
+    },
+    {
+      "file": "cao-thi-thu-hien-senior-frontend-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [
+        "bench"
+      ],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "duong-thi-mai-huong-data-engineer.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "quach-van-dat-data-engineer.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "to-thi-bich-hanh-data-analyst.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "bad_fit",
+      "band_range": [
+        "C",
+        "D"
+      ],
+      "score_range": [
+        5,
+        54
+      ],
+      "relevant_years": 3,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, weak for this demand (wide range on purpose)."
+    },
+    {
+      "file": "chau-minh-khang-machine-learning-engineer.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "ha-thi-diem-my-data-engineer.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "lam-quoc-hung-python-developer.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "dinh-huu-loc-data-engineer.pdf",
+      "job_id": "si-data-sg",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [
+        "bench"
+      ],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "truong-hai-nam-software-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "thai-binh-duong-software-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "vo-thi-cam-tu-senior-frontend-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "dinh-quoc-bao-frontend-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "vuong-thi-ngoc-lan-backend-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "banh-quoc-tuan-backend-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [
+        "bench"
+      ],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "vuong-thi-ngoc-lan-backend-engineer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "tu-van-phuc-backend-engineer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "mai-xuan-bach-backend-engineer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "junior",
+      "band_range": [
+        "C",
+        "B"
+      ],
+      "score_range": [
+        20,
+        69
+      ],
+      "relevant_years": 2,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, junior for this demand (wide range on purpose)."
+    },
+    {
+      "file": "thai-binh-duong-software-engineer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "D"
+      ],
+      "score_range": [
+        0,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, mixed for this demand (wide range on purpose)."
+    },
+    {
+      "file": "truong-hai-nam-software-engineer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "D"
+      ],
+      "score_range": [
+        0,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, mixed for this demand (wide range on purpose)."
+    },
+    {
+      "file": "banh-quoc-tuan-backend-engineer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [
+        "bench"
+      ],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "lam-quoc-hung-python-developer.pdf",
+      "job_id": "si-node-au",
+      "bucket": "bad_fit",
+      "band_range": [
+        "C",
+        "D"
+      ],
+      "score_range": [
+        5,
+        54
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, weak for this demand (wide range on purpose)."
+    },
+    {
+      "file": "huynh-khai-hoan-unity-gameplay-engineer.pdf",
+      "job_id": "si-unity-jp",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "tang-thi-thuy-linh-unity-gameplay-engineer.pdf",
+      "job_id": "si-unity-jp",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "sam-duc-duy-unreal-engine-programmer.pdf",
+      "job_id": "si-unity-jp",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "khuc-bao-ngoc-unity-gameplay-engineer.pdf",
+      "job_id": "si-unity-jp",
+      "bucket": "junior",
+      "band_range": [
+        "C",
+        "B"
+      ],
+      "score_range": [
+        20,
+        69
+      ],
+      "relevant_years": 1,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, junior for this demand (wide range on purpose)."
+    },
+    {
+      "file": "tran-nhat-minh-go-backend-engineer.pdf",
+      "job_id": "si-go-jp",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "pham-gia-hung-go-backend-engineer.pdf",
+      "job_id": "si-go-jp",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "do-thi-ngan-platform-engineer.pdf",
+      "job_id": "si-go-jp",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "le-thi-thanh-van-site-reliability-engineer.pdf",
+      "job_id": "si-go-jp",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "phan-thi-hong-nhung-java-backend-engineer.pdf",
+      "job_id": "si-java-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "bui-van-hau-java-backend-engineer.pdf",
+      "job_id": "si-java-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "dang-huu-phuoc-java-tech-lead.pdf",
+      "job_id": "si-java-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 8,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "luong-thi-kim-chi-java-backend-engineer.pdf",
+      "job_id": "si-java-uk",
+      "bucket": "junior",
+      "band_range": [
+        "C",
+        "B"
+      ],
+      "score_range": [
+        20,
+        69
+      ],
+      "relevant_years": 2,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, junior for this demand (wide range on purpose)."
+    },
+    {
+      "file": "vo-dinh-khoi-java-backend-engineer.pdf",
+      "job_id": "si-java-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [
+        "bench"
+      ],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "kim-thi-tuyet-mai-qa-automation-engineer.pdf",
+      "job_id": "si-qa-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 5,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "au-van-thang-qa-engineer.pdf",
+      "job_id": "si-qa-uk",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 3,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, ok for this demand (wide range on purpose)."
+    },
+    {
+      "file": "chung-thi-ha-sdet.pdf",
+      "job_id": "si-qa-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, fit for this demand (wide range on purpose)."
+    },
+    {
+      "file": "luc-minh-quan-manual-test-engineer.pdf",
+      "job_id": "si-qa-uk",
+      "bucket": "bad_fit",
+      "band_range": [
+        "C",
+        "D"
+      ],
+      "score_range": [
+        5,
+        54
+      ],
+      "relevant_years": 4,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Wider pool, weak for this demand (wide range on purpose)."
+    },
+    {
+      "file": "le-hoang-yen-frontend-react.pdf",
+      "job_id": "si-fe-eu",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 0,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Existing engineer ranked in a second pod (si-fe-eu)."
+    },
+    {
+      "file": "cao-thi-ngoc-anh-senior-java-fintech.txt",
+      "job_id": "si-java-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 8,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Existing engineer ranked in a second pod (si-java-uk)."
+    },
+    {
+      "file": "nguyen-duc-anh-senior-java-spring.pdf",
+      "job_id": "si-java-uk",
+      "bucket": "best_fit",
+      "band_range": [
+        "A",
+        "B"
+      ],
+      "score_range": [
+        70,
+        100
+      ],
+      "relevant_years": 7,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Existing engineer ranked in a second pod (si-java-uk)."
+    },
+    {
+      "file": "dao-minh-quan-go-kubernetes-engineer.pdf",
+      "job_id": "si-go-jp",
+      "bucket": "good",
+      "band_range": [
+        "A",
+        "C"
+      ],
+      "score_range": [
+        35,
+        100
+      ],
+      "relevant_years": 6,
+      "flags": [],
+      "rank_hint": null,
+      "why": "Existing engineer ranked in a second pod (si-go-jp)."
     }
   ]
 }

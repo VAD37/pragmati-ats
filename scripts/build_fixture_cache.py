@@ -83,7 +83,8 @@ def pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
         if ports.bench is not None:
             for j in seed.get("jobs", []):
                 if j.get("confidentiality", "standard") == "standard":
-                    out += [(j["id"], b["file"], cv_bytes(tenant, b["file"]), j["criteria"]) for b in ports.bench.list_rolloffs()]
+                    out += [(j["id"], b["file"], cv_bytes(tenant, b["file"]), j["criteria"]) for b in ports.bench.list_rolloffs()
+                            if not b.get("jobs") or j["id"] in b["jobs"]]  # same rule as reset: a roll-off may name its demands
     except Exception as e:  # noqa: BLE001
         print(f"  note: bench roll-off CVs not included ({e})")
     return out + intake_pairs(tenant)

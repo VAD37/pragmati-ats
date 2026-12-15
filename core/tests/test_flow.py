@@ -267,7 +267,7 @@ def test_position_and_ingest_facts(hcm, sa):
     assert "position" not in sa.get("/api/jobs/si-java").json()  # no position-budget adapter on this deployment
     rows = sa.get("/api/jobs/si-java/ranked?include_bench=1").json()["rows"]
     bench = [r for r in rows if r["source_type"] == "internal_bench"]
-    assert bench and all(r["bench_rolloff_date"] in ("2026-12-28", "2027-01-10") for r in bench)
+    assert bench and all(r["bench_rolloff_date"] in ("2026-12-28", "2027-01-10", "2027-01-20") for r in bench)
     assert all("bench_rolloff_date" not in r for r in rows if r["source_type"] != "internal_bench")
     # agency-owned CVs carry the agency and the day its ownership ends (shown on the HCM deployment's seed)
     # (the seed's agency CVs arrive with the demo batch, not with the preloads)

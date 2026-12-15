@@ -10,6 +10,26 @@
       "id": "pod-eu",
       "name": "EU Retail Pod",
       "client_name": "Alpenhof Retail GmbH"
+    },
+    {
+      "id": "pod-sg-health",
+      "name": "SG HealthTech Pod",
+      "client_name": "Meridian Care Systems Pte Ltd"
+    },
+    {
+      "id": "pod-au-logistics",
+      "name": "AU Logistics Pod",
+      "client_name": "Harbourline Freight Pty Ltd"
+    },
+    {
+      "id": "pod-jp-gaming",
+      "name": "JP Gaming Pod",
+      "client_name": "Kitsune Interactive KK"
+    },
+    {
+      "id": "pod-uk-insurance",
+      "name": "UK Insurance Pod",
+      "client_name": "Brackenridge Mutual plc"
     }
   ],
   "jobs": [
@@ -106,7 +126,11 @@
         "trinh-van-son-java-spring-bench.pdf",
         "cao-thi-ngoc-anh-senior-java-fintech.txt",
         "ha-minh-triet-appsec-engineer.pdf",
-        "dinh-cong-minh-backend-engineer-codility-failed.pdf"
+        "dinh-cong-minh-backend-engineer-codility-failed.pdf",
+        "phan-thi-hong-nhung-java-backend-engineer.pdf",
+        "dang-huu-phuoc-java-tech-lead.pdf",
+        "mac-duc-thinh-java-backend-engineer.txt",
+        "vo-dinh-khoi-java-backend-engineer.pdf"
       ],
       "demo_batch": [
         "tran-quoc-khanh-principal-java-architect.pdf",
@@ -197,7 +221,12 @@
       "preloaded": [
         "dao-minh-quan-go-kubernetes-engineer.pdf",
         "ta-thi-my-linh-devops-aws.pdf",
-        "doan-van-tuan-sysadmin-linux.txt"
+        "doan-van-tuan-sysadmin-linux.txt",
+        "tran-nhat-minh-go-backend-engineer.pdf",
+        "pham-gia-hung-go-backend-engineer.pdf",
+        "do-thi-ngan-platform-engineer.pdf",
+        "le-thi-thanh-van-site-reliability-engineer.pdf",
+        "nguyen-bao-long-devops-engineer.pdf"
       ],
       "demo_batch": []
     },
@@ -253,7 +282,753 @@
         ]
       },
       "preloaded": [
-        "dao-minh-quan-go-kubernetes-engineer.pdf"
+        "dao-minh-quan-go-kubernetes-engineer.pdf",
+        "le-thi-thanh-van-site-reliability-engineer.pdf",
+        "nguyen-bao-long-devops-engineer.pdf",
+        "do-thi-ngan-platform-engineer.pdf",
+        "cu-minh-tri-systems-engineer.txt"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-fe-eu",
+      "title": "Senior Frontend Engineer (React/TypeScript)",
+      "unit": "EU Retail Pod",
+      "pod_id": "pod-eu",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Senior Frontend Engineer (React/TypeScript)",
+        "role_family": "frontend",
+        "required_years": 5,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "React in production",
+            "keywords": [
+              "react"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "TypeScript",
+            "keywords": [
+              "typescript"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Design system or component library",
+            "keywords": [
+              "storybook|design system"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Automated front-end tests",
+            "keywords": [
+              "jest|playwright|cypress|testing library"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Web performance and accessibility",
+            "keywords": [
+              "web performance|core web vitals|accessib|wcag"
+            ]
+          }
+        ],
+        "skills": [
+          "react",
+          "typescript",
+          "redux",
+          "next.js",
+          "storybook",
+          "jest",
+          "playwright",
+          "css"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Server-side rendering (Next.js)",
+            "keywords": [
+              "next.js|server-side rendering|ssr"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "vo-thi-cam-tu-senior-frontend-engineer.pdf",
+        "dinh-quoc-bao-frontend-engineer.pdf",
+        "truong-hai-nam-software-engineer.pdf",
+        "ngo-thi-phuong-anh-frontend-engineer.pdf",
+        "kieu-anh-tuan-web-developer.pdf",
+        "ly-hoang-son-junior-frontend-developer.pdf",
+        "le-hoang-yen-frontend-react.pdf",
+        "cao-thi-thu-hien-senior-frontend-engineer.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-data-sg",
+      "title": "Data Engineer (Python/Airflow)",
+      "unit": "SG HealthTech Pod",
+      "pod_id": "pod-sg-health",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Data Engineer (Python/Airflow)",
+        "role_family": "data",
+        "required_years": 4,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Python and SQL",
+            "keywords": [
+              "python"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Pipeline orchestration (Airflow or dbt)",
+            "keywords": [
+              "airflow|dbt|dagster"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Warehouse (Snowflake, BigQuery or Redshift)",
+            "keywords": [
+              "snowflake|bigquery|redshift"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Batch or streaming at scale (Spark or Kafka)",
+            "keywords": [
+              "spark|kafka|flink"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Data quality and de-identification",
+            "keywords": [
+              "data quality|great expectations|de-identif|pseudonymi"
+            ]
+          }
+        ],
+        "skills": [
+          "python",
+          "sql",
+          "airflow",
+          "spark",
+          "dbt",
+          "snowflake",
+          "kafka",
+          "aws"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Healthcare data standards (HL7, FHIR)",
+            "keywords": [
+              "hl7|fhir|clinical|healthcare"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "duong-thi-mai-huong-data-engineer.pdf",
+        "quach-van-dat-data-engineer.pdf",
+        "to-thi-bich-hanh-data-analyst.pdf",
+        "chau-minh-khang-machine-learning-engineer.pdf",
+        "ha-thi-diem-my-data-engineer.pdf",
+        "lam-quoc-hung-python-developer.pdf",
+        "dinh-huu-loc-data-engineer.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-fs-sg",
+      "title": "Full-stack Engineer (React + Node.js)",
+      "unit": "SG HealthTech Pod",
+      "pod_id": "pod-sg-health",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Full-stack Engineer (React + Node.js)",
+        "role_family": "fullstack",
+        "required_years": 4,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "React front end",
+            "keywords": [
+              "react"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Node.js and TypeScript back end",
+            "keywords": [
+              "node.js|nodejs|nestjs|express"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "PostgreSQL or another SQL database",
+            "keywords": [
+              "postgresql|postgres|mysql|sql server"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "REST or GraphQL APIs",
+            "keywords": [
+              "rest|graphql"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Docker and CI/CD",
+            "keywords": [
+              "docker|ci/cd|github actions"
+            ]
+          }
+        ],
+        "skills": [
+          "react",
+          "typescript",
+          "node.js",
+          "postgresql",
+          "docker",
+          "rest",
+          "ci/cd"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Healthcare or regulated product",
+            "keywords": [
+              "healthcare|clinical|patient"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "truong-hai-nam-software-engineer.pdf",
+        "thai-binh-duong-software-engineer.pdf",
+        "vo-thi-cam-tu-senior-frontend-engineer.pdf",
+        "dinh-quoc-bao-frontend-engineer.pdf",
+        "vuong-thi-ngoc-lan-backend-engineer.pdf",
+        "banh-quoc-tuan-backend-engineer.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-node-au",
+      "title": "Backend Engineer (Node.js/TypeScript)",
+      "unit": "AU Logistics Pod",
+      "pod_id": "pod-au-logistics",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Backend Engineer (Node.js/TypeScript)",
+        "role_family": "backend",
+        "required_years": 4,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Node.js in production",
+            "keywords": [
+              "node.js|nodejs"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "TypeScript",
+            "keywords": [
+              "typescript"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "PostgreSQL or MongoDB",
+            "keywords": [
+              "postgresql|mongodb"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "REST APIs and microservices",
+            "keywords": [
+              "rest|graphql|microservice"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "AWS and Docker",
+            "keywords": [
+              "aws|docker|ecs|lambda"
+            ]
+          }
+        ],
+        "skills": [
+          "node.js",
+          "typescript",
+          "nestjs",
+          "postgresql",
+          "aws",
+          "docker",
+          "redis"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Logistics, tracking or GPS data",
+            "keywords": [
+              "shipment|tracking|logistics|freight|gps"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "vuong-thi-ngoc-lan-backend-engineer.pdf",
+        "tu-van-phuc-backend-engineer.pdf",
+        "mai-xuan-bach-backend-engineer.pdf",
+        "thai-binh-duong-software-engineer.pdf",
+        "truong-hai-nam-software-engineer.pdf",
+        "banh-quoc-tuan-backend-engineer.pdf",
+        "lam-quoc-hung-python-developer.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-devops-au",
+      "title": "DevOps Engineer (AWS/Terraform)",
+      "unit": "AU Logistics Pod",
+      "pod_id": "pod-au-logistics",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "DevOps Engineer (AWS/Terraform)",
+        "role_family": "devops",
+        "required_years": 4,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "AWS in production",
+            "keywords": [
+              "aws"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Infrastructure as code (Terraform)",
+            "keywords": [
+              "terraform|pulumi|cloudformation"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Containers and Kubernetes",
+            "keywords": [
+              "kubernetes|eks|ecs|docker"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "CI/CD pipelines",
+            "keywords": [
+              "ci/cd|github actions|gitlab ci|jenkins"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Monitoring and incident response",
+            "keywords": [
+              "prometheus|grafana|cloudwatch|on-call|incident"
+            ]
+          }
+        ],
+        "skills": [
+          "aws",
+          "terraform",
+          "kubernetes",
+          "docker",
+          "ci/cd",
+          "prometheus",
+          "linux"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Cost optimisation",
+            "keywords": [
+              "cost|finops|right-siz"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [],
+      "demo_batch": []
+    },
+    {
+      "id": "si-unity-jp",
+      "title": "Unity Gameplay Engineer",
+      "unit": "JP Gaming Pod",
+      "pod_id": "pod-jp-gaming",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Unity Gameplay Engineer",
+        "role_family": "mobile",
+        "required_years": 3,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Unity and C# in a shipped game",
+            "keywords": [
+              "unity"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Gameplay or game systems",
+            "keywords": [
+              "gameplay|game systems|combat"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "Mobile performance profiling",
+            "keywords": [
+              "profiling|frame time|performance"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Multiplayer netcode",
+            "keywords": [
+              "netcode|multiplayer|rollback"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Build pipelines (Git, Jenkins)",
+            "keywords": [
+              "jenkins|cloud build|git"
+            ]
+          }
+        ],
+        "skills": [
+          "unity",
+          "c#",
+          "gameplay",
+          "netcode",
+          "shaders",
+          "profiling",
+          "git"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Shader work",
+            "keywords": [
+              "shader"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "Japanese-language collaboration",
+            "keywords": [
+              "japanese|jlpt"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "huynh-khai-hoan-unity-gameplay-engineer.pdf",
+        "tang-thi-thuy-linh-unity-gameplay-engineer.pdf",
+        "sam-duc-duy-unreal-engine-programmer.pdf",
+        "khuc-bao-ngoc-unity-gameplay-engineer.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-go-jp",
+      "title": "Game Backend Engineer (Go)",
+      "unit": "JP Gaming Pod",
+      "pod_id": "pod-jp-gaming",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Game Backend Engineer (Go)",
+        "role_family": "backend",
+        "required_years": 4,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Go in production",
+            "keywords": [
+              "golang|go services|go,|go "
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "Redis and PostgreSQL",
+            "keywords": [
+              "redis|postgresql"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "gRPC or WebSocket APIs",
+            "keywords": [
+              "grpc|websocket"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Kubernetes and Docker",
+            "keywords": [
+              "kubernetes|docker"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Observability (Prometheus, Grafana)",
+            "keywords": [
+              "prometheus|grafana|opentelemetry"
+            ]
+          }
+        ],
+        "skills": [
+          "go",
+          "grpc",
+          "redis",
+          "postgresql",
+          "kubernetes",
+          "prometheus"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Load testing before launches",
+            "keywords": [
+              "k6|load test"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "tran-nhat-minh-go-backend-engineer.pdf",
+        "pham-gia-hung-go-backend-engineer.pdf",
+        "dao-minh-quan-go-kubernetes-engineer.pdf",
+        "do-thi-ngan-platform-engineer.pdf",
+        "le-thi-thanh-van-site-reliability-engineer.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-java-uk",
+      "title": "Java Platform Engineer (Insurance)",
+      "unit": "UK Insurance Pod",
+      "pod_id": "pod-uk-insurance",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "Java Platform Engineer (Insurance)",
+        "role_family": "backend",
+        "required_years": 5,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "Java with Spring Boot",
+            "keywords": [
+              "spring boot|spring cloud|spring mvc"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "REST APIs and microservices",
+            "keywords": [
+              "microservice|rest api|rest apis|rest,"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "SQL database (Oracle, PostgreSQL or SQL Server)",
+            "keywords": [
+              "postgresql|oracle|sql server"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Messaging (Kafka or RabbitMQ)",
+            "keywords": [
+              "kafka|rabbitmq"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "CI/CD and cloud (Azure or AWS)",
+            "keywords": [
+              "azure|aws|ci/cd"
+            ]
+          }
+        ],
+        "skills": [
+          "java",
+          "spring boot",
+          "microservices",
+          "postgresql",
+          "kafka",
+          "azure",
+          "aws",
+          "ci/cd"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Insurance domain (policy, claims, underwriting)",
+            "keywords": [
+              "insurance|policy|claims|underwriting"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "phan-thi-hong-nhung-java-backend-engineer.pdf",
+        "bui-van-hau-java-backend-engineer.pdf",
+        "dang-huu-phuoc-java-tech-lead.pdf",
+        "luong-thi-kim-chi-java-backend-engineer.pdf",
+        "vo-dinh-khoi-java-backend-engineer.pdf",
+        "cao-thi-ngoc-anh-senior-java-fintech.txt",
+        "nguyen-duc-anh-senior-java-spring.pdf"
+      ],
+      "demo_batch": []
+    },
+    {
+      "id": "si-qa-uk",
+      "title": "QA Automation Engineer",
+      "unit": "UK Insurance Pod",
+      "pod_id": "pod-uk-insurance",
+      "confidentiality": "standard",
+      "criteria": {
+        "title": "QA Automation Engineer",
+        "role_family": "qa",
+        "required_years": 3,
+        "must_haves": [
+          {
+            "id": "m1",
+            "text": "UI test automation (Playwright, Selenium or Cypress)",
+            "keywords": [
+              "playwright|selenium|cypress"
+            ]
+          },
+          {
+            "id": "m2",
+            "text": "API testing",
+            "keywords": [
+              "postman|rest assured|api testing"
+            ]
+          },
+          {
+            "id": "m3",
+            "text": "CI integration",
+            "keywords": [
+              "jenkins|github actions|gitlab ci|ci/cd"
+            ]
+          },
+          {
+            "id": "m4",
+            "text": "Performance testing",
+            "keywords": [
+              "jmeter|gatling|k6|performance test"
+            ]
+          },
+          {
+            "id": "m5",
+            "text": "Test strategy for business journeys",
+            "keywords": [
+              "test strategy|test plan|exploratory"
+            ]
+          }
+        ],
+        "skills": [
+          "selenium",
+          "playwright",
+          "postman",
+          "rest assured",
+          "jmeter",
+          "jenkins",
+          "sql"
+        ],
+        "nice_to_haves": [
+          {
+            "id": "n1",
+            "text": "Insurance or financial services domain",
+            "keywords": [
+              "insurance|policy|claims|fintech"
+            ]
+          },
+          {
+            "id": "n2",
+            "text": "English fluency for client calls",
+            "keywords": [
+              "ielts|toeic|english"
+            ]
+          }
+        ]
+      },
+      "preloaded": [
+        "kim-thi-tuyet-mai-qa-automation-engineer.pdf",
+        "au-van-thang-qa-engineer.pdf",
+        "chung-thi-ha-sdet.pdf",
+        "luc-minh-quan-manual-test-engineer.pdf"
       ],
       "demo_batch": []
     }
@@ -338,6 +1113,211 @@
       "file": "doan-van-tuan-sysadmin-linux.txt",
       "display_name": "Đoàn Văn Tuấn",
       "source_type": "external_direct"
+    },
+    {
+      "file": "phan-thi-hong-nhung-java-backend-engineer.pdf",
+      "display_name": "Phan Thị Hồng Nhung",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "bui-van-hau-java-backend-engineer.pdf",
+      "display_name": "Bùi Văn Hậu",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "dang-huu-phuoc-java-tech-lead.pdf",
+      "display_name": "Đặng Hữu Phước",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "luong-thi-kim-chi-java-backend-engineer.pdf",
+      "display_name": "Lương Thị Kim Chi",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "mac-duc-thinh-java-backend-engineer.txt",
+      "display_name": "Mạc Đức Thịnh",
+      "source_type": "external_agency",
+      "agency": "Bamboo Talent Partners",
+      "agency_ownership_days": 9
+    },
+    {
+      "file": "vo-dinh-khoi-java-backend-engineer.pdf",
+      "display_name": "Võ Đình Khôi",
+      "source_type": "internal_bench",
+      "bench_rolloff_date": "2027-01-20"
+    },
+    {
+      "file": "tran-nhat-minh-go-backend-engineer.pdf",
+      "display_name": "Trần Nhật Minh",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "le-thi-thanh-van-site-reliability-engineer.pdf",
+      "display_name": "Lê Thị Thanh Vân",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "nguyen-bao-long-devops-engineer.pdf",
+      "display_name": "Nguyễn Bảo Long",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "pham-gia-hung-go-backend-engineer.pdf",
+      "display_name": "Phạm Gia Hưng",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "do-thi-ngan-platform-engineer.pdf",
+      "display_name": "Đỗ Thị Ngân",
+      "source_type": "external_agency",
+      "agency": "Lotus Staffing Co.",
+      "agency_ownership_days": 64
+    },
+    {
+      "file": "cu-minh-tri-systems-engineer.txt",
+      "display_name": "Cù Minh Trí",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "vo-thi-cam-tu-senior-frontend-engineer.pdf",
+      "display_name": "Võ Thị Cẩm Tú",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "dinh-quoc-bao-frontend-engineer.pdf",
+      "display_name": "Đinh Quốc Bảo",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "truong-hai-nam-software-engineer.pdf",
+      "display_name": "Trương Hải Nam",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ngo-thi-phuong-anh-frontend-engineer.pdf",
+      "display_name": "Ngô Thị Phương Anh",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "kieu-anh-tuan-web-developer.pdf",
+      "display_name": "Kiều Anh Tuấn",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ly-hoang-son-junior-frontend-developer.pdf",
+      "display_name": "Lý Hoàng Sơn",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "duong-thi-mai-huong-data-engineer.pdf",
+      "display_name": "Dương Thị Mai Hương",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "quach-van-dat-data-engineer.pdf",
+      "display_name": "Quách Văn Đạt",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "to-thi-bich-hanh-data-analyst.pdf",
+      "display_name": "Tô Thị Bích Hạnh",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "chau-minh-khang-machine-learning-engineer.pdf",
+      "display_name": "Châu Minh Khang",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "ha-thi-diem-my-data-engineer.pdf",
+      "display_name": "Hà Thị Diễm My",
+      "source_type": "external_agency",
+      "agency": "Bamboo Talent Partners",
+      "agency_ownership_days": 141
+    },
+    {
+      "file": "lam-quoc-hung-python-developer.pdf",
+      "display_name": "Lâm Quốc Hưng",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "vuong-thi-ngoc-lan-backend-engineer.pdf",
+      "display_name": "Vương Thị Ngọc Lan",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "tu-van-phuc-backend-engineer.pdf",
+      "display_name": "Từ Văn Phúc",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "mai-xuan-bach-backend-engineer.pdf",
+      "display_name": "Mai Xuân Bách",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "thai-binh-duong-software-engineer.pdf",
+      "display_name": "Thái Bình Dương",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "huynh-khai-hoan-unity-gameplay-engineer.pdf",
+      "display_name": "Huỳnh Khải Hoàn",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "tang-thi-thuy-linh-unity-gameplay-engineer.pdf",
+      "display_name": "Tăng Thị Thùy Linh",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "sam-duc-duy-unreal-engine-programmer.pdf",
+      "display_name": "Sầm Đức Duy",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "khuc-bao-ngoc-unity-gameplay-engineer.pdf",
+      "display_name": "Khúc Bảo Ngọc",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "kim-thi-tuyet-mai-qa-automation-engineer.pdf",
+      "display_name": "Kim Thị Tuyết Mai",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "au-van-thang-qa-engineer.pdf",
+      "display_name": "Âu Văn Thắng",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "chung-thi-ha-sdet.pdf",
+      "display_name": "Chung Thị Hà",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "luc-minh-quan-manual-test-engineer.pdf",
+      "display_name": "Lục Minh Quân",
+      "source_type": "external_direct"
+    },
+    {
+      "file": "cao-thi-thu-hien-senior-frontend-engineer.pdf",
+      "display_name": "Cao Thị Thu Hiền",
+      "source_type": "internal_bench",
+      "bench_rolloff_date": "2027-01-05"
+    },
+    {
+      "file": "dinh-huu-loc-data-engineer.pdf",
+      "display_name": "Đinh Hữu Lộc",
+      "source_type": "internal_bench",
+      "bench_rolloff_date": "2026-12-31"
+    },
+    {
+      "file": "banh-quoc-tuan-backend-engineer.pdf",
+      "display_name": "Bành Quốc Tuấn",
+      "source_type": "internal_bench",
+      "bench_rolloff_date": "2027-01-15"
     }
   ],
   "submittals": [
@@ -352,6 +1332,48 @@
       "job_id": "si-go",
       "pod_id": "pod-eu",
       "status": "SUBMITTED"
+    },
+    {
+      "file": "vo-thi-cam-tu-senior-frontend-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "pod_id": "pod-eu",
+      "status": "INTERVIEW_FINAL"
+    },
+    {
+      "file": "phan-thi-hong-nhung-java-backend-engineer.pdf",
+      "job_id": "si-java-uk",
+      "pod_id": "pod-uk-insurance",
+      "status": "INTERVIEW_FINAL"
+    },
+    {
+      "file": "tran-nhat-minh-go-backend-engineer.pdf",
+      "job_id": "si-go-jp",
+      "pod_id": "pod-jp-gaming",
+      "status": "INTERVIEW_FINAL"
+    },
+    {
+      "file": "truong-hai-nam-software-engineer.pdf",
+      "job_id": "si-fs-sg",
+      "pod_id": "pod-sg-health",
+      "status": "OFFER_ACCEPTED"
+    },
+    {
+      "file": "dinh-quoc-bao-frontend-engineer.pdf",
+      "job_id": "si-fe-eu",
+      "pod_id": "pod-eu",
+      "status": "OFFER_ACCEPTED"
+    },
+    {
+      "file": "le-thi-thanh-van-site-reliability-engineer.pdf",
+      "job_id": "si-sre-us",
+      "pod_id": "pod-us",
+      "status": "PLACED"
+    },
+    {
+      "file": "dang-huu-phuoc-java-tech-lead.pdf",
+      "job_id": "si-java-uk",
+      "pod_id": "pod-uk-insurance",
+      "status": "PLACED"
     }
   ],
   "bench_rolloffs": [
@@ -366,6 +1388,11 @@
         "PostgreSQL",
         "Kubernetes",
         "AWS"
+      ],
+      "jobs": [
+        "si-java",
+        "si-go",
+        "si-sre-us"
       ]
     },
     {
@@ -378,6 +1405,148 @@
         "PostgreSQL",
         "Docker",
         "AWS"
+      ],
+      "jobs": [
+        "si-java",
+        "si-go",
+        "si-sre-us"
+      ]
+    },
+    {
+      "file": "vo-dinh-khoi-java-backend-engineer.pdf",
+      "engineer_ref": "BENCH-0431",
+      "rolloff_date": "2027-01-20",
+      "skills": [
+        "Java",
+        "Spring Boot",
+        "Kafka",
+        "PostgreSQL"
+      ],
+      "jobs": [
+        "si-java",
+        "si-java-uk"
+      ]
+    },
+    {
+      "file": "cao-thi-thu-hien-senior-frontend-engineer.pdf",
+      "engineer_ref": "BENCH-0402",
+      "rolloff_date": "2027-01-05",
+      "skills": [
+        "React",
+        "TypeScript",
+        "Storybook"
+      ],
+      "jobs": [
+        "si-fe-eu",
+        "si-fs-sg"
+      ]
+    },
+    {
+      "file": "dinh-huu-loc-data-engineer.pdf",
+      "engineer_ref": "BENCH-0388",
+      "rolloff_date": "2026-12-31",
+      "skills": [
+        "Python",
+        "Airflow",
+        "Spark",
+        "Snowflake"
+      ],
+      "jobs": [
+        "si-data-sg"
+      ]
+    },
+    {
+      "file": "banh-quoc-tuan-backend-engineer.pdf",
+      "engineer_ref": "BENCH-0420",
+      "rolloff_date": "2027-01-15",
+      "skills": [
+        "Node.js",
+        "TypeScript",
+        "NestJS",
+        "AWS"
+      ],
+      "jobs": [
+        "si-node-au",
+        "si-fs-sg"
+      ]
+    }
+  ],
+  "shortlists": [
+    {
+      "job_id": "si-java",
+      "files": [
+        "nguyen-duc-anh-senior-java-spring.pdf",
+        "cao-thi-ngoc-anh-senior-java-fintech.txt",
+        "mac-duc-thinh-java-backend-engineer.txt"
+      ],
+      "links": [
+        {
+          "audience": "Client lead",
+          "email": "client.lead@client-pod.example",
+          "answers": [
+            {
+              "pos": 1,
+              "action": "Request Interview",
+              "reason": "Payments depth is what we need."
+            },
+            {
+              "pos": 2,
+              "action": "Hold / Keep in Pool",
+              "reason": "Strong, but start date is too late."
+            }
+          ]
+        },
+        {
+          "audience": "Engineering manager",
+          "email": "eng.manager@client-pod.example",
+          "answers": [
+            {
+              "pos": 1,
+              "action": "Request Interview",
+              "reason": "Agree."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "job_id": "si-fs-sg",
+      "files": [
+        "dinh-quoc-bao-frontend-engineer.pdf",
+        "thai-binh-duong-software-engineer.pdf",
+        "vuong-thi-ngoc-lan-backend-engineer.pdf"
+      ],
+      "links": [
+        {
+          "audience": "Client lead",
+          "email": "client.lead@client-pod.example",
+          "answers": []
+        }
+      ]
+    },
+    {
+      "job_id": "si-node-au",
+      "files": [
+        "tu-van-phuc-backend-engineer.pdf",
+        "vuong-thi-ngoc-lan-backend-engineer.pdf"
+      ],
+      "links": [
+        {
+          "audience": "Client lead",
+          "email": "client.lead@client-pod.example",
+          "answers": [
+            {
+              "pos": 1,
+              "action": "Request Interview",
+              "reason": "Freight tracking experience."
+            },
+            {
+              "pos": 2,
+              "action": "Pass",
+              "reason": "Already interviewing her for another team."
+            }
+          ]
+        }
       ]
     }
   ]

@@ -40,6 +40,80 @@ Fonts: Noto Sans subset (OFL) in `fonts/`, embedded in the PDFs so Vietnamese di
 | silico | `ta-thi-my-linh-devops-aws.pdf` | ranking pool (good) | si-go | preloaded | B, good, 55-79 |
 | silico | `doan-van-tuan-sysadmin-linux.txt` | ranking pool (bad_fit) | si-go | preloaded | D-C, bad_fit, 15-54 |
 | silico | `dao-minh-quan-go-kubernetes-engineer.pdf` | Silico 5.4 #5: Go/K8s engineer in both pods, blind soft lock | si-sre-us | preloaded | A, best_fit, 80-100 |
+| silico | `phan-thi-hong-nhung-java-backend-engineer.pdf` | ranking pool (best_fit) | si-java | preloaded | A-B, best_fit, 70-100 |
+| silico | `dang-huu-phuoc-java-tech-lead.pdf` | ranking pool (best_fit) | si-java | preloaded | A-B, best_fit, 70-100 |
+| silico | `mac-duc-thinh-java-backend-engineer.txt` | ranking pool (best_fit) | si-java | preloaded | A-B, best_fit, 70-100 |
+| silico | `vo-dinh-khoi-java-backend-engineer.pdf` | ranking pool (best_fit) | si-java | preloaded | A-B, best_fit, 70-100 |
+| silico | `tran-nhat-minh-go-backend-engineer.pdf` | ranking pool (good) | si-go | preloaded | A-C, good, 35-100 |
+| silico | `pham-gia-hung-go-backend-engineer.pdf` | ranking pool (good) | si-go | preloaded | A-C, good, 35-100 |
+| silico | `do-thi-ngan-platform-engineer.pdf` | ranking pool (good) | si-go | preloaded | A-C, good, 35-100 |
+| silico | `le-thi-thanh-van-site-reliability-engineer.pdf` | ranking pool (good) | si-go | preloaded | A-C, good, 35-100 |
+| silico | `nguyen-bao-long-devops-engineer.pdf` | ranking pool (good) | si-go | preloaded | A-C, good, 35-100 |
+| silico | `le-thi-thanh-van-site-reliability-engineer.pdf` | ranking pool (best_fit) | si-sre-us | preloaded | A-B, best_fit, 70-100 |
+| silico | `nguyen-bao-long-devops-engineer.pdf` | ranking pool (best_fit) | si-sre-us | preloaded | A-B, best_fit, 70-100 |
+| silico | `do-thi-ngan-platform-engineer.pdf` | ranking pool (best_fit) | si-sre-us | preloaded | A-B, best_fit, 70-100 |
+| silico | `cu-minh-tri-systems-engineer.txt` | ranking pool (bad_fit) | si-sre-us | preloaded | C-D, bad_fit, 5-54 |
+| silico | `vo-thi-cam-tu-senior-frontend-engineer.pdf` | ranking pool (best_fit) | si-fe-eu | preloaded | A-B, best_fit, 70-100 |
+| silico | `dinh-quoc-bao-frontend-engineer.pdf` | ranking pool (best_fit) | si-fe-eu | preloaded | A-B, best_fit, 70-100 |
+| silico | `truong-hai-nam-software-engineer.pdf` | ranking pool (good) | si-fe-eu | preloaded | A-D, good, 0-100 |
+| silico | `ngo-thi-phuong-anh-frontend-engineer.pdf` | ranking pool (best_fit) | si-fe-eu | preloaded | A-B, best_fit, 70-100 |
+| silico | `kieu-anh-tuan-web-developer.pdf` | ranking pool (good) | si-fe-eu | preloaded | A-C, good, 35-100 |
+| silico | `ly-hoang-son-junior-frontend-developer.pdf` | ranking pool (junior) | si-fe-eu | preloaded | C-B, junior, 20-69 |
+| silico | `cao-thi-thu-hien-senior-frontend-engineer.pdf` | ranking pool (best_fit) | si-fe-eu | preloaded | A-B, best_fit, 70-100 |
+| silico | `duong-thi-mai-huong-data-engineer.pdf` | ranking pool (best_fit) | si-data-sg | preloaded | A-B, best_fit, 70-100 |
+| silico | `quach-van-dat-data-engineer.pdf` | ranking pool (good) | si-data-sg | preloaded | A-C, good, 35-100 |
+| silico | `to-thi-bich-hanh-data-analyst.pdf` | ranking pool (bad_fit) | si-data-sg | preloaded | C-D, bad_fit, 5-54 |
+| silico | `chau-minh-khang-machine-learning-engineer.pdf` | ranking pool (good) | si-data-sg | preloaded | A-C, good, 35-100 |
+| silico | `ha-thi-diem-my-data-engineer.pdf` | ranking pool (best_fit) | si-data-sg | preloaded | A-B, best_fit, 70-100 |
+| silico | `lam-quoc-hung-python-developer.pdf` | ranking pool (good) | si-data-sg | preloaded | A-C, good, 35-100 |
+| silico | `dinh-huu-loc-data-engineer.pdf` | ranking pool (best_fit) | si-data-sg | preloaded | A-B, best_fit, 70-100 |
+| silico | `truong-hai-nam-software-engineer.pdf` | ranking pool (good) | si-fs-sg | preloaded | A-C, good, 35-100 |
+| silico | `thai-binh-duong-software-engineer.pdf` | ranking pool (good) | si-fs-sg | preloaded | A-C, good, 35-100 |
+| silico | `vo-thi-cam-tu-senior-frontend-engineer.pdf` | ranking pool (good) | si-fs-sg | preloaded | A-C, good, 35-100 |
+| silico | `dinh-quoc-bao-frontend-engineer.pdf` | ranking pool (good) | si-fs-sg | preloaded | A-C, good, 35-100 |
+| silico | `vuong-thi-ngoc-lan-backend-engineer.pdf` | ranking pool (good) | si-fs-sg | preloaded | A-C, good, 35-100 |
+| silico | `banh-quoc-tuan-backend-engineer.pdf` | ranking pool (good) | si-fs-sg | preloaded | A-C, good, 35-100 |
+| silico | `vuong-thi-ngoc-lan-backend-engineer.pdf` | ranking pool (best_fit) | si-node-au | preloaded | A-B, best_fit, 70-100 |
+| silico | `tu-van-phuc-backend-engineer.pdf` | ranking pool (best_fit) | si-node-au | preloaded | A-B, best_fit, 70-100 |
+| silico | `mai-xuan-bach-backend-engineer.pdf` | ranking pool (junior) | si-node-au | preloaded | C-B, junior, 20-69 |
+| silico | `thai-binh-duong-software-engineer.pdf` | ranking pool (good) | si-node-au | preloaded | A-D, good, 0-100 |
+| silico | `truong-hai-nam-software-engineer.pdf` | ranking pool (good) | si-node-au | preloaded | A-D, good, 0-100 |
+| silico | `banh-quoc-tuan-backend-engineer.pdf` | ranking pool (best_fit) | si-node-au | preloaded | A-B, best_fit, 70-100 |
+| silico | `lam-quoc-hung-python-developer.pdf` | ranking pool (bad_fit) | si-node-au | preloaded | C-D, bad_fit, 5-54 |
+| silico | `huynh-khai-hoan-unity-gameplay-engineer.pdf` | ranking pool (best_fit) | si-unity-jp | preloaded | A-B, best_fit, 70-100 |
+| silico | `tang-thi-thuy-linh-unity-gameplay-engineer.pdf` | ranking pool (best_fit) | si-unity-jp | preloaded | A-B, best_fit, 70-100 |
+| silico | `sam-duc-duy-unreal-engine-programmer.pdf` | ranking pool (good) | si-unity-jp | preloaded | A-C, good, 35-100 |
+| silico | `khuc-bao-ngoc-unity-gameplay-engineer.pdf` | ranking pool (junior) | si-unity-jp | preloaded | C-B, junior, 20-69 |
+| silico | `tran-nhat-minh-go-backend-engineer.pdf` | ranking pool (best_fit) | si-go-jp | preloaded | A-B, best_fit, 70-100 |
+| silico | `pham-gia-hung-go-backend-engineer.pdf` | ranking pool (best_fit) | si-go-jp | preloaded | A-B, best_fit, 70-100 |
+| silico | `do-thi-ngan-platform-engineer.pdf` | ranking pool (good) | si-go-jp | preloaded | A-C, good, 35-100 |
+| silico | `le-thi-thanh-van-site-reliability-engineer.pdf` | ranking pool (good) | si-go-jp | preloaded | A-C, good, 35-100 |
+| silico | `phan-thi-hong-nhung-java-backend-engineer.pdf` | ranking pool (best_fit) | si-java-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `bui-van-hau-java-backend-engineer.pdf` | ranking pool (best_fit) | si-java-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `dang-huu-phuoc-java-tech-lead.pdf` | ranking pool (best_fit) | si-java-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `luong-thi-kim-chi-java-backend-engineer.pdf` | ranking pool (junior) | si-java-uk | preloaded | C-B, junior, 20-69 |
+| silico | `vo-dinh-khoi-java-backend-engineer.pdf` | ranking pool (best_fit) | si-java-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `kim-thi-tuyet-mai-qa-automation-engineer.pdf` | ranking pool (best_fit) | si-qa-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `au-van-thang-qa-engineer.pdf` | ranking pool (good) | si-qa-uk | preloaded | A-C, good, 35-100 |
+| silico | `chung-thi-ha-sdet.pdf` | ranking pool (best_fit) | si-qa-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `luc-minh-quan-manual-test-engineer.pdf` | ranking pool (bad_fit) | si-qa-uk | preloaded | C-D, bad_fit, 5-54 |
+| silico | `le-hoang-yen-frontend-react.pdf` | ranking pool (best_fit) | si-fe-eu | preloaded | A-B, best_fit, 70-100 |
+| silico | `cao-thi-ngoc-anh-senior-java-fintech.txt` | ranking pool (best_fit) | si-java-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `nguyen-duc-anh-senior-java-spring.pdf` | ranking pool (best_fit) | si-java-uk | preloaded | A-B, best_fit, 70-100 |
+| silico | `dao-minh-quan-go-kubernetes-engineer.pdf` | Silico 5.4 #5: Go/K8s engineer in both pods, blind soft lock | si-go-jp | preloaded | A-C, good, 35-100 |
+
+Silico shared pool: one CV database, six delivery pods. Pod names and clients are fictional; the people are synthetic.
+
+| Pod | Client (fictional) | Demands | Engineers ranked |
+|---|---|---|---|
+| `pod-us` US FinTech Pod | Northwind Payments Inc. | `si-java`, `si-sre-us` | 19 |
+| `pod-eu` EU Retail Pod | Alpenhof Retail GmbH | `si-go`, `si-fe-eu` | 16 |
+| `pod-sg-health` SG HealthTech Pod | Meridian Care Systems Pte Ltd | `si-data-sg`, `si-fs-sg` | 13 |
+| `pod-au-logistics` AU Logistics Pod | Harbourline Freight Pty Ltd | `si-node-au`, `si-devops-au` | 7 |
+| `pod-jp-gaming` JP Gaming Pod | Kitsune Interactive KK | `si-unity-jp`, `si-go-jp` | 9 |
+| `pod-uk-insurance` UK Insurance Pod | Brackenridge Mutual plc | `si-java-uk`, `si-qa-uk` | 11 |
+
+54 engineers, 19 ranked in more than one pod, submittals {'INTERVIEW_FINAL': 4, 'SUBMITTED': 1, 'OFFER_ACCEPTED': 2, 'PLACED': 2}, 6 bench roll-offs (`jobs` on a roll-off limits the demands it is ingested into, which keeps a reset cheap), 3 agency-owned (`agency_ownership_days` = days left at reset), `si-devops-au` has no preloaded CVs (not yet ranked). `shortlists` seeds sent shortlists (job, files in order, reviewer links with answers by position): one answered, one waiting (it holds a person hard-locked in another pod), one decided and awaiting its next step. Reset inserts them in `core/ats_core/reset.py` (`seed_shortlists`); a seed without the key (Carbon) is untouched.
 
 Silico dedupe: `vu-thi-thanh-huyen-java-developer.pdf` and `agency-vu-thi-thanh-huyen-java-developer.pdf` share email and phone, so they are one candidate master with two sources.
 

@@ -5,7 +5,8 @@ import json
 import logging
 import os
 
-from ats_core import criteria_lint
+from ats_core import criteria_lint, flow
+from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
 from ats_core.engine import Engine
@@ -121,16 +122,20 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
         cur.execute("SELECT * FROM jobs ORDER BY id")
         jobs = cur.fetchall()
     rolloffs = ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []
-    rolloff_files = {b["file"] for b in rolloffs}
+    rolloff_jobs = {b["file"]: b.get("jobs") for b in rolloffs}  # a roll-off may name the demands it shows in; none named = every standard demand
+
+    def feeds(b: dict, job: dict) -> bool:
+        return job["confidentiality"] == "standard" and (not b.get("jobs") or job["id"] in b["jobs"])
+
     for job in jobs:
         # a bench roll-off file listed in a standard job's preloads is ingested once, by the roll-off feed below (it carries the bench metadata)
-        skip = rolloff_files if job["confidentiality"] == "standard" else set()
+        skip = {f for f, js in rolloff_jobs.items() if feeds({"jobs": js}, job)}
         files = [(f, cv_bytes(tenant, f), meta.get(f)) for f in job["preloaded"] if f not in skip]
         if files:
             rid = engine.create_run(job["id"], [f[0] for f in files], emit_upload=False)
             engine.run_sync(rid, job, files)
         if job["confidentiality"] == "standard":
-            for b in rolloffs:
+            for b in (b for b in rolloffs if feeds(b, job)):
                 m = {**{k: v for k, v in meta.get(b["file"], {}).items() if k == "display_name"}, "source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
                      "bench_rolloff_date": b["rolloff_date"], "skills": b.get("skills", [])}
                 engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)
@@ -147,8 +152,64 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
             cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
                         (r["candidate_id"], s["job_id"], s["pod_id"], s["status"]))
             recompute(cur, r["candidate_id"])
-        emit(cur, "demo.reset", {"jobs": len(jobs)})
+        apply_agency_ownership(cur, seed)
+        n_lists = seed_shortlists(cur, tenant, seed)
+        emit(cur, "demo.reset", {"jobs": len(jobs), "shortlists": n_lists})
     return {"ok": True, "jobs": len(jobs)}
+
+
+def apply_agency_ownership(cur, seed: dict) -> None:
+    """A seeded agency candidate may carry `agency_ownership_days`: days of agency ownership left at reset (ingest sets the tenant's full term)."""
+    for c in seed.get("candidates", []):
+        if c.get("agency_ownership_days") is not None:
+            cur.execute("UPDATE candidates SET agency_ownership_expires_at = now() + make_interval(days => %s)"
+                        " WHERE id IN (SELECT candidate_id FROM cv_documents WHERE filename=%s) AND source_type='external_agency'",
+                        (int(c["agency_ownership_days"]), c["file"]))
+
+
+def seed_shortlists(cur, tenant: Tenant, seed: dict) -> int:
+    """Optional seed key `shortlists`: [{job_id, files: [...], links: [{audience, email, answers: [{pos, action, reason}]}]}].
+    Each one is a sent shortlist: items in the order given, one review link per reviewer (the token is thrown away: a seeded link cannot be opened),
+    the answers already given, and the submittals a send makes. Tenant-agnostic; a seed without the key is untouched."""
+    n = 0
+    for sl in seed.get("shortlists", []):
+        cur.execute("SELECT * FROM jobs WHERE id=%s", (sl["job_id"],))
+        job = cur.fetchone()
+        if not job:
+            log.warning("seeded shortlist: unknown job %s", sl["job_id"])
+            continue
+        cvs = []
+        for f in sl["files"]:
+            cur.execute("SELECT id FROM cv_documents WHERE job_id=%s AND filename=%s ORDER BY id LIMIT 1", (job["id"], f))
+            r = cur.fetchone()
+            if r:
+                cvs.append(r["id"])
+            else:
+                log.warning("seeded shortlist: %s not ranked in %s", f, job["id"])
+        if not cvs:
+            continue
+        cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (job["id"],))
+        sid = cur.fetchone()["id"]
+        for pos, cid in enumerate(cvs, 1):
+            cur.execute("INSERT INTO shortlist_items VALUES (%s,%s,%s)", (sid, cid, pos))
+        emit(cur, "shortlist.added", {"job_id": job["id"], "shortlist_id": sid, "n": len(cvs)})
+        allowed = set(tenant["ui"].get("guestActions", []))
+        link_ids = []
+        for lk in sl.get("links", []):
+            link = guestmod.new_link(cur, sid, int(tenant.guest.get("default_hours", 72)), True, audience=lk.get("audience"), email=lk.get("email"))
+            cur.execute("UPDATE guest_links SET delivered_at=now() WHERE id=%s", (link["id"],))
+            link_ids.append(link["id"])
+            for a in lk.get("answers", []):
+                if allowed and a["action"] not in allowed:
+                    raise ValueError(f"seeded answer action {a['action']!r} is not one of the tenant's guest actions {sorted(allowed)}")
+                ref = flow.ref_of(tenant, a["pos"])
+                cur.execute("INSERT INTO guest_answers(link_id, ref, action, reason) VALUES (%s,%s,%s,%s)", (link["id"], ref, a["action"], a.get("reason")))
+                flow.after_answer(cur, tenant, link, ref)
+        emit(cur, "guest.link_sent", {"job_id": job["id"], "shortlist_id": sid, "link_id": link_ids[0] if link_ids else None, "blind": True, "expiry_hours": int(tenant.guest.get("default_hours", 72)),
+                                     "n_items": len(cvs), "link_ids": link_ids})
+        flow.submit_shortlist(cur, sid, job)
+        n += 1
+    return n
 
 
 def spent_usd(db: DB, tenant: Tenant) -> float:

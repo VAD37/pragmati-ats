@@ -28,7 +28,7 @@ def fde(sa):
 # ---- 1. pod isolation -------------------------------------------------------------------------------------------
 def test_pod_lead_sees_only_own_pod_in_db_and_api(sa, fde):
     s = as_role(sa, "pod_lead", "pod-us")
-    assert s["pod"] == "pod-us" and {p["id"] for p in s["pods"]} == {"pod-us", "pod-eu"}
+    assert s["pod"] == "pod-us" and {p["id"] for p in s["pods"]} == {"pod-us", "pod-eu", "pod-sg-health", "pod-au-logistics", "pod-jp-gaming", "pod-uk-insurance"}
     assert "client_name" not in str(s["pods"])
     ids = {j["id"] for j in sa.get("/api/jobs").json()}
     assert ids == {"si-java", "si-sre-us"}
@@ -46,7 +46,7 @@ def test_pod_lead_sees_only_own_pod_in_db_and_api(sa, fde):
         cur.execute("SELECT DISTINCT pod_id FROM submittals")
         assert {r["pod_id"] for r in cur.fetchall()} <= {"pod-us"}
     as_role(sa, "pod_lead", "pod-eu")
-    assert {j["id"] for j in sa.get("/api/jobs").json()} == {"si-go"}
+    assert {j["id"] for j in sa.get("/api/jobs").json()} == {"si-go", "si-fe-eu"}
     CURRENT_POD.set(None)
 
 
