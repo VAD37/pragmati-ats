@@ -49,15 +49,15 @@ function Ingest({ ev, onRaw }: { ev: Evidence; onRaw: () => void }) {
 }
 
 /** One must-have: mark, criterion on one line, the citation chip. The line opens its quote; the chip opens the masked CV at that line. */
-function MustItem({ m, quote, onCite }: { m: MustHave; quote?: string; onCite: (id: string) => void }) {
+function MustItem({ m, quote, group, onCite }: { m: MustHave; quote?: string; group?: string; onCite: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const state = m.verdict === 'met' ? 'met' : m.verdict === 'partial' ? 'part' : 'miss';
   const cite = m.line_ids[0];
   return (
-    <li className={`crit crit-${state} ${open ? 'open' : ''}`} data-testid="musthave">
+    <li className={`crit crit-${state} ${open ? 'open' : ''}`} data-testid="musthave" data-group={group}>
       <div className="ev-crit">
         <button type="button" className="crit-line" aria-expanded={quote ? open : undefined} disabled={!quote} onClick={() => setOpen(!open)} title={m.text}>
-          <span className="crit-mark" role="img" aria-label={state === 'met' ? S.metWord : state === 'part' ? S.partly : S.missing}>{state === 'met' ? <Icon name="check" size={12} /> : state === 'part' ? <i /> : <Icon name="x" size={12} />}</span>
+          <span className="crit-mark" role="img" aria-label={state === 'met' ? S.metWord : state === 'part' ? S.partly : S.missing}>{state === 'met' ? <Icon name="check" size={12} /> : state === 'part' ? <svg className="ev-part-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1" fill="currentColor" /></svg> : <Icon name="x" size={12} />}</span>
           <span className="crit-text" data-quote>{m.text}</span>
         </button>
         {cite && <button type="button" className="ev-cite mono num" title={S.openLine} onClick={() => onCite(cite)}>{spanLabel(cite)}</button>}
@@ -82,6 +82,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState('');
   const [whyOpen, setWhyOpen] = useState(false);
+  const [metOpen, setMetOpen] = useState(true);
   const [bandOpen, setBandOpen] = useState(false);
   const [band, setBand] = useState<Band>('B');
   const [bandWhy, setBandWhy] = useState('');
@@ -180,7 +181,10 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const part = musts.filter((m) => m.verdict === 'partial');
   const miss = musts.filter((m) => m.verdict !== 'met' && m.verdict !== 'partial');
   const quoteOf = (m: MustHave) => { const id = m.line_ids[0]; return id ? ev.lines.find((l) => l.id === id)?.text : undefined; };
-  const item = (m: MustHave) => <MustItem key={m.id} m={m} quote={quoteOf(m)} onCite={jump} />;
+  // One flat list (missing, partly met, met): each group's first line carries the group name, drawn by CSS, so the pane has one shape whatever the mix.
+  const shown = [...miss, ...part, ...(metOpen ? met : [])];
+  const groupOf = (m: MustHave) => (m.verdict === 'met' ? S.metWord : m.verdict === 'partial' ? S.partly : S.missing);
+  const item = (m: MustHave, i: number) => <MustItem key={m.id} m={m} quote={quoteOf(m)} group={i === 0 || groupOf(shown[i - 1]) !== groupOf(m) ? groupOf(m) : undefined} onCite={jump} />;
 
   const nums = (re: RegExp) => { const m = re.exec(ev.score.reason); return m ? m.slice(1).map(Number) : null; };
   const partLabel = (p: ScorePart): string => {
@@ -217,9 +221,10 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             {!partial && <Ingest ev={ev} onRaw={() => setTab('masked')} />}
             {ev.codility && <span className={`ingest mono num ${ev.codility.pass ? '' : 'ingest-warn'}`} data-ds="codility">{EV_DS.codility(ev.codility.score, ev.codility.pass, ev.codility.age_days)}</span>}
             {ev.english && <span className="ingest mono" data-ds="english">{EV_DS.english(ev.english)}</span>}
-            {(ev.lock || ev.codility) && <span className={`ingest mono ${lock === 'hard' ? 'ingest-lock' : lock === 'soft' ? 'ingest-warn' : ''}`} data-ds="pod-lock" title={lock === 'hard' ? EV_DS.hardLockedWhy : undefined}>{lock === 'hard' ? EV_DS.hardLocked : lock === 'soft' ? EV_DS.softLocked : lock === 'placed' ? EV_DS.placed : EV_DS.available}</span>}
+            {(ev.lock || ev.codility) && lock !== 'soft' && <span className={`ingest mono ${lock === 'hard' ? 'ingest-lock' : ''}`} data-ds="pod-lock" title={lock === 'hard' ? EV_DS.hardLockedWhy : undefined}>{lock === 'hard' ? EV_DS.hardLocked : lock === 'placed' ? EV_DS.placed : EV_DS.available}</span>}
             {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench">{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
             {ev.agency && <span className="ingest mono num" data-ds="agency">{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
+            {lock === 'soft' && <span className="ev-collision" role="note" data-ds="collision">{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span>}
           </div>
         </header>
         <div className="ev-card-body">
@@ -232,7 +237,6 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
           )}
           {manual && <Facts title={S.noReadable} tone="lock" icon="file" items={[S.needsOcr]} />}
           {partial && <div className="ev-line ev-line-warn"><Ingest ev={ev} onRaw={() => setTab('masked')} /><span className="grow" /><Button size="sm" icon="refresh" onClick={() => { fire('cv.reparse_requested', { cv_id: cvId }); toast(S.reparseQueued); }}><span data-ds="reparse">{EV_DS.reparse}</span></Button></div>}
-          {lock === 'soft' && <div className="ev-line ev-line-warn" role="note" data-ds="collision"><Icon name="lock" size={14} /><span>{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span></div>}
           {kw && !manual && <Facts title={S.keywordRules} icon="filter" />}
           {(ev.overridden_band || ev.flags.includes('years_inconsistent') || ev.flags.includes('duplicate')) && (
             <div className="row wrap">
@@ -247,9 +251,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
               {!manual && musts.length > 0 && (
                 <div className="ev-must" data-testid="musthaves">
                   <MustMeter met={met.length} total={musts.length} partial={part.length} label={S.mustLabel} />
-                  {miss.length > 0 && <div className="ev-group"><span className="facts-label">{S.missing}</span><ul className="crit-list">{miss.map(item)}</ul></div>}
-                  {part.length > 0 && <div className="ev-group"><span className="facts-label">{S.partly}</span><ul className="crit-list">{part.map(item)}</ul></div>}
-                  {met.length > 0 && <Disclosure label={S.metN(met.length)} defaultOpen><ul className="crit-list">{met.map(item)}</ul></Disclosure>}
+                  <button type="button" className="disc-btn ev-met-toggle" aria-expanded={metOpen} disabled={met.length === 0} onClick={() => setMetOpen(!metOpen)}><Icon name={metOpen ? 'chevron-down' : 'chevron-right'} size={14} />{S.metN(met.length)}</button>
+                  <ul className="crit-list ev-flat">{shown.map(item)}</ul>
                 </div>
               )}
               {!manual && ev.score.parts.filter((p) => p.part !== 'must_haves').length > 0 && (
@@ -280,13 +283,12 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       </section>
       <div className="ev-more">
         {cfg.second_pass?.enabled !== false && (
-          <div className="ev-second">
+          <div className="ev-second" data-flag={sp?.status === 'done' && sp.disagrees ? S.secondDisagrees : undefined}>
             <Disclosure label={secondLabel} icon="layers">
               <div className="ai-box" data-testid="second-check">
                 <SecondCheckSection sp={sp} canRun={SECOND_ROLES.includes(session.role)} runBusy={secondBusy} onRun={() => void askSecond()} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />
               </div>
             </Disclosure>
-            {sp?.status === 'done' && sp.disagrees && <span className="flag flag-warn ev-second-tag">{S.secondDisagrees}</span>}
           </div>
         )}
         {isFde && (

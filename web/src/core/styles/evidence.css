@@ -88,11 +88,26 @@
 .ev-dots > * + *::before { content: '·'; margin: 0 6px; color: var(--prg-text-disabled); font-weight: 400; }
 .sl-title { flex: 0 0 260px; overflow: hidden; text-overflow: ellipsis; }
 
+/* Second check disagrees: a tag drawn beside the disclosure, so the pane keeps one shape with or without it. */
 .ev-second { position: relative; }
-.ev-second-tag { position: absolute; right: 0; top: 5px; }
+.ev-second[data-flag]::after { content: attr(data-flag); position: absolute; right: 0; top: 5px; display: inline-flex; align-items: center; height: 22px; padding: 0 var(--prg-space-2); border: 1px solid var(--prg-band-b-border); border-radius: var(--prg-radius-sm); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); font-size: var(--prg-text-label); font-weight: 600; pointer-events: none; }
+/* SIL-CollisionBanner: amber inline banner, full width under the card's chips. */
+.ev-collision { flex: 1 0 100%; padding: 6px var(--prg-space-3); border: 1px solid var(--prg-band-b-border); border-radius: var(--prg-radius-sm); background: var(--prg-band-b-bg); color: var(--prg-band-b-text); font-weight: 600; font-size: var(--prg-text-table); }
 
 /* ---- SIL-BlindCVRedactor (960 drawer): masked CV | editable blind summary ---- */
 .ev-blind-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--prg-space-2); }
 .ev-blind { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prg-gutter); flex: 1 1 auto; min-height: 0; }
 .ev-blind > .ev-cv { overflow: auto; }
 .ev-blind-text { min-height: 320px; height: 100%; resize: none; }
+
+.sm-facts li.bad::before { background: var(--prg-band-d-solid); }
+.sm-facts li.plain::before { background: var(--prg-border-strong); }
+
+/* Must-haves: one flat list; the group name is drawn above each group's first line; the met toggle sits on the meter line. */
+.ev-must { position: relative; }
+.ev-met-toggle { position: absolute; right: 0; top: -6px; }
+.ev-met-toggle:disabled { cursor: default; color: var(--prg-text-muted); }
+.ev-flat > li[data-group]::before { content: attr(data-group); display: block; margin: var(--prg-space-3) 0 2px; font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-muted); }
+.ev-flat > li[data-group]:first-child::before { margin-top: 0; }
+
+.ev-part-mark { color: var(--prg-band-b-solid); }

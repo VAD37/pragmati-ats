@@ -109,11 +109,15 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   const kwN = people.filter((p) => isKw(p)).length;
   if (kwN > 0) facts.push({ text: S.kwOnly(kwN) });
   if (position) facts.push(position.free > 0 ? { text: S.positionFree(position.free), ok: true } : { text: S.noPosition });
-  const after: { text: string; title?: string }[] = [];
+  // After sending: one flat list, same shape on both tenants. Expiry first, then the tenant's own facts.
+  const after: { text: string; title?: string; ds?: string; tone?: 'ok' | 'bad' | 'plain' }[] = [{ text: S.expiresIn(hours), tone: 'plain' }];
   notices.forEach((x) => {
     if (x.kind === 'sync_locked') after.push({ text: S.payrollHeld(x.window_hours ?? 48), title: EV_DS.payrollLock });
     else if (x.kind === 'budget' && !position) after.push({ text: S.noPosition });
   });
+
+  if (links && held) after.push({ text: EV_DS.scanFail, ds: 'scan', tone: 'bad' });
+  else if (links && stripped !== null && links.some((l) => l.blind)) after.push({ text: EV_DS.scanPass(stripped), ds: 'scan', tone: 'ok' });
 
   const emailsOk = to.length > 0 && to.every((r) => EMAIL.test(r.email.trim()));
   const title = links ? S.sendTitle(S.sent, links.length) : flagged.length ? S.blockedTitle(flagged.length) : S.sendTitle(sendWord, n);
@@ -166,9 +170,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
               );
             })}
           </ul>
-          {held && <span className="ingest ingest-lock mono" data-ds="scan">{EV_DS.scanFail}</span>}
-          {!held && stripped !== null && links.some((l) => l.blind) && <div><span className="trust" data-ds="scan"><Icon name="shield" size={12} />{EV_DS.scanPass(stripped)}</span></div>}
-          {after.length > 0 && <ul className="sm-facts">{after.map((f) => <li key={f.text} title={f.title}>{f.text}</li>)}</ul>}
+          <ul className="sm-facts">{after.map((f) => <li key={f.text} title={f.title} data-ds={f.ds} className={f.tone}>{f.text}</li>)}</ul>
         </>
       ) : prepErr ? (
         <ErrorState title={S.linkErr} onRetry={() => { prepare(); }} />

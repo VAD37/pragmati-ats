@@ -70,7 +70,7 @@ describe('evidence group screens (mock)', () => {
     expect(within(pane).getByText('RLS Context Verified')).toBeTruthy();
     const items = within(pane).getAllByTestId('musthave');
     expect(items[0].className).toContain('crit-miss');
-    expect(within(pane).getByText('Missing')).toBeTruthy();
+    expect(items.map((i) => i.getAttribute('data-group')).filter(Boolean)).toEqual(['Missing', 'Partly met', 'Met']);
     expect(pane.querySelectorAll('[data-primary]').length).toBe(1);
     fireEvent.click(within(pane).getByText('Add to shortlist'));
     await within(pane).findByText('On shortlist');
