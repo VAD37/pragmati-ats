@@ -37,6 +37,7 @@ export const en = {
   appErr: 'Workspace did not load',
   dismiss: 'Dismiss',
   more: 'More',
+  newAnswers: (n: number) => `${n} new ${n === 1 ? 'answer' : 'answers'}`,
 };
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case, no uppercase words. */
 export const vi: typeof en = {
@@ -76,6 +77,7 @@ export const vi: typeof en = {
   appErr: 'Không tải được không gian làm việc',
   dismiss: 'Bỏ qua',
   more: 'Thêm',
+  newAnswers: (n: number) => `${n} câu trả lời mới`,
 };
 
 /** DS literal strings: English in both languages, each shown once with data-ds. */

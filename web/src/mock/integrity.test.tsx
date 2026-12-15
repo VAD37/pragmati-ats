@@ -27,7 +27,7 @@ describe('automated intake (mock api + screens)', () => {
   it('hides the pull button when the tenant has intake disabled', async () => {
     localStorage.setItem('mock_tenant', 'silico');
     render(<MemoryRouter initialEntries={['/jobs/job-1']}><App /></MemoryRouter>);
-    await screen.findByText('Active Demands', {}, { timeout: 3000 });
+    await screen.findAllByText('Active Demands', {}, { timeout: 3000 });
     fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
     expect(screen.getByText('Upload files')).toBeTruthy();
     expect(screen.queryByText(/Pull from/)).toBeNull();

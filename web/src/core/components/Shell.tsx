@@ -156,7 +156,7 @@ function NavItems({ items, cls }: { items: NavEntry[]; cls: string }) {
   return <>{items.map((n) => (
     <NavLink key={n.to} to={n.to} data-tip={n.label} title={cls === 'topnav-item' ? n.label : undefined} aria-current={n.on ? 'page' : undefined} className={`${cls} ${n.on ? 'active' : ''} ${n.soon ? 'soon' : ''}`}>
       <Icon name={n.icon} /><span className="nav-label">{n.label}</span>
-      {!!n.count && <span className="count-chip num" data-testid="answers-count">{n.count}</span>}
+      {!!n.count && <span className="count-chip num" data-testid="answers-count" title={S.newAnswers(n.count)} aria-label={S.newAnswers(n.count)}>{n.count}</span>}
     </NavLink>
   ))}</>;
 }
@@ -217,7 +217,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const ctx = useMemo(() => ({ setHead, collapseRail }), [collapseRail]);
   const rail = cfg.ui.shellLayout === 'rail';
   const collapsed = userCollapsed ?? (inspecting && !wide);
-  const back = head?.crumb?.length ? head.crumb[head.crumb.length - 1] : null;
   const guide = useGuideMode();
   const footer = term('footer', '');
   // Everything the gate counts as page body sits in <main>; the rest carries data-testid="shell-nav" (contract M) and is the same element on both tenants.
@@ -244,9 +243,10 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className={`app-body ${guide === 'column' ? 'with-guide' : ''}`}>
             <div className="app-main">
-              {!rail && back && <div className="crumb-line" data-testid="shell-nav"><nav className="crumb" aria-label="Breadcrumb"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav></div>}
-              <main className="main">{children}</main>
-              {footer && <footer className="app-foot" data-testid="shell-nav" data-ds="footer-brand">{footer}</footer>}
+              <main className="main">
+                {children}
+                {footer && <footer className="app-foot" data-testid="shell-nav" data-ds="footer-brand">{footer}</footer>}
+              </main>
             </div>
             {guide === 'column' && <div className="guide-col" data-testid="shell-nav"><Guide /></div>}
           </div>

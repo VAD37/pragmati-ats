@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useApp } from '../state';
@@ -77,12 +77,39 @@ function useOverlayOpen(): boolean {
 }
 
 export type GuideMode = 'closed' | 'column' | 'pill';
-/** closed: the top-bar button only. column: the card takes its own right column. pill: folded into the top-bar button (overlay open or narrow screen). */
+/** closed: the top-bar button only. column: Home only, the card takes its own right column. pill: every other route, a narrow screen or an open overlay. */
 export function useGuideMode(): GuideMode {
   const st = useGuideState();
+  const { pathname } = useLocation();
   const wide = useMinWidth(GUIDE_COLUMN_MIN);
   const overlay = useOverlayOpen();
-  return st.closed ? 'closed' : wide && !overlay ? 'column' : 'pill';
+  return st.closed ? 'closed' : pathname === '/' && wide && !overlay ? 'column' : 'pill';
+}
+
+const POP_W = 280;
+/** Drop the card under the pill, then lower it past any visible primary button it would cover. */
+function usePopPosition(open: boolean, anchor: RefObject<HTMLElement>, pop: RefObject<HTMLElement>) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open || !anchor.current) { setPos(null); return; }
+    const place = () => {
+      const a = anchor.current?.getBoundingClientRect();
+      if (!a) return;
+      const right = Math.max(8, window.innerWidth - a.right);
+      const left = window.innerWidth - right - POP_W;
+      const h = pop.current?.offsetHeight ?? 260;
+      let top = a.bottom + 6;
+      const prim = [...document.querySelectorAll<HTMLElement>('[data-primary], [data-testid="primary-action"]')]
+        .filter((e) => !e.closest('.guide-pop') && e.offsetParent !== null)
+        .map((e) => e.getBoundingClientRect()).sort((x, y) => x.top - y.top);
+      for (const r of prim) if (r.right > left && r.left < left + POP_W && r.bottom > top && r.top < top + h) top = r.bottom + 8;
+      setPos({ top, right });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open, anchor, pop]);
+  return pos;
 }
 
 /** The top-bar control. Closed or column: `Guide`. Pill: `Guide · 2 of 6`, which drops the card down under it. */
@@ -91,6 +118,9 @@ export function GuideButton({ mode }: { mode: GuideMode }) {
   const st = useGuideState();
   const { pathname, search } = useLocation();
   const [peek, setPeek] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const pos = usePopPosition(peek, anchor, pop);
   useEffect(() => { setPeek(false); }, [pathname, search, mode]);
   useEffect(() => {
     if (!peek) return;
@@ -109,10 +139,10 @@ export function GuideButton({ mode }: { mode: GuideMode }) {
   }
   return (
     <div className="menu-wrap" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPeek(false); }}>
-      <button type="button" className="btn btn-ghost btn-sm guide-btn guide-pill" data-testid="guide-toggle" title={GUIDE.open} aria-expanded={peek} onClick={() => setPeek(!peek)}>
+      <button type="button" ref={anchor} className="btn btn-ghost btn-sm guide-btn guide-pill" data-testid="guide-toggle" title={GUIDE.open} aria-expanded={peek} onClick={() => setPeek(!peek)}>
         <Icon name="help" size={14} /><span className="guide-label num">{GUIDE.pill(done, steps.length)}</span>
       </button>
-      {peek && <div className="guide-pop"><Guide /></div>}
+      {peek && <div ref={pop} className="guide-pop" style={pos ? { top: pos.top, right: pos.right } : { visibility: 'hidden' }}><Guide /></div>}
     </div>
   );
 }
@@ -147,7 +177,7 @@ export function Guide() {
     if (s.target === 'guest') {
       return st.guestUrl
         ? <a className="guide-step" href={st.guestUrl} target="_blank" rel="noreferrer">{inner}<Icon name="external" size={14} /></a>
-        : <span className="guide-step off" aria-disabled="true">{inner}<span className="tag">{GUIDE.afterSend}</span></span>;
+        : <span className="guide-step off" aria-disabled="true" title={GUIDE.afterSend}>{inner}<Icon name="lock" size={12} /></span>;
     }
     return <Link className="guide-step" to={first ? s.target.replace('{first}', first) : s.target.includes('{first}') ? '/' : s.target}>{inner}</Link>;
   };

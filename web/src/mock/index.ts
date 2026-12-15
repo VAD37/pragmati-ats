@@ -17,7 +17,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     theme: null, tenant_mode: 'with_hcm', roles: ['recruiter', 'branch_manager', 'admin', 'fde'], role_labels: { branch_manager: 'Branch manager' },
     guest: { always_blind: false, wordmark_header: false, layout: 'packet', reason_min: { Decline: 20, 'Request Changes / Hold': 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['peoplecore', 'vn_paysync'],
     ui: {
-      shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
+      sibling: { name: 'Silico demo', url: '/?tenant=silico' }, shellLayout: 'rail', density: 'compact', showCoreHcmChrome: true, showRecruiterFinOpsPopups: true, hcmModules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
       terminology: { support_name: 'Pragmati support', support_inline: 'Pragmati support', keyword_screened: '{k} of {n} candidates were ranked by keyword rules while AI scoring was paused. Quotes are from the CV.', job: 'Job Requisition', unit: 'Branch', hiring_manager: 'Branch Hiring Manager', reviewer: 'Operational Risk Committee', nav_1: 'Job Requisitions', nav_3: 'Shortlists & Review Links', job_plural: 'Job Requisitions', send_shortlist: 'Send to Risk Committee', create_link: 'Create review link', shortlist_title: 'Send {n} candidates to Risk Committee', guest_strip: 'Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13', guest_prepared: 'Prepared for Risk Committee · {unit} · {n} candidates', isolation: 'Demo host · AI via Anthropic API · PII masked before every call', footer: 'Pragmati TalentFlow HCM' },
       brand: { productName: 'Pragmati TalentFlow', wordmark: 'pragmati' },
       guestActions: ['Approve Candidate', 'Request Changes / Hold', 'Decline'],
@@ -30,7 +30,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     theme: 'silico', tenant_mode: 'standalone', roles: ['recruiter', 'pod_lead', 'admin', 'fde'], role_labels: { pod_lead: 'Pod lead' },
     guest: { always_blind: true, wordmark_header: true, layout: 'split', reason_min: { Pass: 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['bench_erp'],
     ui: {
-      shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false, benchStaffing: true,
+      sibling: { name: 'Carbon Bank demo', url: '/?tenant=default' }, shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false, benchStaffing: true,
       terminology: {
         support_name: 'Support', support_inline: 'support', keyword_screened: '{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile.',
         job: 'Pod Demand', unit: 'Client Pod', hiring_manager: 'Client Engineering Lead', internal_source: 'Internal Bench (Rolling Off)',

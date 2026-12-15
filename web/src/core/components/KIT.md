@@ -35,8 +35,8 @@ One layout for both tenants: never branch page-body DOM on tenant; tokens, densi
 - `guideDone(key)` from `components/Guide`: call when your step completes. Keys: `open` (list rendered), `evidence` (pane opened), `send` (link created), `answer` (guest answer saved), `newjob` (job created), `inspector` (shell does this).
 - `setGuideGuestUrl(url)` / `getGuideGuestUrl()`: E stores the newest guest link; Guide step 4 opens it in a new tab.
 - `useRailCollapse()(true|false)` from `components/Shell`: call while the slide-over is open.
-- Guide placement is the shell's: an open guide takes its own right column (≥ 1280px); while a slide-over, drawer or modal is open, or under 1280px, it folds into the top-bar pill `Guide · 2 of 6`. Never pad a page to dodge it.
-- Page body = `<main>`. Shell parts outside it carry `data-testid="shell-nav"` (rail, top bar, banners, back link, footer, guide column, toasts).
+- Guide placement is the shell's: on Home (≥ 1280px, no overlay) the open guide takes its own right column; everywhere else it is the top-bar pill `Guide · 2 of 6`, whose popover drops below any primary it would cover. Never pad a page to dodge it.
+- Page body = `<main>` (the scroll area; `.page` grows, `.page-fill` fits). Shell parts carry `data-testid="shell-nav"`: rail, top bar, banners, guide column, toasts, the footer line at the end of `main`, and PageHead's back link (top-nav shell only).
 - Inspector: `useApp().setInspectorOpen(true)`. Role: `useApp().setRole(role)` (no code). Unbuilt nav items route to `/soon/:key` (shell owns it).
 - Inspector faults the shell shows: `health.fault === 'payroll_lock'` → Carbon banner `VN-PaySync 48h Payroll Lock Active`; `'erp_lock'` → Silico amber ERP pill. Constants in `components/Shell`.
 

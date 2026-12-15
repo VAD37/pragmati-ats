@@ -39,7 +39,7 @@ describe('screens (mock api)', () => {
     localStorage.setItem('mock_tenant', 'silico');
     await api.setRole('recruiter');
     mount('/jobs/job-1');
-    await waitFor(() => expect(screen.getByText('Active Demands')).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getAllByText('Active Demands').length).toBeGreaterThan(0), { timeout: 3000 });
     expect(screen.queryByText('PeopleCore')).toBeNull();
     expect(screen.queryByText(/Cached \(\$/)).toBeNull();
   });

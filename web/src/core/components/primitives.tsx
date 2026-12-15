@@ -160,8 +160,11 @@ export function PageHead({ title, meta, primary, secondary, crumb, children }: {
   title: string; meta?: ReactNode; primary?: ReactNode; secondary?: ReactNode; crumb?: Crumb[]; children?: ReactNode;
 }) {
   useShellHead(title, crumb);
+  const back = crumb?.length ? crumb[crumb.length - 1] : null;
   return (
     <header className="page-head">
+      {/* Back link for the top-nav shell (the rail shell shows the crumb in its top bar and hides this). Shell for the gate: same left edge as the h1. */}
+      {back && <nav className="crumb page-back" aria-label="Breadcrumb" data-testid="shell-nav"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav>}
       <div className="page-head-row">
         <div className="grow">
           <h1 className="prg-display-title" data-testid="page-title">{title}</h1>
