@@ -26,7 +26,7 @@ All of these, logged in `docs/ux/rounds.md` as before → after per round:
 
 On Windows, run the gate as `scripts/ci-docker.sh` from Git Bash (Python checks on Linux in Docker, web and ux on the host; `--py-only`, `--web-only`, `--no-ux`).
 
-1. **Metrics** (`scripts/ci-local.sh` runs it and fails on a miss): per-screen budgets from `tests/ux/screens.json` (ranked list: ≤ 30 words and ≤ 9 clickable elements above the list; row ≤ 10 words, ≤ 3 tags, ≤ 1 flag); 1 primary action per surface; 0 duplicate facts; 0 explainer sentences; Carbon and Silico page bodies the same DOM shape.
+1. **Metrics** (`scripts/ci-local.sh` runs it and fails on a miss): per-screen budgets from `tests/ux/screens.json` (ranked list: ≤ 30 words and ≤ 10 clickable elements above the list (9 plus the Bench chip on a bench-staffing tenant); row ≤ 10 words, ≤ 3 tags, ≤ 1 flag); 1 primary action per surface; 0 duplicate facts; 0 explainer sentences; Carbon and Silico page bodies the same DOM shape.
 2. **Cold persona walks, screenshots only.** Run by the `persona-tester` agent (`.claude/agents/persona-tester.md`, a fresh Haiku) with the questions in [persona-quiz.md](persona-quiz.md). The walker never sees the contract or the code. Pass: each persona finishes its task and names the next click within 20 s per screen. CI cannot call a model, so the result is recorded in `docs/ux/rounds.md` and named in the merge commit.
    - Carbon recruiter, 1366x768: send the right 2 people to Risk.
    - Silico recruiter, 1440x900: share a blind shortlist for the pod.

@@ -273,7 +273,7 @@ export function RankedList() {
             <span className="jl-band-label">{S.bandLabel}</span>
             {BANDS.map((b) => <FilterChip key={b} active={bands.includes(b)} count={counts[b]} title={`Band ${b} · ${BAND_TEXT[b]}`} onClick={() => toggleBand(b)}>{b}</FilterChip>)}
             {(flaggedN > 0 || view === 'flagged') && <FilterChip active={view === 'flagged'} count={flaggedN} title={S.tipFlagged} onClick={() => setView(view === 'flagged' ? 'all' : 'flagged')}>{S.flaggedTab}</FilterChip>}
-            {benchN > 0 && <FilterChip active={view === 'bench'} count={benchN} title={`${LIST_DS.benchFilter(benchN)} · ${S.tipBenchTab}`} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}>{S.benchTab}</FilterChip>}
+            {benchN > 0 && <FilterChip active={view === 'bench'} title={S.tipBenchTab} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}><span data-ds="bench-filter">{LIST_DS.benchFilter(benchN)}</span></FilterChip>}
             <label className="search"><Icon name="search" /><input className="input" placeholder={S.searchPh} aria-label={S.searchPh} value={q} onChange={(e) => setQ(e.target.value)} /></label>
             <span className="grow" />
             <span className="jl-cached" title={finops ? S.tipCachedFree : S.tipCached}><CachedDot label={finops ? DS.cachedFree : DS.cachedInstant} /></span>

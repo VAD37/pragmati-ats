@@ -91,8 +91,6 @@
   {
    "name": "jobs-new-criteria",
    "path": "/jobs/new",
-   "optional": true,
-   "gate": false,
    "steps": [
     {
      "click": [
@@ -115,7 +113,14 @@
    ],
    "require": [
     "[data-testid=\"page-title\"]"
-   ]
+   ],
+   "budget": {
+    "words_above_list": 25,
+    "clickables_above_list": 6,
+    "row_words": null,
+    "row_flags": null,
+    "row_tags": null
+   }
   },
   {
    "name": "ranked",
@@ -337,7 +342,6 @@
   {
    "name": "inspector",
    "path": "/jobs/{first_job}",
-   "optional": true,
    "steps": [
     {
      "click": [
@@ -392,7 +396,6 @@
   {
    "name": "core",
    "path": "/core",
-   "optional": true,
    "budget": {
     "primary": [
      0,
