@@ -1511,6 +1511,12 @@
    "note": "Original tab of the evidence pane"
   },
   {
+   "path": "core/ats_core/pool.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "talent pool: every person, where ranked, lock state, per the caller's row-level access"
+  },
+  {
    "path": "core/ats_core/flow.py",
    "axis": "core_workflows",
    "class": "core",

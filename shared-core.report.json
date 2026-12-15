@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 1426,
+        "loc": 1427,
         "core_pct": 60.9,
-        "adapter_pct": 21.0,
+        "adapter_pct": 21.1,
         "config_pct": 18.0
       },
       {
         "axis": "core_workflows",
-        "loc": 5575,
+        "loc": 5739,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,7 +79,7 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 2406,
+        "loc": 2407,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,8 +92,8 @@
         "config_pct": 2.1
       }
     ],
-    "total_loc": 18028,
-    "total_core_pct": 96.3,
+    "total_loc": 18194,
+    "total_core_pct": 96.4,
     "total_adapter_pct": 1.7,
     "total_config_pct": 2.0
   },
@@ -1194,7 +1194,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 195
+      "loc": 233
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1236,7 +1236,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1227
+      "loc": 1228
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1320,7 +1320,7 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 80
+      "loc": 81
     },
     {
       "path": "adapters/matrix_approval/**",
@@ -1685,6 +1685,13 @@
       "class": "core",
       "note": "Original tab of the evidence pane",
       "loc": 62
+    },
+    {
+      "path": "core/ats_core/pool.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "talent pool: every person, where ranked, lock state, per the caller's row-level access",
+      "loc": 126
     },
     {
       "path": "core/ats_core/flow.py",
