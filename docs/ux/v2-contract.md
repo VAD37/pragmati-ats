@@ -664,3 +664,13 @@ Teacher: "workflows of multipod" and "client mock data of shared engineer pool. 
 **S4. Shortlists** (C8, K5). Stage words `Submitted`, `Finalist`, `Offer accepted`, `Placed`. Next-step button `Mark finalist` (was `Set interview`). A move refused because another pod got there first: toast `Locked elsewhere`; the row reloads.
 
 **S5. The path per pod, clicks only:** pod control → `New demand` → `Import from ERP` → `Create and rank` → tick → `Send blind shortlist` → the client answers on the guest link → `Mark finalist` (now locked for every other pod) → `Offer accepted` → `Mark placed → Bench ERP` → `Sent to Bench ERP`. `Reject…` on a finalist frees the engineer for every pod.
+
+## W. Guide step 3 and dead ends (tidy pass, 15 Dec; overrules D and C4 where they differ)
+
+**W1. Guide step 3 opens the send dialog and sends nothing.** The step links to `/jobs/{first}?send=1`. On arrival the job page opens the Send dialog once the list has loaded and at least one person is pre-ticked. The dialog lists who would go. A link is created only by the user's own click on `Send link`; the step turns done only then (`guideDone('send')` in the dialog). Opening the step twice creates nothing. If nobody is pre-ticked the page stays on the list and the dialog does not open.
+
+**W2. Unknown job id.** `/jobs/:id` where `GET /api/jobs/{id}` answers 404 (an id that never existed, or the other tenant's) shows one state in place of the list: `{Job} not found` (`{job_word}`, capitalised) and one link to Jobs (`nav_1`, to `/`). No retry button, no list skeleton. Test id `job-gone`.
+
+**W3. One years figure.** The years in the role read the same on the row tag, the evidence line and the reviewer page: the scorer's relevant years (`{n} years {label} ({asked} asked)` in the score reason and the `years` part), shown with at most one decimal. The evidence line reads `{n} yrs · {asked} asked`; it no longer falls back to score points.
+
+**W4. Words.** `Send to Risk` replaces `Send to Risk Committee` on Carbon. `Rank pool` replaces `Rank the CV pool`. Toasts: `Locked elsewhere`, `Reminded already`. The keyword confirm shows one fact (`Keyword only · {k} of {n}`); the hard-coded reference rates are gone.
