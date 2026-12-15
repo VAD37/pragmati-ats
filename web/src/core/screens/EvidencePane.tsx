@@ -149,7 +149,6 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   // Band C or D: the first press opens the justification box (DS 5.3.3); the second, with 20+ characters, adds the person.
   const add = () => {
     if (needWhy && !whyOpen) { setWhyOpen(true); return; }
-    if (needWhy) fire('shortlist.justified', { cv_id: cvId, band: current, reason: why.trim() });
     onShortlist(true); setWhy(''); setWhyOpen(false);
   };
   const saveBand = async () => {
@@ -234,7 +233,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
             </div>
           )}
           {manual && <Facts title={S.noReadable} tone="lock" icon="file" items={[S.needsOcr]} />}
-          {partial && <div className="ev-line ev-line-warn"><Ingest ev={ev} onRaw={() => setTab('masked')} /><span className="grow" /><Button size="sm" icon="refresh" onClick={() => { fire('cv.reparse_requested', { cv_id: cvId }); toast(S.reparseQueued); }}><span data-ds="reparse">{EV_DS.reparse}</span></Button></div>}
+          {partial && <div className="ev-line ev-line-warn"><Ingest ev={ev} onRaw={() => setTab('masked')} /></div>}
           {kw && !manual && <Facts title={S.keywordRules} icon="filter" />}
           {(ev.overridden_band || ev.flags.includes('years_inconsistent') || ev.flags.includes('duplicate')) && (
             <div className="row wrap">
@@ -323,8 +322,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       {blindOpen && (
         <Drawer title={`${S.blindCv} · ${ev.display_name}`} width={960} testId="drawer" onClose={() => setBlindOpen(false)}
           footer={<>
-            <Button icon="refresh" title={S.evTipBlindPdf} onClick={() => { fire('blind_cv.regenerated', { cv_id: cvId }); setBlindText(blindSummary()); }}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
-            <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { fire('blind_cv.saved', { cv_id: cvId, chars: blindText.length }); if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
+            <Button icon="refresh" title={S.evTipBlindPdf} onClick={() => setBlindText(blindSummary())}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
+            <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
           </>}>
           <div className="ev-blind">
             <div className="ev-cv mono" data-quote aria-label={S.tabMasked}>
