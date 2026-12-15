@@ -664,3 +664,23 @@ Teacher: "workflows of multipod" and "client mock data of shared engineer pool. 
 **S4. Shortlists** (C8, K5). Stage words `Submitted`, `Finalist`, `Offer accepted`, `Placed`. Next-step button `Mark finalist` (was `Set interview`). A move refused because another pod got there first: toast `Locked elsewhere`; the row reloads.
 
 **S5. The path per pod, clicks only:** pod control → `New demand` → `Import from ERP` → `Create and rank` → tick → `Send blind shortlist` → the client answers on the guest link → `Mark finalist` (now locked for every other pod) → `Offer accepted` → `Mark placed → Bench ERP` → `Sent to Bench ERP`. `Reject…` on a finalist frees the engineer for every pod.
+
+## U. Hand-offs `/handoffs` (teacher review, 15 Dec: "a full end to end workflow"; overrules 0.4 and I4 for these two nav items)
+
+Today the chain stops at `Placed`: nothing visible happens in payroll or the ERP. The nav items `Payroll Handoff` (Carbon `nav_4`, a new rail item under Shortlists) and `ERP Webhooks` (Silico `nav_4`, was `/soon/sync`) open this one screen. Same layout both tenants; the system name comes from the adapter (`VN-PaySync`, `Bench ERP`), the title from `nav_4`. The other `Coming soon` items stay. Backend: `docs/ux/v2-api.md` "Hand-offs".
+
+- Persona: P-CR and P-SR (recruiter after `Mark placed`), P-FDE (presenter showing held then sent). Question: "Did each placed person reach {system}?"
+- h1 = `{nav_4}`. Facts line: `{system}` · `{n} sent` · `{k} held` · `{f} failed` (a count only when not 0). When the receiver is locked, one flag `{system} locked` (`title` `New hand-offs wait`).
+- List, newest first, one row per placed person. Columns: `{person}` · `Job` · `Status` · `Position` · `Receipt` · `Updated`.
+  - Row: name (`data-quote`; Silico `Engineer #NN`) · job title (`data-quote`) · state: tag `Sent` / `Queued` (icons `check` / `clock`), or the row's one flag `Held` / `Failed` (`title` = the receiver's last answer) · tag: position ref (`REQ-…`, `DMD-…` or the job id; `title` `Position in {source}`) · tag: the receiver's ref (`PS-0001`, `ERP-PL-0001`) when sent (`title` `Reference from {system}`) · time, `· {n} tries` when more than 1.
+  - ≤ 12 words outside `data-quote`, ≤ 3 tags, ≤ 1 flag.
+  - A failed row ends with `Retry` (icon `refresh`). The first failed row's `Retry` is the page's one primary; no failed row = no primary.
+- `Retry` toast: `Sent` / `Still held` / `Retry failed`.
+- Polls every 5 s (`poll()`), so a release in the Inspector shows `Sent` without a reload.
+- Shortlists (C8): the row's sync tag (`Sent to {system}`, `Sync held`, `Sync queued`, `Sync failed`) links here.
+- States: empty `No hand-offs yet` + primary link `Open shortlists`; error `Hand-offs did not load` + `Retry`.
+- Silico: no money, no `Pragmati` (the payload's pay never reaches the ERP and never shows here).
+- Budgets: ≤ 24 words and ≤ 2 clickables above the list; row as above; primary 0 or 1.
+- Presenter path, Carbon: Inspector `Payroll lock` → Shortlists `Mark placed → VN-PaySync` → tag `Sync held` → `Payroll Handoff`: `Held` → Inspector clear → row `Sent · PS-0001`; the job shows `No free position`. Silico: Inspector `ERP lock` → `Mark placed → Bench ERP` → `ERP Webhooks`: `Held` → clear → `Sent · ERP-PL-0001`.
+
+Cold read of U (15 Dec, one fresh Haiku playing Carbon recruiter, Silico recruiter and jury; element list only): all three named the screen's job (did each placed person reach payroll / the ERP) and the next click (`Retry` on a failed row). Guessed labels, fixed above before the build: `Ref` held two different refs (now two columns, `Position` and `Receipt`, each tag with a `title`); `Locked` did not say what (now `{system} locked`); `Held` gave no reason (the flag's `title` is the receiver's answer). Kept, because the tenant names them: the nav titles and system names.

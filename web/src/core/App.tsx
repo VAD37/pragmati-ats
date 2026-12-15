@@ -11,6 +11,7 @@ import { GuestPage } from './screens/Guest';
 import { ShortlistPage } from './screens/ShortlistPage';
 import { NewJob } from './screens/NewJob';
 import { Soon } from './screens/Soon';
+import { Handoffs } from './screens/Handoffs';
 import { S } from './strings';
 import { Home } from './screens/Home';
 import { Pool } from './screens/Pool';
@@ -32,6 +33,7 @@ function AppRoutes() {
             <Route path="/shortlist" element={<ShortlistPage />} />
             <Route path="/core" element={<CorePanel />} />
             <Route path="/pool" element={<Pool />} />
+            <Route path="/handoffs" element={<Handoffs />} />
             <Route path="/soon/:key" element={<Soon />} />
             {Kit && <Route path="/kit" element={<Suspense fallback={<Skeleton />}><Kit /></Suspense>} />}
             <Route path="*" element={<Navigate to="/" replace />} />

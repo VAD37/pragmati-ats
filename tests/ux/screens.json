@@ -434,6 +434,26 @@
     ".jl-meta",
     "[data-testid=\"row\"]"
    ]
+  },
+  {
+   "name": "handoffs",
+   "path": "/handoffs",
+   "budget": {
+    "primary": [
+     0,
+     1
+    ],
+    "words_above_list": 24,
+    "clickables_above_list": 2,
+    "row_words": 12,
+    "row_tags": 3,
+    "row_flags": 1,
+    "row_band_chips": null
+   },
+   "shape_exempt": [
+    ".jl-meta",
+    "[data-testid=\"row\"]"
+   ]
   }
  ]
 }

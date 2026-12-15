@@ -151,11 +151,12 @@ function useNav(unread = 0): { main: NavEntry[]; modules: NavEntry[] } {
   const jobs: NavEntry = { to: '/', icon: 'briefcase', label: term('job_plural', term('nav_1', S.navJobs)), on: pathname === '/' || at('/jobs') };
   const links: NavEntry = { to: '/shortlist', icon: 'send', label: term('nav_3', S.navLinks), on: at('/shortlist'), count: unread };
   const core: NavEntry[] = isFde ? [{ to: '/core', icon: 'layers', label: S.sharedCore, on: at('/core') }] : [];
+  const handoffs: NavEntry = { to: '/handoffs', icon: 'refresh', label: term('nav_4', S.navSync), on: at('/handoffs') }; // contract U: payroll or ERP hand-offs, one screen
   if (cfg.ui.shellLayout === 'topnav') {
-    return { main: [jobs, { to: '/pool', icon: 'users', label: term('nav_2', S.navPool), on: at('/pool') }, links, { to: '/soon/sync', icon: 'refresh', label: term('nav_4', S.navSync), on: at('/soon/sync'), soon: true }], modules: [] }; // Shared core sits in the role menu here: the 56px bar holds the four SIL links
+    return { main: [jobs, { to: '/pool', icon: 'users', label: term('nav_2', S.navPool), on: at('/pool') }, links, handoffs], modules: [] }; // Shared core sits in the role menu here: the 56px bar holds the four SIL links
   }
   const modules = cfg.ui.showCoreHcmChrome ? (cfg.ui.hcmModules ?? DS.modules).map((m, i) => ({ to: `/soon/${slug(m)}`, icon: MODULE_ICON[i % MODULE_ICON.length], label: m, on: at(`/soon/${slug(m)}`), soon: true })) : [];
-  return { main: [jobs, links, ...core], modules };
+  return { main: [jobs, links, handoffs, ...core], modules };
 }
 /** Title for /soon/:key: the nav item's own name. */
 export function useSoonTitle(key: string): string {
