@@ -104,9 +104,9 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
     if link_id is not None:
         cur.execute("SELECT DISTINCT ON (ref) ref, action, reason, created_at FROM guest_answers WHERE link_id=%s ORDER BY ref, id DESC", (link_id,))
         own = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
-    prefix = tenant.guest.get("ref_prefix", "Candidate")
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
     job_id = (cur.fetchone() or {}).get("job_id")
+    refs = job_refs(cur, tenant, job_id) if job_id else {}
     from ats_core import views  # local: views imports the pipeline, guest stays importable on its own
 
     job = views.get_job(cur, job_id) if job_id else None
@@ -115,7 +115,7 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
     has_locks = bool(tenant.get("submittal_locks"))  # availability is a fact only where people are shared between units
     out, masked_fields, pii_total = [], set(), 0
     for r in rows:
-        ref = f"{prefix} #{r['position']:02d}"
+        ref = refs[r["cv_id"]]
         if "erased" in (r["flags"] or []):  # the candidate asked to be removed: the link stays valid, the person is gone
             out.append({**_held(ref), "erased": True, "held_text": ERASED_TEXT, "held_reason": ERASED_TEXT, "residual_pii_scan": "PASS"})
             continue
@@ -261,10 +261,25 @@ class AnswerError(ValueError):
         self.status, self.msg = status, msg
 
 
-def shortlist_refs(cur, tenant, shortlist_id: int) -> set[str]:
-    cur.execute("SELECT count(*) AS n FROM shortlist_items WHERE shortlist_id=%s", (shortlist_id,))
+def job_refs(cur, tenant, job_id: str) -> dict[int, str]:
+    """{cv_id: "<ref_prefix> #NN"}: one number per CV of the job, in upload order. The same number on the ranked list (blind tenant),
+    the send modal, Shortlists, the decision log and the guest page, whichever shortlist the person is on."""
     prefix = tenant.guest.get("ref_prefix", "Candidate")
-    return {f"{prefix} #{i:02d}" for i in range(1, int(cur.fetchone()["n"]) + 1)}
+    cur.execute("SELECT id FROM cv_documents WHERE job_id=%s ORDER BY id", (job_id,))
+    return {r["id"]: f"{prefix} #{n:02d}" for n, r in enumerate(cur.fetchall(), 1)}
+
+
+def cv_refs(cur, tenant, shortlist_id: int) -> dict[int, str]:
+    """{cv_id: ref} for the people on a shortlist, in shortlist order."""
+    cur.execute("SELECT i.cv_id, s.job_id FROM shortlist_items i JOIN shortlists s ON s.id=i.shortlist_id WHERE i.shortlist_id=%s ORDER BY i.position",
+                (shortlist_id,))
+    rows = cur.fetchall()
+    refs = job_refs(cur, tenant, rows[0]["job_id"]) if rows else {}
+    return {r["cv_id"]: refs[r["cv_id"]] for r in rows if r["cv_id"] in refs}
+
+
+def shortlist_refs(cur, tenant, shortlist_id: int) -> set[str]:
+    return set(cv_refs(cur, tenant, shortlist_id).values())
 
 
 def record_answer(cur, tenant, link: dict, body: dict) -> dict:

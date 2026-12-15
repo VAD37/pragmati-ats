@@ -161,7 +161,8 @@ def test_old_single_link_reply_and_bad_recipients(hcm):
     assert old["audience"] is None and old["email"] is None and old["delivery"] == {"status": "none", "at": None}
     assert old["notices"] == [] and len(old["submittals"]) == 1 and len(mail(hcm).sent) == n_mail
     assert hcm.get(f"/api/guest/{old['token']}").json()["audience"] is None
-    assert hcm.post(f"/api/guest/{old['token']}/answer", json={"ref": "Candidate #01", "action": "Approve Candidate"}).status_code == 200
+    ref = hcm.get(f"/api/guest/{old['token']}").json()["profiles"][0]["ref"]  # the person's number on this job, not their shortlist position
+    assert ref != "Candidate #01" and hcm.post(f"/api/guest/{old['token']}/answer", json={"ref": ref, "action": "Approve Candidate"}).status_code == 200
     it = hcm.get(f"/api/shortlists/{sl['id']}").json()["items"][0]
     assert [(d["audience"], d["action"]) for d in it["decisions"]] == [(None, "Approve Candidate")] and it["decided"] is True
     assert it["answer"]["action"] == "Approve Candidate"  # the old field is still there

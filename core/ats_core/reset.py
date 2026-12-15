@@ -180,12 +180,13 @@ def seed_desk(cur, tenant: Tenant, seed: dict) -> int:
         links = [guestmod.new_link(cur, sid, hours, blind, [], rc.get("audience"), rc.get("email")) for rc in reviewers]
         cur.execute("UPDATE guest_links SET delivered_at=now() WHERE shortlist_id=%s", (sid,))
         made = flow.submit_shortlist(cur, sid, job)
+        refs = guestmod.cv_refs(cur, tenant, sid)
         by = d.get("answered_by")
         for link in links:
             if by is not None and link["audience"] not in by:
                 continue
             for n, action in enumerate(d["answers"][: len(ids)], 1):
-                ref = flow.ref_of(tenant, n)
+                ref = refs[ids[n - 1]]
                 guestmod.record_answer(cur, tenant, link, {"ref": ref, "action": action, "reason": d.get("reason", "") if n == len(ids) else ""})
                 flow.after_answer(cur, tenant, link, ref)
         to = d.get("move_first_to")

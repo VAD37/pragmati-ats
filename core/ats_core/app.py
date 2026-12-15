@@ -745,16 +745,16 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         by = {r["cv_id"]: r for r in rk}
         link_rows = flow.link_rows(cur, sid)
         links = flow.public_links(cur, link_rows)
-        # guest answers by ref ("<prefix> #NN" = position in the shortlist); latest wins
+        # guest answers by ref ("<prefix> #NN", one number per CV of the job: guest.job_refs); latest wins
         cur.execute("SELECT a.ref, a.action, a.reason, a.created_at FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
         latest = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
-        prefix = tenant.guest.get("ref_prefix", "Candidate")
+        refs = guestmod.cv_refs(cur, tenant, sid)
         held = {p["ref"]: p.get("held_reason") for p in guestmod.profiles(cur, tenant, sid, True, notify=False)[0] if p.get("held")}
         items = []
-        for pos, i in enumerate(ids, 1):
+        for i in ids:
             if i in by:
-                ref = f"{prefix} #{pos:02d}"
+                ref = refs.get(i)
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
         # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
@@ -929,7 +929,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 emit(cur, "shortlist.keyword_confirm", {"job_id": sl["job_id"], "k": len(kw), "n": len(ids), "choice": "send"})
             if blind:
                 profs, comp = guestmod.profiles(cur, tenant, sid, True)
-                by_ref = {flow.ref_of(tenant, n): i for n, i in enumerate(ids, 1)}
+                by_ref = {r: i for i, r in guestmod.cv_refs(cur, tenant, sid).items()}
                 held_cvs = {by_ref[p_["ref"]] for p_ in profs if p_.get("held") and p_["ref"] in by_ref}  # held back: not sent, so not submitted
                 removed = sum(v for p_ in profs for v in (p_.get("removed") or {}).values() if isinstance(v, int)) or comp.get("pii_tokens_masked_count", 0)
                 emit(cur, "identity.hidden", {"job_id": sl["job_id"], "shortlist_id": sid, "removed": removed})
