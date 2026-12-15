@@ -571,7 +571,10 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 | `CorePanel` | C11 |
 | `Soon` | I4 (`Coming soon` for nav items not built) |
 | `Kit` | dev-only reference of the kit, not gated |
-| `Pool` and files under `pool/` | O |
+| `Pool`, `Pool.test` | O |
+| `RankedList.window.test`, `listSecond` | C4, P2 |
+| `evidence/OriginalFile` | P1 |
+| `newjob/ImportDrawer` | P3 |
 
 ## O. Talent pool (owner feedback, 15 Dec 16:10)
 
@@ -587,3 +590,15 @@ Owner: "Silico missing massive mock pods to show real shared CV database" and "w
 - Lock rules across pods (backend, `docs/silico-locks.md`): a soft lock warns; a hard lock or placement blocks new sends in other pods, and on links already sent the guest sees a withdrawn placeholder and cannot answer for that person.
 - Data: `GET /api/pool` (`docs/ux/v2-api.md`, Talent pool).
 - Budgets: ≤ 30 words and ≤ 14 clickables above the list (5 tiles, up to 7 pod chips, search), 0 primaries.
+
+## P. Work the recruiter had to leave the app for (owner feedback, 15 Dec 16:50)
+
+Owner: "why can't I preview the original pdf", "why is the second AI check a filter/button", "why is the secondary AI score hidden far away", "where is the module to import a job from PeopleCore", "where is the massive external import CV workflow", "what is PII masked, why is it listed everywhere", "if this text is removed, does the website stay the same?". P overrules earlier sections where they differ.
+
+1. **Original file.** Evidence pane tabs: `Evidence`, `CV text`, `Original`. `Original` shows the file as received (PDF in a frame, text as a page) and `Open in new tab`. Internal roles only; never a guest link. No tab when no file is stored.
+2. **Second AI score.** The Score cell shows the first score chip, then `2nd {n}%` in band colours when a second check exists; a spinner while it runs. When the bands differ the row's one flag reads `Scores differ`. Started by `Run second check (n)` beside the send button when rows are ticked. No `More` menu: weights open from the `Score` header. The evidence header shows both scores side by side.
+3. **Import a job.** New job step 1: `Import from {source}` (name from tenant config) opens a drawer of open requisitions or demands: title · unit · `{n} open` · budget. One import per ref; an imported row reads `Imported` and links to its job. The job shows `{source} · {ref}` on the jobs list and its header. A budget on the requisition prefills `Position Budget`.
+4. **Import CVs.** One button `Import CVs` on the job page opens one drawer: drop files or a `.zip`; then sources as rows (label · `{n} waiting` · `Import`); then `Recent imports` (source · time · scored · duplicates · no text · needs review).
+5. **Chase and audit.** Shortlists: `Remind` on a link still owed an answer, then `Reminded {time}`; `Export` menu (`CSV`, `Print`) on an open shortlist; `Reject…` with a required one-line reason; the last step reads `Mark placed → {downstream}`. `Expires` shows once per shortlist.
+6. **Deletion test.** A string stays only if removing it loses a fact or an action. Removed: the Home slogans, privacy and trust chips on the list, evidence header and guest page, `Cached` cost labels for non-engineer roles, `Scope` rows, repeated counts. Privacy facts: at most one per screen, in plain words, where the recruiter decides (`Hidden from reviewer: …` in the send modal). Design-system literals for them live in the evidence pane's audit block (FDE role) and the Inspector, each with a plain title.
+7. **Plain tags.** `Needs review` (was `Flagged`), `Partly read`, `Agency-owned`, `Keyword match`, column `Fit`. The design-system literal is the tag's title.
