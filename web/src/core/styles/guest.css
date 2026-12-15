@@ -1,4 +1,4 @@
-/* Guest review page (/g/:token). Tokens only. Strip colours: DS 3.2 amber (Carbon), SIL 3.2 blue (Silico) via the theme's own tokens. */
+/* Guest review page (/g/:token). Tokens only. Strip colours: DS 3.2 amber by default; a tenant theme may recolour the strip (tenant/*.css). */
 .gp { --gp-max: 1200px; min-height: 100vh; display: flex; flex-direction: column; background: var(--prg-bg-canvas); }
 .gp[data-layout='split'] { --gp-max: 1280px; }
 .gp-in { width: 100%; max-width: var(--gp-max); margin: 0 auto; padding: 0 var(--prg-gutter); display: flex; align-items: center; gap: var(--prg-space-4); min-width: 0; }
@@ -7,7 +7,6 @@
 
 /* strip, 40px */
 .gp-strip { min-height: 40px; flex: none; display: flex; align-items: center; justify-content: center; gap: var(--prg-space-2); padding: 0 var(--prg-gutter); background: var(--prg-band-b-bg); border-bottom: 1px solid var(--prg-band-b-border); color: var(--prg-band-b-text); font-size: var(--prg-text-label); font-weight: 500; line-height: var(--prg-lh-compact); text-align: center; }
-:root[data-tenant='silico'] .gp-strip { background: var(--prg-brand-subtle); border-bottom-color: var(--prg-brand-border); color: var(--prg-info-text); }
 
 /* header: wordmark, then who it is for and which job */
 .gp-head { flex: none; background: var(--prg-bg-surface); border-bottom: 1px solid var(--prg-border-default); padding: var(--prg-space-3) 0; }

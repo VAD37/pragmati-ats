@@ -7,6 +7,7 @@ ui:
   density: comfortable
   showCoreHcmChrome: false
   showRecruiterFinOpsPopups: false
+  benchStaffing: true      # Engineer column and Bench tag on the ranked list
   terminology:
     job: Pod Demand / Role
     unit: Client Pod
@@ -45,6 +46,7 @@ guest:
   default_hours: 72
   always_blind: true
   wordmark_header: true
+  layout: split            # guest page: rail of profiles beside the open one
   ref_prefix: Engineer
   reason_min: {Pass: 1}
 submittal_locks:

@@ -13,7 +13,7 @@ export interface GuestProfileExtra {
   role?: string | null;
   must_haves?: GuestMustHave[];
   facts?: GuestFacts;
-  /** Server-redacted CV lines (Carbon) or the blind profile lines (Silico). Never raw text. */
+  /** Server-redacted CV lines or, for always-blind tenants, the blind profile lines. Never raw text. */
   cv_lines?: Line[];
   ingest?: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   ingest_pages?: number; ingest_pages_total?: number; ingest_chars?: number;

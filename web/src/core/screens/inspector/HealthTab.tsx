@@ -35,9 +35,9 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
   const share = (n?: number | null) => (n == null ? I.none : `${Math.round(n <= 1 ? n * 100 : n)}%`);
   const pending = allowance?.requests.filter((r) => r.status === 'pending') ?? [];
   const decide = (id: string | number, ok: boolean) => { void api.decideAllowance(id, ok).then(() => { toast(ok ? I.tApproved : I.tDeclined); refreshAllowance(); }).catch(() => toast(I.tFailed, 'err')); };
-  const carbon = cfg.ui.showCoreHcmChrome;
+  const hcm = cfg.ui.showCoreHcmChrome;
   const erp = cfg.adapters?.includes('bench_erp');
-  const downstream = term('downstream', carbon ? 'VN-PaySync Pre-Payroll Handoff' : 'Bench-Allocation ERP Sync');
+  const downstream = term('downstream', hcm ? 'VN-PaySync Pre-Payroll Handoff' : 'Bench-Allocation ERP Sync');
   const m = metrics;
   const blended = m?.cost_per_eval_blended_usd ?? m?.cost_per_eval_cached_usd;
   return (
@@ -48,7 +48,7 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
         <Row k={I.cvsAffected}>{open?.cvs_affected ?? 0}</Row>
         <Row k={I.fallbackShare}>{share(h?.fallback_share)}</Row>
         <Row k={downstream}>
-          {carbon
+          {hcm
             ? (fault === FAULT_PAYROLL_LOCK ? <Flag tone="lock"><span data-ds="payroll-lock">{DS.payrollLock}</span></Flag> : <Tag icon="check">{I.synced}</Tag>)
             : erp ? (fault === FAULT_ERP_LOCK ? <Flag tone="warn"><span data-ds="erp-sync">{DS.erpLockedShort}</span></Flag> : <Tag icon="check"><span data-ds="erp-sync">{DS.erpPillShort}</span></Tag>) : <Tag>{I.synced}</Tag>}
         </Row>

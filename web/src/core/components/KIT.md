@@ -29,7 +29,7 @@ One layout for both tenants: never branch page-body DOM on tenant; tokens, densi
 - `BandBar` `{counts: {A,B,C,D}, legend?}`. Thin stacked bar for a job row.
 - `WhyBox` `{value, onChange, label, min=20}`: the 20+ character justification with its n/20 counter. `ApprovalGraph` `{nodes: {label, state: Pending|Approved|Hold|Declined}[]}` (K3).
 - `fmtTime(iso)` → `{text, title}` (`12 Dec 2026, 14:35 ICT`, ISO UTC in title; spread on `<time>`), `fmtVnd(n)` → `1.450.000.000 ₫`: both in `core/util`. Use them for every time and VND value.
-- `TrustChip` `{children, icon?}` (`PII Redacted Pre-Inference`, `RLS Context Verified`) · `IngestBadge` `{ingest, pages?}` · `CachedDot` `{label}` (`DS.cachedCarbon` / `DS.cachedSilico`). DS literals live in `DS` (strings), stay English, carry `data-ds`.
+- `TrustChip` `{children, icon?}` (`PII Redacted Pre-Inference`, `RLS Context Verified`) · `IngestBadge` `{ingest, pages?}` · `CachedDot` `{label}` (`DS.cachedFree` / `DS.cachedInstant`). DS literals live in `DS` (strings), stay English, carry `data-ds`.
 
 ## Shell hooks
 - `guideDone(key)` from `components/Guide`: call when your step completes. Keys: `open` (list rendered), `evidence` (pane opened), `send` (link created), `answer` (guest answer saved), `newjob` (job created), `inspector` (shell does this).

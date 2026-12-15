@@ -94,8 +94,8 @@ export const DS = {
   extractionFailed: 'Extraction Failed — Open Raw PDF',
   piiRedacted: 'PII Redacted Pre-Inference',
   rlsVerified: 'RLS Context Verified',
-  cachedCarbon: 'Cached ($0.00)',
-  cachedSilico: 'Instant Cached',
+  cachedFree: 'Cached ($0.00)',
+  cachedInstant: 'Instant Cached',
   modules: ['PeopleCore', 'VN-PaySync', 'TimeGrid', 'PerfCycle 360'],
 } as const;
 

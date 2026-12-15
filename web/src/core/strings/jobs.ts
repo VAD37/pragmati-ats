@@ -115,7 +115,7 @@ export const vi: typeof en = {
   njCreateFailed: 'Chưa tạo được',
 };
 
-/** The short words for a job (contract H11): Carbon job, Silico demand. Server terminology wins when it carries them. */
+/** The short words for a job (contract H11): job with an HCM, demand when standalone. Server terminology wins when it carries them. */
 type Mode = 'with_hcm' | 'standalone';
 const WORDS: Record<'en' | 'vi', Record<Mode, { job: string; jobs: string; newJob: string }>> = {
   en: { with_hcm: { job: 'job', jobs: 'jobs', newJob: 'New job' }, standalone: { job: 'demand', jobs: 'demands', newJob: 'New demand' } },

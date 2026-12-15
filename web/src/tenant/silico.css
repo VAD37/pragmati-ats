@@ -104,3 +104,6 @@
   --prg-font-display: var(--sil-font-display);
   --prg-text-page-title: 1.375rem; /* SIL 2.3: page titles 22px / 600 */
 }
+
+/* Guest review strip: SIL 3.2 blue instead of the base amber (moved from core/styles/guest.css). */
+:root[data-tenant='silico'] .gp-strip { background: var(--prg-brand-subtle); border-bottom-color: var(--prg-brand-border); color: var(--prg-info-text); }

@@ -27,7 +27,7 @@ export function SecondPassChip({ sp }: { sp?: SecondPass }) {
   );
 }
 
-/** Confirm before a second AI check (contract C6): title and facts. Over the FinOps line (Carbon) it is the blocking spend gate. */
+/** Confirm before a second AI check (contract C6): title and facts. Over the FinOps line (tenants with showRecruiterFinOpsPopups) it is the blocking spend gate. */
 export function SecondCheckConfirm({ n, est, model, busy, onCancel, onRun }: { n: number; est: SecondPassEstimate; model: string; busy: boolean; onCancel: () => void; onRun: () => void }) {
   const { cfg } = useApp();
   const finops = cfg.ui.showRecruiterFinOpsPopups;

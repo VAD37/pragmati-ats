@@ -52,7 +52,7 @@ export function GuestPage() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (ask) askBox.current?.querySelector<HTMLElement>('textarea, input')?.focus(); }, [ask]);
 
-  const layout: GuestLayout = cfg.guest.layout ?? (cfg.tenant_mode === 'with_hcm' ? 'packet' : 'split');
+  const layout: GuestLayout = cfg.guest.layout ?? 'packet';
   const actions = (g?.actions?.length ? g.actions : cfg.ui.guestActions).slice(0, 3);
   const [yes, hold, no] = actions;
   const tone = (a: string) => (a === yes ? 'yes' : a === no ? 'no' : 'hold');

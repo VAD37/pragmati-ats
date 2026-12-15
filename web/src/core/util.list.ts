@@ -29,7 +29,7 @@ export const missingOf = (r: ListRow): number => r.must_haves.filter((v) => v !=
 export type TagKind = 'years' | 'missing' | 'agency' | 'internal' | 'bench' | 'locked' | 'codility';
 export interface RowTag { kind: TagKind; n?: number; title?: string }
 /** At most three tags, in the contract order: years, missing must-haves, one source or state tag. */
-export function rowTags(r: ListRow, standalone: boolean): RowTag[] {
+export function rowTags(r: ListRow, bench: boolean): RowTag[] {
   const out: RowTag[] = [];
   if (noText(r)) return out;
   const y = yearsOf(r);
@@ -38,7 +38,7 @@ export function rowTags(r: ListRow, standalone: boolean): RowTag[] {
   if (miss > 0) out.push({ kind: 'missing', n: miss });
   if (codilityFail(r)) out.push({ kind: 'codility', title: r.codility ? `Codility: ${r.codility.score}/100` : undefined });
   else if (isLocked(r)) out.push({ kind: 'locked', title: r.lock?.message });
-  else if (isBench(r)) out.push({ kind: standalone ? 'bench' : 'internal', title: r.bench_rolloff_date });
+  else if (isBench(r)) out.push({ kind: bench ? 'bench' : 'internal', title: r.bench_rolloff_date });
   else if (/agency/.test(r.source_type) || r.agency) out.push({ kind: 'agency', title: [r.agency, r.owned_until].filter(Boolean).join(' · ') || undefined });
   return out.slice(0, 3);
 }

@@ -30,7 +30,7 @@ const CONFIG: Record<Tenant, TenantConfig> = {
     theme: 'silico', tenant_mode: 'standalone', roles: ['recruiter', 'pod_lead', 'admin', 'fde'], role_labels: { pod_lead: 'Pod lead' },
     guest: { always_blind: true, wordmark_header: true, layout: 'split', reason_min: { Pass: 1 } }, permissions: { show_cost: ['fde', 'admin'] }, adapters: ['bench_erp'],
     ui: {
-      shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false,
+      shellLayout: 'topnav', density: 'comfortable', showCoreHcmChrome: false, showRecruiterFinOpsPopups: false, benchStaffing: true,
       terminology: {
         support_name: 'Support', support_inline: 'support', keyword_screened: '{k} of {n} engineers were screened by keyword match. Evidence quotes are from the profile.',
         job: 'Pod Demand', unit: 'Client Pod', hiring_manager: 'Client Engineering Lead', internal_source: 'Internal Bench (Rolling Off)',

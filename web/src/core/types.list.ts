@@ -7,7 +7,7 @@ export interface ListRow extends Row {
   bench_rolloff_date?: string;
   agency?: string;
   owned_until?: string;
-  /** Silico quality signal (SIL 4.4), when the adapter sends it. */
+  /** Quality signal (SIL 4.4), when the adapter sends it. */
   codility?: { score: number; days_ago?: number } | null;
 }
 export interface ListRanked extends Omit<Ranked, 'rows'> { rows: ListRow[] }

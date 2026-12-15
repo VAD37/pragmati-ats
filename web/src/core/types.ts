@@ -12,6 +12,8 @@ export interface TenantUIConfig {
   brand: { productName: string; wordmark?: string };
   guestActions: string[];
   hcmModules?: string[];
+  /** Capability flag: the people are engineers staffed from a bench (Engineer column, Bench tag). Absent means candidates and an Internal tag. */
+  benchStaffing?: boolean;
   /** The other demo tenant, shown as a guide link when set. */
   sibling?: { name: string; url: string };
 }

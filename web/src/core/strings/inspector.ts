@@ -199,8 +199,6 @@ const CORE_EN = {
   title: 'Shared core',
   target: 'target 60–75%',
   shared: 'Shared',
-  carbon: 'Carbon',
-  silico: 'Silico',
   axis: 'Axis',
   total: 'Total',
   facts: 'shared-core.json · checked in CI',
@@ -208,14 +206,11 @@ const CORE_EN = {
   locCol: 'Lines',
   capabilities: 'Capabilities',
   err: 'Shared core did not load',
-  split: 'Shared, Carbon, Silico',
 };
 const CORE_VI: typeof CORE_EN = {
   title: 'Lõi dùng chung',
   target: 'mục tiêu 60–75%',
   shared: 'Dùng chung',
-  carbon: 'Carbon',
-  silico: 'Silico',
   axis: 'Trục',
   total: 'Tổng',
   facts: 'shared-core.json · kiểm tra trong CI',
@@ -223,6 +218,5 @@ const CORE_VI: typeof CORE_EN = {
   locCol: 'Dòng',
   capabilities: 'Năng lực',
   err: 'Không tải được lõi dùng chung',
-  split: 'Dùng chung, Carbon, Silico',
 };
 export const CORE = byLang(CORE_EN, CORE_VI);

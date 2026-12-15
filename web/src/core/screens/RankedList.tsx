@@ -31,7 +31,7 @@ export function RankedList() {
   const [sp] = useSearchParams();
   const { cfg, aiOff, term, toast, setKw, session } = useApp();
   const collapseRail = useRailCollapse();
-  const standalone = cfg.tenant_mode === 'standalone';
+  const bench = cfg.ui.benchStaffing === true; // config flag: people are engineers on a bench, not candidates
   const finops = cfg.ui.showRecruiterFinOpsPopups;
   const viewOnly = session.role === 'viewer';
 
@@ -274,7 +274,7 @@ export function RankedList() {
             {benchN > 0 && <FilterChip active={view === 'bench'} count={benchN} title={LIST_DS.benchFilter(benchN)} onClick={() => setView(view === 'bench' ? 'all' : 'bench')}>{S.benchTab}</FilterChip>}
             <label className="search"><Icon name="search" /><input className="input" placeholder={S.searchPh} aria-label={S.searchPh} value={q} onChange={(e) => setQ(e.target.value)} /></label>
             <span className="grow" />
-            <CachedDot label={finops ? DS.cachedCarbon : DS.cachedSilico} />
+            <CachedDot label={finops ? DS.cachedFree : DS.cachedInstant} />
           </div>
 
           {codilityRow && (
@@ -289,7 +289,7 @@ export function RankedList() {
               {view === 'flagged' && <FlaggedPanel n={rows.length} onBack={() => setView('all')} />}
               <div className={cx('jl-head', aiOff && 'muted-score')} role="row">
                 <span className="jl-c-tick num" role="columnheader">{S.colShortlist(sel.size)}</span>
-                <span className="jl-c-name" role="columnheader">{term('person', standalone ? S.colEngineer : S.colCandidate)}</span>
+                <span className="jl-c-name" role="columnheader">{term('person', bench ? S.colEngineer : S.colCandidate)}</span>
                 <span className="jl-c-score" role="columnheader" aria-sort="descending" title={S.sortedHigh}>{S.colScore}<Icon name="chevron-down" size={12} /></span>
                 <span className="grow" role="columnheader">{S.colTags}</span>
               </div>
@@ -299,7 +299,7 @@ export function RankedList() {
                 {data && !err && rows.length > 0 && (
                   <div style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}>
                     {rows.slice(win.start, win.end).map((r) => (
-                      <RowView key={r.cv_id} r={r} standalone={standalone} was={wasBands[r.cv_id]} ticked={sel.has(r.cv_id)} open={open === r.cv_id}
+                      <RowView key={r.cv_id} r={r} bench={bench} was={wasBands[r.cv_id]} ticked={sel.has(r.cv_id)} open={open === r.cv_id}
                         onOpen={() => setOpen(r.cv_id)} onTick={(on) => tick(r.cv_id, on)} />
                     ))}
                   </div>
@@ -356,8 +356,8 @@ function IngestGlyph({ r }: { r: ListRow }) {
   return <span className={cx('jl-ingest', st === 'partial' && 'warn', (st === 'failed' || st === 'needs_ocr') && 'lock')} role="img" aria-label={label} title={label} data-ingest={st}><Icon name="file" size={14} /></span>;
 }
 
-function RowView({ r, standalone, was, ticked, open, onOpen, onTick }: { r: ListRow; standalone: boolean; was?: string; ticked: boolean; open: boolean; onOpen: () => void; onTick: (on: boolean) => void }) {
-  const tags = rowTags(r, standalone);
+function RowView({ r, bench, was, ticked, open, onOpen, onTick }: { r: ListRow; bench: boolean; was?: string; ticked: boolean; open: boolean; onOpen: () => void; onTick: (on: boolean) => void }) {
+  const tags = rowTags(r, bench);
   const flag = rowFlag(r, was);
   return (
     <div className={cx('list-row jl-row', ticked && 'ticked', open && 'sel')} data-testid="row" role="button" tabIndex={0} aria-pressed={open} onClick={onOpen}

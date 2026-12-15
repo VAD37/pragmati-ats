@@ -1,7 +1,7 @@
 /* Jobs screen group: Home and New job. Tokens only; kit classes do the rest (see components/KIT.md). */
 
 /* ---- Home ---- */
-.home { gap: var(--prg-space-5); padding-bottom: 272px; } /* room to scroll the last rows clear of the shell's guide card */
+.home { gap: var(--prg-space-5); }
 .home-facts { display: inline-flex; flex-wrap: wrap; }
 .home-facts > span + span::before { content: '·'; margin: 0 var(--prg-space-2); color: var(--prg-text-disabled); }
 .home .stat { padding: var(--prg-space-4) var(--prg-gutter); gap: 2px; }
@@ -28,7 +28,7 @@
 
 /* ---- New job ---- */
 .nj { gap: var(--prg-space-4); padding-bottom: 0; }
-/* The form keeps the left edge of every other page (titles do not jump) and stays clear of the guide card on the right. */
+/* The form keeps the left edge of every other page, so titles do not jump. */
 .nj > * { margin-left: max(0px, calc((100% - 1180px) / 2)); margin-right: auto; }
 .nj-start { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prg-space-3); border: 0; margin: 0; padding: 0; min-width: 0; }
 .nj-start > legend { padding: 0; margin-bottom: var(--prg-space-2); }

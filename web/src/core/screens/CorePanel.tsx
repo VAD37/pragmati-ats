@@ -9,8 +9,17 @@ const UPPER: Record<string, string> = { ai: 'AI', api: 'API', ui: 'UI', loc: 'LO
 const axisName = (a: string) => { const s = a.split(/[_\s]+/).map((w) => UPPER[w.toLowerCase()] ?? w).join(' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 const p1 = (n: number) => `${n.toFixed(1)}%`;
 
-/** Per axis, in capability units: shared (core class), Carbon-only, Silico-only. */
-export function axisCounts(r: CoreReport) {
+const CLASS_KEYS = new Set(['core', 'adapter', 'config']);
+/** The tenants the manifest names, in manifest order: from the capabilities, else from its total_<tenant>_pct keys. */
+export function reportTenants(r: CoreReport): string[] {
+  const fromCaps = (r.capabilities ?? []).map((c) => c.tenant).filter((t): t is string => !!t);
+  const fromKeys = Object.keys(r).map((k) => /^total_(\w+)_pct$/.exec(k)?.[1]).filter((t): t is string => !!t && !CLASS_KEYS.has(t));
+  return [...new Set(fromCaps.length ? fromCaps : fromKeys)];
+}
+const pctOf = (o: object, key: string): number => { const v = (o as Record<string, unknown>)[key]; return typeof v === 'number' ? v : 0; };
+
+/** Per axis, in capability units: shared (core class), then one count per tenant-only column. */
+export function axisCounts(r: CoreReport, tenants: string[] = reportTenants(r)) {
   return r.axes.map((a) => {
     const caps = (r.capabilities ?? []).filter((c) => c.axis === a.axis);
     const has = caps.length > 0;
@@ -18,8 +27,7 @@ export function axisCounts(r: CoreReport) {
     return {
       axis: a.axis,
       shared: has ? caps.filter((c) => c.class === 'core').length : Math.round((a.core_pct * total) / 100),
-      carbon: has ? caps.filter((c) => c.tenant === 'carbon').length : Math.round(((a.carbon_pct ?? 0) * total) / 100),
-      silico: has ? caps.filter((c) => c.tenant === 'silico').length : Math.round(((a.silico_pct ?? 0) * total) / 100),
+      byTenant: tenants.map((t) => (has ? caps.filter((c) => c.tenant === t).length : Math.round((pctOf(a, `${t}_pct`) * total) / 100))),
     };
   });
 }
@@ -32,10 +40,10 @@ export function CorePanel() {
   if (err) return <div className="page"><PageHead title={C.title} /><ErrorState title={C.err} onRetry={load} /></div>;
   if (!r) return <div className="page" aria-busy="true"><PageHead title={C.title} /><Skeleton rows={4} /></div>;
   const shared = r.total_core_pct;
-  const carbon = r.total_carbon_pct ?? 0;
-  const silico = r.total_silico_pct ?? 0;
-  const rows = axisCounts(r);
-  const tot = rows.reduce((a, x) => ({ shared: a.shared + x.shared, carbon: a.carbon + x.carbon, silico: a.silico + x.silico }), { shared: 0, carbon: 0, silico: 0 });
+  const tenants = reportTenants(r);
+  const tPct = tenants.map((t) => pctOf(r, `total_${t}_pct`));
+  const rows = axisCounts(r, tenants);
+  const tot = { shared: rows.reduce((s, x) => s + x.shared, 0), byTenant: tenants.map((_, i) => rows.reduce((s, x) => s + x.byTenant[i], 0)) };
   return (
     <div className="page core-page stack">
       <PageHead title={C.title} />
@@ -44,23 +52,21 @@ export function CorePanel() {
         <span className="core-target num">{C.target}</span>
       </div>
       <div>
-        <div className="core-bar" role="img" aria-label={`${C.split}: ${p1(shared)}, ${p1(carbon)}, ${p1(silico)}`}>
+        <div className="core-bar" role="img" aria-label={`${[C.shared, ...tenants.map(axisName)].join(', ')}: ${[shared, ...tPct].map(p1).join(', ')}`}>
           <i className="core-seg-shared" style={{ width: `${shared}%` }} title={`${C.shared} ${p1(shared)}`} />
-          <i className="core-seg-carbon" style={{ width: `${carbon}%` }} title={`${C.carbon} ${p1(carbon)}`} />
-          <i className="core-seg-silico" style={{ width: `${silico}%` }} title={`${C.silico} ${p1(silico)}`} />
+          {tenants.map((t, i) => <i key={t} className={`core-seg-t${i + 1}`} style={{ width: `${tPct[i]}%` }} title={`${axisName(t)} ${p1(tPct[i])}`} />)}
         </div>
         <div className="core-legend num">
           <span><i className="core-seg-shared" />{C.shared}</span>
-          <span><i className="core-seg-carbon" />{C.carbon} {p1(carbon)}</span>
-          <span><i className="core-seg-silico" />{C.silico} {p1(silico)}</span>
+          {tenants.map((t, i) => <span key={t}><i className={`core-seg-t${i + 1}`} />{axisName(t)} {p1(tPct[i])}</span>)}
         </div>
       </div>
       <Card flush>
         <table className="core-table" data-testid="list">
-          <thead><tr><th>{C.axis}</th><th className="r">{C.shared}</th><th className="r">{C.carbon}</th><th className="r">{C.silico}</th></tr></thead>
+          <thead><tr><th>{C.axis}</th><th className="r">{C.shared}</th>{tenants.map((t) => <th key={t} className="r">{axisName(t)}</th>)}</tr></thead>
           <tbody>
-            {rows.map((a) => <tr key={a.axis}><td>{axisName(a.axis)}</td><td className="r">{a.shared}</td><td className="r">{a.carbon}</td><td className="r">{a.silico}</td></tr>)}
-            <tr className="total"><td>{C.total}</td><td className="r">{tot.shared}</td><td className="r">{tot.carbon}</td><td className="r">{tot.silico}</td></tr>
+            {rows.map((a) => <tr key={a.axis}><td>{axisName(a.axis)}</td><td className="r">{a.shared}</td>{a.byTenant.map((n, i) => <td key={tenants[i]} className="r">{n}</td>)}</tr>)}
+            <tr className="total"><td>{C.total}</td><td className="r">{tot.shared}</td>{tot.byTenant.map((n, i) => <td key={tenants[i]} className="r">{n}</td>)}</tr>
           </tbody>
         </table>
       </Card>

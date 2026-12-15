@@ -59,8 +59,9 @@
 .core-bar { display: flex; height: 20px; border-radius: var(--prg-radius-sm); overflow: hidden; background: var(--prg-bg-muted); border: 1px solid var(--prg-border-default); }
 .core-bar i { display: block; height: 100%; }
 .core-seg-shared { background: var(--prg-brand-primary); }
-.core-seg-carbon { background: var(--prg-info-solid); }
-.core-seg-silico { background: var(--prg-ai-accent); }
+.core-seg-t1 { background: var(--prg-info-solid); }
+.core-seg-t2 { background: var(--prg-ai-accent); }
+.core-seg-t3 { background: var(--prg-text-muted); }
 .core-legend { display: flex; gap: var(--prg-space-4); flex-wrap: wrap; font-size: var(--prg-text-label); color: var(--prg-text-secondary); margin-top: var(--prg-space-2); }
 .core-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .core-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

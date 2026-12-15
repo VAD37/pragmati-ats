@@ -45,6 +45,7 @@ guest:
   default_hours: 72
   always_blind: false
   wordmark_header: false
+  layout: packet           # guest page: one committee packet
   ref_prefix: Candidate
   reason_min: {Decline: 20, Request Changes / Hold: 1}
 candidate_master:

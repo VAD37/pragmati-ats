@@ -57,7 +57,7 @@ export function AnswerTag({ action, tone }: { action: string; tone: 'yes' | 'hol
   return <span className={`gp-ans gp-ans-${tone}`} data-ds="answer"><Icon name={tone === 'yes' ? 'check' : tone === 'hold' ? 'clock' : 'x'} size={12} />{action}</span>;
 }
 
-/** SIL 4.4 quality pills and the availability mark. Render nothing when the payload has none (Carbon). */
+/** SIL 4.4 quality pills and the availability mark. Render nothing when the payload has none. */
 export function Signals({ p, short }: { p: GuestProfile; short?: boolean }) {
   const c = p.codility; const e = p.english; const a = p.availability;
   if (!c && !e && !a) return null;
@@ -141,7 +141,7 @@ export function EvidenceCard({ p, v, onCite, note }: { p: GuestProfile; v: Perso
   );
 }
 
-/** Redacted CV viewer (Carbon, open) or blind profile (Silico, collapsible). Ingest badge on the header; the cited line is highlighted. */
+/** Redacted CV viewer (open) or blind profile (always-blind tenants, collapsible). Ingest badge on the header; the cited line is highlighted. */
 export function CvCard({ p, v, cite, title, collapsible }: { p: GuestProfile; v: PersonView; cite: { id: string; n: number } | null; title: string; collapsible?: boolean }) {
   const [open, setOpen] = useState(!collapsible);
   const box = useRef<HTMLOListElement>(null);
@@ -221,7 +221,7 @@ export function PersonList({ people, cur, onPick, answerOf }: PeopleProps) {
   );
 }
 
-/** Alias, role and (Silico) the full quality pills, above the evidence card. */
+/** Alias, role and (when sent) the full quality pills, above the evidence card. */
 export function PersonHead({ p }: { p: GuestProfile }) {
   return (
     <header className="gp-person">
