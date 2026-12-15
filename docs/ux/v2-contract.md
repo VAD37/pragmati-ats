@@ -575,6 +575,7 @@ The gate checks that every file under `web/src/core/screens/` is named here befo
 | `RankedList.window.test`, `listSecond` | C4, P2 |
 | `evidence/OriginalFile` | P1 |
 | `newjob/ImportDrawer` | P3 |
+| `mail/EmailView`, `mail/EmailView.test` | Q |
 
 ## O. Talent pool (owner feedback, 15 Dec 16:10)
 
@@ -602,3 +603,24 @@ Owner: "why can't I preview the original pdf", "why is the second AI check a fil
 5. **Chase and audit.** Shortlists: `Remind` on a link still owed an answer, then `Reminded {time}`; `Export` menu (`CSV`, `Print`) on an open shortlist; `Reject…` with a required one-line reason; the last step reads `Mark placed → {downstream}`. `Expires` shows once per shortlist.
 6. **Deletion test.** A string stays only if removing it loses a fact or an action. Removed: the Home slogans, privacy and trust chips on the list, evidence header and guest page, `Cached` cost labels for non-engineer roles, `Scope` rows, repeated counts. Privacy facts: at most one per screen, in plain words, where the recruiter decides (`Hidden from reviewer: …` in the send modal). Design-system literals for them live in the evidence pane's audit block (FDE role) and the Inspector, each with a plain title.
 7. **Plain tags.** `Needs review` (was `Flagged`), `Partly read`, `Agency-owned`, `Keyword match`, column `Fit`. The design-system literal is the tag's title.
+
+## Q. Review email (teacher review, 15 Dec: "email template with shortlink, JD context", manager and Risk Committee workflows)
+
+Carbon's Branch Manager and Risk Committee have no ATS seat and approve from Outlook; Silico's client lead the same from any mail client. The email is the product they see first. Q overrules C7, C8 and C9 where they differ.
+
+**Q0. The email (not a screen; the tenant writes it).** Words in tenant config `review_mail`, one template per audience, one code path (`core/ats_core/mailtpl.py`). Order: greeting `{audience},` · lead · what this audience decides · `Answer by {time} · Link expires {time}` · button `Open shortlist` · job block (role · years, ref, must-haves) · one line per person (alias on a blind link, name on a named link · score · `must-haves k of n` · ≤ 1 flag · `Open`) · checks (Risk Committee) · `Opening a link records nothing…` · sender · footer. Full sentences allowed, no filler. Silico: Silico brand, no Pragmati word, blind only. A link only opens the guest page; nothing is recorded by a GET.
+
+**Q1. Send modal (C7): `Preview email`.** Persona P-CR, P-SR. Question: "What will the reviewer get?"
+- One secondary button `Preview email` (icon `eye`) on the `Send to` head, beside `Edit`. It toggles an inline panel inside the modal, never a second modal.
+- Panel: one tab per recipient (`{audience}`) when there are two or more; `Subject` + the subject (`data-quote`); the email in a frame. Links in a preview are inert (no link exists yet).
+- Closed is the default. Budget unchanged with the panel closed: ≤ 30 words, ≤ 7 clickables.
+
+**Q2. Shortlists (C8): `View email`.** Persona P-CR, P-SR. Question: "What did this reviewer get, and did it arrive?"
+- Each reviewer line in an open row gets one secondary button `View email` (icon `eye`). Nothing else changes on the row.
+- It opens a drawer (640): title `Email · {audience}`; one facts line: delivery word (`Sent` / `Queued` / `Failed`) · time; `Link not stored here` when this browser does not hold the reviewer's link. Then the subject (`data-quote`) and the email in a frame.
+- Buttons in the email open the guest page in a new tab while this browser holds the link from the send; otherwise they are inert and the key shows as `abc…`.
+- Primary `Done` closes the drawer.
+
+**Q3. Guest (C9): `?c={ref}`.** `/g/:token?c=Candidate%20%2303` opens with that person selected; an unknown or held ref falls back to the first unanswered person. No other change; the answer still needs the click on the bar.
+
+Cold read of Q1–Q2 (15 Dec, three fresh readers: Carbon recruiter, Silico recruiter, jury): all three named both screens' job and the next click (`Preview email`, then `Send link`; `View email`, then `Remind`). Two of three read `Link hidden` as revoked or disabled: renamed `Link not stored here`.
