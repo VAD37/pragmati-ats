@@ -65,36 +65,36 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 5757,
+        "loc": 5759,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 3832,
+        "loc": 3904,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2410,
+        "loc": 2416,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 4800,
+        "loc": 4823,
         "core_pct": 97.9,
         "adapter_pct": 0.0,
         "config_pct": 2.1
       }
     ],
-    "total_loc": 18231,
+    "total_loc": 18334,
     "total_core_pct": 96.4,
-    "total_adapter_pct": 1.7,
+    "total_adapter_pct": 1.6,
     "total_config_pct": 2.0
   },
   "capabilities": [
@@ -1159,7 +1159,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "event registry, emit",
-      "loc": 517
+      "loc": 519
     },
     {
       "path": "core/ats_core/engine.py",
@@ -1201,7 +1201,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "outbox",
-      "loc": 91
+      "loc": 93
     },
     {
       "path": "core/ats_core/run_budget.py",
@@ -1236,7 +1236,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1231
+      "loc": 1237
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1453,14 +1453,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 126
+      "loc": 127
     },
     {
       "path": "web/src/core/screens/RankedList.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 367
+      "loc": 364
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
@@ -1474,14 +1474,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 282
+      "loc": 287
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 254
+      "loc": 251
     },
     {
       "path": "web/src/core/App.tsx",
@@ -1692,6 +1692,20 @@
       "class": "core",
       "note": "talent pool: every person, where ranked, lock state, per the caller's row-level access",
       "loc": 126
+    },
+    {
+      "path": "web/src/core/poll.ts",
+      "axis": "base_ui_components",
+      "class": "core",
+      "note": "polling helper: no overlapping rounds, backs off on a slow server, idle in a hidden tab",
+      "loc": 23
+    },
+    {
+      "path": "core/ats_core/readcache.py",
+      "axis": "backend_ai_services",
+      "class": "core",
+      "note": "short cache for the polled read routes: one compute per role and pod until a write",
+      "loc": 70
     },
     {
       "path": "core/ats_core/flow.py",
