@@ -111,3 +111,6 @@
 .ev-flat > li[data-group]:first-child::before { margin-top: 0; }
 
 .ev-part-mark { color: var(--prg-band-b-solid); }
+
+.sm-to-head { display: flex; align-items: center; justify-content: space-between; gap: var(--prg-space-3); }
+.sm-mail { font-weight: 600; overflow-wrap: anywhere; }

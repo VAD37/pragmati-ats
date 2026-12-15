@@ -30,6 +30,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   const people = rows.filter((r) => !gone.includes(r.cv_id));
   const [to, setTo] = useState<Reviewer[]>(() => (cfg.guest.reviewers ?? []).map((r) => ({ ...r })));
   const [hours, setHours] = useState<24 | 48 | 72>(72);
+  const [editing, setEditing] = useState(false);
   const [blind, setBlind] = useState(alwaysBlind);
   const [sl, setSl] = useState<FlowShortlist | null>(null);
   const [prepErr, setPrepErr] = useState(false);
@@ -119,6 +120,8 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   if (links && held) after.push({ text: EV_DS.scanFail, ds: 'scan', tone: 'bad' });
   else if (links && stripped !== null && links.some((l) => l.blind)) after.push({ text: EV_DS.scanPass(stripped), ds: 'scan', tone: 'ok' });
 
+  // The sheet opens as a summary (names, recipients, expiry, scope) with one Edit; a missing or bad address opens the fields.
+  useEffect(() => { if (to.length > 0 && !to.every((r) => EMAIL.test(r.email.trim()))) setEditing(true); }, [to]);
   const emailsOk = to.length > 0 && to.every((r) => EMAIL.test(r.email.trim()));
   const title = links ? S.sendTitle(S.sent, links.length) : flagged.length ? S.blockedTitle(flagged.length) : S.sendTitle(sendWord, n);
 
@@ -184,26 +187,35 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
           {!viewer && !sl && <Skeleton rows={2} />}
           {sl && check?.status === 'pending' && <CheckBanner sid={sl.id} check={check} items={sl.items} canWrite={SECOND_ROLES.includes(session.role)} onChanged={refresh} />}
           <div className="field">
-            <span className="field-label">{S.sendTo}</span>
+            <div className="sm-to-head">
+              <span className="field-label">{S.sendTo}</span>
+              {!editing && !viewer && <Button size="sm" icon="sliders" onClick={() => setEditing(true)}>{S.evEdit}</Button>}
+            </div>
             <div className="sm-to">
               {to.map((r, i) => (
                 <label key={r.audience} style={{ display: 'contents' }}>
                   <span data-quote>{r.audience}</span>
-                  <input className="input" type="email" value={r.email} aria-label={S.emailFor(r.audience)} aria-invalid={!EMAIL.test(r.email.trim())} onChange={(e) => setTo(to.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
+                  {editing
+                    ? <input className="input" type="email" value={r.email} aria-label={S.emailFor(r.audience)} aria-invalid={!EMAIL.test(r.email.trim())} onChange={(e) => setTo(to.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
+                    : <strong className="sm-mail" data-quote>{r.email}</strong>}
                 </label>
               ))}
             </div>
           </div>
           <div className="sm-grid">
             <span className="field-label">{S.expires}</span>
-            <select className="select" aria-label={S.expires} value={hours} onChange={(e) => setHours(Number(e.target.value) as 24 | 48 | 72)}>
-              {([24, 48, 72] as const).map((h) => <option key={h} value={h}>{h}h</option>)}
-            </select>
+            {editing ? (
+              <select className="select" aria-label={S.expires} value={hours} onChange={(e) => setHours(Number(e.target.value) as 24 | 48 | 72)}>
+                {([24, 48, 72] as const).map((h) => <option key={h} value={h}>{h}h</option>)}
+              </select>
+            ) : <span className="num" data-quote>{hours}h</span>}
             <span className="field-label">{S.scope}</span>
-            <select className="select" aria-label={S.scope} data-ds="scope" disabled={alwaysBlind} value={alwaysBlind || blind ? 'shortlist' : 'single'} onChange={(e) => setBlind(e.target.value === 'shortlist')}>
-              <option value="single">{EV_DS.scopeSingle}</option>
-              <option value="shortlist">{EV_DS.scopeShortlist}</option>
-            </select>
+            {editing && !alwaysBlind ? (
+              <select className="select" aria-label={S.scope} data-ds="scope" value={blind ? 'shortlist' : 'single'} onChange={(e) => setBlind(e.target.value === 'shortlist')}>
+                <option value="single">{EV_DS.scopeSingle}</option>
+                <option value="shortlist">{EV_DS.scopeShortlist}</option>
+              </select>
+            ) : <span data-ds="scope">{alwaysBlind || blind ? EV_DS.scopeShortlist : EV_DS.scopeSingle}</span>}
             <span className="field-label">{S.masked}</span>
             <div className="sm-chips" data-ds="masked">
               {(alwaysBlind || blind ? EV_DS.maskedBlind : EV_DS.maskedPacket).map((m) => <span key={m} className="tag"><Icon name="check" size={12} />{m}</span>)}

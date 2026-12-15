@@ -124,6 +124,8 @@ describe('evidence group screens (mock)', () => {
     await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
     fireEvent.click(screen.getByText('Send to Risk Committee (2)'));
     const dlg = await screen.findByRole('dialog', { name: 'Send to Risk Committee · 2' });
+    expect(within(dlg).getByText('branch.manager@carbonbank.example')).toBeTruthy();
+    fireEvent.click(within(dlg).getByText('Edit'));
     const mail = within(dlg).getByLabelText('Email, Risk Committee') as HTMLInputElement;
     expect(mail.value).toBe('risk.committee@carbonbank.example');
     const send = within(dlg).getByText('Send link').closest('button') as HTMLButtonElement;
