@@ -184,6 +184,7 @@ Format: event · level · metric it feeds · what it means.
 - `outbox.sent` · info · - · Outbound message delivered.
 - `outbox.retry` · warn · - · Outbound message failed and will retry.
 - `pod.lock_warned` · warn · - · Candidate locked by another pod.
+- `lock.released` · info · - · A finalist or offer was rejected or withdrawn and nothing else holds the person: free for every pod again.
 - `demo.reset` · info · - · Demo data reset.
 - `error.shown` · warn · - · An error was shown to the user.
 - `rating.given` · info · satisfaction · User rated a screen 1-5 (satisfaction).

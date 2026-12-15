@@ -27,15 +27,35 @@ def lines_for(cur, cv_ids: list[int]) -> dict[int, list[Line]]:
     return out
 
 
-def lock_for(cur, candidate_id: int, own_pod: str | None, message: str) -> dict | None:
-    """Lock shown to a viewer in `own_pod`: only submittals held by OTHER pods count. Never names a client."""
-    cur.execute("SELECT status, pod_id FROM candidate_submittals(%s)", (candidate_id,))  # past pod RLS: only status and pod id
-    best = None
+STEP_OF_LOCK = {v: k for k, v in LOCKERS.items()}  # SOFT_LOCKED -> INTERVIEW_FINAL, ...
+
+
+def blocking(tenant) -> frozenset[str]:
+    """Lock statuses that hold a person for one pod alone: HARD_LOCKED and PLACED always, SOFT_LOCKED too when the tenant
+    sets `submittal_locks.exclusive_from: INTERVIEW_FINAL` (a finalist). Other pods cannot send them or move them that far."""
+    start = getattr(tenant, "lock_exclusive_from", None) or "OFFER_ACCEPTED"
+    return frozenset({"HARD_LOCKED", "PLACED"} | ({"SOFT_LOCKED"} if start == "INTERVIEW_FINAL" else set()))
+
+
+def locks_for(cur, tenant, candidate_ids, own_pod: str | None) -> dict[int, dict]:
+    """{candidate_id: {status, message, blocks}} as a viewer in `own_pod` sees them: only submittals held by OTHER pods count.
+    One query for the whole list. Never names a pod, job or client. `blocks`: the person cannot be sent or moved on here."""
+    ids = sorted({c for c in candidate_ids if c is not None})
+    if not ids:
+        return {}
+    cur.execute("SELECT c.cid, s.status, s.pod_id FROM unnest(%s::bigint[]) AS c(cid) CROSS JOIN LATERAL candidate_submittals(c.cid) s",
+                (ids,))  # past pod RLS: only status and pod id
+    best: dict[int, str] = {}
     for r in cur.fetchall():
         st = LOCKERS.get(r["status"])
-        if st and r["pod_id"] != own_pod and (best is None or RANK_STATUS[st] > RANK_STATUS[best]):
-            best = st
-    return {"status": best, "message": message} if best else None
+        if st and r["pod_id"] != own_pod and RANK_STATUS[st] > RANK_STATUS.get(best.get(r["cid"]), 0):
+            best[r["cid"]] = st
+    hold = blocking(tenant)
+    return {c: {"status": st, "message": tenant.lock_message, "blocks": st in hold} for c, st in best.items()}
+
+
+def lock_for(cur, tenant, candidate_id: int, own_pod: str | None) -> dict | None:
+    return locks_for(cur, tenant, [candidate_id], own_pod).get(candidate_id)
 
 
 def weights_from(q: dict) -> dict | None:
@@ -72,6 +92,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     reviews = reviews_for(cur, job["id"])
     ing = ingest_facts(cur, docs)
     people = people_facts(cur, [d["candidate_id"] for d in docs])
+    held = locks_for(cur, tenant, [d["candidate_id"] for d in docs], job.get("pod_id"))  # one query, not one per row
     # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
     sort_by = "checklist" if weights else tenant.sort_by
     rows, facts, last_rule = [], {}, "v1"
@@ -103,7 +124,7 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
         flags += [f for f in getattr(sc, "flags", []) if f not in flags]
         if sc.years_check and "years_inconsistent" not in flags:
             flags.append("years_inconsistent")
-        lock = lock_for(cur, d["candidate_id"], job.get("pod_id"), tenant.lock_message) if d["candidate_id"] else None
+        lock = held.get(d["candidate_id"])
         if lock:
             flags.append("pod_lock")
         reason = UNREADABLE_REASONS.get(ex.fallback_reason or "") if sc.screened_by == "needs_person" else None
@@ -240,7 +261,7 @@ def band_counts(cur, tenant, job: dict) -> dict:
 
 def jobs_list(cur, tenant=None) -> list[dict]:
     """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
-    cur.execute("SELECT id, title, unit, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by, source_ref FROM jobs"
+    cur.execute("SELECT id, title, unit, pod_id, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by, source_ref FROM jobs"
                 " ORDER BY (created_by IS NOT NULL), CASE WHEN created_by IS NULL THEN id END, created_at DESC")
     from ats_core import flow  # local: flow reads guest links, which read these views
 

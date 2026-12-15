@@ -257,6 +257,7 @@ DESCRIPTIONS = {
     "outbox.sent": "Outbound message delivered.",
     "outbox.retry": "Outbound message failed and will retry.",
     "pod.lock_warned": "Candidate locked by another pod.",
+    "lock.released": "A finalist or offer was rejected or withdrawn and nothing else holds the person: free for every pod again.",
     "demo.reset": "Demo data reset.",
     "rating.given": "User rated a screen 1-5 (satisfaction).",
     "error.shown": "An error was shown to the user.",

@@ -23,8 +23,8 @@ def _no_desk(hcm):
 
 
 def shortlist(c, job, n=2, skip=0):
-    rows = [r for r in c.get(f"/api/jobs/{job}/ranked").json()["rows"] if (r.get("lock") or {}).get("status") not in ("HARD_LOCKED", "PLACED")]
-    rows = rows[skip:skip + n]  # a person hard-locked or placed elsewhere cannot be sent: test_locks covers that refusal
+    rows = [r for r in c.get(f"/api/jobs/{job}/ranked").json()["rows"] if not (r.get("lock") or {}).get("blocks")]
+    rows = rows[skip:skip + n]  # a person locked for another pod cannot be sent: test_locks covers that refusal
     sl = c.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]}).json()
     for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:  # a person clears the flag: these tests are about the send
         assert c.post(f"/api/cvs/{why['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked by hand"}).status_code == 200
@@ -330,7 +330,7 @@ def test_guest_extras_are_masked_and_job_counts(sa):
 
     as_role(sa, "recruiter")
     rows = sa.get("/api/jobs/si-java/ranked?include_bench=1").json()["rows"]
-    rows = [r for r in rows if (r.get("lock") or {}).get("status") not in ("HARD_LOCKED", "PLACED")]  # a send with a person locked elsewhere is refused
+    rows = [r for r in rows if not (r.get("lock") or {}).get("blocks")]  # a send with a person locked elsewhere is refused
     pick = list({r["cv_id"]: r for r in rows[:4] + [r for r in rows if r["source_type"] == "internal_bench"][:1]}.values())
     sl = sa.post("/api/shortlists", json={"job_id": "si-java", "cv_ids": [r["cv_id"] for r in pick]}).json()
     for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:

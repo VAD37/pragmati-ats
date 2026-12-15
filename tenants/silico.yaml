@@ -67,6 +67,7 @@ guest:
     - {audience: Client lead, email: client.lead@client-pod.example}
 submittal_locks:
   message: "Unavailable — Locked by another active delivery pod (ETA review: 48h)"
+  exclusive_from: INTERVIEW_FINAL  # a finalist (client approved the interview) is held for that pod alone until released
 candidate_master:
   agency_ownership_days: 180
 adapters: [bench_erp, support_mock, jobboard_mock, mail_mock, agency_portal_mock, hr_mailbox_mock, bench_demands]

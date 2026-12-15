@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 from .mask import MaskedDoc
 from .parse import Line, ParsedDoc
@@ -109,6 +110,7 @@ _ZW = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad\u202a-\u202e]")
 _SEG = re.compile(r"\s*[,;|•·]\s*")
 
 
+@lru_cache(maxsize=65536)  # pure: the same CV line is scanned several times per ranked list (score, assess, integrity)
 def _hit(text: str) -> str | None:
     """First pattern hit in the line, its folded form, or any comma/pipe-separated segment (anchored forms inside a skills list)."""
     text = _ZW.sub("", text).replace("\u00a0", " ")

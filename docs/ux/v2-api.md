@@ -29,6 +29,7 @@ Writer roles = every role except `viewer`. Mock these shapes exactly.
 - `sent`: distinct candidates on a review link that is not revoked and not expired.
 - `answered`: guest answers received (latest per candidate ref and link).
 - `pool_ranked`: the job has at least one score.
+- `pod_id`: the job's client pod (tenants with pods), `null` when none. The web's pod control (contract Q1) filters on it.
 - Order: seeded jobs by id, then created jobs newest first.
 
 ## Sample job text ("Use sample")
@@ -66,7 +67,7 @@ Deterministic demo path: "Use sample" -> `POST /api/jobs/draft {text}` -> confir
 {"id": "senior-java-engineer", "title": "Senior Java Engineer", "unit": null}
 ```
 - The stored criteria are normalised (ids `m1..`/`n1..` renumbered, empty keywords filled from the text). `id` is a slug of the title (max 36 chars + suffix); a clash gets `-2`, `-3`, ...
-- The job goes into the caller's pod (pod roles) or no pod; confidentiality is always `standard`.
+- The job goes into the caller's pod (pod roles). Other roles may send `pod_id` (a pod id from `GET /api/session`; unknown ids are ignored); without it, a job imported with `source_ref` lands in the pod whose name equals the source item's `unit`; else no pod. Confidentiality is always `standard`.
 - `422` when the criteria are refused:
 ```json
 {"detail": "criteria refused", "reasons": ["criterion must_haves[1].text: \"Male, under 30\" refers to gender (\"male\"). ..."]}
@@ -126,8 +127,8 @@ With `recipients` -> `200`
 ```
 - `url` and `token` are shown **once**, in this reply only (the DB keeps a hash). Later reads give `url: null, token: null`. Keep them in memory for "copy" and "open as guest".
 - `delivery.status`: `sent` (the mock mail port took it; `at` set) | `queued` (the outbox will retry; `at` null) | `failed` (gave up) | `none` (a link made without `recipients`).
-- `notices` (Carbon only, `[]` elsewhere, one list per call): `{"kind": "budget", "slots_free": 0, "reason": null}` = no free position (K4 `No free position`); `{"kind": "sync_locked", "window_hours": 48}` = payroll sync held (K4/K10 `Payroll sync held · 48h`). A free position gives no notice: read `position` on the job for `Position: {n} free`.
-- All gates run once per call, before any link is made, same 409 bodies as before: `{needs_review, check}` · `{pending, check}` · `{needs_confirm_unchecked, n, check}` · `{needs_confirm, keyword_only_count}`. New: `{detail, reason: "locked", cv_ids}` when a person is hard-locked or placed through another job (web: generic link error toast; see `docs/silico-locks.md`).
+- `notices` (one list per call; `[]` when nothing is true). `{"kind": "soft_locked", "cv_ids": [12]}`: people in a final interview in another pod, on a tenant where that does not block the send (`submittal_locks.exclusive_from` is `OFFER_ACCEPTED`, the default). Carbon only: `{"kind": "budget", "slots_free": 0, "reason": null}` = no free position (K4 `No free position`); `{"kind": "sync_locked", "window_hours": 48}` = payroll sync held (K4/K10 `Payroll sync held · 48h`). A free position gives no notice: read `position` on the job for `Position: {n} free`.
+- All gates run once per call, before any link is made, same 409 bodies as before: `{needs_review, check}` · `{pending, check}` · `{needs_confirm_unchecked, n, check}` · `{needs_confirm, keyword_only_count}`. `{detail, reason: "locked", cv_ids}` when a person is held through another job: hard-locked or placed anywhere else, or (Silico, `exclusive_from: INTERVIEW_FINAL`) a finalist in another pod. Nothing is created. See `docs/silico-locks.md`.
 - `400 {detail}`: `recipients` empty or more than 6, an `audience` missing or longer than 60 chars or used twice, an `email` that is not an address; `expiry_hours` not 24/48/72. `503 {detail: "mail delivery is not set up"}` when the deployment has no mail adapter.
 - Without `recipients` the reply is the old single `Link` (flat: `id, url, token, expires_at, blind, status, keyword_only_count, unchecked_count, check, notices`), now also with `audience: null, email: null, delivery: {status: "none", at: null}` and `submittals`.
 - A send also creates one submittal (`SUBMITTED`) per person on the shortlist (held and erased profiles are skipped; a person already submitted for this job is not duplicated).
@@ -167,13 +168,14 @@ With `recipients` -> `200`
 ```json
 [{"id": 3, "job_id": "cb-ccm", "job_title": "Corporate Credit Manager", "unit": "Corporate Banking",
   "created_at": "2026-12-15T08:59:00+00:00", "sent_at": "2026-12-15T09:00:00+00:00",
-  "n_items": 3, "answered": 2, "decided": 1, "placed": 0,
+  "pod_id": null, "n_items": 3, "withdrawn": 0, "answered": 2, "decided": 1, "placed": 0,
   "reviewers": [{"audience": "Branch Manager", "link_id": 7, "status": "active", "delivery": "sent", "answered": 2},
                 {"audience": "Risk Committee", "link_id": 8, "status": "active", "delivery": "sent", "answered": 1}],
   "links": [{"id": 7, "url": null, "token": null, "expires_at": "...", "blind": true, "status": "active", "audience": "Branch Manager",
              "email": "branch.manager@carbonbank.example", "delivery": {"status": "sent", "at": "..."}, "keyword_only_count": 0, "rescored_note": null}]}]
 ```
 - `answered`: people with at least one reviewer answer. `decided`: people every live reviewer answered. `placed`: people whose submittal is `PLACED`. RLS filtered like jobs.
+- `pod_id`: the job's pod (`null` without pods). `withdrawn`: people withdrawn since the send because another pod or job now holds them; they are left out of `n_items`, `answered` and `decided` (so "k of n answered" counts only people still on offer). The jobs list's `awaiting` and `decided` leave them out too.
 
 ### Guest page
 
@@ -188,7 +190,7 @@ With `recipients` -> `200`
 ```
 `{"status": "PLACED"}` -> `{"id": 4, "status": "PLACED", "global_lock_status": "PLACED", "next_status": null, "moved": true, "sync": {"state": "held", "attempts": 0, "window_hours": 48}}`
 - `sync.state` in this reply: `queued` (handed to the outbox; it is `sent` within about a second, re-read the shortlist) or `held` (the downstream system is locked right now: `Sync held`).
-- `400` unknown status; `403` role not allowed; `404` not found (or another pod's); `409 {detail}` illegal move (`"SUBMITTED to SUBMITTED..."`, backwards, final state, `"already placed with another pod"`). `409 {detail, reason: "locked_elsewhere", lock: {status}}`: a locking move while another pod holds a hard lock or placement.
+- `400` unknown status; `403` role not allowed; `404` not found (or another pod's); `409 {detail}` illegal move (`"SUBMITTED to SUBMITTED..."`, backwards, final state, `"already placed with another pod"`). `409 {detail, reason: "locked_elsewhere", lock: {status}}`: a move to `INTERVIEW_FINAL` or beyond while another pod holds the person (a hard lock or placement; on Silico also a finalist: first finalist wins). Two finalists held from before the rule: the first to move on wins. A move to `REJECTED` or `WITHDRAWN` that frees the person emits `lock.released`.
 - Also accepted from any open state: `WITHDRAWN`, `REJECTED`.
 
 ### Position (Carbon) and ingest facts
@@ -204,7 +206,7 @@ With `recipients` -> `200`
 {"ingest": "complete", "ingest_facts": {"pages_parsed": 2, "pages_total": 2, "chars": 4180, "status": "complete"}}
 ```
 `status`: `complete` | `partial` | `failed` | `needs_ocr`. `pages_parsed` = pages that gave readable text.
-Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench roll-off), `"agency": "…"` and `"owned_until": "2027-06-13"` (agency-owned CV), next to the existing `lock: {status: "SOFT_LOCKED" | "HARD_LOCKED" | "PLACED", message}`.
+Ranked rows also gain, when true: `"bench_rolloff_date": "2026-12-28"` (bench roll-off), `"agency": "…"` and `"owned_until": "2027-06-13"` (agency-owned CV), next to `lock: {status: "SOFT_LOCKED" | "HARD_LOCKED" | "PLACED", message, blocks}` (another pod's hold only; one query for the whole list). `blocks: true` = this pod cannot send the person or move them to finalist or beyond: the row's tick is off (contract Q2). `GET /api/cvs/{id}` carries the same `lock` (or `null`); `GET /api/candidates/{id}/locks` too, with `blocks`.
 
 ### Events (Inspector)
 
@@ -275,6 +277,7 @@ Storage: `cv_files(raw_sha256 PK, mime, size ≤ 10 MB, bytes, created_at)`, one
 - Filters: `q` matches `ref`, `role` or a skill (case-insensitive substring); `pod` matches the pod `id` (or its name); `status` is one of the counts keys (`bench` = has a roll-off date); an unknown status is ignored.
 - `ref`: on a tenant with `guest.always_blind` (Silico) `{ref_prefix} #NN`, NN = the person's candidate id, two digits at least: one number per person for the whole page, the same for every role and filter, stable across a reset (the seed ingests in a fixed order). It is not the per-job `#NN` of the ranked list and shortlists (`guest.job_refs`). Other tenants: the name.
 - `role`, `years`, `skills[≤5]`: from the stored CV extraction of the person's newest document (latest role title, else the role family; `total_years`; skill facts in CV order). `source`: `Internal bench`, the agency name, or `Direct`.
-- `lock {status, pod, since}`: status from `candidates.global_lock_status`; `pod` and `since` (the submittal's `created_at`) from the strongest locking submittal; both `null` when that submittal belongs to a pod the caller may not see.
+- `lock {status, pod, since, blocks}`: status from `candidates.global_lock_status`; `pod` and `since` (the submittal's `created_at`) from the strongest locking submittal; both `null` when that submittal belongs to a pod the caller may not see. `blocks`: the status holds the person for one pod (tenant `submittal_locks.exclusive_from`). The row chip never shows `pod` (contract Q2).
+- `stages [{job_id, job_title, pod, status, steps: [{status, at}]}]`: the submittals the caller may see (a pod lead: its own pod's), each with the steps reached and when (`submittal.moved` events; `at: null` for a step with no event, e.g. seeded). Another pod's hold is not here.
 - `seen_in [{job_id, job_title, pod, score, band}]`: the visible jobs whose ranked list holds the person (same score and band as that list, overrides included), best score first, at most 5.
 - Roles: every internal role of the tenant; `viewer` (no cookie) gets 403. Rate limit 60 a minute per caller.
