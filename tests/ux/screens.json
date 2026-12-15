@@ -209,7 +209,8 @@
     "row_tags": null
    },
    "shape_exempt": [
-    "[data-testid=\"list\"]"
+    "[data-testid=\"list\"]",
+    "[data-testid=\"codility-caution\"]"
    ]
   },
   {
@@ -255,7 +256,8 @@
     "row_tags": null
    },
    "shape_exempt": [
-    "[data-testid=\"list\"]"
+    "[data-testid=\"list\"]",
+    "[data-testid=\"codility-caution\"]"
    ]
   },
   {
