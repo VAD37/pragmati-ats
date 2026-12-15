@@ -39,6 +39,11 @@ CONCURRENCY = 4
 log = logging.getLogger(__name__)
 
 
+def provider_of(ai) -> str | None:
+    """ai_calls.provider: 'anthropic' for the real client, 'mock' for MockAI, NULL for no client. Only 'anthropic' rows can be billed."""
+    return getattr(ai, "provider", None)
+
+
 def nonul(x):
     """Postgres text and jsonb reject NUL; some PDFs carry them in text or metadata. Strip, never fail the CV."""
     if isinstance(x, str):
@@ -330,10 +335,10 @@ class Engine:
                 (cv_id, job["id"], sc.score, sc.band, sc.bucket, sc.reason, sc.rule_version, J(to_dict(sc)), sc.screened_by),
             )
             cur.execute(
-                "INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason)"
-                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, provider)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd,
-                 ex.cache_hit, latency, ex.screened_by, ex.fallback_reason),
+                 ex.cache_hit, latency, ex.screened_by, ex.fallback_reason, provider_of(ctx.ai)),
             )
             emit(cur, "file.triaged", {**base, "cv_id": cv_id, "pages": doc.pages, "ingest": ingest})
             if sum(counts.values()) > 0:
@@ -469,10 +474,11 @@ class Engine:
             cur.execute("UPDATE cv_documents SET extraction=%s WHERE id=%s", (J(to_dict(ex)), cv_id))
             cur.execute("UPDATE scores SET score=%s, band=%s, bucket=%s, reason=%s, rule_version=%s, detail=%s, screened_by=%s WHERE cv_id=%s AND job_id=%s",
                         (sc.score, sc.band, sc.bucket, sc.reason, sc.rule_version, J(to_dict(sc)), sc.screened_by, cv_id, job["id"]))
-            cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, credited)"
-                        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, credited,"
+                        " provider) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                         (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd, ex.cache_hit,
-                         getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason, credited and (ex.screened_by == "ai" or ex.cost_usd > 0)))
+                         getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason, credited and (ex.screened_by == "ai" or ex.cost_usd > 0),
+                         provider_of(ctx.ai)))
             cur.execute("UPDATE run_items SET cv_id=%s, stage='scored' WHERE run_id=%s AND filename=%s", (cv_id, run_id, f"cv-{cv_id}"))
             cur.execute("UPDATE runs SET done=done+1, status='running' WHERE id=%s", (run_id,))
         return old, sc.band, ex.screened_by
@@ -562,8 +568,9 @@ class Engine:
             crit, source = jobdraft.normalize(jobdraft.keywords_draft(cleaned)), "keywords"
         with self.db.tx() as cur:
             if usage or hit:
-                cur.execute("INSERT INTO ai_calls(model, tokens_in, tokens_out, cost_usd, cache_hit, screened_by, fallback_reason)"
-                            " VALUES (%s,%s,%s,%s,%s,'job_draft',%s)", (model, usage.get("tokens_in", 0), usage.get("tokens_out", 0), cost, hit, reason))
+                cur.execute("INSERT INTO ai_calls(model, tokens_in, tokens_out, cost_usd, cache_hit, screened_by, fallback_reason, provider)"
+                            " VALUES (%s,%s,%s,%s,%s,'job_draft',%s,%s)",
+                            (model, usage.get("tokens_in", 0), usage.get("tokens_out", 0), cost, hit, reason, provider_of(ctx.ai)))
             emit(cur, "job.drafted", {"source": source, "cost_usd": cost, "cached": hit, "masked": dropped, "reason": reason}, actor=actor)
         return {"title": crit["title"], "criteria": crit, "source": source, "fallback_reason": None if source == "ai" else reason,
                 "cost_usd": round(cost, 6), "cached": hit, "masked": dropped, "cleaned": cleaned}
@@ -622,10 +629,10 @@ class Engine:
                 " rule_version=EXCLUDED.rule_version, detail=EXCLUDED.detail, screened_by=EXCLUDED.screened_by",
                 (cv_id, job["id"], sc.score, sc.band, sc.bucket, sc.reason, sc.rule_version, J(to_dict(sc)), sc.screened_by))
             cur.execute(
-                "INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason)"
-                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, provider)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (run_id, job["id"], cv_id, ex.model, ex.tokens_in, ex.tokens_out, 0 if ex.cache_hit else ex.cost_usd, ex.cache_hit,
-                 getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason))
+                 getattr(ex, "latency_ms", 0), ex.screened_by, ex.fallback_reason, provider_of(ctx.ai)))
             base = {"job_id": job["id"], "run_id": run_id, "cv_id": cv_id}
             if ex.cache_hit:
                 emit(cur, "extraction.cached", {**base, "cost_usd": 0, "cached": True, "model": ex.model})
