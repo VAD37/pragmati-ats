@@ -1,0 +1,58 @@
+/* Talent pool screen. Tokens only; kit classes come from base.css, the list card and meta line from list.css. */
+
+.pool .split-list { overflow: hidden; }
+.pool .toolbar { flex-wrap: nowrap; min-width: 0; }
+.pool .search > .input { width: 220px; }
+
+/* the five tiles are the status filter: the active one carries the brand tint and an inset bar */
+.pool-stats { flex: none; }
+.pool-stats .stat { position: relative; }
+.pool-stats[data-on='available'] .stat:nth-child(1),
+.pool-stats[data-on='soft_locked'] .stat:nth-child(2),
+.pool-stats[data-on='hard_locked'] .stat:nth-child(3),
+.pool-stats[data-on='placed'] .stat:nth-child(4),
+.pool-stats[data-on='bench'] .stat:nth-child(5) { background: var(--prg-brand-subtle); box-shadow: inset 0 -3px 0 var(--prg-brand-primary); }
+.pool-stats[data-on='available'] .stat:nth-child(1) .stat-k,
+.pool-stats[data-on='soft_locked'] .stat:nth-child(2) .stat-k,
+.pool-stats[data-on='hard_locked'] .stat:nth-child(3) .stat-k,
+.pool-stats[data-on='placed'] .stat:nth-child(4) .stat-k,
+.pool-stats[data-on='bench'] .stat:nth-child(5) .stat-k { color: var(--prg-brand-primary); font-weight: 600; }
+
+/* one grid for the head and every row: person, role, years, skills, status, ranked-in */
+.pool-list { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto;
+  --pool-cols: 136px 208px 60px minmax(0, 1fr) 216px 164px; }
+.pool-split-open .pool-list { --pool-cols: 120px minmax(0, 1fr) 52px 0 200px 140px; }
+.pool-split-open .pool-c-skills { visibility: hidden; overflow: hidden; }
+.pool-head, .pool-row { display: grid; grid-template-columns: var(--pool-cols); column-gap: var(--prg-space-3); align-items: center; }
+.pool-split-open .pool-head, .pool-split-open .pool-row { column-gap: var(--prg-space-2); }
+.pool-head { height: 34px; flex: none; padding: 0 var(--prg-gutter); background: var(--prg-bg-muted); border-bottom: 1px solid var(--prg-border-default); font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-secondary); white-space: nowrap; }
+.pool-body { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.pool-row { height: var(--prg-row-height-compact); min-height: 0; border-bottom: 1px solid var(--prg-border-default); }
+.pool-row:last-child { border-bottom: 0; }
+.pool-row > * { min-width: 0; }
+.pool-row .row-title { white-space: nowrap; }
+.pool-role { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--prg-text-secondary); }
+.pool-yrs { color: var(--prg-text-secondary); white-space: nowrap; }
+.pool-row .row-tags { flex-wrap: wrap; height: 22px; align-content: flex-start; row-gap: 22px; overflow: hidden; }
+.pool-status { display: flex; align-items: center; min-width: 0; }
+.pool-status > * { max-width: 100%; }
+.pool-seen { display: flex; align-items: center; gap: 4px; }
+.pool-more { font-size: var(--prg-text-label); font-weight: 600; color: var(--prg-text-muted); padding-left: 2px; }
+.pool-row.sel { background: var(--prg-brand-subtle); box-shadow: inset 3px 0 0 var(--prg-brand-primary); }
+.pool-row.sel .row-title { color: var(--prg-brand-primary); }
+.pool-row:focus-visible { outline: 2px solid var(--prg-brand-primary); outline-offset: -2px; }
+
+/* slide-over: a facts grid, then the demands this person was ranked for */
+.pool-facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; column-gap: var(--prg-space-4); row-gap: var(--prg-space-2); align-items: center; }
+.pool-facts dt { color: var(--prg-text-secondary); font-size: var(--prg-text-label); font-weight: 500; }
+.pool-facts dd { margin: 0; min-width: 0; }
+.pool-lock { font-weight: 600; }
+.pool-lock.on { color: var(--prg-lock-text); }
+.pool-ranked h3 { display: flex; align-items: center; gap: var(--prg-space-2); margin: 0 0 var(--prg-space-2); font-size: var(--prg-text-body); font-weight: 600; }
+.pool-demands { list-style: none; margin: 0; padding: 0; border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-md); overflow: hidden; }
+.pool-demands li + li { border-top: 1px solid var(--prg-border-default); }
+.pool-demand { display: flex; align-items: center; gap: var(--prg-space-3); padding: var(--prg-space-2) var(--prg-space-3); color: inherit; }
+.pool-demand:hover { background: var(--prg-bg-canvas); text-decoration: none; }
+.pool-demand-t { display: flex; flex-direction: column; min-width: 0; line-height: var(--prg-lh-compact); }
+.pool-demand-t .muted { font-size: var(--prg-text-label); }
+.pool-demand > .ico { color: var(--prg-text-muted); flex: none; }

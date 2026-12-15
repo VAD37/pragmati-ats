@@ -44,8 +44,17 @@ const SEEDED: Record<Tenant, MockJob[]> = {
     { id: 'si-go', title: 'Go/Kubernetes Platform Engineer', unit: 'EU Retail Pod', created_at: day(12), created_by: null, pool: (i) => i < 4 || i === 6 },
     { id: 'si-sre-us', title: 'Site Reliability Engineer (Kubernetes)', unit: 'US FinTech Pod', created_at: day(8), created_by: null, pool: (i) => i < 3, sent: 2, answered: 2, decided: 2, placed: 0 },
     { id: 'si-qa', title: 'QA Automation Engineer', unit: 'EU Retail Pod', created_at: day(13), created_by: 'recruiter', pool: 'none' },
+    // Four more client pods, so Home and the talent pool show the spread of a shared bench (mock/pool.ts). Each is sent and awaiting an answer: no extra Needs-you line.
+    { id: 'si-fhir', title: 'Python Backend Engineer (FHIR)', unit: 'US Health Pod', created_at: day(10), created_by: null, pool: (i) => i % 2 === 0, sent: 2, answered: 0 },
+    { id: 'si-rn', title: 'React Native Engineer', unit: 'US Health Pod', created_at: day(6), created_by: null, pool: (i) => i > 1, sent: 2, answered: 0 },
+    { id: 'si-kafka', title: 'Data Engineer (Kafka/Spark)', unit: 'APAC Logistics Pod', created_at: day(9), created_by: null, pool: (i) => i !== 2, sent: 3, answered: 0 },
+    { id: 'si-game', title: 'Game Backend Engineer (Go)', unit: 'Nordic Gaming Pod', created_at: day(7), created_by: null, pool: (i) => i < 5, sent: 2, answered: 0 },
+    { id: 'si-claims', title: 'Java Engineer, Claims Platform', unit: 'UK Insurance Pod', created_at: day(5), created_by: null, pool: (i) => i % 2 === 1, sent: 1, answered: 0 },
+    { id: 'si-ins-fe', title: 'Frontend Engineer (React)', unit: 'UK Insurance Pod', created_at: day(4), created_by: null, pool: (i) => i < 4, sent: 2, answered: 0 },
   ],
 };
+/** The seeded jobs as the pool mock sees them: id, title and pod (unit). */
+export const seededJobs = (t: Tenant): { id: string; title: string; unit: string; ranked: boolean }[] => SEEDED[t].map((j) => ({ id: j.id, title: j.title, unit: j.unit, ranked: j.pool !== 'none' }));
 const created: Record<Tenant, MockJob[]> = { default: [], silico: [] };
 /** Demo reset: jobs created live go away (contract C10). */
 export function resetJobs(): void { created.default = []; created.silico = []; }

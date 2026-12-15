@@ -13,6 +13,7 @@ import { NewJob } from './screens/NewJob';
 import { Soon } from './screens/Soon';
 import { S } from './strings';
 import { Home } from './screens/Home';
+import { Pool } from './screens/Pool';
 
 // Dev only: every primitive in every variant. Never in the production bundle.
 const Kit = import.meta.env.DEV ? lazy(() => import('./screens/Kit')) : null;
@@ -30,6 +31,7 @@ function AppRoutes() {
             <Route path="/jobs/:id" element={<RankedList />} />
             <Route path="/shortlist" element={<ShortlistPage />} />
             <Route path="/core" element={<CorePanel />} />
+            <Route path="/pool" element={<Pool />} />
             <Route path="/soon/:key" element={<Soon />} />
             {Kit && <Route path="/kit" element={<Suspense fallback={<Skeleton />}><Kit /></Suspense>} />}
             <Route path="*" element={<Navigate to="/" replace />} />
