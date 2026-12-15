@@ -85,7 +85,7 @@ export interface Row {
   must_haves: Verdict[]; screened_by: 'ai' | 'rules_only' | 'needs_person' | string;
   fallback_reason?: 'ai_off' | 'ai_timeout' | 'ai_error' | 'ai_quota' | 'budget' | 'low_confidence' | 'refusal' | 'no_text' | null; flags: string[]; keyword_only?: boolean;
   years_check?: { claimed: number; dated: number } | null; duplicate_note?: string | null;
-  ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null;
+  ref?: string; answer?: GuestAnswer | null; held?: boolean; held_reason?: string | null; withdrawn?: { at: string | null; reason: string } | null;
   source_type: string; ingest: 'complete' | 'partial' | 'failed' | 'needs_ocr' | string;
   fit?: number | null; fit_reason?: string; fit_capped?: 'gaming_flag' | 'no_evidence' | null; checklist_score?: number | null;
   integrity?: Integrity; second_pass?: SecondPass;
@@ -131,7 +131,7 @@ export interface Link { id: string; url: string; token: string; expires_at: stri
 export interface NeedsConfirm { needs_confirm: true; keyword_only_count: number }
 export interface SendNotice { kind: 'budget' | 'sync_locked' | string; slots_free?: number | null; reason?: string | null; window_hours?: number }
 export interface GuestProfile extends GuestProfileExtra {
-  held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean; band_note?: string;
+  held?: boolean; held_text?: string; held_reason?: string; keyword_only?: boolean; band_note?: string; withdrawn?: boolean;
   ref: string; score: number | null; band: Band | null; reason: string; flags?: string[]; evidence: ScorePart[] | { parts: ScorePart[] };
   removed: Record<string, number>; residual_pii_scan: string;
 }

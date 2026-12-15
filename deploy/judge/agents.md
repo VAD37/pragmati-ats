@@ -172,6 +172,7 @@ Format: event · level · metric it feeds · what it means.
 - `guest.link_sent` · info · time_to_shortlist · Guest link created; stops the time-to-shortlist clock.
 - `guest.opened` · info · - · Guest opened the shortlist.
 - `guest.answered` · info · - · Guest answered.
+- `candidate.withdrawn` · info · - · 
 - `link.revoked` · info · - · Guest link revoked.
 - `link.delivered` · info · time_to_shortlist · The outbox handed a review link to the mail port for one named reviewer; the shortlist is now in the reviewer's hands.
 - `link.reminded` · info · - · A person sent one more message to a reviewer who still owes an answer (at most one per link per hour).

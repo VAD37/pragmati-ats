@@ -766,6 +766,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 ref = refs.get(i)
                 items.append({**by[i], "ref": ref, "answer": latest.get(ref),
                               "held": ref in held, "held_reason": held.get(ref)})
+        gone = locks.withdrawn_on(cur, sid)
+        for it in items:
+            it["withdrawn"] = gone.get(it["cv_id"])  # {at, reason} when hard-locked or placed through another job; null otherwise
         # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
         n_decided = flow.item_fields(cur, tenant, ports, j, sid, items, link_rows)
         return {"id": sid, "job_id": sl["job_id"], "job_title": j["title"], "unit": j["unit"], "created_at": sl["created_at"].isoformat(),
@@ -918,6 +921,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             job_row = views.get_job(cur, sl["job_id"])
             cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             ids = [r["cv_id"] for r in cur.fetchall()]
+            if blk := locks.send_blocked(cur, sid, sl["job_id"]):  # a person hard-locked or placed elsewhere is not sent
+                return JSONResponse(blk, status_code=409)
             rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True)["rows"]}
             chk = secondpass.check([rk[i] for i in ids if i in rk], tenant)  # the integrity gate: no override flag for a failed check
             if chk["status"] == "failed":
@@ -991,6 +996,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             sl = cur.fetchone()
             kwids = list(l["keyword_cv_ids"] or [])
             profs, comp = guestmod.profiles(cur, tenant, l["shortlist_id"], l["blind"], keyword_ids=kwids, link_id=l["id"])
+            profs = locks.mask_withdrawn(cur, tenant, l, profs)  # a person locked elsewhere: {ref, withdrawn: true}, nothing else
             disclosure = {"keyword_only_count": l["keyword_only_count"], "text_key": "keyword_screened"} if l["keyword_only_count"] else None
             emit(cur, "guest.opened", {"job_id": sl["job_id"], "link_id": l["id"], "blind": l["blind"]}, actor="guest")
             return {"job_title": sl["title"], "unit": sl["unit"], "expires_at": l["expires_at"].isoformat(), "blind": l["blind"],
@@ -1002,6 +1008,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         body = await request.json()
         with st(request).db.tx("admin") as cur:
             l = live_link(cur, token)
+            if blk := locks.answer_blocked(cur, tenant, l, (body or {}).get("ref") if isinstance(body, dict) else None):
+                return JSONResponse(blk, status_code=409)
             try:
                 out = guestmod.record_answer(cur, tenant, l, body if isinstance(body, dict) else {})
             except guestmod.AnswerError as e:
@@ -1026,6 +1034,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         if status not in submittals.SETTABLE:
             raise HTTPException(400, f"status must be one of {', '.join(sorted(submittals.SETTABLE))}")
         with st(request).db.tx(role) as cur:
+            locks.hold_for_submittal(cur, sid)  # the person first, then the submittal: two pods on one person queue, never deadlock
             cur.execute("SELECT * FROM submittals WHERE id=%s FOR UPDATE", (sid,))
             s = cur.fetchone()
             if not s:  # pod RLS hides other pods' submittals: not yours reads the same as not found
@@ -1033,6 +1042,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             why = submittals.verdict(s["status"], status)
             if why not in ("ok", "noop"):
                 raise HTTPException(409, why)
+            if why == "ok" and (blk := locks.move_blocked(cur, s, status)):
+                return JSONResponse(blk, status_code=409)
             if why == "ok" and status == "PLACED":
                 cur.execute("SELECT id FROM candidate_submittals(%s) WHERE status='PLACED' AND id<>%s", (s["candidate_id"], sid))
                 if cur.fetchone():

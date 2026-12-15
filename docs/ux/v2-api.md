@@ -127,7 +127,7 @@ With `recipients` -> `200`
 - `url` and `token` are shown **once**, in this reply only (the DB keeps a hash). Later reads give `url: null, token: null`. Keep them in memory for "copy" and "open as guest".
 - `delivery.status`: `sent` (the mock mail port took it; `at` set) | `queued` (the outbox will retry; `at` null) | `failed` (gave up) | `none` (a link made without `recipients`).
 - `notices` (Carbon only, `[]` elsewhere, one list per call): `{"kind": "budget", "slots_free": 0, "reason": null}` = no free position (K4 `No free position`); `{"kind": "sync_locked", "window_hours": 48}` = payroll sync held (K4/K10 `Payroll sync held · 48h`). A free position gives no notice: read `position` on the job for `Position: {n} free`.
-- All gates run once per call, before any link is made, same 409 bodies as before: `{needs_review, check}` · `{pending, check}` · `{needs_confirm_unchecked, n, check}` · `{needs_confirm, keyword_only_count}`.
+- All gates run once per call, before any link is made, same 409 bodies as before: `{needs_review, check}` · `{pending, check}` · `{needs_confirm_unchecked, n, check}` · `{needs_confirm, keyword_only_count}`. New: `{detail, reason: "locked", cv_ids}` when a person is hard-locked or placed through another job (web: generic link error toast; see `docs/silico-locks.md`).
 - `400 {detail}`: `recipients` empty or more than 6, an `audience` missing or longer than 60 chars or used twice, an `email` that is not an address; `expiry_hours` not 24/48/72. `503 {detail: "mail delivery is not set up"}` when the deployment has no mail adapter.
 - Without `recipients` the reply is the old single `Link` (flat: `id, url, token, expires_at, blind, status, keyword_only_count, unchecked_count, check, notices`), now also with `audience: null, email: null, delivery: {status: "none", at: null}` and `submittals`.
 - A send also creates one submittal (`SUBMITTED`) per person on the shortlist (held and erased profiles are skipped; a person already submitted for this job is not duplicated).
@@ -188,7 +188,7 @@ With `recipients` -> `200`
 ```
 `{"status": "PLACED"}` -> `{"id": 4, "status": "PLACED", "global_lock_status": "PLACED", "next_status": null, "moved": true, "sync": {"state": "held", "attempts": 0, "window_hours": 48}}`
 - `sync.state` in this reply: `queued` (handed to the outbox; it is `sent` within about a second, re-read the shortlist) or `held` (the downstream system is locked right now: `Sync held`).
-- `400` unknown status; `403` role not allowed; `404` not found (or another pod's); `409 {detail}` illegal move (`"SUBMITTED to SUBMITTED..."`, backwards, final state, `"already placed with another pod"`).
+- `400` unknown status; `403` role not allowed; `404` not found (or another pod's); `409 {detail}` illegal move (`"SUBMITTED to SUBMITTED..."`, backwards, final state, `"already placed with another pod"`). `409 {detail, reason: "locked_elsewhere", lock: {status}}`: a locking move while another pod holds a hard lock or placement.
 - Also accepted from any open state: `WITHDRAWN`, `REJECTED`.
 
 ### Position (Carbon) and ingest facts
