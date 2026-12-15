@@ -8,7 +8,7 @@ import { api, ApiError } from '../api';
 import type { Guest, GuestProfile } from '../types';
 import type { GuestGone, GuestLayout } from '../types.guest';
 import { useApp } from '../state';
-import { Button, EmptyState, ErrorState, Icon, Skeleton, WhyBox } from '../components/ui';
+import { Button, Disclosure, EmptyState, ErrorState, Icon, Skeleton, WhyBox } from '../components/ui';
 import { guideDone } from '../components/Guide';
 import { countdown, fmtTime } from '../util';
 import { S } from '../strings';
@@ -113,12 +113,16 @@ export function GuestPage() {
   const people = { people: g.profiles, cur, onPick: pick, answerOf };
   const kw = g.disclosure?.keyword_only_count ? <div className="gp-note num">{S.gKeyword(g.disclosure.keyword_only_count, open.length)}</div> : undefined;
   const onCite = (id: string) => setCite((c) => ({ id, n: (c?.n ?? 0) + 1 }));
+  // SIL 3.2 collapsible feedback card: what this reviewer said about the person, kept beside the evidence.
   const feedback = mine && (
     <section className="gp-card gp-feedback">
-      <h3 className="gp-cv-title">{S.gFeedback}</h3>
-      <AnswerTag action={mine.action} tone={tone(mine.action)} />
-      {mine.reason && <span className="gp-feedback-why" data-quote>{mine.reason}</span>}
-      {mine.at && <time className="gp-feedback-at num" {...fmtTime(mine.at)} />}
+      <Disclosure label={S.gFeedback} defaultOpen>
+        <div className="gp-feedback-row">
+          <AnswerTag action={mine.action} tone={tone(mine.action)} />
+          {mine.reason && <span className="gp-feedback-why" data-quote>{mine.reason}</span>}
+          {mine.at && <time className="gp-feedback-at num" {...fmtTime(mine.at)} />}
+        </div>
+      </Disclosure>
     </section>
   );
 

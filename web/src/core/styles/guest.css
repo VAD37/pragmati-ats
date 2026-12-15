@@ -12,6 +12,7 @@
 /* header: wordmark, then who it is for and which job */
 .gp-head { flex: none; background: var(--prg-bg-surface); border-bottom: 1px solid var(--prg-border-default); padding: var(--prg-space-3) 0; }
 .gp-mark { display: inline-flex; align-items: baseline; gap: 6px; flex: none; font-family: var(--prg-font-display, inherit); font-size: var(--prg-text-body); color: var(--prg-text-primary); padding-right: var(--prg-space-4); border-right: 1px solid var(--prg-border-default); }
+.gp-mark:last-child { border-right: 0; padding-right: 0; }
 .gp-mark b { font-weight: 700; letter-spacing: 0.02em; }
 .gp-mark span { font-weight: 500; color: var(--prg-text-muted); }
 .gp-title { margin: 0; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 6px; font-size: var(--prg-text-section); font-weight: 600; line-height: var(--prg-lh-heading); }
@@ -104,7 +105,9 @@
 .gp-ans-yes { background: var(--prg-band-a-bg); border-color: var(--prg-band-a-border); color: var(--prg-band-a-text); }
 .gp-ans-hold { background: var(--prg-band-b-bg); border-color: var(--prg-band-b-border); color: var(--prg-band-b-text); }
 .gp-ans-no { background: var(--prg-band-d-bg); border-color: var(--prg-band-d-border); color: var(--prg-band-d-text); }
-.gp-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: var(--prg-space-2) var(--prg-space-3); padding: var(--prg-space-3) var(--prg-gutter); }
+.gp-feedback { padding: var(--prg-space-1) var(--prg-gutter); }
+.gp-feedback .disc-body { padding-left: 20px; }
+.gp-feedback-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--prg-space-2) var(--prg-space-3); }
 .gp-feedback-why { flex: 1 1 200px; min-width: 0; color: var(--prg-text-secondary); }
 .gp-feedback-at { color: var(--prg-text-muted); font-size: var(--prg-text-label); }
 

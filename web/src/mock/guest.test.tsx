@@ -1,8 +1,10 @@
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../core/App';
 import { api } from '../core/api';
+import { setLang } from '../core/strings';
+import { viewOf } from '../core/screens/guest/parts';
 
 const mount = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
 const ready = () => waitFor(() => expect(document.querySelector('[data-testid="guest-body"]')).toBeTruthy(), { timeout: 3000 });
@@ -109,6 +111,51 @@ describe('guest page (mock api)', () => {
     expect(text()).not.toMatch(/Pragmati|TalentFlow|HCM|\$/);
     fireEvent.click(screen.getByText('Pass'));
     expect(screen.getByPlaceholderText('1-line tech reason')).toBeTruthy();
+  });
+
+  it('a failed save shows Answer not saved and Retry sends it again', async () => {
+    const spy = vi.spyOn(api, 'guestAnswer').mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 500 }));
+    mount('/g/demo');
+    await ready();
+    fireEvent.click(primary()[0]);
+    await waitFor(() => expect(screen.getByText('Answer not saved')).toBeTruthy());
+    expect(text()).not.toContain('1 of 3 answered');
+    fireEvent.click(screen.getByText('Retry'));
+    await waitFor(() => expect(screen.getByText('1 of 3 answered')).toBeTruthy());
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
+  it('Hold on Carbon takes a one-line reason; the feedback card keeps it', async () => {
+    mount('/g/demo');
+    await ready();
+    fireEvent.click(screen.getByText('Request Changes / Hold'));
+    fireEvent.change(screen.getByPlaceholderText('Reason, one line'), { target: { value: 'Confirm the portfolio dates' } });
+    fireEvent.click(screen.getByText('Send'));
+    await waitFor(() => expect(screen.getByText('1 of 3 answered')).toBeTruthy());
+    fireEvent.click(document.querySelectorAll<HTMLButtonElement>('.gp-pip')[0]);
+    expect(screen.getByText('Feedback')).toBeTruthy();
+    expect(screen.getByText('Confirm the portfolio dates')).toBeTruthy();
+    expect(screen.getByText('Change')).toBeTruthy();
+  });
+
+  it('Vietnamese copy, DS literals stay English', async () => {
+    setLang('vi');
+    try {
+      mount('/g/demo');
+      await ready();
+      expect(screen.getByText('Gửi tới')).toBeTruthy();
+      expect(screen.getByText('Đã trả lời 0 trên 3')).toBeTruthy();
+      expect(screen.getByText('96% · Strong Criteria Match')).toBeTruthy();
+      expect(primary()[0].textContent).toBe('Approve Candidate');
+    } finally { setLang('en'); }
+  });
+
+  it('a payload without the v2 fields still reads: quotes become the list, counts come from the reason', () => {
+    const v = viewOf({ ref: 'Candidate #01', score: 71, band: 'B', reason: '71 · B · 3/5 must-haves', removed: {}, residual_pii_scan: 'PASS',
+      evidence: [{ part: 'must_haves', points: 30, max: 50, detail: '', evidence: [{ line_id: 'p1.L2', quote: 'Led credit analysis.' }] }, { part: 'years', points: 16, max: 20, detail: '', evidence: [{ line_id: 'p1.L2', quote: 'Led credit analysis.' }] }] });
+    expect([v.met, v.total, v.must.length, v.lines.length]).toEqual([3, 5, 1, 1]);
+    expect(v.facts.map((f) => `${f.label} ${f.value}`)).toEqual(['Years 16 of 20']);
   });
 
   it('same DOM outside the body on both tenants', async () => {
