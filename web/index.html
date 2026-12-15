@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Candidate review</title>
-    <script src="/api/tenant.js"></script>
+    <!-- Tenant theme before first paint. Mock mode (vite --mode mock) has no backend: App sets the theme from the mock config. -->
+    <script>if ('%VITE_MOCK%' !== '1') document.write('<script src="/api/tenant.js"><\/script>');</script>
   </head>
   <body>
     <div id="root"></div>

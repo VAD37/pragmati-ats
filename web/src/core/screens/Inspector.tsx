@@ -45,11 +45,8 @@ export function Inspector() {
   const [busy, setBusy] = useState(false);
   const [fault, setFaultState] = useState<string | null>(health?.fault ?? null);
   const last = useRef(0);
-  const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => { sessionStorage.removeItem(INSPECTOR_TAB_KEY); }, []);
-  // The kit Drawer has no surface prop: mark its root for the gate (contract M).
-  useEffect(() => { root.current?.closest('.drawer-v2')?.setAttribute('data-surface', 'inspector'); }, []);
   useEffect(() => { if (health && health.fault !== undefined) setFaultState(health.fault ?? null); }, [health]);
 
   const tick = useCallback(() => {
@@ -93,12 +90,12 @@ export function Inspector() {
 
   return (
     <>
-      <Drawer title={S.inspector} testId="inspector" onClose={() => setInspectorOpen(false)}
+      <Drawer title={S.inspector} testId="inspector" surface="inspector" onClose={() => setInspectorOpen(false)}
         meta={quota && <span className={`insp-quota mono ${quota.warn ? 'warn' : ''}`} data-ds="quota">{quota.text}</span>}
         footer={aiOff
           ? <Button variant="primary" icon="refresh" data-primary busy={busy} onClick={() => void toggleAi(true, 'restore')}>{S.aiOn}</Button>
           : <Button variant="primary" icon="x" data-primary busy={busy} onClick={() => setConfirm(true)}>{S.killSwitch}</Button>}>
-        <div ref={root} className="insp">
+        <div className="insp">
           <div className={`insp-status ${on ? 'on' : 'off'}`} role="status"><i className="insp-led" aria-hidden />{status}</div>
           <StatRow>
             <StatTile value={secs(m?.time_to_shortlist_s)} label={I.tts} hint={I.ttsHint} />

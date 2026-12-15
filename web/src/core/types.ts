@@ -12,6 +12,8 @@ export interface TenantUIConfig {
   brand: { productName: string; wordmark?: string };
   guestActions: string[];
   hcmModules?: string[];
+  /** The other demo tenant, shown as a guide link when set. */
+  sibling?: { name: string; url: string };
 }
 export interface TenantConfig {
   theme: string | null;
