@@ -95,7 +95,7 @@ def resolve_first_job(page, base):
     if m and m.group(1) != "new":
         return m.group(1)
     for h in page.eval_on_selector_all("a[href^='/jobs/']", "els => els.map(e => e.getAttribute('href'))"):
-        m = re.match(r"^/jobs/([^/]+)$", h)
+        m = re.match(r"^/jobs/([^/?#]+)(?:[?#].*)?$", h or "")
         if m and m.group(1) != "new":
             return m.group(1)
     try:  # Home rows may be click targets, not links

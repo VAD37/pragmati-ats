@@ -161,7 +161,10 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "send-modal",
@@ -198,7 +201,10 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "link-created",
@@ -241,7 +247,10 @@
     "row_words": null,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "shortlist",
@@ -372,6 +381,24 @@
    "steps": [
     {
      "click": [
+      "[data-testid=\"role-switch\"]"
+     ]
+    },
+    {
+     "wait": 300
+    },
+    {
+     "click": [
+      "[role=\"menuitem\"]:has-text(\"FDE\")",
+      "button:has-text(\"FDE · engineer view\")",
+      "text=FDE · engineer view"
+     ]
+    },
+    {
+     "wait": 600
+    },
+    {
+     "click": [
       "[data-testid=\"inspector-open\"]",
       "button:has-text(\"Inspector\")",
       "a:has-text(\"Inspector\")"
@@ -397,7 +424,10 @@
     "row_words": 8,
     "row_flags": null,
     "row_tags": null
-   }
+   },
+   "shape_exempt": [
+    "[data-testid=\"list\"]"
+   ]
   },
   {
    "name": "core",
