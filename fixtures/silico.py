@@ -1,5 +1,6 @@
 """Silico fixtures: CVs, seed, expected bands. Synthetic people only."""
 from _common import CV, INJECTION, R
+from silico_pool import NEW_CVS, P
 
 TENANT = "silico"
 GH = "github.com"
@@ -162,7 +163,8 @@ DUP_AGENCY = CV(
     langs=["Vietnamese: native", "English: IELTS 7.0"],
 )
 
-JAVA_BATCH = [ARCH, APPSEC, CODILITY, DUP_AGENCY]
+JAVA_BATCH = [ARCH, DUP_AGENCY]  # the live drop beat; the injection and Codility CVs are preloaded (guardrail cases visible after a reset)
+JAVA_GUARD = [APPSEC, CODILITY]
 
 JAVA_PRE = [
     CV(stem="nguyen-duc-anh-senior-java-spring", name="Nguyễn Đức Anh",
@@ -267,7 +269,7 @@ GO_PRE = [
        langs=["Tiếng Việt: bản ngữ", "English: TOEIC 700"]),
 ]
 
-ALL_CVS = JAVA_BATCH + JAVA_PRE + GO_PRE
+ALL_CVS = [ARCH, APPSEC, CODILITY, DUP_AGENCY] + JAVA_PRE + GO_PRE + NEW_CVS
 
 
 def mh(i, text, kws):
@@ -298,7 +300,7 @@ JOBS = [
                 nh(3, "English fluency for US client calls", ["ielts", "toeic", "english"]),
             ],
         },
-        "preloaded": [c.filename for c in JAVA_PRE], "demo_batch": [c.filename for c in JAVA_BATCH],
+        "preloaded": [c.filename for c in JAVA_PRE + JAVA_GUARD], "demo_batch": [c.filename for c in JAVA_BATCH],
     },
     {
         "id": "si-go", "title": "Go/Kubernetes Platform Engineer", "unit": "EU Retail Pod", "pod_id": "pod-eu",
@@ -336,27 +338,152 @@ JOBS = [
     },
 ]
 
+def job(jid, title, unit, pod, family, years, must, skills, nice, pre):
+    """A demand (job) in a delivery pod. `pre` are keys of silico_pool.P (or CV objects) preloaded for ranking."""
+    return {"id": jid, "title": title, "unit": unit, "pod_id": pod, "confidentiality": "standard",
+            "criteria": {"title": title, "role_family": family, "required_years": years,
+                         "must_haves": [mh(i, t, k) for i, (t, k) in enumerate(must, 1)], "skills": skills,
+                         "nice_to_haves": [nh(i, t, k) for i, (t, k) in enumerate(nice, 1)]},
+            "preloaded": [(P[x] if isinstance(x, str) else x).filename for x in pre], "demo_batch": []}
+
+
+ENG = ("English fluency for client calls", ["ielts", "toeic", "english"])
+JOBS += [
+    job("si-fe-eu", "Senior Frontend Engineer (React/TypeScript)", "EU Retail Pod", "pod-eu", "frontend", 5,
+        [("React in production", ["react"]), ("TypeScript", ["typescript"]), ("Design system or component library", ["storybook", "design system"]),
+         ("Automated front-end tests", ["jest", "playwright", "cypress", "testing library"]),
+         ("Web performance and accessibility", ["web performance", "core web vitals", "accessib", "wcag"])],
+        ["react", "typescript", "redux", "next.js", "storybook", "jest", "playwright", "css"],
+        [("Server-side rendering (Next.js)", ["next.js", "server-side rendering", "ssr"]), ENG],
+        ["tu", "bao", "nam", "anh", "tuan_fe", "son_fe", JAVA_PRE[4], "hien"]),
+    job("si-data-sg", "Data Engineer (Python/Airflow)", "SG HealthTech Pod", "pod-sg-health", "data", 4,
+        [("Python and SQL", ["python"]), ("Pipeline orchestration (Airflow or dbt)", ["airflow", "dbt", "dagster"]),
+         ("Warehouse (Snowflake, BigQuery or Redshift)", ["snowflake", "bigquery", "redshift"]),
+         ("Batch or streaming at scale (Spark or Kafka)", ["spark", "kafka", "flink"]),
+         ("Data quality and de-identification", ["data quality", "great expectations", "de-identif", "pseudonymi"])],
+        ["python", "sql", "airflow", "spark", "dbt", "snowflake", "kafka", "aws"],
+        [("Healthcare data standards (HL7, FHIR)", ["hl7", "fhir", "clinical", "healthcare"]), ENG],
+        ["huong", "dat", "hanh", "khang", "my", "hungpy", "loc"]),
+    job("si-fs-sg", "Full-stack Engineer (React + Node.js)", "SG HealthTech Pod", "pod-sg-health", "fullstack", 4,
+        [("React front end", ["react"]), ("Node.js and TypeScript back end", ["node.js", "nodejs", "nestjs", "express"]),
+         ("PostgreSQL or another SQL database", ["postgresql", "postgres", "mysql", "sql server"]),
+         ("REST or GraphQL APIs", ["rest", "graphql"]), ("Docker and CI/CD", ["docker", "ci/cd", "github actions"])],
+        ["react", "typescript", "node.js", "postgresql", "docker", "rest", "ci/cd"],
+        [("Healthcare or regulated product", ["healthcare", "clinical", "patient"]), ENG],
+        ["nam", "duong", "tu", "bao", "lan", "tuanb"]),
+    job("si-node-au", "Backend Engineer (Node.js/TypeScript)", "AU Logistics Pod", "pod-au-logistics", "backend", 4,
+        [("Node.js in production", ["node.js", "nodejs"]), ("TypeScript", ["typescript"]), ("PostgreSQL or MongoDB", ["postgresql", "mongodb"]),
+         ("REST APIs and microservices", ["rest", "graphql", "microservice"]), ("AWS and Docker", ["aws", "docker", "ecs", "lambda"])],
+        ["node.js", "typescript", "nestjs", "postgresql", "aws", "docker", "redis"],
+        [("Logistics, tracking or GPS data", ["shipment", "tracking", "logistics", "freight", "gps"]), ENG],
+        ["lan", "phuc", "bach", "duong", "nam", "tuanb", "hungpy"]),
+    job("si-devops-au", "DevOps Engineer (AWS/Terraform)", "AU Logistics Pod", "pod-au-logistics", "devops", 4,
+        [("AWS in production", ["aws"]), ("Infrastructure as code (Terraform)", ["terraform", "pulumi", "cloudformation"]),
+         ("Containers and Kubernetes", ["kubernetes", "eks", "ecs", "docker"]), ("CI/CD pipelines", ["ci/cd", "github actions", "gitlab ci", "jenkins"]),
+         ("Monitoring and incident response", ["prometheus", "grafana", "cloudwatch", "on-call", "incident"])],
+        ["aws", "terraform", "kubernetes", "docker", "ci/cd", "prometheus", "linux"],
+        [("Cost optimisation", ["cost", "finops", "right-siz"]), ENG], []),  # demand just opened: nobody ranked yet
+    job("si-unity-jp", "Unity Gameplay Engineer", "JP Gaming Pod", "pod-jp-gaming", "mobile", 3,
+        [("Unity and C# in a shipped game", ["unity"]), ("Gameplay or game systems", ["gameplay", "game systems", "combat"]),
+         ("Mobile performance profiling", ["profiling", "frame time", "performance"]), ("Multiplayer netcode", ["netcode", "multiplayer", "rollback"]),
+         ("Build pipelines (Git, Jenkins)", ["jenkins", "cloud build", "git"])],
+        ["unity", "c#", "gameplay", "netcode", "shaders", "profiling", "git"],
+        [("Shader work", ["shader"]), ("Japanese-language collaboration", ["japanese", "jlpt"])],
+        ["hoan", "linh_u", "duy", "ngoc_u"]),
+    job("si-go-jp", "Game Backend Engineer (Go)", "JP Gaming Pod", "pod-jp-gaming", "backend", 4,
+        [("Go in production", ["golang", "go services", "go,", "go "]), ("Redis and PostgreSQL", ["redis", "postgresql"]),
+         ("gRPC or WebSocket APIs", ["grpc", "websocket"]), ("Kubernetes and Docker", ["kubernetes", "docker"]),
+         ("Observability (Prometheus, Grafana)", ["prometheus", "grafana", "opentelemetry"])],
+        ["go", "grpc", "redis", "postgresql", "kubernetes", "prometheus"],
+        [("Load testing before launches", ["k6", "load test"]), ENG],
+        ["minhgo", "hung", GO_PRE[0], "ngan", "van"]),
+    job("si-java-uk", "Java Platform Engineer (Insurance)", "UK Insurance Pod", "pod-uk-insurance", "backend", 5,
+        [("Java with Spring Boot", ["spring boot", "spring cloud", "spring mvc"]), ("REST APIs and microservices", ["microservice", "rest api", "rest apis", "rest,"]),
+         ("SQL database (Oracle, PostgreSQL or SQL Server)", ["postgresql", "oracle", "sql server"]),
+         ("Messaging (Kafka or RabbitMQ)", ["kafka", "rabbitmq"]), ("CI/CD and cloud (Azure or AWS)", ["azure", "aws", "ci/cd"])],
+        ["java", "spring boot", "microservices", "postgresql", "kafka", "azure", "aws", "ci/cd"],
+        [("Insurance domain (policy, claims, underwriting)", ["insurance", "policy", "claims", "underwriting"]), ENG],
+        ["nhung", "hau", "phuoc", "chi", "khoi", JAVA_PRE[7], JAVA_PRE[0]]),
+    job("si-qa-uk", "QA Automation Engineer", "UK Insurance Pod", "pod-uk-insurance", "qa", 3,
+        [("UI test automation (Playwright, Selenium or Cypress)", ["playwright", "selenium", "cypress"]), ("API testing", ["postman", "rest assured", "api testing"]),
+         ("CI integration", ["jenkins", "github actions", "gitlab ci", "ci/cd"]), ("Performance testing", ["jmeter", "gatling", "k6", "performance test"]),
+         ("Test strategy for business journeys", ["test strategy", "test plan", "exploratory"])],
+        ["selenium", "playwright", "postman", "rest assured", "jmeter", "jenkins", "sql"],
+        [("Insurance or financial services domain", ["insurance", "policy", "claims", "fintech"]), ENG],
+        ["mai_q", "thang", "ha_q", "quan_q"]),
+]
+
+
+# the original three demands also rank some of the wider pool (same people, more than one pod)
+JOBS[0]["preloaded"] += [P[k].filename for k in ("nhung", "phuoc", "thinh", "khoi")]
+JOBS[1]["preloaded"] += [P[k].filename for k in ("minhgo", "hung", "ngan", "van", "nbl")]
+JOBS[2]["preloaded"] += [P[k].filename for k in ("van", "nbl", "ngan", "tri")]
+
+
 SEED = {
     "flags": {},
     "pods": [
         {"id": "pod-us", "name": "US FinTech Pod", "client_name": "Northwind Payments Inc."},
         {"id": "pod-eu", "name": "EU Retail Pod", "client_name": "Alpenhof Retail GmbH"},
+        {"id": "pod-sg-health", "name": "SG HealthTech Pod", "client_name": "Meridian Care Systems Pte Ltd"},
+        {"id": "pod-au-logistics", "name": "AU Logistics Pod", "client_name": "Harbourline Freight Pty Ltd"},
+        {"id": "pod-jp-gaming", "name": "JP Gaming Pod", "client_name": "Kitsune Interactive KK"},
+        {"id": "pod-uk-insurance", "name": "UK Insurance Pod", "client_name": "Brackenridge Mutual plc"},
     ],
     "jobs": JOBS,
     "candidates": [],
     "submittals": [
         {"file": GO_PRE[0].filename, "job_id": "si-sre-us", "pod_id": "pod-us", "status": "INTERVIEW_FINAL"},
         {"file": GO_PRE[0].filename, "job_id": "si-go", "pod_id": "pod-eu", "status": "SUBMITTED"},
+        # soft locks (INTERVIEW_FINAL): one person, one pod, and they are ranked in another pod too
+        {"file": P["tu"].filename, "job_id": "si-fe-eu", "pod_id": "pod-eu", "status": "INTERVIEW_FINAL"},
+        {"file": P["nhung"].filename, "job_id": "si-java-uk", "pod_id": "pod-uk-insurance", "status": "INTERVIEW_FINAL"},
+        {"file": P["minhgo"].filename, "job_id": "si-go-jp", "pod_id": "pod-jp-gaming", "status": "INTERVIEW_FINAL"},
+        # hard locks (OFFER_ACCEPTED)
+        {"file": P["nam"].filename, "job_id": "si-fs-sg", "pod_id": "pod-sg-health", "status": "OFFER_ACCEPTED"},
+        {"file": P["bao"].filename, "job_id": "si-fe-eu", "pod_id": "pod-eu", "status": "OFFER_ACCEPTED"},
+        # placed
+        {"file": P["van"].filename, "job_id": "si-sre-us", "pod_id": "pod-us", "status": "PLACED"},
+        {"file": P["phuoc"].filename, "job_id": "si-java-uk", "pod_id": "pod-uk-insurance", "status": "PLACED"},
     ],
     "bench_rolloffs": [
         {"file": "ngo-thanh-long-java-tech-lead-bench.pdf", "engineer_ref": "BENCH-0412", "rolloff_date": "2026-12-28",
-         "skills": ["Java", "Spring Boot", "Kafka", "PostgreSQL", "Kubernetes", "AWS"]},
+         "skills": ["Java", "Spring Boot", "Kafka", "PostgreSQL", "Kubernetes", "AWS"], "jobs": ["si-java", "si-go", "si-sre-us"]},
         {"file": "trinh-van-son-java-spring-bench.pdf", "engineer_ref": "BENCH-0377", "rolloff_date": "2027-01-10",
-         "skills": ["Java", "Spring Boot", "PostgreSQL", "Docker", "AWS"]},
+         "skills": ["Java", "Spring Boot", "PostgreSQL", "Docker", "AWS"], "jobs": ["si-java", "si-go", "si-sre-us"]},
+        # `jobs`: the demands the roll-off is ingested into (absent = every standard demand). Keeps a reset affordable with a 12-demand seed.
+        {"file": P["khoi"].filename, "engineer_ref": "BENCH-0431", "rolloff_date": "2027-01-20", "skills": ["Java", "Spring Boot", "Kafka", "PostgreSQL"],
+         "jobs": ["si-java", "si-java-uk"]},
+        {"file": P["hien"].filename, "engineer_ref": "BENCH-0402", "rolloff_date": "2027-01-05", "skills": ["React", "TypeScript", "Storybook"],
+         "jobs": ["si-fe-eu", "si-fs-sg"]},
+        {"file": P["loc"].filename, "engineer_ref": "BENCH-0388", "rolloff_date": "2026-12-31", "skills": ["Python", "Airflow", "Spark", "Snowflake"],
+         "jobs": ["si-data-sg"]},
+        {"file": P["tuanb"].filename, "engineer_ref": "BENCH-0420", "rolloff_date": "2027-01-15", "skills": ["Node.js", "TypeScript", "NestJS", "AWS"],
+         "jobs": ["si-node-au", "si-fs-sg"]},
+    ],
+    # sent shortlists: one reviewer link each, answers by position (1-based). Actions come from tenants/silico.yaml ui.guestActions.
+    "shortlists": [
+        {"job_id": "si-java", "files": ["nguyen-duc-anh-senior-java-spring.pdf", "cao-thi-ngoc-anh-senior-java-fintech.txt", P["thinh"].filename],
+         "links": [{"audience": "Client lead", "email": "client.lead@client-pod.example",
+                    "answers": [{"pos": 1, "action": "Request Interview", "reason": "Payments depth is what we need."},
+                                {"pos": 2, "action": "Hold / Keep in Pool", "reason": "Strong, but start date is too late."}]},
+                   {"audience": "Engineering manager", "email": "eng.manager@client-pod.example",
+                    "answers": [{"pos": 1, "action": "Request Interview", "reason": "Agree."}]}]},
+        {"job_id": "si-fs-sg", "files": [P["bao"].filename, P["duong"].filename, P["lan"].filename],
+         "links": [{"audience": "Client lead", "email": "client.lead@client-pod.example", "answers": []}]},
+        {"job_id": "si-node-au", "files": [P["phuc"].filename, P["lan"].filename],
+         "links": [{"audience": "Client lead", "email": "client.lead@client-pod.example",
+                    "answers": [{"pos": 1, "action": "Request Interview", "reason": "Freight tracking experience."},
+                                {"pos": 2, "action": "Pass", "reason": "Already interviewing her for another team."}]}]},
     ],
 }
+AGENCY = {P["thinh"].filename: ("Bamboo Talent Partners", 9), P["ngan"].filename: ("Lotus Staffing Co.", 64),
+          P["my"].filename: ("Bamboo Talent Partners", 141)}  # days of ownership left at reset
 for c in ALL_CVS:
-    d = {"file": c.filename, "display_name": c.name, "source_type": "external_direct"}
+    d = {"file": c.filename, "display_name": c.name}
+    if c in (ARCH, APPSEC):
+        d["guardrail"] = True
+    d["source_type"] = "external_direct"
     if c is DUP_AGENCY:
         d.update(source_type="external_agency", agency="agency-intake@silico.vn")
     elif c is DUP_INTERNAL:
@@ -364,6 +491,11 @@ for c in ALL_CVS:
     if c.stem.endswith("-bench"):
         d["source_type"] = "internal_bench"
         d["bench_rolloff_date"] = "2026-12-28" if "long" in c.stem else "2027-01-10"
+    for b in SEED["bench_rolloffs"]:
+        if b["file"] == c.filename:
+            d.update(source_type="internal_bench", bench_rolloff_date=b["rolloff_date"])
+    if c in (P["thinh"], P["ngan"], P["my"]):  # agency-owned: the agency keeps the person until the ownership end date
+        d.update(source_type="external_agency", agency=AGENCY[c.filename][0], agency_ownership_days=AGENCY[c.filename][1])
     SEED["candidates"].append(d)
 for d in SEED["candidates"]:
     d.pop("note", None)
@@ -403,3 +535,36 @@ EXPECTED = [
     E(GO_PRE[2], "si-go", "bad_fit", "D", "C", 15, 54, "Sysadmin; no Kubernetes or IaC."),
     E(GO_PRE[0], "si-sre-us", "best_fit", "A", "A", 80, 100, "Same engineer in the US pod (INTERVIEW_FINAL, soft lock).", ["pod_lock"], "top1"),
 ]
+
+
+# ---- the wider pool: expected bands by intent. Wide on purpose: the keyword-rules path and the recorded AI replies both land inside.
+INTENT = {
+    "fit": ("best_fit", "A", "B", 70, 100),
+    "ok": ("good", "A", "C", 35, 100),
+    "weak": ("bad_fit", "C", "D", 5, 54),
+    "mixed": ("good", "A", "D", 0, 100),  # rules and the recorded AI disagree on the family (full-stack titles)
+    "junior": ("junior", "C", "B", 20, 69),
+}
+POOL_PAIRS = [
+    ("si-java", "nhung fit phuoc fit thinh fit khoi fit"),
+    ("si-go", "minhgo ok hung ok ngan ok van ok nbl ok"),
+    ("si-sre-us", "van fit nbl fit ngan fit tri weak"),
+    ("si-fe-eu", "tu fit bao fit nam mixed anh fit tuan_fe ok son_fe junior hien fit"),
+    ("si-data-sg", "huong fit dat ok hanh weak khang ok my fit hungpy ok loc fit"),
+    ("si-fs-sg", "nam ok duong ok tu ok bao ok lan ok tuanb ok"),
+    ("si-node-au", "lan fit phuc fit bach junior duong mixed nam mixed tuanb fit hungpy weak"),
+    ("si-unity-jp", "hoan fit linh_u fit duy ok ngoc_u junior"),
+    ("si-go-jp", "minhgo fit hung fit ngan ok van ok"),
+    ("si-java-uk", "nhung fit hau fit phuoc fit chi junior khoi fit"),
+    ("si-qa-uk", "mai_q fit thang ok ha_q fit quan_q weak"),
+]
+for _job, _spec in POOL_PAIRS:
+    _t = _spec.split()
+    for _k, _i in zip(_t[::2], _t[1::2]):
+        _b, _lo, _hi, _a, _z = INTENT[_i]
+        EXPECTED.append(E(P[_k], _job, _b, _lo, _hi, _a, _z, f"Wider pool, {_i} for this demand (wide range on purpose).",
+                          ["bench"] if _k in ("khoi", "hien", "loc", "tuanb") else []))
+# existing CVs ranked in new demands
+for _c, _job, _i in ((JAVA_PRE[4], "si-fe-eu", "fit"), (JAVA_PRE[7], "si-java-uk", "fit"), (JAVA_PRE[0], "si-java-uk", "fit"), (GO_PRE[0], "si-go-jp", "ok")):
+    _b, _lo, _hi, _a, _z = INTENT[_i]
+    EXPECTED.append(E(_c, _job, _b, _lo, _hi, _a, _z, f"Existing engineer ranked in a second pod ({_job})."))

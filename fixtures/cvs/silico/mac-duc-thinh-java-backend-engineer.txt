@@ -1,0 +1,30 @@
+Mạc Đức Thịnh
+Java Backend Engineer — 6 năm / years
+Liên hệ / Contact: mac.duc.thinh71@example.com | +84 904 263 2524 | Quận 1, TP. Hồ Chí Minh
+CCCD: 010544197507
+
+TÓM TẮT / SUMMARY
+6 years as a java backend engineer. Wallet and payout services; fintech domain.
+
+KINH NGHIỆM / WORK EXPERIENCE
+Java Backend Engineer — PayLoop
+06/2022 – nay | Quận Cầu Giấy, VN
+- Spring Boot microservices and REST APIs in production; JUnit and Mockito test suites.
+- PostgreSQL schema design, tuning and Flyway migrations; Oracle integration for legacy modules.
+- Kafka event streaming and RabbitMQ messaging between services; idempotent consumers.
+- Docker images, Kubernetes deployments on AWS EKS; CI/CD pipelines in GitLab and GitHub Actions.
+- Code reviews and mentoring for two junior engineers; English stand-ups with the client team.
+
+Junior Java Backend Engineer — Dong Du Software
+2020 – 2022
+- Code reviews and mentoring for two junior engineers; English stand-ups with the client team.
+
+HỌC VẤN / EDUCATION
+Kỹ sư Công nghệ Thông tin, Đại học Bách khoa Hà Nội, 2016 – 2020
+
+KỸ NĂNG / SKILLS
+Java, Spring Boot, Microservices, REST, PostgreSQL, Kafka, Docker, Kubernetes, AWS, CI/CD, Fintech, Payments
+
+NGOẠI NGỮ / LANGUAGES
+Tiếng Việt: bản ngữ
+English: IELTS 6.5

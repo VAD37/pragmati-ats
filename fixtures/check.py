@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT.parent / "core"))
 from ats_core.criteria_lint import lint_criteria  # noqa: E402
-FAMILIES = {"backend", "frontend", "fullstack", "data", "devops", "security", "credit", "teller", "management", "other"}
+FAMILIES = {"backend", "frontend", "fullstack", "data", "devops", "security", "credit", "teller", "management", "mobile", "qa", "other"}
 errors: list[str] = []
 
 
@@ -66,7 +66,7 @@ def main():
             need(re.search(r"CCCD: \d{12}\b", t) or "CCCD" not in t, f"{f}: CCCD not 12 digits")
             need(".agents/local" not in t, f"{f}: real-data path")
 
-    need(25 <= total <= 35, f"cv count {total}")
+    need(60 <= total <= 80, f"cv count {total}")  # carbon + silico: the silico pool is 40-60 engineers
     # job-board intake feed: every feed item has its file and an expected outcome; emails are example.test
     for tenant in ("carbon", "silico"):
         feed = json.loads((ROOT / "intake" / f"{tenant}.json").read_text(encoding="utf-8"))["items"]
@@ -116,8 +116,23 @@ def main():
     need(any(j["confidentiality"] == "exec_band_L9" for j in cs["jobs"]), "no exec_band_L9 job")
     need(any(j.get("approvals") for j in cs["jobs"]), "no approvals")
     ss = json.loads((ROOT / "seed/silico.json").read_text(encoding="utf-8"))
-    need(len(ss["bench_rolloffs"]) == 2, "bench rolloffs")
-    need({s["status"] for s in ss["submittals"]} == {"INTERVIEW_FINAL", "SUBMITTED"}, "lock submittals")
+    need(len(ss["bench_rolloffs"]) == 6, "bench rolloffs")
+    need({s["status"] for s in ss["submittals"]} == {"INTERVIEW_FINAL", "SUBMITTED", "OFFER_ACCEPTED", "PLACED"}, "lock submittals")
+    # the shared pool: 6 pods, 10-12 demands, 40-60 engineers, one demand not yet ranked, shortlists name ranked files and real guest actions
+    need(len(ss["pods"]) == 6 and 10 <= len(ss["jobs"]) <= 12, f"pods/jobs {len(ss['pods'])}/{len(ss['jobs'])}")
+    need(40 <= len(ss["candidates"]) <= 60, f"engineers {len(ss['candidates'])}")
+    need(sum(1 for j in ss["jobs"] if not j["preloaded"]) == 1, "exactly one demand with no preloaded CVs")
+    need(sum(1 for c in ss["candidates"] if c["source_type"] == "external_agency" and c.get("agency_ownership_days")) == 3, "3 agency-owned")
+    need(len({s["pod_id"] for s in ss["submittals"]}) >= 4, "locks spread over pods")
+    pre = {j["id"]: set(j["preloaded"]) for j in ss["jobs"]}
+    for j in ss["jobs"]:
+        need(j["pod_id"] in {p["id"] for p in ss["pods"]}, f"{j['id']} pod")
+    for sl in ss["shortlists"]:
+        need(set(sl["files"]) <= pre[sl["job_id"]], f"shortlist {sl['job_id']}: file not preloaded")
+        for lk in sl["links"]:
+            for a in lk["answers"]:
+                need(a["action"] in ("Request Interview", "Hold / Keep in Pool", "Pass") and 1 <= a["pos"] <= len(sl["files"]), f"shortlist answer {a}")
+    need(len(ss["shortlists"]) == 3, "3 seeded shortlists")
     # pipeline sanity (optional if core present)
     try:
         import pipeline_check

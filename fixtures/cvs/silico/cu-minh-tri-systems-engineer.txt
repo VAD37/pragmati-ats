@@ -1,0 +1,27 @@
+Cù Minh Trí
+Systems Engineer — 3 năm / years
+Liên hệ / Contact: cu.minh.tri26@example.com | +84 906 936 3725 | TP. Thủ Đức, TP. Hồ Chí Minh
+CCCD: 075859926352 | GitHub: github.com/cuminhtri
+
+TÓM TẮT / SUMMARY
+3 years as a systems engineer. Linux servers and monitoring on premises; Kubernetes in a lab.
+
+KINH NGHIỆM / WORK EXPERIENCE
+Systems Engineer — DataCentre VN
+08/2024 – nay | Quận 1, VN
+- On-call rota and incident management; post-incident reviews and runbooks.
+- Cost and capacity reviews on AWS; right-sizing saved 22% of the monthly bill.
+
+Systems Engineer — Lotus Digital
+2023 – 2024
+- Cost and capacity reviews on AWS; right-sizing saved 22% of the monthly bill.
+
+HỌC VẤN / EDUCATION
+Kỹ sư Công nghệ Thông tin, Đại học Cần Thơ, 2019 – 2023
+
+KỸ NĂNG / SKILLS
+Kubernetes, Prometheus, Grafana, AWS, CI/CD, Linux, Python
+
+NGOẠI NGỮ / LANGUAGES
+Tiếng Việt: bản ngữ
+English: IELTS 6.5

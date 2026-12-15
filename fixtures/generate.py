@@ -71,7 +71,24 @@ def readme():
             proves = PROVES.get(e["file"], f"ranking pool ({e['bucket']})")
             rows.append(f"| {mod.TENANT} | `{e['file']}` | {proves} | {e['job_id']} | {sets.get(key, '-')} | "
                         f"{band}, {e['bucket']}, {e['score_range'][0]}-{e['score_range'][1]} |")
-    rows += ["", "Silico dedupe: `vu-thi-thanh-huyen-java-developer.pdf` and `agency-vu-thi-thanh-huyen-java-developer.pdf` share "
+    ss = silico.SEED
+    npre = {f for j in ss["jobs"] for f in j["preloaded"]}
+    rows += ["", "Silico shared pool: one CV database, six delivery pods. Pod names and clients are fictional; the people are synthetic.", "",
+             "| Pod | Client (fictional) | Demands | Engineers ranked |", "|---|---|---|---|"]
+    for p in ss["pods"]:
+        js = [j for j in ss["jobs"] if j["pod_id"] == p["id"]]
+        rows.append(f"| `{p['id']}` {p['name']} | {p['client_name']} | " + ", ".join(f"`{j['id']}`" for j in js) + " | "
+                    + (str(len({f for j in js for f in j["preloaded"]})) or "0") + " |")
+    multi = sum(1 for f in npre if len({j["pod_id"] for j in ss["jobs"] if f in j["preloaded"]}) > 1)
+    byst = {}
+    for s_ in ss["submittals"]:
+        byst[s_["status"]] = byst.get(s_["status"], 0) + 1
+    rows += ["", f"{len(ss['candidates'])} engineers, {multi} ranked in more than one pod, submittals {byst}, {len(ss['bench_rolloffs'])} bench roll-offs "
+             "(`jobs` on a roll-off limits the demands it is ingested into, which keeps a reset cheap), 3 agency-owned (`agency_ownership_days` = days left at reset), "
+             "`si-devops-au` has no preloaded CVs (not yet ranked). `shortlists` seeds sent shortlists (job, files in order, reviewer links with answers by position): "
+             "one answered, one waiting (it holds a person hard-locked in another pod), one decided and awaiting its next step. "
+             "Reset inserts them in `core/ats_core/reset.py` (`seed_desk`, the same path as Carbon's `desk` key: real flow and guest functions, events tagged seed).", ""]
+    rows += ["Silico dedupe: `vu-thi-thanh-huyen-java-developer.pdf` and `agency-vu-thi-thanh-huyen-java-developer.pdf` share "
              "email and phone, so they are one candidate master with two sources.", "",
              "Carbon seed also carries `flags.paysync_locked` (VN-PaySync 48h lock, toggleable) and, on `cb-ccm`, `approvals` "
              "(branch_manager and risk_committee both approved) plus `salary_budget_vnd` for the salary-freeze scenario.", ""]

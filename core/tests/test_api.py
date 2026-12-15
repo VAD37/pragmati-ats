@@ -165,7 +165,7 @@ def test_bench_toggle(sa):
     withb = sa.get(f"/api/jobs/{j}/ranked?include_bench=1").json()["rows"]
     assert len(withb) > len(base) and any("bench" in r["flags"] for r in withb)
     bench = [r for r in withb if "bench" in r["flags"]]
-    assert len(bench) == 2, f"each bench roll-off CV once (preload + roll-off feed must not double it): {len(bench)}"
+    assert len(bench) == 3, f"each bench roll-off CV that feeds si-java once (Long, Son, Khoi; preload + roll-off feed must not double it) (preload + roll-off feed must not double it): {len(bench)}"
 
 
 def test_override_and_metrics(hcm):
