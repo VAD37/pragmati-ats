@@ -163,7 +163,8 @@
     "row_tags": null
    },
    "shape_exempt": [
-    "[data-testid=\"list\"]"
+    "[data-testid=\"list\"]",
+    "[data-testid=\"second-section\"]"
    ]
   },
   {
@@ -229,14 +230,14 @@
      "wait": 1200
     },
     {
-     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+     "click": "button:has-text(\"Send link\")"
     },
     {
      "wait": 800
     }
    ],
    "require": [
-    "text=Copy link"
+    "[data-testid=\"sent-line\"]"
    ],
    "scope": [
     "[role=\"dialog\"]"
@@ -290,7 +291,7 @@
      "wait": 1200
     },
     {
-     "click": "button:has-text(\"Create\"):has-text(\"link\")"
+     "click": "button:has-text(\"Send link\")"
     },
     {
      "wait": 800
