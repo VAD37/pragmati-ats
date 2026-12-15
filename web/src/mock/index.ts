@@ -3,6 +3,7 @@ import { jobsMock, resetJobs, type JobsCtx } from './jobs';
 import { poolMock } from './pool';
 import { CORE_REPORT } from './coreReport';
 import { answerGuest, buildGuest, demoPlan, resetGuestAnswers } from './guest';
+import { mockFileBlob, mockFileInfo } from './files';
 import type { Band, CheckReason, Evidence, Finding, SecondPass, ShortlistCheck, IntegrityReport, IntegrityReview, IntegrityRow, InspectorEvent, Link, Metrics, Ranked, Row, Run, ScorePart, TenantConfig, Weights } from '../core/types';
 
 type Tenant = 'default' | 'silico';
@@ -302,6 +303,18 @@ function cvLines(s: Seed): { id: string; text: string }[] {
   return lines;
 }
 
+/** The original file of a mock CV (ux2-file): see mock/files.ts. Null = no stored file. */
+export function mockOriginal(cv: string): Blob | null {
+  const list = seedsOf(tenantId());
+  const i = list.findIndex((x) => x.id === cv);
+  const s = list[i] ?? list[0];
+  return mockFileBlob(s.name, Math.max(i, 0), SEEDS[tenantId()].length, rawLines(s).map((l) => l.text));
+}
+
+function rawLines(s: Seed): { id: string; text: string }[] {
+  return cvLines(s).map((l) => ({ id: l.id, text: l.text.replace('[EMAIL]', 'name@example.com').replace('[PHONE]', '+84 90 000 0000').replace('[ADDRESS]', '12 Example St') }));
+}
+
 function evidenceOf(cv: string): Evidence {
   const t = tenantId();
   const s = seedsOf(t).find((x) => x.id === cv) ?? SEEDS[t][0];
@@ -325,6 +338,7 @@ function evidenceOf(cv: string): Evidence {
     lines: raw, masked_lines: masked, pii_counts: { EMAIL: 1, PHONE: 1, NAME: 2, ADDRESS: 1 }, flags: r.flags,
     integrity: integOf(s), second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
     ingest: r.ingest, ingest_facts: r.ingest === 'partial' ? { pages_parsed: 1, pages_total: 4, chars: 4096, status: 'partial' } : r.ingest === 'complete' ? { pages_parsed: 2, pages_total: 2, chars: 4180 + s.name.length * 37, status: 'complete' } : { pages_parsed: 0, pages_total: 3, chars: 0, status: r.ingest },
+    file: mockFileInfo(s.name, Math.max(seedsOf(t).indexOf(s), 0), SEEDS[t].length, rawLines(s).map((l) => l.text)),
     ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock } } : {}),
     ...(s.flags?.includes('bench') ? { bench_rolloff_date: '2026-12-29' } : {}),
     ...(s.src === 'agency' ? { agency: 'TalentBridge', owned_until: '2027-06-13' } : {}),
