@@ -1577,6 +1577,12 @@
    "note": "short cache for the polled read routes: one compute per role and pod until a write"
   },
   {
+   "path": "core/ats_core/memo.py",
+   "axis": "backend_ai_services",
+   "class": "core",
+   "note": "content-keyed memo: a score, integrity report or blind profile computed once per distinct input"
+  },
+  {
    "path": "core/ats_core/flow.py",
    "axis": "core_workflows",
    "class": "core",

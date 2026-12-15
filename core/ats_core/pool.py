@@ -73,6 +73,28 @@ def _stages(cur, ids: list[int], pod_name: dict) -> dict[int, list[dict]]:
     return out
 
 
+def _holds(cur, ids: list[int], pod_name: dict) -> dict[int, tuple[str | None, str | None]]:
+    """{candidate_id: (pod id, since)} of the strongest hold on each locked person: two queries for everyone, not two per person.
+    The pod is None when the caller may not see it; `since` then stays hidden too (RLS hides that submittal's row)."""
+    if not ids:
+        return {}
+    cur.execute("SELECT c.cid, s.id, s.status, s.pod_id FROM unnest(%s::bigint[]) AS c(cid) CROSS JOIN LATERAL candidate_submittals(c.cid) s",
+                (ids,))  # past pod RLS: status and pod id only
+    best: dict[int, dict] = {}
+    for s in cur.fetchall():
+        st, b = LOCKERS.get(s["status"]), best.get(s["cid"])
+        if st and (b is None or RANK[st] > RANK[LOCKERS[b["status"]]]):
+            best[s["cid"]] = s
+    cur.execute("SELECT id, created_at FROM submittals WHERE id = ANY(%s)", ([b["id"] for b in best.values()],))  # RLS: hidden for another pod
+    since = {r["id"]: r["created_at"] for r in cur.fetchall()}
+    out = {}
+    for cid, b in best.items():
+        pod = b["pod_id"] if b["pod_id"] in pod_name else None  # None when the caller may not see that pod
+        at = since.get(b["id"])
+        out[cid] = (pod, at.isoformat() if at and pod else None)
+    return out
+
+
 def _status_of(item: dict, s: str) -> bool:
     return bool(item["bench_rolloff_date"]) if s == "bench" else item["lock"]["status"] == s.upper()
 
@@ -92,8 +114,9 @@ def build(cur, tenant, q: str = "", pod: str = "", status: str = "", limit: int 
     for d in docs:
         by_cand.setdefault(d["candidate_id"], []).append(d)
     seen: dict[int, list[dict]] = {}
+    lists = views.ranked_many(cur, tenant, jobs, emit_event=False, include_bench=True)  # one query per kind of fact, not per job
     for job in jobs:
-        for r in views.ranked(cur, tenant, job, emit_event=False, include_bench=True)["rows"]:
+        for r in lists[job["id"]]["rows"]:
             if r.get("candidate_id") is None or "erased" in (r.get("flags") or []):
                 continue
             seen.setdefault(r["candidate_id"], []).append({"job_id": job["id"], "job_title": job["title"], "pod": pod_name.get(job.get("pod_id")) if job.get("pod_id") else None,
@@ -105,24 +128,15 @@ def build(cur, tenant, q: str = "", pod: str = "", status: str = "", limit: int 
                     " FROM candidates WHERE id = ANY(%s)", (ids,))
         cands = {c["id"]: c for c in cur.fetchall()}
     stages = _stages(cur, ids, pod_name)
+    held = _holds(cur, [cid for cid in ids if cid in cands and (cands[cid]["global_lock_status"] or "AVAILABLE") != "AVAILABLE"], pod_name)
     items = []
     for cid in ids:
         c = cands.get(cid)
         if c is None:
             continue
         lk_status, lk_pod_id, lk_since = c["global_lock_status"] or "AVAILABLE", None, None
-        if lk_status != "AVAILABLE":
-            cur.execute("SELECT id, status, pod_id FROM candidate_submittals(%s)", (cid,))  # past pod RLS: status and pod id only
-            best = None
-            for s in cur.fetchall():
-                st = LOCKERS.get(s["status"])
-                if st and (best is None or RANK[st] > RANK[LOCKERS[best["status"]]]):
-                    best = s
-            if best is not None:
-                lk_pod_id = best["pod_id"] if best["pod_id"] in pod_name else None  # None when the caller may not see that pod
-                cur.execute("SELECT created_at FROM submittals WHERE id=%s", (best["id"],))  # RLS: hidden for another pod
-                r = cur.fetchone()
-                lk_since = r["created_at"].isoformat() if r and lk_pod_id else None
+        if lk_status != "AVAILABLE" and cid in held:
+            lk_pod_id, lk_since = held[cid]
         role, years, skills = _profile(by_cand[cid])
         hold = views.blocking(tenant)
         rows = sorted(seen.get(cid, []), key=lambda s: -float(s["score"] or 0))

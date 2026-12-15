@@ -1,6 +1,7 @@
 import json
 
 from ats_core import guest as guestmod
+from ats_core.memo import Memo
 
 
 def first_job(c):
@@ -19,6 +20,7 @@ def test_failed_scan_is_held_not_served(sa, monkeypatch):
         return "FAIL" if len(seen) % 3 == 1 else real(payload, names, employers)
 
     monkeypatch.setattr(guestmod, "residual_pii_scan", flaky)
+    monkeypatch.setattr(guestmod, "BLIND", Memo())  # the send already checked these profiles: a new scanner needs an empty memo
     body = sa.get(f"/api/guest/{link['token']}").json()
     held = body["profiles"][0]
     assert held["held"] and "Held back for a privacy check" in held["held_text"] and "sender has been notified" in held["held_text"]

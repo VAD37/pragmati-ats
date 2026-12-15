@@ -775,10 +775,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             raise HTTPException(404, "shortlist not found")
         ports = ports if ports is not None else app.state.ports
         j = views.get_job(cur, sl["job_id"])
-        rk = views.ranked(cur, tenant, j, emit_event=False, include_bench=True)["rows"]
         cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
         ids = [r["cv_id"] for r in cur.fetchall()]
-        by = {r["cv_id"]: r for r in rk}
+        by = {r["cv_id"]: r for r in views.ranked(cur, tenant, j, emit_event=False, include_bench=True, cv_ids=ids)["rows"]}  # these rows only
         link_rows = flow.link_rows(cur, sid)
         links = chase.with_sla(cur, tenant, sid, link_rows, flow.public_links(cur, link_rows))  # reviewer SLA facts per link
         # guest answers by ref ("<prefix> #NN", one number per CV of the job: guest.job_refs); latest wins
@@ -786,7 +785,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     " WHERE l.shortlist_id=%s ORDER BY a.id", (sid,))
         latest = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
         refs = guestmod.cv_refs(cur, tenant, sid)
-        held = {p["ref"]: p.get("held_reason") for p in guestmod.profiles(cur, tenant, sid, True, notify=False)[0] if p.get("held")}
+        held = {p["ref"]: p.get("held_reason") for p in guestmod.profiles(cur, tenant, sid, True, notify=False, live=by)[0] if p.get("held")}
         items = []
         for i in ids:
             if i in by:
@@ -950,7 +949,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             ids = [r["cv_id"] for r in cur.fetchall()]
             if blk := locks.send_blocked(cur, sid, sl["job_id"], tenant):  # a person locked for another pod or job is not sent
                 return JSONResponse(blk, status_code=409)
-            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True)["rows"]}
+            rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True, cv_ids=ids)["rows"]}
             chk = secondpass.check([rk[i] for i in ids if i in rk], tenant)  # the integrity gate: no override flag for a failed check
             if chk["status"] == "failed":
                 secondpass.emit_check(cur, tenant, sid, sl["job_id"], chk, actor=role, blocked=True)
