@@ -124,6 +124,7 @@ export const en = {
   // Shortlists (contract C8, H5, H10, K2, K3, K5)
   notSent: (n: number) => `Not sent · ${n}`,
   answeredOf: (k: number, n: number) => `${k} of ${n} answered`,
+  decidedOf: (k: number, n: number) => `${k} of ${n} decided`,
   evAnsApproved: 'Approved',
   evAnsHold: 'Hold',
   evAnsDeclined: 'Declined',
@@ -277,6 +278,7 @@ export const vi: typeof en = {
   checking: 'AI đang kiểm tra lần hai',
   notSent: (n: number) => `Chưa gửi · ${n}`,
   answeredOf: (k: number, n: number) => `${k} trên ${n} đã trả lời`,
+  decidedOf: (k: number, n: number) => `${k} trên ${n} đã quyết`,
   evAnsApproved: 'Đã duyệt',
   evAnsHold: 'Tạm giữ',
   evAnsDeclined: 'Từ chối',

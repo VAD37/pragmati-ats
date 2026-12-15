@@ -26,6 +26,14 @@ def source_name(tenant: Tenant, port) -> str | None:
     return ((tenant.get("job_source") or {}).get("name")) or getattr(port, "name", None) or "Job source"
 
 
+class AlreadyImported(Exception):
+    """The ref already made a job: the route answers 409 with a flat body {detail, job_id, ref}."""
+
+    def __init__(self, job_id: str, ref: str):
+        super().__init__("already imported")
+        self.body = {"detail": "already imported", "job_id": job_id, "ref": ref}
+
+
 def claim_ref(cur, ports, ref) -> str | None:
     """POST /api/jobs with `source_ref`: the ref must exist in the source and not be imported yet (409 names the job). Lock per ref."""
     if ref is None:
@@ -41,7 +49,7 @@ def claim_ref(cur, ports, ref) -> str | None:
     cur.execute("SELECT id FROM jobs WHERE source_ref=%s", (ref,))
     r = cur.fetchone()
     if r:
-        raise HTTPException(409, {"detail": "already imported", "job_id": r["id"], "ref": ref})
+        raise AlreadyImported(r["id"], ref)
     return ref
 
 

@@ -403,7 +403,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         pod = pod_of(request) if role in pod_roles else None
         base = slug(title)
         with st(request).db.tx(role) as cur:
-            ref = imports.claim_ref(cur, st(request).ports, body.get("source_ref"))  # imported from the job source: once per ref
+            try:
+                ref = imports.claim_ref(cur, st(request).ports, body.get("source_ref"))  # imported from the job source: once per ref
+            except imports.AlreadyImported as e:
+                return JSONResponse(e.body, status_code=409)
             jid = None
             for n in range(1, 50):
                 cand = base if n == 1 else f"{base}-{n}"

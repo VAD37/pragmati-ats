@@ -68,6 +68,9 @@
 .nj-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .nj-chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 var(--prg-space-2); border: 1px solid var(--prg-border-default); border-radius: var(--prg-radius-sm); background: var(--prg-bg-muted); color: var(--prg-text-secondary); font-size: var(--prg-text-label); font-weight: 500; }
 .nj-chip > button { width: 18px; height: 18px; border: 0; border-radius: var(--prg-radius-sm); background: transparent; color: var(--prg-text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.nj-chip { max-width: 100%; min-width: 0; }
+.nj-chip > button { flex: none; }
+.nj-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long draft item stays one line; its full text is the title */
 .nj-chip > button:hover { background: var(--prg-bg-surface); color: var(--prg-text-primary); }
 .nj-chip-input { height: 24px; width: 132px; padding: 0 6px; border: 1px dashed var(--prg-border-strong); border-radius: var(--prg-radius-sm); background: transparent; font-size: var(--prg-text-label); }
 .nj-chip-input:focus { border-style: solid; border-color: var(--prg-brand-primary); background: var(--prg-bg-surface); }

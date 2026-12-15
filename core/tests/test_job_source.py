@@ -34,7 +34,7 @@ def test_import_once_and_ref_on_the_job(hcm):
     jid = r.json()["id"]
     assert r.json()["source_ref"] == ref
     again = c.post("/api/jobs", json={"title": d["title"], "criteria": {**CRIT, "title": d["title"]}, "source_ref": ref})
-    assert again.status_code == 409 and again.json()["detail"]["job_id"] == jid
+    assert again.status_code == 409 and again.json()["job_id"] == jid and again.json()["detail"] == "already imported"
     assert c.post("/api/jobs", json={"title": "X job", "criteria": CRIT, "source_ref": "REQ-NOPE"}).status_code == 404
     lst = c.get("/api/job-source").json()["items"]
     assert next(i for i in lst if i["ref"] == ref)["imported_job_id"] == jid

@@ -400,6 +400,8 @@ function coreReport() { return JSON.parse(JSON.stringify(CORE_REPORT)) as unknow
 /* ---------- ux2-flow: reviewers, decisions, next step (docs/ux/v2-api.md) ---------- */
 const JOB_TITLE: Record<Tenant, [string, string]> = { default: ['Credit Director', 'Hanoi Central Branch'], silico: ['Senior Go/K8s Engineers', 'US FinTech Pod'] };
 const NEXT: Record<string, string | null> = { SUBMITTED: 'INTERVIEW_FINAL', INTERVIEW_FINAL: 'OFFER_ACCEPTED', OFFER_ACCEPTED: 'PLACED', PLACED: null };
+// the stage words the screen shows, as the API's CSV writes them (core/ats_core/chase.py STAGE_LABEL)
+const STAGE_LABEL: Record<string, string> = { SUBMITTED: 'Submitted', INTERVIEW_FINAL: 'Interview', OFFER_ACCEPTED: 'Offer accepted', PLACED: 'Placed', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn', CANCELLED: 'Cancelled' };
 const fail = (status: number, detail: string) => Object.assign(new Error(JSON.stringify({ detail })), { status });
 /** The shortlist's rows in the order the guest page lists them (no Inspector event for this read). */
 function guestRows(sid: string): Row[] {
@@ -679,7 +681,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const sum = flowSummary(m[1]); const named = state.role !== 'viewer' && !CONFIG[t].guest.always_blind;
     const lines = [['job', 'unit', 'person', 'name', 'reviewer', 'decision', 'reason', 'answered_at', 'stage', 'stage_reason']];
     flowItems(m[1]).forEach((it) => (it.decisions.length ? it.decisions : [null]).forEach((d) => lines.push([sum.job_title ?? '', sum.unit ?? '', it.alias, named ? it.display_name : '',
-      d?.audience ?? '', d ? d.action ?? 'Pending' : '', d?.reason ?? '', d?.at ?? '', String((it as { status?: string | null }).status ?? ''), String((it as { exit_reason?: string | null }).exit_reason ?? '')])));
+      d?.audience ?? '', d ? d.action ?? 'Pending' : '', d?.reason ?? '', d?.at ?? '', STAGE_LABEL[String((it as { status?: string | null }).status ?? '')] ?? String((it as { status?: string | null }).status ?? ''), String((it as { exit_reason?: string | null }).exit_reason ?? '')])));
     return lines.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
   }
   if ((m = /^\/api\/submittals\/(\d+)\/status$/.exec(pathname))) {

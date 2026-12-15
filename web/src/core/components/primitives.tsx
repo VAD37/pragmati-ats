@@ -32,10 +32,10 @@ export function Button({ variant = 'ghost', icon, size = 'md', busy, children, c
 /* ---------- Score chip, tag, flag ---------- */
 /** The one place a band shows in a row: the percentage in the locked band colour. Letter and DS label sit in the title.
  *  `keyword` (scored by rules while AI is paused): a muted slate 'Keyword Match' chip, the keyword score in the title only. */
-export function BandChip({ band, score, size = 'md', keyword }: { band: Band; score?: number | null; size?: 'sm' | 'md'; keyword?: boolean }) {
+export function BandChip({ band, score, size = 'md', keyword, why }: { band: Band; score?: number | null; size?: 'sm' | 'md'; keyword?: boolean; why?: string }) {
   const text = keyword ? DEG.chip : score == null ? band : `${Math.round(score)}%`;
   const label = `Band ${band} · ${BAND_TEXT[band]}${score == null ? '' : ` · ${Math.round(score)}%`}${keyword ? ' · keyword match' : ''}`;
-  return <span className={cx('score', `score-${band.toLowerCase()}`, size === 'sm' && 'score-sm', keyword && 'score-kw')} data-testid="band-chip" data-band={band} title={label} aria-label={label}>{text}</span>;
+  return <span className={cx('score', `score-${band.toLowerCase()}`, size === 'sm' && 'score-sm', keyword && 'score-kw')} data-testid="band-chip" data-band={band} title={why ? `${label} · ${why}` : label} aria-label={label}>{text}</span>;
 }
 
 /** Quiet neutral chip: one or two words. At most three per row. */
@@ -262,13 +262,13 @@ export type ApprovalState = 'Pending' | 'Approved' | 'Hold' | 'Declined' | 'SLA 
 const APPROVAL_ICON: Record<ApprovalState, IconName> = { Pending: 'clock', Approved: 'check', Hold: 'clock', Declined: 'x', 'SLA Escalated': 'flag', 'Auto-Reminder Sent': 'send' };
 export const approvalSlug = (s: ApprovalState) => s.toLowerCase().replace(/[^a-z]+/g, '-');
 /** DS Matrix-ApprovalGraph, two nodes (contract K3): e.g. Branch Manager → Risk Committee, each with its state. */
-export function ApprovalGraph({ nodes }: { nodes: { label: string; state: ApprovalState; by?: string }[] }) {
+export function ApprovalGraph({ nodes }: { nodes: { label: string; state: ApprovalState; text?: string; by?: string }[] }) {
   return (
     <ol className="approval" data-ds="approval-graph">
       {nodes.map((n) => (
         <li key={n.label} className={`approval-node approval-${approvalSlug(n.state)}`} title={n.by}>
           <span className="approval-mark"><Icon name={APPROVAL_ICON[n.state]} size={12} /></span>
-          <span className="approval-text"><strong>{n.label}</strong><span>{n.state}</span></span>
+          <span className="approval-text"><strong>{n.label}</strong><span>{n.text ?? n.state}</span></span>
         </li>
       ))}
     </ol>

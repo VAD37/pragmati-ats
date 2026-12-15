@@ -27,8 +27,9 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   /** Closed while the batch still runs: the page keeps watching it. */
   onLeave?: (runId: string, total: number) => void;
 }) {
-  const { cfg, metrics, term } = useApp();
+  const { cfg, metrics, term, session } = useApp();
   const finops = cfg.ui.showRecruiterFinOpsPopups;
+  const engineer = session.role === 'fde'; // cache and cost lines are for the engineer role only
   const [runId, setRunId] = useState<string | null>(start.kind === 'run' ? start.runId : null);
   const [run, setRun] = useState<Run | null>(null);
   const [err, setErr] = useState(false);
@@ -38,7 +39,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   const [over, setOver] = useState(false);
   const [gate, setGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; cached: number } | null>(null);
   const [pulled, setPulled] = useState<number | null>(null); // applications received by an intake pull or a source import
-  const [skipped, setSkipped] = useState(0); // files a .zip held that are not CVs
+  const [skipped, setSkipped] = useState<{ file: string; reason: string }[]>([]); // files a .zip held that are not CVs, with the API's reason
   const [srcs, setSrcs] = useState<ImportSource[] | null>(null);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [srcErr, setSrcErr] = useState(false);
@@ -54,7 +55,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
     last.current = () => void startRun(files, src);
     try {
       const r = files ? await api.upload(jobId, files, src === 'external_direct' ? undefined : { source_type: src, agency: agency.trim() }) : await api.demoBatch(jobId);
-      const { run_id } = r; setSkipped((r as { skipped?: unknown[] }).skipped?.length ?? 0);
+      const { run_id } = r; setSkipped((r as { skipped?: { file: string; reason: string }[] }).skipped ?? []);
       t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(run_id));
     } catch { setErr(true); }
     setBusy(false);
@@ -127,7 +128,8 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
 
   const onFiles = (fl: FileList | null) => { if (fl && fl.length && !(source === 'external_agency' && !agency.trim())) void begin(Array.from(fl)); };
   const finished = run?.status === 'done' || run?.status === 'partial';
-  const items = (run?.items ?? []) as ListRunItem[];
+  // one line per file: a later row for the same file (e.g. Scored) replaces its Queued row
+  const items = Object.values(((run?.items ?? []) as ListRunItem[]).reduce<Record<string, ListRunItem>>((m, it) => { if (!m[it.filename] || it.stage !== 'queued') m[it.filename] = it; return m; }, {}));
   const win = useWindow(items.length, FILE_H);
   const eta = run && run.done > 0 && !finished ? Math.max(1, Math.round((((Date.now() - t0.current) / 1000) / run.done) * (run.total - run.done))) : null;
   const pct = run && run.total ? Math.round((run.done / run.total) * 100) : finished ? 100 : 0;
@@ -144,7 +146,6 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   const footer = picking
     ? <Button variant="primary" data-primary icon="upload" busy={busy} disabled={source === 'external_agency' && !agency.trim()} onClick={() => fileRef.current?.click()}>{S.chooseFiles}</Button>
     : <>
-        <span className="jl-foot-note" data-ds="drawer-foot">{LIST_DS.drawerFoot}</span>
         <Button variant="primary" data-primary icon="list" disabled={!finished} onClick={close}>{S.viewList}</Button>
       </>;
 
@@ -218,13 +219,13 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
             <span className={`jl-pill ${statusTone}`} data-ds="run-status" data-testid="run-status">{LIST_DS.runStatus[run?.status ?? 'queued'] ?? LIST_DS.runStatus.queued}</span>
           </div>
           <div className="jl-progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></div>
-          {run && run.total > 0 && (finops
+          {run && run.total > 0 && engineer && (finops
             ? <div className="jl-split-line mono num" data-ds="run-split"><span>{LIST_DS.splitCached(cached)}</span><span>·</span><span>{LIST_DS.splitFresh(fresh, usd(run.cost_usd))}</span></div>
             : <div className="jl-split-line num">{S.splitQuiet(cached, fresh)}</div>)}
-          {skipped > 0 && <div className="jl-split-line num" data-testid="zip-skipped">{S.imSkipped(skipped)}</div>}
+          {skipped.length > 0 && <div className="jl-split-line num" data-testid="zip-skipped">{S.imSkipped(skipped.length)}{skipped.map((x) => <div key={x.file} data-testid="skipped-file"><span className="mono" data-quote>{x.file}</span> · {x.reason}</div>)}</div>}
           {finished && pulled !== null && (
             <div className="jl-result num" role="status" data-testid="pull-result">
-              <span className="grow">{pulled === 0 ? S.pullNone : S.pullDone(pulled, run?.flagged ?? 0)}</span>
+              <span className="grow">{pulled === 0 ? S.pullNone : S.pullDone(run?.total ?? pulled, run?.flagged ?? 0)}</span>
               {pulled > 0 && (run?.flagged ?? 0) > 0 && onShowFlagged && <Button size="sm" icon="flag" onClick={onShowFlagged}>{S.showFlagged}</Button>}
             </div>
           )}
