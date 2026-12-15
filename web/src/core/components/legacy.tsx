@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Band, Row, Verdict } from '../types';
 import { BAND_LABEL, isKw, mustCounts } from '../util';
 import { useApp } from '../state';
+import { Icon } from './Icon';
 import { DEG, FALLBACK_WORD, INTEG } from '../strings';
 
 export function BandBadge({ band, score, manual, keyword, showKwScore }: { band: Band; score?: number; manual?: boolean; keyword?: boolean; showKwScore?: boolean }) {
@@ -76,8 +77,9 @@ export function HiddenChips({ text }: { text: string }) {
   })}</>;
 }
 
+/** DS 4.4 banner: 40px, leading icon, one line, optional action on the right. Lock colours for compliance, amber for the kill switch. */
 export function Banner({ kind, children }: { kind: 'warn' | 'lock' | 'info'; children: ReactNode }) {
-  return <div className={`banner banner-${kind}`} role="status">{children}</div>;
+  return <div className={`banner banner-${kind}`} role="status"><Icon name={kind === 'lock' ? 'lock' : kind === 'warn' ? 'flag' : 'check'} />{children}</div>;
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (t: T) => void }) {

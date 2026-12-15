@@ -12,13 +12,15 @@ One layout for both tenants: never branch page-body DOM on tenant; tokens, densi
 - `Facts` `{title, label?, items?: ReactNode[], tone?: 'neutral'|'warn'|'lock'|'info'|'ok', icon?, action?}`. Title, `Found:`, bullets. No sentences.
 - `Disclosure` `{label, count?, defaultOpen?, icon?}`. Hide weights, met criteria, extras.
 - `Menu` `{label, icon?, items: {id,label,icon?,onSelect?,to?,checked?,danger?,disabled?}[], align?, iconOnly?}`. "Add CVs", "More".
-- `Segmented` `{options: {id,label,count?}[], value, onChange, label, size?: 'sm', testId?}`. Band tabs.
+- `FilterChip` `{active, onClick, count?, title?}`: DS 4.2 filter chip. Use it for the band tabs (`Band` label, then `A 2` …), `Flagged`, Bench.
+- `Segmented` `{options: {id,label,count?}[], value, onChange, label, size?: 'sm', testId?}`. Exclusive views (not filters).
 - `StatRow` > `StatTile` `{value, label, hint?, to?}`. Big tabular number + label.
 - `Stepper` `{steps: string[], current}`.
 - `PageHead` `{title, meta?, primary?, secondary?, crumb?: {label,to}[]}`. Title and crumb also feed the shell breadcrumb; do not render your own.
 - `Card` `{title?, count?, action?, flush?}`. `flush` for lists and tables.
 - `SlideOver` `{title, meta?, onClose, footer?, testId='evidence'}`. Right 40% pane; sits in `.split`, Esc closes. `footer` is the sticky slot for the pane's one primary.
-- `Modal` `{title, width?: 440|560, footer?, onClose?, blocking?}`. Footer: ghost(s) then one primary.
+- `Drawer` `{title, meta?, width?: 480|640|960, onClose, footer?}`: over-the-page drawer (Add CVs, Inspector, Blind CV), sticky footer.
+- `Modal` `{title, width?: 440|560, footer?, onClose?, blocking?}`. Footer: ghost(s) then one primary. `blocking` for FinOps and compliance gates (Esc does not close).
 - `Toast` `{msg, kind?}`; screens call `useApp().toast(msg, 'ok'|'err')`.
 - `EmptyState` `{title, icon?, action?}` · `ErrorState` `{title, onRetry?}` · `Skeleton` `{rows?}`. Title only.
 - `MustMeter` `{met, total, partial?, label?}`. "9 of 15 must-haves" + thin meter. Evidence pane only.
@@ -34,6 +36,7 @@ One layout for both tenants: never branch page-body DOM on tenant; tokens, densi
 - `setGuideGuestUrl(url)` / `getGuideGuestUrl()`: E stores the newest guest link; Guide step 4 opens it in a new tab.
 - `useRailCollapse()(true|false)` from `components/Shell`: call while the slide-over is open.
 - Inspector: `useApp().setInspectorOpen(true)`. Role: `useApp().setRole(role)` (no code). Unbuilt nav items route to `/soon/:key` (shell owns it).
+- Inspector faults the shell shows: `health.fault === 'payroll_lock'` → Carbon banner `VN-PaySync 48h Payroll Lock Active`; `'erp_lock'` → Silico amber ERP pill. Constants in `components/Shell`.
 
 ## Languages (EN | VI)
 - Your `strings/<group>.ts` exports `en` and `vi: typeof en` (same keys, type-checked). `vi` starts as a copy of `en`: translate your own.
@@ -46,6 +49,7 @@ One layout for both tenants: never branch page-body DOM on tenant; tokens, densi
 - Layout: `.page` (+ `.page-narrow` 720px, `.page-wide`, `.page-fill` for inner scroll), `.split` > `.split-list` + `<SlideOver>`, `.toolbar`, `.form-foot`.
 - List: `ul.list` > `li` > `.list-row` (`.sel` selected, `.list-row-tall` two-line) with `.row-title`, `.row-name` (fixed 196px), `.row-sub`, `.row-tags`, `.row-bar`.
 - Form: `.field` > `.field-label` + `.input` | `.select` | `.textarea`, `.field-err`, `.check`, `.search` (icon + `.input`).
+- AI framing outside the pane: `.ai-tag` (`AI draft`), `.ai-box` (AI tint + border). Banner: `Banner` `{kind: warn|lock|info}` (shell slot only).
 - Text: `.num` (every number), `.mono`, `.muted`, `.sec`, `.sr`. Flex: `.row`, `.wrap`, `.grow`, `.stack`.
 
 ## Recipes

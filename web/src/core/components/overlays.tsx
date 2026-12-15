@@ -42,6 +42,21 @@ export function Modal({ width = 440, title, children, footer, onClose, blocking 
   );
 }
 
+/** DS 4.4 drawer over the page: 480 (default), 640 or 960 wide; sticky header, scrolling body, sticky footer for its one primary. */
+export function Drawer({ title, meta, width = 480, onClose, footer, children, testId }: { title: string; meta?: ReactNode; width?: 480 | 640 | 960; onClose: () => void; footer?: ReactNode; children: ReactNode; testId?: string }) {
+  useEscape(onClose);
+  return (
+    <aside className={`drawer-v2 w${width}`} role="dialog" aria-label={title} data-testid={testId}>
+      <header className="slide-head">
+        <div className="grow"><h2>{title}</h2>{meta && <div className="slide-meta num">{meta}</div>}</div>
+        <button type="button" className="btn btn-icon" title={S.close} aria-label={S.close} onClick={onClose}><Icon name="x" /></button>
+      </header>
+      <div className="slide-body">{children}</div>
+      {footer && <footer className="slide-foot">{footer}</footer>}
+    </aside>
+  );
+}
+
 /** One toast line. Screens call useApp().toast(msg, kind); the shell renders <Toasts/>. */
 export function Toast({ msg, kind = 'ok', onDismiss }: { msg: string; kind?: 'ok' | 'err'; onDismiss?: () => void }) {
   return (

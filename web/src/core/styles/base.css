@@ -116,7 +116,11 @@ input[type='range'] { accent-color: var(--prg-brand-primary); }
 .rail-item.soon { color: var(--prg-text-muted); font-weight: 400; }
 .rail-item.soon .ico { color: var(--prg-text-disabled); }
 .rail.collapsed .rail-group { visibility: hidden; }
-.rail.collapsed { width: var(--prg-rail-width-collapsed); }
+.rail-brandline { padding: var(--prg-space-1) 11px; font-size: var(--prg-text-mono); color: var(--prg-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-foot { flex: none; padding: var(--prg-space-2) var(--prg-gutter); font-size: var(--prg-text-mono); color: var(--prg-text-muted); text-align: center; }
+.rail.collapsed { width: var(--prg-rail-width-collapsed); overflow: visible; position: relative; z-index: calc(var(--prg-z-sticky) + 1); }
+.rail.collapsed .rail-item { position: relative; }
+.rail.collapsed .rail-item:hover::after, .rail.collapsed .rail-item:focus-visible::after { content: attr(data-tip); position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); padding: 4px var(--prg-space-2); border-radius: var(--prg-radius-sm); background: var(--prg-text-primary); color: var(--prg-bg-surface); font-size: var(--prg-text-label); font-weight: 500; white-space: nowrap; pointer-events: none; }
 .rail.collapsed .nav-label { display: none; }
 .rail.collapsed .rail-item { justify-content: center; padding: 0; }
 
@@ -236,6 +240,16 @@ button.ingest { cursor: pointer; }
 .rail.collapsed .count-chip { display: none; }
 .cached { display: inline-flex; align-items: center; gap: 6px; color: var(--prg-text-muted); font-size: var(--prg-text-label); font-weight: 500; white-space: nowrap; }
 
+.fchip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 var(--prg-space-2); border: 1px solid var(--prg-border-strong); border-radius: var(--prg-radius-sm); background: var(--prg-bg-muted); color: var(--prg-text-secondary); font-size: var(--prg-text-label); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.fchip[aria-pressed='true'] { background: var(--prg-brand-subtle); border-color: var(--prg-brand-primary); color: var(--prg-brand-primary); font-weight: 600; }
+.fchip-n { color: var(--prg-text-muted); }
+.fchip[aria-pressed='true'] .fchip-n { color: inherit; }
+/* Probabilistic AI content outside the evidence pane (DS 1, 2.1): AI tint and border, never a gradient */
+.ai-box { background: var(--prg-ai-bg); border: 1px solid var(--prg-ai-border); border-radius: var(--prg-radius-md); padding: var(--prg-space-3); }
+.ai-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 var(--prg-space-2); border: 1px solid var(--prg-ai-border); border-radius: var(--prg-radius-sm); background: var(--prg-ai-bg); color: var(--prg-ai-accent); font-size: var(--prg-text-label); font-weight: 600; white-space: nowrap; }
+.banner > .ico { flex: none; }
+.banner-note { margin-left: auto; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+
 /* ---- facts: a title, a label, a bare list ---- */
 .facts { display: flex; flex-direction: column; gap: 4px; }
 .facts + .facts { border-top: 1px solid var(--prg-border-default); padding-top: var(--prg-space-3); }
@@ -293,6 +307,10 @@ button.ingest { cursor: pointer; }
 /* ---- two columns (Carbon guest packet, DS 3.2): CV left, evidence right, centred, 1200px ---- */
 .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--prg-gutter); align-items: start; width: 100%; max-width: 1200px; margin: 0 auto; }
 @media (max-width: 760px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+
+.drawer-v2 { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 100vw; background: var(--prg-bg-surface); border-left: 1px solid var(--prg-border-strong); box-shadow: var(--prg-shadow-overlay); z-index: var(--prg-z-drawer); display: flex; flex-direction: column; }
+.drawer-v2.w640 { width: 640px; }
+.drawer-v2.w960 { width: 960px; }
 
 /* ---- must-have meter, criteria list, editable list, band bar ---- */
 .meter-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

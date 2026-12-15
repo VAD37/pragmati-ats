@@ -18,6 +18,10 @@ const noop = (_t: string | null) => undefined;
 /** Pre-v2: the page title now lives in PageHead and reaches the breadcrumb from there. Kept so old screens compile. */
 export const useCrumbTitle = () => noop;
 export const INSPECTOR_TAB_KEY = 'ats_inspector_tab';
+/** Inspector demo faults the shell reacts to (contract J): the Carbon payroll lock banner and the Silico ERP maintenance pill. */
+export const FAULT_PAYROLL_LOCK = 'payroll_lock';
+export const FAULT_ERP_LOCK = 'erp_lock';
+
 /** The demo shows two views. Any other role the server lists stays reachable only if it is the current one. */
 const DEMO_ROLES = ['recruiter', 'fde'];
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -73,15 +77,21 @@ function PodSwitch() {
 
 /** Right side of the top bar, in DS order (DS 3.1, SIL 3.1). Every DS literal carries data-ds and shows once. */
 function Tools({ rail }: { rail: boolean }) {
-  const { cfg, isFde, metrics, inspectorOpen, setInspectorOpen } = useApp();
+  const { cfg, isFde, metrics, health, inspectorOpen, setInspectorOpen } = useApp();
   const b = metrics?.budget;
+  const used = b && b.cap_usd > 0 ? Math.round((b.spent_usd / b.cap_usd) * 100) : 0;
+  const erpLocked = health?.fault === FAULT_ERP_LOCK;
   return (
     <>
-      {rail && cfg.ui.showRecruiterFinOpsPopups && isFde && b && b.cap_usd > 0 && <span className="tag num" data-ds="quota">{S.quota(money(b.spent_usd), money(b.cap_usd), Math.round((b.spent_usd / b.cap_usd) * 100))}</span>}
+      {rail && cfg.ui.showRecruiterFinOpsPopups && isFde && b && b.cap_usd > 0 && (used >= 80
+        ? <span className="flag flag-warn num" data-ds="quota">{DS.quotaWarn(used)}</span>
+        : <span className="tag num" data-ds="quota">{S.quota(money(b.spent_usd), money(b.cap_usd), used)}</span>)}
       {rail
         ? <span className="tag" data-ds="security" title={DS.securityLiteral}><Icon name="shield" size={12} />{DS.securityChip}</span>
         : <>
-            {cfg.adapters.includes('bench_erp') && <span className="tag num" data-ds="erp-sync" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" /><span className="wide-only">{DS.erpPill}</span><span className="tight-only">{DS.erpPillShort}</span></span>}
+            {cfg.adapters.includes('bench_erp') && (erpLocked
+              ? <span className="flag flag-warn num" data-ds="erp-sync" title={`${DS.erpLocked} · ${S.demoData}`}><span className="wide-only">{DS.erpLocked}</span><span className="tight-only">{DS.erpLockedShort}</span></span>
+              : <span className="tag num" data-ds="erp-sync" title={`${DS.erpPill} · ${S.demoData}`}><i className="dot" /><span className="wide-only">{DS.erpPill}</span><span className="tight-only">{DS.erpPillShort}</span></span>)}
             <span className="tag" data-ds="isolation"><Icon name="lock" size={12} />{DS.isolation}</span>
           </>}
       <LangToggle />
@@ -144,7 +154,7 @@ export function useSoonTitle(key: string): string {
 }
 function NavItems({ items, cls }: { items: NavEntry[]; cls: string }) {
   return <>{items.map((n) => (
-    <NavLink key={n.to} to={n.to} title={n.label} aria-current={n.on ? 'page' : undefined} className={`${cls} ${n.on ? 'active' : ''} ${n.soon ? 'soon' : ''}`}>
+    <NavLink key={n.to} to={n.to} data-tip={n.label} title={cls === 'topnav-item' ? n.label : undefined} aria-current={n.on ? 'page' : undefined} className={`${cls} ${n.on ? 'active' : ''} ${n.soon ? 'soon' : ''}`}>
       <Icon name={n.icon} /><span className="nav-label">{n.label}</span>
       {!!n.count && <span className="count-chip num" data-testid="answers-count">{n.count}</span>}
     </NavLink>
@@ -153,6 +163,8 @@ function NavItems({ items, cls }: { items: NavEntry[]; cls: string }) {
 
 function Rail({ collapsed, toggle }: { collapsed: boolean; toggle: () => void }) {
   const nav = useNav(useUnreadAnswers());
+  const { term } = useApp();
+  const footer = term('footer', '');
   return (
     <nav className={`rail ${collapsed ? 'collapsed' : ''}`} aria-label="Main">
       <div className="rail-brand"><Brand compact={collapsed} /></div>
@@ -163,7 +175,8 @@ function Rail({ collapsed, toggle }: { collapsed: boolean; toggle: () => void })
         <NavItems items={nav.modules} cls="rail-item" />
       </div>
       <div className="rail-foot">
-        <button type="button" className="rail-item rail-toggle" title={collapsed ? S.expandRail : S.collapseRail} aria-label={collapsed ? S.expandRail : S.collapseRail} onClick={toggle}>
+        {footer && !collapsed && <div className="rail-brandline" data-ds="footer-brand">{footer}</div>}
+        <button type="button" className="rail-item rail-toggle" data-tip={collapsed ? S.expandRail : S.collapseRail} aria-label={collapsed ? S.expandRail : S.collapseRail} onClick={toggle}>
           <Icon name="panel" /><span className="nav-label">{S.collapseRail}</span>
         </button>
       </div>
@@ -189,7 +202,7 @@ function TopLinks() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health } = useApp();
+  const { requestOpen, setRequestOpen, cfg, degraded, isFde, inspectorOpen, setInspectorOpen, health, term } = useApp();
   const [inspecting, setInspecting] = useState(false);
   const [head, setHead] = useState<ShellHead | null>(null);
   const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
@@ -222,10 +235,12 @@ export function Shell({ children }: { children: ReactNode }) {
             </header>
           )}
           <DegradedBanner openControls={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'controls'); setInspectorOpen(true); }} openHealth={() => { sessionStorage.setItem(INSPECTOR_TAB_KEY, 'health'); setInspectorOpen(true); }} />
-          {!degraded && isFde && health?.fault && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest}</Banner>}
+          {rail && cfg.ui.showCoreHcmChrome && health?.fault === FAULT_PAYROLL_LOCK && <Banner kind="lock"><span data-ds="payroll-lock">{DS.payrollLock}</span><span className="banner-note">{DS.payrollLockLink}</span></Banner>}
+          {!degraded && isFde && health?.fault && health.fault !== FAULT_PAYROLL_LOCK && health.fault !== FAULT_ERP_LOCK && <Banner kind="warn"><strong>{S.kill}</strong> — {S.killRest}</Banner>}
           <main className="main">
             {!rail && back && <div className="crumb-line"><nav className="crumb" aria-label="Breadcrumb"><Link to={back.to}><Icon name="chevron-left" size={12} />{back.label}</Link></nav></div>}
             {children}
+            {!rail && term('footer', '') && <footer className="app-foot" data-ds="footer-brand">{term('footer', '')}</footer>}
           </main>
         </div>
         {inspectorOpen && <Inspector />}

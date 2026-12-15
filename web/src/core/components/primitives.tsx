@@ -268,3 +268,9 @@ export function ApprovalGraph({ nodes }: { nodes: { label: string; state: Approv
     </ol>
   );
 }
+
+/* ---------- Filter chip (DS 4.2) ---------- */
+/** 26px toggle chip: muted fill, active = brand-subtle fill + brand border + brand text. Band tabs, Flagged, Bench. */
+export function FilterChip({ active, onClick, count, title, children }: { active: boolean; onClick: () => void; count?: number; title?: string; children: ReactNode }) {
+  return <button type="button" className="fchip" aria-pressed={active} title={title} onClick={onClick}>{children}{count !== undefined && <span className="num fchip-n">{count}</span>}</button>;
+}

@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   BandBar, BandChip, Button, Card, CriteriaList, Disclosure, EditableList, EmptyState, ErrorState, Facts, Flag, Icon, ICON_NAMES, Menu, Modal,
-  ApprovalGraph, CachedDot, IngestBadge, MustMeter, PageHead, TrustChip, WhyBox, Segmented, Skeleton, SlideOver, StatRow, StatTile, Stepper, Tag, Toast, type Criterion,
+  ApprovalGraph, CachedDot, FilterChip, IngestBadge, MustMeter, PageHead, TrustChip, WhyBox, Segmented, Skeleton, SlideOver, StatRow, StatTile, Stepper, Tag, Toast, type Criterion,
 } from '../components/ui';
 
 const MUST = [
@@ -160,6 +160,11 @@ export default function Kit() {
             <Disclosure label="Met" count={9} defaultOpen><div className="muted">Open by default.</div></Disclosure>
             <div className="row wrap">
               <Segmented label="View" size="sm" value={seg} onChange={setSeg} options={[{ id: 'all', label: 'All' }, { id: 'A', label: 'Flagged' }]} />
+              <span className="kit-gap" />
+              <span className="muted">Band</span>
+              {(['A', 'B', 'C', 'D'] as const).map((b, i) => <FilterChip key={b} active={seg === b} onClick={() => setSeg(seg === b ? 'all' : b)} count={[2, 3, 2, 2][i]}>{b}</FilterChip>)}
+              <FilterChip active={false} onClick={() => undefined} count={1}>Flagged</FilterChip>
+              <span className="ai-tag">AI draft</span>
             </div>
             <Stepper steps={['Job description', 'Criteria', 'Rank']} current={1} />
           </Card>
