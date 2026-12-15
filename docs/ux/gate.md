@@ -8,6 +8,8 @@ When time is short, cut features. Never cut a gate.
 
 - Each screen in the contract names: one persona (`personas.md`), the one question it answers, ONE primary action, and its budgets (words above the fold, clickable elements, words per row).
 - Copy is a title plus a bare list of facts. No sentence that explains the system, reassures, or tells the reader what to do.
+- Word limits (the pilot's, restored): heading ≤ 5 words, button ≤ 3 words plus a number, hint ≤ 6, status line ≤ 6, toast ≤ 3. No paragraph under a heading. Longer text goes in a `title` or shows only on an error.
+- The contract comes before the code. A changed file under `web/src/core/screens` with no section in the current screen contract fails the gate.
 - The contract lists elements and short labels. It never holds paragraphs for builders to paste.
 - Cold read of the contract: three readers (Carbon recruiter, Silico recruiter, jury member) get only a screen's element list. Each says what the screen is for and what they click next. A miss means the screen is rewritten before anyone builds it.
 - One layout for both tenants. Only shell chrome, colour tokens, density and term words differ.
@@ -23,7 +25,7 @@ When time is short, cut features. Never cut a gate.
 All of these, logged in `docs/ux/rounds.md` as before → after per round:
 
 1. **Metrics** (`scripts/ci-local.sh` runs it and fails on a miss): ranked list ≤ 60 words and ≤ 8 clickable elements above the list; row ≤ 8 words and ≤ 1 flag; 1 primary action per screen; 0 duplicate facts; 0 explainer sentences; Carbon and Silico page bodies the same DOM shape.
-2. **Cold persona walks, screenshots only.** The walker never sees the contract or the code. Pass: each persona finishes its task and names the next click within 20 s per screen.
+2. **Cold persona walks, screenshots only.** Run by the `persona-tester` agent (`.claude/agents/persona-tester.md`, a fresh Haiku) with the questions in [persona-quiz.md](persona-quiz.md). The walker never sees the contract or the code. Pass: each persona finishes its task and names the next click within 20 s per screen. CI cannot call a model, so the result is recorded in `docs/ux/rounds.md` and named in the merge commit.
    - Carbon recruiter, 1366x768: send the right 2 people to Risk.
    - Silico recruiter, 1440x900: share a blind shortlist for the pod.
    - Risk Committee and client VP: answer every candidate on the guest page.
@@ -32,6 +34,13 @@ All of these, logged in `docs/ux/rounds.md` as before → after per round:
 3. **Design critique** with the Impeccable rubric (`.agents/local/impeccable/.../reference/critique-rubric.md`) on both tenants: no axis below "good".
 4. **Spec check** against `sources/` (design system mandatory items, no Pragmati chrome on Silico, no $ for Silico recruiters).
 5. **Owner look**: screenshots of Home and the job page go to the owner before the merge.
+
+## Why this file exists (15 Dec investigation)
+
+- The pilot's UI quality came from merge-blocking checks: a cold screenshot read, a screen-check script, tight word limits, contract before code.
+- The handover pack dropped them. `handover/lessons.md` said "too many process docs" and its Keep list named no UX check. No decision recorded the drop.
+- The rebuild wrote personas and contracts 5 minutes after the first web build, fixed exact prose in the contract, and tests then asserted that prose.
+- 31 of the rebuild's 140 commits touched `web/src`; no owner UX round ran before the verdict.
 
 ## Rules for reviewers
 

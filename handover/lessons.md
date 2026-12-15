@@ -11,6 +11,7 @@ Paths point into the old repo (https://github.com/VAD37/pragmati-ats-prototype).
 - HCM behind a module boundary. Core code never imports HCM. Carbon turns the module on and Silico never loads it.
 - Deploy from a branch CI controls. A Cloudflare tunnel fronts the server. A deployer on the node pulls a `live` branch; CI moves `live` only after main passes (`deploy/`, `docs/deploy.md`).
 - Deterministic seed and one reset command. `scripts/demo-reset.mjs` rebuilds demo data to a known state per tenant.
+- UX gates that block a merge (added 15 Dec 2026, after the rebuild shipped without them). The old repo's UI quality came from `.agents/GATES.md` U1 to U11: a cold persona read of each screenshot by a fresh small model (`.claude/agents/persona-tester.md`, `.agents/ux/persona-quiz.md`), a screen-check script (`tests/ux/screen-check.mjs`: few items above the fold, one primary button, banned words), word limits (`.agents/ux/design.md` T1 to T7) and contract before code. This repo's version is `docs/ux/gate.md`.
 - Health checks in CI. A post-deploy check (`scripts/deploy-check.ts`) polls the live URL until `/deploy-version` shows the pushed commit, then checks that named paths such as `/api/health` answer 200.
 
 ## Avoid
@@ -21,7 +22,7 @@ Paths point into the old repo (https://github.com/VAD37/pragmati-ats-prototype).
 - Worktree and stack bloat on the dev machine. Many worktrees, copied checkouts and old Docker stacks filled the shared PC. Do instead: work on main, at most a few short-lived worktrees inside the repo, and remove Docker things by project name only. Other projects run on that machine, so never `docker prune`.
 - Client names hard-coded in seeds and checks. Core code and generic checks named `carbon` and `silico`. Do instead: one deployment per client, the tenant read from deploy config at boot, and the client name only in deploy config and theme tokens.
 - Flaky browser walks under Docker load. Headless walks timed out when the stack was busy, mostly on the Pi. Do instead: run walks against an idle stack off the Pi, wait on app state instead of sleeps, and rerun a failure once before calling it real.
-- Too many process docs. The old setup grew 14 roles, 17 check files and several status files, and agents spent their time reading them. Do instead: one status file, one decisions log, one gates list, and indexes.
+- Too many process docs. The old setup grew 14 roles, 17 check files and several status files, and agents spent their time reading them. Do instead: one status file, one decisions log, one gates list, and indexes. Correction, 15 Dec: this meant the old repo's early setup, already pruned there. The lean gates list that remained is under Keep; "fewer docs" never meant "no UX gates".
 
 ## Server notes
 
