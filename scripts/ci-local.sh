@@ -5,7 +5,7 @@
 #   scripts/ci-local.sh             run every check on a clean copy of HEAD
 #   scripts/ci-local.sh --promote   ...and, only if all pass, move `live` to HEAD and run the deploy check
 #
-# It checks a clean `git worktree` of HEAD, so other agents' uncommitted edits cannot make it pass or fail.
+# It checks a clean archive of HEAD, so other agents' uncommitted edits cannot make it pass or fail.
 #
 # Windows: the Python suite fails here for platform reasons only (symlinks, cp1252, file locks, uv's Python 3.15).
 # Use scripts/ci-docker.sh from Git Bash instead: the same checks, with Python on Linux in Docker.
@@ -13,24 +13,25 @@
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SHA=$(git -C "$ROOT" rev-parse HEAD)
-WT="${TMPDIR:-/tmp}/ats-ci-$SHA"
-PG=ats-ci-pg
-PORT=55499
+WT=$(mktemp -d "${TMPDIR:-/tmp}/ats-ci.XXXXXXXX")
+PG=
 VPID=
 
 cleanup() {
   [ -z "$VPID" ] || kill "$VPID" >/dev/null 2>&1 || true
-  docker rm -f "$PG" >/dev/null 2>&1 || true
-  git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true
+  [ -z "$PG" ] || docker rm -f "$PG" >/dev/null 2>&1 || true
+  rm -rf -- "$WT"
 }
 trap cleanup EXIT
 
 echo "== local CI on $SHA"
-git -C "$ROOT" worktree add --detach "$WT" "$SHA" >/dev/null
+git -C "$ROOT" archive --output="$WT/tree.tar" "$SHA"
+tar -xf "$WT/tree.tar" -C "$WT"
+rm "$WT/tree.tar"
 cd "$WT"
 
-docker rm -f "$PG" >/dev/null 2>&1 || true
-docker run -d --name "$PG" -e POSTGRES_USER=ats -e POSTGRES_PASSWORD=ats -e POSTGRES_DB=ats -p "$PORT:5432" postgres:16 >/dev/null
+PG=$(docker run -d -e POSTGRES_USER=ats -e POSTGRES_PASSWORD=ats -e POSTGRES_DB=ats -p 127.0.0.1::5432 postgres:16)
+PORT=$(docker port "$PG" 5432/tcp | cut -d: -f2)
 until docker exec "$PG" pg_isready -U ats >/dev/null 2>&1; do sleep 1; done
 
 echo "== python"
@@ -44,17 +45,18 @@ echo "== web"
 echo "== ux"
 # Contract before code (pilot rule U8): every screen file changed since origin/main needs a section in the contract.
 UXFAIL=0
-if git rev-parse --verify -q origin/main >/dev/null; then
+if git -C "$ROOT" rev-parse --verify -q origin/main >/dev/null; then
   MISSING=
-  for f in $(git diff --name-only --diff-filter=ACMR origin/main...HEAD -- web/src/core/screens/); do
+  for f in $(git -C "$ROOT" diff --name-only --diff-filter=ACMR "origin/main...$SHA" -- web/src/core/screens/); do
     b=$(basename "$f"); b=${b%.*}
     grep -qw "$b" docs/ux/v2-contract.md || MISSING="$MISSING $b"
   done
   if [ -n "$MISSING" ]; then echo "ux: screens changed with no mention in docs/ux/v2-contract.md:$MISSING"; UXFAIL=1; fi
 else
-  echo "ux: origin/main not found, contract-before-code check skipped"
+  echo "ux: origin/main required to verify the screen contract"
+  exit 1
 fi
-# Budgets from the contract (tests/ux/metrics.py): mock UI from this clean worktree, killed by its own pid.
+# Budgets from the contract (tests/ux/metrics.py): mock UI from this clean archive, killed by its own pid.
 UXPORT=$(uv run --no-project python -c "import socket; s = socket.socket(); s.bind(('127.0.0.1', 0)); print(s.getsockname()[1])")
 VITE_MOCK=1 node web/node_modules/vite/bin/vite.js web --port "$UXPORT" --strictPort --mode mock >"$WT/ux-vite.log" 2>&1 &
 VPID=$!

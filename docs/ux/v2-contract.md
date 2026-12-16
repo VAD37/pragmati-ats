@@ -164,6 +164,8 @@ Roles: recruiter and FDE identical. A view-only session: primary disabled, `titl
 
 ### C5. Add CVs drawer (L: UploadDrawer, KeywordConfirm)
 
+`UploadDrawer.test` checks expanded archive counts, separate receipts for identical filenames, cancellation after a failed preview and an empty second import.
+
 Persona: P-CR. Question: "Did my batch go in?" DS `ATS-AsyncBatchDrawer`, 480 px.
 - Before a run (Upload files): `Drop PDF, DOCX or TXT`, select `Source` (`Direct`, `Agency`, `Internal`), primary **`Choose files`**.
 - Running, in order: header `{run id} · {time}` + status pill (`Queued`, `Streaming`, `Completed`, `Partial Failure`); bar + `24 / 150 CVs parsed · ETA ~18s`; split line Carbon `128 Cached ($0.00) · 22 Fresh ($1.54 est.)`, Silico `128 cached · 22 fresh`; per-CV rows = file name + one status (`Parsed`, `Redacted`, `Scored`, `Parse Error — Manual Review`); footer `Safe to close`.
