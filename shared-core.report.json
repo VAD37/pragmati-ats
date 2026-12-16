@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2207,
-        "core_pct": 61.5,
+        "loc": 2211,
+        "core_pct": 61.6,
         "adapter_pct": 23.7,
         "config_pct": 14.8
       },
       {
         "axis": "core_workflows",
-        "loc": 7455,
+        "loc": 7500,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,23 +79,23 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 2959,
+        "loc": 3101,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 5168,
+        "loc": 5199,
         "core_pct": 98.0,
         "adapter_pct": 0.0,
         "config_pct": 2.0
       }
     ],
-    "total_loc": 21982,
+    "total_loc": 22204,
     "total_core_pct": 95.7,
     "total_adapter_pct": 2.4,
-    "total_config_pct": 2.0
+    "total_config_pct": 1.9
   },
   "capabilities": [
     {
@@ -1317,7 +1317,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1446
+      "loc": 1469
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1471,7 +1471,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 419
+      "loc": 420
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1485,7 +1485,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 322
+      "loc": 331
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1520,7 +1520,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 212
+      "loc": 218
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1534,28 +1534,28 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 127
+      "loc": 131
     },
     {
       "path": "web/src/core/screens/RankedList.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 392
+      "loc": 396
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 288
+      "loc": 291
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 374
+      "loc": 387
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1569,14 +1569,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 66
+      "loc": 73
     },
     {
       "path": "web/src/core/state.tsx",
       "axis": "base_ui_components",
       "class": "core",
       "note": "",
-      "loc": 110
+      "loc": 112
     },
     {
       "path": "web/src/core/tenantSlot.tsx",
@@ -1611,7 +1611,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1279
+      "loc": 1287
     },
     {
       "path": "web/src/main.tsx",
@@ -1639,7 +1639,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 493
+      "loc": 497
     },
     {
       "path": "adapters/__init__.py",
@@ -1670,6 +1670,13 @@
       "loc": 27
     },
     {
+      "path": "core/ats_core/identity.py",
+      "axis": "api_contracts",
+      "class": "core",
+      "note": "opt-in Access identity, tenant grants and reviewer binding before cached reads",
+      "loc": 118
+    },
+    {
       "path": "core/ats_core/security.py",
       "axis": "api_contracts",
       "class": "core",
@@ -1695,14 +1702,14 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "kit (ui, primitives, overlays, criteria, Icon, banner), Shell + shellCtx, Guide, DegradedBanner",
-      "loc": 984
+      "loc": 992
     },
     {
       "path": "web/src/core/strings/**",
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1921
+      "loc": 1927
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1765,7 +1772,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "inspector tabs",
-      "loc": 299
+      "loc": 301
     },
     {
       "path": "core/ats_core/files.py",
@@ -1842,7 +1849,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "link security: access log per review link, scope, reissue, CISO audit CSV, guest-route guard",
-      "loc": 300
+      "loc": 304
     },
     {
       "path": "adapters/mail_mock/**",

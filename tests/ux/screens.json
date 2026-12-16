@@ -112,7 +112,8 @@
     }
    ],
    "require": [
-    "[data-testid=\"page-title\"]"
+    "[data-testid=\"page-title\"]",
+    "[data-testid=\"list\"] [data-testid=\"row\"]"
    ],
    "budget": {
     "words_above_list": 25,
@@ -125,6 +126,7 @@
   {
    "name": "ranked",
    "path": "/jobs/{first_job}",
+   "require": ["[data-testid=\"row\"]"],
    "budget": {
     "row_band_chips": 1,
     "clickables_above_list": 10

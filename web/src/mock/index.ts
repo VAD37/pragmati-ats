@@ -76,7 +76,7 @@ const SEEDS: Record<Tenant, Seed[]> = {
   ],
   silico: [
     { id: 'cv-11', name: 'Engineer #01', fr: [1, 1, 0.9, 0.8], must: ['met', 'met', 'met', 'met', 'met'], flags: ['bench'], src: 'bench' },
-    { id: 'cv-12', name: 'Engineer #02', fr: [0.9, 0.9, 0.8, 0.6], must: ['met', 'met', 'met', 'partial', 'met'], flags: ['pod_lock'], lock: 'Locked by another delivery pod' },
+    { id: 'cv-12', name: 'Engineer #02', fr: [0.9, 0.9, 0.8, 0.6], must: ['met', 'met', 'met', 'partial', 'met'], flags: ['pod_lock'], lock: 'Unavailable — Locked by another delivery pod' },
     { id: 'cv-13', name: 'Engineer #03', fr: [0.85, 0.7, 0.8, 0.5], must: ['met', 'met', 'partial', 'met', 'not_found'], flags: ['assessment_failed'] },
     { id: 'cv-14', name: 'Engineer #04', fr: [0.7, 0.6, 0.6, 0.4], must: ['met', 'partial', 'partial', 'met', 'met'], src: 'agency', flags: ['duplicate'] },
     { id: 'cv-15', name: 'Engineer #05', fr: [0.5, 0.5, 0.5, 0.3], must: ['partial', 'partial', 'not_found', 'met', 'met'], by: 'rules_only', flags: ['prompt_injection'] },
@@ -420,7 +420,7 @@ const JOB_TITLE: Record<Tenant, [string, string]> = { default: ['Credit Director
 const NEXT: Record<string, string | null> = { SUBMITTED: 'INTERVIEW_FINAL', INTERVIEW_FINAL: 'OFFER_ACCEPTED', OFFER_ACCEPTED: 'PLACED', PLACED: null };
 // the stage words the screen shows, as the API's CSV writes them (core/ats_core/chase.py STAGE_LABEL)
 const STAGE_LABEL: Record<string, string> = { SUBMITTED: 'Submitted', INTERVIEW_FINAL: 'Finalist', OFFER_ACCEPTED: 'Offer accepted', PLACED: 'Placed', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn', CANCELLED: 'Cancelled' };
-const fail = (status: number, detail: string) => Object.assign(new Error(JSON.stringify({ detail })), { status });
+const fail = (status: number, detail: unknown) => Object.assign(new Error(JSON.stringify({ detail })), { status });
 /** The shortlist's rows in the order the guest page lists them (no Inspector event for this read). */
 function guestRows(sid: string): Row[] {
   const n = state.events.length; const seq = state.evSeq;
@@ -955,7 +955,9 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const plan = demoPlan(m[1], t); // fixed mock tokens: /g/demo, /g/demo15, /g/demo-mixed, /g/demo-kw, /g/demo-empty, /g/expired
     const l = state.links[m[1]];
     if (l) logAccess(l, 'open', linkStatus(l) === 'active' ? 'ok' : l.revoked ? 'revoked' : 'expired');
-    if (!plan && (!l || l.revoked || new Date(l.expires_at).getTime() < Date.now())) throw Object.assign(new Error('Link expired or revoked'), { status: 410 });
+    if (!plan && (!l || linkStatus(l) !== 'active')) {
+      throw fail(410, { status: l?.revoked ? 'revoked' : 'expired', at: l?.revoked_at ?? l?.expires_at });
+    }
     ev('guest.opened', { link_id: l?.id ?? m[1] });
     const sl = l ? state.shortlists[l.shortlist] : null;
     const job = sl && reviewJob(t, sl.job_id);

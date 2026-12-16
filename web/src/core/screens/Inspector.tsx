@@ -36,8 +36,12 @@ export function quotaText(spent: number, cap: number): { text: string; warn: boo
 
 /** FDE Inspector: a 480 px right drawer. Status line, three tiles, tabs Events · Controls · Health. One primary: the kill switch. */
 export function Inspector() {
-  const { degraded, allowance, refreshAllowance, setInspectorOpen, aiOff, setAiOn, toast, cfg, health, metrics: shared } = useApp();
-  const [tab, setTab] = useState<Tab>(() => { const t = sessionStorage.getItem(INSPECTOR_TAB_KEY); return t === 'controls' || t === 'health' ? t : 'events'; });
+  const { degraded, allowance, refreshAllowance, setInspectorOpen, aiOff, setAiOn, toast, cfg, health, metrics: shared, session } = useApp();
+  const pilot = session.pilot;
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = sessionStorage.getItem(INSPECTOR_TAB_KEY);
+    return t === 'health' || (t === 'controls' && !pilot) ? t : 'events';
+  });
   const [events, setEvents] = useState<InspectorEvent[]>([]);
   const [runs, setRuns] = useState<InspectorRun[]>([]);
   const [m, setM] = useState<Metrics | null>(shared);
@@ -102,7 +106,7 @@ export function Inspector() {
     <>
       <Drawer title={S.inspector} testId="inspector" surface="inspector" onClose={() => setInspectorOpen(false)}
         meta={quota && <span className={`insp-quota mono ${quota.warn ? 'warn' : ''}`} data-ds="quota">{quota.text}</span>}
-        footer={aiOff
+        footer={pilot ? undefined : aiOff
           ? <Button variant="primary" icon="refresh" data-primary busy={busy} onClick={() => void toggleAi(true, 'restore')}>{S.aiOn}</Button>
           : <Button variant="primary" icon="x" data-primary busy={busy} onClick={() => setConfirm(true)}>{S.killSwitch}</Button>}>
         <div className="insp">
@@ -113,7 +117,7 @@ export function Inspector() {
             <StatTile value={ev == null ? I.none : money(ev)} label={I.perEval} hint={I.perEvalHint} />
           </StatRow>
           <Segmented<Tab> label={S.inspector} size="sm" value={tab} onChange={setTab}
-            options={[{ id: 'events', label: S.tabEvents }, { id: 'controls', label: S.tabControls }, { id: 'health', label: S.tabHealth }]} />
+            options={[{ id: 'events', label: S.tabEvents }, ...(!pilot ? [{ id: 'controls' as const, label: S.tabControls }] : []), { id: 'health', label: S.tabHealth }]} />
           {tab === 'events' && <EventsTab events={events} runs={runs} err={evErr} onRetry={tick} />}
           {tab === 'controls' && <ControlsTab fault={fault} setFault={(f) => void setFault(f)} onReset={() => setConfirmReset(true)} />}
           {tab === 'health' && <HealthTab fault={fault} metrics={m} allowance={allowance} refreshAllowance={refreshAllowance} />}

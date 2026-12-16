@@ -196,6 +196,29 @@ describe('guest page (mock api)', () => {
     } finally { spy.mockRestore(); }
   });
 
+  it('returning to a finished review shows a changed offer and requests a new decision', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: true, recipients: cfg.guest.reviewers ?? [] });
+    const token = String(sent.links[1].token);
+    const ref = (await api.guest(token)).profiles[0].ref;
+    for (const link of sent.links) await api.guestAnswer(String(link.token), ref, 'Approve Candidate', '');
+    mount('/g/' + token);
+    await ready();
+    expect(text()).toContain('All 1 answered');
+    const sub = Number((await flow.shortlist(sl.id)).items[0].submittal_id);
+    await flow.move(sub, 'INTERVIEW_FINAL', undefined, { interview: { at: '2026-12-21T02:30:00.000Z' } });
+    await flow.move(sub, 'OFFER_ACCEPTED', undefined, { offer: { amount: 42_000_000 } });
+    await flow.editOffer(sub, 44_000_000);
+    fireEvent(window, new Event('focus'));
+    await screen.findByText('Offer changed');
+    expect(text()).toContain('0 of 1 answered');
+    expect(text()).not.toMatch(/Approved|44,000,000|44000000/);
+    fireEvent.click(primary()[0]);
+    await screen.findByText('All 1 answered');
+    expect((await flow.shortlist(sl.id)).items[0].frozen).toBe(false);
+  }, 10000);
+
   it('Hold on Carbon takes a one-line reason; the feedback card keeps it', async () => {
     mount('/g/demo');
     await ready();

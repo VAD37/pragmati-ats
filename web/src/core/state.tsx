@@ -76,6 +76,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
 
   const refresh = useRef<() => void>(() => undefined);
   useEffect(() => {
+    if (session.pilot && session.role === 'guest') return;
     let live = true;
     const tick = () => Promise.all([
       api.health().then((h) => { if (live) { setHealth(h); setAiOverride(null); } }).catch(() => undefined),
@@ -85,13 +86,14 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     refresh.current = () => void tick();
     const stop = poll(tick, 10_000);
     return () => { live = false; stop(); };
-  }, [session.role]);
+  }, [session.pilot, session.role]);
 
   const refreshAllowance = useCallback(() => { api.allowance().then(setAllowance).catch(() => undefined); }, []);
   const setRole = useCallback(async (role: string, pod?: string) => {
+    if (s0.pilot) return;
     const r = await api.setRole(role, pod);
     setSession(r);
-  }, []);
+  }, [s0.pilot]);
   const setInspectorOpen = useCallback((v: boolean) => { setIO(v); fire('inspector.toggled', { open: v }); }, []);
 
   const value = useMemo<Ctx>(() => {
@@ -99,7 +101,7 @@ export function AppProvider({ cfg, session: s0, children }: { cfg: TenantConfig;
     const aiOff = aiOverride !== null ? !aiOverride : healthOff;
     const role = session.role;
     const podScoped = (session.pod_roles ?? []).includes(role);
-    const podFilter = !podScoped && podPick && (session.pods ?? []).some((p) => p.id === podPick) ? podPick : null;
+    const podFilter = !session.pilot && !podScoped && podPick && (session.pods ?? []).some((p) => p.id === podPick) ? podPick : null;
     const persona: Persona = role === 'fde' ? 'fde' : role === 'admin' ? 'admin' : 'recruiter';
     return {
       degraded: health?.degraded ?? (aiOff ? { cause: 'kill_switch' as const, since: '', ticket: null } : null), allowance: role === 'admin' || role === 'fde' ? allowance : null, persona, kw, setKw, refreshAllowance, requestOpen, setRequestOpen,

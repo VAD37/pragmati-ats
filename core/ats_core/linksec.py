@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 
-from ats_core import flow, readcache, security
+from ats_core import flow, identity, readcache, security
 from ats_core import guest as guestmod
 from ats_core.db import J
 from ats_core.telemetry import emit
@@ -74,8 +74,8 @@ def mask_address(addr: str | None) -> str:
 def record(cur, link_id: int, kind: str, result: str, request: Request | None, ref: str | None = None) -> None:
     ua = request.headers.get("user-agent") if request is not None else None
     ip = security.client_ip(request) if request is not None else None
-    cur.execute("INSERT INTO link_access(link_id, kind, result, client, ip_tag, ref) VALUES (%s,%s,%s,%s,%s,%s)",
-                (link_id, kind, result, client_label(ua), ip_tag(ip), ref if isinstance(ref, str) else None))
+    cur.execute("INSERT INTO link_access(link_id, kind, result, client, ip_tag, ref, actor_subject) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (link_id, kind, result, client_label(ua), ip_tag(ip), ref if isinstance(ref, str) else None, identity.SUBJECT.get()))
     readcache.bump()  # opens and blocked tries show on the next Shortlists read
 
 
@@ -132,6 +132,8 @@ class Guard:
         ip = self.check(request)
         with db.tx("admin") as cur:  # token-authenticated; no recruiter role involved
             row = guestmod.find(cur, token)
+            if row is not None:
+                identity.require_recipient(request, row)
             status = guestmod.link_status(row) if row else None
             info = None
             if row is not None and status != "active":
@@ -329,6 +331,8 @@ def register(app: FastAPI, tenant, *, st, writer, reader, limit, job_of) -> None
             old = cur.fetchone()
             if not old:  # RLS hides another pod's links: not yours reads the same as not found
                 raise HTTPException(404, "link not found")
+            if s.pilot:
+                s.pilot.require_recipients([old])
             hours = (body or {}).get("expiry_hours") if isinstance(body, dict) else None
             if hours is not None and hours not in WINDOWS:
                 raise HTTPException(400, "expiry_hours must be 24, 48 or 72")

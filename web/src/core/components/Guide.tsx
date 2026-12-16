@@ -64,27 +64,28 @@ function useMinWidth(px: number): boolean {
   return ok;
 }
 /** True while a slide-over, drawer or modal is in the DOM (any screen's, kit or legacy). */
-function useOverlayOpen(): boolean {
+function useOverlayOpen(enabled: boolean): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     let raf = 0;
     const check = () => { raf = 0; setOn(!!document.querySelector(OVERLAY)); };
     check();
     const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(check); });
     mo.observe(document.body, { childList: true, subtree: true });
     return () => { mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
-  }, []);
+  }, [enabled]);
   return on;
 }
 
 export type GuideMode = 'closed' | 'column' | 'pill';
 /** closed: the top-bar button only. column: Home only, the card takes its own right column. pill: every other route, a narrow screen or an open overlay. */
-export function useGuideMode(): GuideMode {
+export function useGuideMode(enabled = true): GuideMode {
   const st = useGuideState();
   const { pathname } = useLocation();
   const wide = useMinWidth(GUIDE_COLUMN_MIN);
-  const overlay = useOverlayOpen();
-  return st.closed ? 'closed' : pathname === '/' && wide && !overlay ? 'column' : 'pill';
+  const overlay = useOverlayOpen(enabled);
+  return !enabled || st.closed ? 'closed' : pathname === '/' && wide && !overlay ? 'column' : 'pill';
 }
 
 const POP_W = 280;

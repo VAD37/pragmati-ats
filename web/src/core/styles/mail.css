@@ -6,3 +6,5 @@
 .mail-preview { margin-top: var(--prg-space-3); display: flex; flex-direction: column; gap: var(--prg-space-2); }
 .mail-preview .mail-frame { height: 360px; }
 .mail-facts { display: flex; gap: var(--prg-space-2); flex-wrap: wrap; }
+.drawer-v2[data-surface="mail"] .slide-foot { flex-wrap: wrap; align-items: center; }
+.mail-copy-status { color: var(--prg-text-secondary); }

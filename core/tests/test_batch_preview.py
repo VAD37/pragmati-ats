@@ -32,7 +32,7 @@ def test_150_same_names_preview_and_upload(hcm, archive):
 
 
 def test_preview_counts_manual_and_skips(hcm):
-    batch = [("files[]", ("batch.zip", zipped({"cv.txt": cv_text("fresh"), "a.exe": b"x"}), "application/zip")),
+    batch = [("files[]", ("batch.zip", zipped({"cv.txt": cv_text("fresh") + b"Skills: Scala and Terraform.\n", "a.exe": b"x"}), "application/zip")),
              ("files[]", ("photo.jpg", b"\xff\xd8\xff" + bytes(300), "image/jpeg"))]
     est = hcm.post(URL + "?dry_run=true", files=batch).json()
     assert est["n_files"] == 2 and est["manual_files"] == est["cold_files"] == 1
@@ -78,14 +78,20 @@ def test_recent_timeouts_still_require_confirmation(hcm, monkeypatch):
         cur.execute("INSERT INTO ai_calls(fallback_reason) SELECT 'ai_timeout' FROM generate_series(1, 3)")
         assert degraded.sync(cur)["cause"] == "slow_ai"
     assert eng.make_ctx().fault is None
-    batch = [("files[]", ("cv.txt", cv_text("slow-fresh"), "text/plain"))]
+    # Name and email tags vanish under masking. Distinct experience keeps each assessment cold.
+    fresh = cv_text("slow-fresh") + b"Experience: added retry logic for payment reconciliation.\n"
+    replacement = cv_text("different") + b"Experience: maintained warehouse pipelines using Apache Spark.\n"
+    batch = [("files[]", ("cv.txt", fresh, "text/plain"))]
     before = c.get(f"/api/jobs/{JOB}/batches").json()
     calls = eng.ai.calls
     estimate = c.post(URL + "?dry_run=true", files=batch).json()
+    assert estimate["cold_files"] == 1 and estimate["cached_files"] == 0
     assert estimate["cause"] == "slow_ai" and estimate["modal"] and estimate["est_cost_usd"] > 0
     assert c.post(URL, files=batch).status_code == 409
     approved = {"confirm_spend": estimate["confirmation"]}
-    changed = [("files[]", ("cv.txt", cv_text("different"), "text/plain"))]
+    changed = [("files[]", ("cv.txt", replacement, "text/plain"))]
+    changed_estimate = c.post(URL + "?dry_run=true", files=changed).json()
+    assert changed_estimate["cold_files"] == 1 and changed_estimate["cached_files"] == 0
     assert c.post(URL, files=changed, data=approved).status_code == 409
     assert c.post(URL, files=batch + changed, data=approved).status_code == 409
     assert eng.ai.calls == calls and c.get(f"/api/jobs/{JOB}/batches").json() == before

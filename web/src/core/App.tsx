@@ -1,10 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { api } from './api';
-import { AppProvider } from './state';
+import { AppProvider, useApp } from './state';
 import type { Session, TenantConfig } from './types';
 import { Shell } from './components/Shell';
-import { ErrorState, Skeleton } from './components/ui';
+import { EmptyState, ErrorState, Skeleton } from './components/ui';
 import { JobRoute } from './screens/JobRoute';
 import { CorePanel } from './screens/CorePanel';
 import { GuestPage } from './screens/Guest';
@@ -21,10 +21,12 @@ const Kit = import.meta.env.DEV ? lazy(() => import('./screens/Kit')) : null;
 
 /* The final v2 route table. Screen builders replace the screen files, never this file. */
 function AppRoutes() {
+  const { session } = useApp();
+  const guestOnly = session.pilot && session.role === 'guest';
   return (
     <Routes>
       <Route path="/g/:token" element={<GuestPage />} />
-      <Route path="*" element={
+      <Route path="*" element={guestOnly ? <EmptyState icon="lock" title={S.reviewLinkRequired} /> : (
         <Shell>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -39,7 +41,7 @@ function AppRoutes() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Shell>
-      } />
+      )} />
     </Routes>
   );
 }
@@ -49,7 +51,12 @@ export function App() {
   const [err, setErr] = useState(false);
   const load = useCallback(() => {
     setErr(false);
-    Promise.all([api.tenant(), api.session().catch(() => ({ role: 'recruiter', roles: [] }) as Session)])
+    const tenant = api.tenant();
+    const session = api.session().catch(async (error) => {
+      if ((await tenant).pilot) throw error;
+      return { role: 'recruiter', roles: [] };
+    });
+    Promise.all([tenant, session])
       .then(([cfg, session]) => {
         if (cfg.theme) document.documentElement.dataset.tenant = cfg.theme; else delete document.documentElement.dataset.tenant;
         document.documentElement.dataset.density = cfg.ui.density;

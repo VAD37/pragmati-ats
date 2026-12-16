@@ -109,9 +109,11 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
       try {
         const kwIds = people.filter((p) => isKw(p)).map((p) => p.cv_id);
         if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
-        const newest = r.links[r.links.length - 1];
-        guideDone('send');
-        if (newest && known[String(newest.id)]) setGuideGuestUrl(known[String(newest.id)]);
+        if (!session.pilot) {
+          const newest = r.links[r.links.length - 1];
+          guideDone('send');
+          if (newest && known[String(newest.id)]) setGuideGuestUrl(known[String(newest.id)]);
+        }
       } catch { /* Link creation succeeded even if this browser cannot keep the guide or rescore notice. */ }
       if (r.links.some((l) => l.blind)) {
         void Promise.all(people.map((p) => api.evidence(p.cv_id, jobId))).then((evs) => setStripped(evs.reduce((a, e) => a + Object.values(e.pii_counts).reduce((x, y) => x + y, 0), 0))).catch(() => undefined);
@@ -249,6 +251,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
           <div className="field">
             <div className="sm-to-head">
               <span className="field-label">{S.sendTo}</span>
+              <span className="muted">{MAIL.demo}</span>
               <span className="grow" />
               {sl && !viewer && to.length > 0 && <Button size="sm" icon="eye" aria-expanded={previewing} onClick={() => setPreviewing(!previewing)}>{previewing ? MAIL.hidePreview : MAIL.preview}</Button>}
               {!editing && !viewer && <Button size="sm" icon="sliders" onClick={() => setEditing(true)}>{S.evEdit}</Button>}

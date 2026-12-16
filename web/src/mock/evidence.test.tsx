@@ -105,6 +105,19 @@ describe('evidence group screens (mock)', () => {
     expect(within(pane).getAllByTestId('musthave').length).toBe(4);
   });
 
+  it('opens the comparison from the score and keeps the second reasons visible', async () => {
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 }));
+    const pane = within(await screen.findByTestId('evidence'));
+    const compare = await pane.findByRole('button', { name: 'Compare scores' });
+    fireEvent.click(compare);
+    const header = within(pane.getByTestId('second-section')).getByRole('button', { name: /Second AI check/ });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(header);
+    fireEvent.click(compare);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('pane: band C needs 20+ characters before the shortlist button works', async () => {
     mount('/jobs/job-1');
     fireEvent.click(await screen.findByText('Vo Thanh Tam', {}, { timeout: 3000 }));

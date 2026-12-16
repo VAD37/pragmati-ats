@@ -123,7 +123,7 @@ describe('Home and New job screens (mock api)', () => {
     expect(screen.getByText('Awaiting answer')).toBeTruthy();
     const needs = screen.getByTestId('needs-you');
     expect(needs.querySelectorAll('[data-testid="row"]').length).toBe(5);
-    expect((screen.getByText('Review 1').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/jobs/job-1?flagged=1');
+    expect((screen.getByText('Review 1 flag').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/jobs/job-1?flagged=1');
     expect((screen.getByText('Read 2 answers').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/shortlist?job=cb-ccm');
     expect((screen.getAllByText('Send to Risk').map((x) => x.closest('a')).find((a) => a?.getAttribute('href')?.includes('send=1')) as HTMLAnchorElement).getAttribute('href')).toBe('/jobs/cb-teller?send=1');
     expect(screen.getByText('Set next step')).toBeTruthy();

@@ -69,7 +69,7 @@ export function RankedList() {
   const touchedRef = useRef(false); // local slider state wins once the user has moved one
   const viewed = useRef('');
   const flagsDone = useRef('');
-  const loadedFor = useRef<{ job: string; query: string } | null>(null);
+  const loadedFor = useRef<string | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,14 +85,18 @@ export function RankedList() {
     const query = { include_bench: true, ...(touched ? { w_must: w.must_haves, w_years: w.years, w_skills: w.skills, w_nice: w.nice } : {}) };
     api.ranked(id, query).then((r) => {
       if (mine !== seq.current) return;
-      loadedFor.current = { job: id, query: q };
+      loadedFor.current = id;
       if (!touched) for (const row of r.rows) baseline.current[row.cv_id] = row.overridden_band ?? row.band;
       setData(r as ListRanked);
       setTotal(r.rows.length);
       if (!touchedRef.current) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
-      if (viewed.current !== id) { viewed.current = id; fire('band.viewed', { job_id: id, rows: r.rows.length }); guideDone('open'); }
+      if (viewed.current !== id) {
+        viewed.current = id;
+        fire('band.viewed', { job_id: id, rows: r.rows.length });
+        if (!session.pilot) guideDone('open');
+      }
     }).catch(() => mine === seq.current && setErr(true));
-  }, [id, w, touched]);
+  }, [id, w, touched, session.pilot]);
   useEffect(() => { const t = setTimeout(load, touched ? 200 : 0); return () => clearTimeout(t); }, [load, touched]);
   useEffect(() => { collapseRail(!!open); return () => collapseRail(false); }, [open, collapseRail]);
 
@@ -146,7 +150,7 @@ export function RankedList() {
 
   // Each visit may open a particular person's evidence, even from a dialog on the same job.
   useEffect(() => {
-    if (!data || loadedFor.current?.job !== id || loadedFor.current.query !== q || flagsDone.current === routeKey) return;
+    if (!data || loadedFor.current !== id || flagsDone.current === routeKey) return;
     const cv = sp.get('cv');
     const target = cv === 'top' ? data.rows[0] : cv ? data.rows.find((r) => String(r.cv_id) === cv) : undefined;
     if (cv && q) setQ('');
@@ -346,7 +350,7 @@ export function RankedList() {
       </div>
 
       {drag && <div className="jl-drop" data-testid="drop-overlay"><Icon name="upload" size={20} />{S.dropOverlay}</div>}
-      {add && <UploadDrawer jobId={id} start={add} demo={summary?.demo_batch_size !== 0} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onLeave={watch} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
+      {add && <UploadDrawer jobId={id} start={add} demo={!session.pilot && summary?.demo_batch_size !== 0} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onLeave={watch} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
       {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
       {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => setConfirmAsk(false)} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
       {shortlisting && (

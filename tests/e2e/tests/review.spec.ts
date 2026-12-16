@@ -48,20 +48,25 @@ test.beforeEach(async ({ baseURL, context, request }) => {
 async function sendOne(page: Page, job: typeof carbon | typeof silico) {
   await page.goto('/');
   await expect(page.getByTestId('role-switch').getByRole('button', { name: /Recruiter$/ })).toBeVisible();
+  const ranked = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/jobs/${job.id}/ranked`);
   await page.getByTestId('list').getByTestId('row').filter({ hasText: job.title }).click();
   await expect(page.getByTestId('page-title')).toHaveText(job.title);
 
-  const ranked = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === `/api/jobs/${job.id}/ranked` && url.searchParams.get('q') === job.name;
-  });
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(job.name);
   const ranking = await ranked;
   expect(ranking.ok()).toBe(true);
-  const { rows } = await ranking.json();
-  expect(rows).toEqual([expect.objectContaining({ display_name: job.name })]);
-  const rowName: string = rows[0].alias ?? job.name;
-  const row = page.getByTestId('list').getByTestId('row');
+  const { rows }: { rows: { display_name: string; alias?: string | null }[] } = await ranking.json();
+  const candidate = rows.find((row) => row.display_name === job.name);
+  expect(candidate).toBeDefined();
+  const rowName = candidate?.alias ?? job.name;
+  const list = page.getByTestId('list');
+  await expect(list.getByRole('checkbox', { name: `Shortlist ${rowName}`, exact: true })).toBeVisible();
+  const preselected = list.getByRole('checkbox', { checked: true });
+  for (let remaining = await preselected.count(); remaining > 0; remaining--) {
+    await preselected.first().uncheck();
+  }
+
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(job.name);
+  const row = list.getByTestId('row');
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(rowName);
   await row.getByRole('checkbox').check();
@@ -174,7 +179,7 @@ test.describe('Silico', () => {
     await page.reload();
     const person = page.getByTestId('person').filter({ hasText: rowName });
     const decision = person.getByTestId('decision').filter({ hasText: 'Client lead' });
-    await expect(decision.getByText('Interview', { exact: true })).toBeVisible();
+    await expect(decision.getByText('Interview requested', { exact: true })).toBeVisible();
     const stage = person.getByTestId('stage');
     await expect(stage).toContainText('Submitted');
     const interview = person.getByTestId('step');

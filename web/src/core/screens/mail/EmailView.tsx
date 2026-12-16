@@ -7,7 +7,6 @@ import type { FlowLink, Reviewer } from '../../types.flow';
 import type { LinkMail, MailPreview } from '../../types.mail';
 import { Button, Drawer, ErrorState, Segmented, Skeleton } from '../../components/ui';
 import { liveReviewLink } from '../../reviewLinks';
-import { useApp } from '../../state';
 import { S } from '../../strings';
 import { MAIL } from '../../strings/mail';
 import '../../styles/mail.css';
@@ -77,11 +76,11 @@ export function MailPreviewPanel({ sid, to, blind, hours }: { sid: string; to: R
 
 /** Q2: the `View email` action of one reviewer line, and its drawer. `url`: the reviewer's link when this browser holds it. */
 export function ViewEmail({ sid, link, url }: { sid: string; link: FlowLink; url: string | null }) {
-  const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const [m, setM] = useState<LinkMail | null>(null);
   const [err, setErr] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
   const load = () => { setErr(false); setM(null); mailApi.ofLink(sid, link.id).then(setM).catch(() => setErr(true)); };
   useEffect(() => {
     if (!open || !liveReviewLink(link)) return;
@@ -97,16 +96,17 @@ export function ViewEmail({ sid, link, url }: { sid: string; link: FlowLink; url
   const state = revoked ? S.revoked : !live ? S.expired : !m ? null : !m.stored ? MAIL.historical : !body ? MAIL.notStored : null;
   const copy = async (value: string, done: string) => {
     if (!liveReviewLink(link)) { setExpired(true); return; }
-    try { await navigator.clipboard.writeText(value); toast(done); }
-    catch { toast(MAIL.copyFailed, 'err'); }
+    try { await navigator.clipboard.writeText(value); setCopyStatus(done); }
+    catch { setCopyStatus(MAIL.copyFailed); }
   };
   return (
     <>
-      <Button size="sm" icon="eye" onClick={() => { setOpen(true); load(); }}>{MAIL.view}</Button>
+      <Button size="sm" icon="eye" onClick={() => { setCopyStatus(''); setOpen(true); load(); }}>{MAIL.view}</Button>
       {open && (
         <Drawer width={640} title={MAIL.drawerTitle(audience)} onClose={() => setOpen(false)} surface="mail"
           meta={<span className="mail-facts"><span>{MAIL.demo}</span>{state && <span>{state}</span>}</span>}
           footer={m && body ? <>
+            <span className="grow mail-copy-status" role="status">{copyStatus}</span>
             <Button onClick={() => void copy(m.subject, MAIL.subjectCopied)}>{MAIL.copySubject}</Button>
             <Button onClick={() => void copy(body, MAIL.bodyCopied)}>{MAIL.copyBody}</Button>
             <Button variant="primary" icon="copy" data-primary="" onClick={() => void copy(`${MAIL.subject}: ${m.subject}\n\n${body}`, MAIL.emailCopied)}>{MAIL.copyEmail}</Button>

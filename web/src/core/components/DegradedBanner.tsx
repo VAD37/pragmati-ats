@@ -37,13 +37,14 @@ export function AllowanceModal({ onClose }: { onClose: () => void }) {
 
 /** The shell's one banner slot (contract C12). Kill switch and budget hold until the state clears; "back" can be dismissed. Slow AI shows nothing. */
 export function DegradedBanner({ openControls }: { openHealth: () => void; openControls: () => void }) {
-  const { degraded: d, kw, isFde } = useApp();
+  const { degraded: d, kw, isFde, session } = useApp();
+  const canRestoreAi = isFde && !session.pilot;
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('ats_back_dismissed') === '1');
   const [running, setRunning] = useState(false);
   if (d && dismissed) { sessionStorage.removeItem('ats_back_dismissed'); setDismissed(false); }
   const side = (label: string, on: () => void) => <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={on}>{label}</button>;
 
-  if (d?.cause === 'kill_switch') return <Banner kind="warn"><span data-ds="kill-switch">{DEG.killLine}</span>{isFde && side(S.turnAiOn, openControls)}</Banner>;
+  if (d?.cause === 'kill_switch') return <Banner kind="warn"><span data-ds="kill-switch">{DEG.killLine}</span>{canRestoreAi && side(S.turnAiOn, openControls)}</Banner>;
   if (d?.cause === 'provider_limit' || d?.cause === 'tenant_budget') return <Banner kind="lock">{DEG.budgetLine}</Banner>;
   if (d || !kw || dismissed) return null;
 
@@ -56,7 +57,7 @@ export function DegradedBanner({ openControls }: { openHealth: () => void; openC
     <Banner kind="info">
       <span className="num">{running || done > 0 ? S.degProgress(done, peak) : S.degBack(kw.count)}</span>
       <span style={{ marginLeft: 'auto' }} className="row">
-        {isFde && kw.count > 0 && !running && <button className="btn btn-ghost btn-sm" onClick={() => { setRunning(true); void kw.rescore().finally(() => setRunning(false)); }}>{S.degRescore}</button>}
+        {canRestoreAi && kw.count > 0 && !running && <button className="btn btn-ghost btn-sm" onClick={() => { setRunning(true); void kw.rescore().finally(() => setRunning(false)); }}>{S.degRescore}</button>}
         <button className="btn btn-icon btn-sm" title={S.dismiss} aria-label={S.dismiss} onClick={close}><Icon name="x" size={14} /></button>
       </span>
     </Banner>

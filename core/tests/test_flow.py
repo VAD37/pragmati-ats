@@ -362,8 +362,6 @@ def test_guest_extras_are_masked_and_job_counts(sa):
     pick = list({r["cv_id"]: r for r in rows[:4] + [r for r in rows if r["source_type"] == "internal_bench"][:1]}.values())
     sl = sa.post("/api/shortlists", json={"job_id": "si-java", "cv_ids": [r["cv_id"] for r in pick]}).json()
     clear_flags(sa, sl)
-    before = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
-    assert {"decided", "placed"} <= set(before)
     out = sa.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": [{"audience": "Client lead", "email": "lead@client-pod.example"}]}).json()
     tok = out["links"][0]["token"]
     g = sa.get(f"/api/guest/{tok}").json()
@@ -398,6 +396,9 @@ def test_guest_extras_are_masked_and_job_counts(sa):
     assert not any(h.lower() in low for h in header)  # header and footer zones (name, contact block) never reach the page
     # the reviewer's own answer comes back on that link only
     fresh = [i for i in sa.get(f"/api/shortlists/{sl['id']}").json()["items"] if i["status"] == "SUBMITTED" and not i["held"]]
+    # Sending starts a new review and supersedes any older answers. Measure the change from this review.
+    before = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
+    assert {"decided", "placed"} <= set(before)
     ref = fresh[0]["ref"]  # someone whose submittal no earlier test has moved
     assert sa.post(f"/api/guest/{tok}/answer", json={"ref": ref, "action": "Request Interview"}).status_code == 200
     again = {p["ref"]: p for p in sa.get(f"/api/guest/{tok}").json()["profiles"]}

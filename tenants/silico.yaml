@@ -93,7 +93,7 @@ review_mail:  # the review email (core/ats_core/mailtpl.py): white label, blind 
     subject: "Reminder: {job_title}, {waiting_count} still to answer"
     lead: ["{waiting} of {n} engineers for {job_title} still need your answer.", "Use the Open shortlist button in the first email."]
 submittal_locks:
-  message: "Locked by another delivery pod"
+  message: "Unavailable — Locked by another delivery pod"
   exclusive_from: INTERVIEW_FINAL  # a finalist (recruiter recorded the final interview) is held for that pod alone until released
 candidate_master:
   agency_ownership_days: 180

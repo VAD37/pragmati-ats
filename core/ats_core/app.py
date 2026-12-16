@@ -26,6 +26,7 @@ from ats_core import (
     files,
     flow,
     handoff,
+    identity,
     imports,
     linksec,
     locks,
@@ -90,6 +91,7 @@ log = logging.getLogger("ats.app")
 
 def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai=None, sp_ai=None) -> FastAPI:
     tenant = tenant or load_tenant()
+    pilot = identity.configure(tenant)
     tevents.TENANT["name"] = tenant.name
     tevents.TENANT["hcm"] = bool((tenant.get("ui") or {}).get("showCoreHcmChrome"))
     tevents.TENANT["role_labels"] = tenant.role_labels
@@ -152,13 +154,15 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         db.close()
 
     app = FastAPI(title="ATS core", lifespan=lifespan)
+    app.state.pilot = pilot
     # adapters mount mock routes at lifespan; FastAPI allows include_router after startup begins
 
     def st(request: Request):
         return request.app.state
 
     def role_of(request: Request) -> str:
-        """Signed cookie only. No cookie, a bad signature or an unknown role is a read-only `viewer`."""
+        if pilot:
+            return request.state.grant.role
         r = security.verify_role(request.cookies.get("ats_role"))
         return r if r in tenant.roles else security.VIEWER
 
@@ -168,6 +172,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return cur.fetchall()
 
     def pod_of(request: Request) -> str | None:
+        if pilot:
+            return request.state.grant.pod
         if role_of(request) not in pod_roles:
             return None
         return request.cookies.get("ats_pod") or next((p["id"] for p in pod_list()), None)
@@ -183,7 +189,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.middleware("http")
     async def polled_reads(request: Request, call_next):
         # outermost: a kept answer returns before any DB work. Keyed by role and pod, emptied by every write (readcache.py)
-        return await read_cache.serve(request, call_next, (role_of(request), request.cookies.get("ats_pod") if pod_roles else None))
+        pod = request.state.grant.pod if pilot else request.cookies.get("ats_pod") if pod_roles else None
+        return await read_cache.serve(request, call_next, (role_of(request), pod))
 
     # H1: body caps before anything reads a body (outermost; the proxy has the same caps). 413 past the route's cap.
     app.add_middleware(security.BodyLimit, limit_for=security.body_caps(imports.max_total_bytes(tenant)))
@@ -279,9 +286,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 "ai_on": ai_on, "fault": fault, "degraded": deg}
 
     @app.get("/api/tenant")
-    def get_tenant():
+    def get_tenant(request: Request):
         limits = {"max_files": imports.max_files(tenant), "max_bytes": imports.max_total_bytes(tenant)}
-        return tenant.public() | {"hire_steps": steps.public(tenant), "upload_limits": limits}
+        result = tenant.public() | {"hire_steps": steps.public(tenant), "upload_limits": limits}
+        if pilot:
+            result["pilot"] = True
+            result["guest"] = {**tenant.guest, "reviewers": pilot.destinations(role_of(request))}
+        return result
 
     @app.get("/api/tenant.js")
     def tenant_js():
@@ -294,6 +305,13 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/session")
     def get_session(request: Request, response: Response):
         """A browser with no valid role cookie gets the tenant's demo role here (the demo works on the first click, no sign-in)."""
+        if pilot:
+            role, pod = role_of(request), pod_of(request)
+            view = {"role": role, "roles": [role], "ops_roles": [], "pilot": True}
+            if pod_roles and role != "guest":
+                view.update(pod=pod, pod_roles=sorted(pod_roles),
+                            pods=[p for p in pod_list() if pod is None or p["id"] == pod])
+            return view
         if security.verify_role(request.cookies.get("ats_role")) is None:
             r = security.demo_role(tenant)
             security.set_cookie(response, request, "ats_role", security.sign_role(r))
@@ -1051,6 +1069,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(400, str(e)) from None
             if s.ports.mail is None:
                 raise HTTPException(503, "mail delivery is not set up")
+        if pilot:
+            pilot.require_recipients(recips)
         base_url = linksec.public_base(request)  # never a host the client picked
         with s.db.tx(role) as cur:
             # Serialize sends so two partial sends cannot assign one destination to different required roles.
@@ -1141,11 +1161,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             emit(cur, "link.revoked", {"link_id": lid, "shortlist_id": l["shortlist_id"]})
             return flow.public_links(cur, [l])[0]
 
-    def live_link(cur, token):
+    def live_link(cur, token, request):
         """Inside the request's transaction, after guard.link() passed: a link revoked in between still gets its 410."""
         l = guestmod.find(cur, token)
         if not l:
             raise HTTPException(404, "link not found")
+        identity.require_recipient(request, l)
         if guestmod.link_status(l) != "active":
             raise HTTPException(410, guestmod.gone_info(cur, l))
         return l
@@ -1154,7 +1175,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def guest_get(token: str, request: Request):
         guard.link(st(request).db, token, "open", request)  # 429 / 404 / 410 (a dead link's attempt is logged on the link)
         with st(request).db.tx("admin") as cur:  # token-authenticated; no recruiter role involved
-            l = live_link(cur, token)
+            l = live_link(cur, token, request)
             cur.execute("SELECT s.job_id, j.title, j.unit FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (l["shortlist_id"],))
             sl = cur.fetchone()
             kwids = list(l["keyword_cv_ids"] or [])
@@ -1178,7 +1199,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         body = body if isinstance(body, dict) else {}
         ref = body.get("ref") if isinstance(body.get("ref"), str) else None
         with st(request).db.tx("admin") as cur:
-            l = live_link(cur, token)
+            l = live_link(cur, token, request)
             if blk := locks.answer_blocked(cur, tenant, l, ref):
                 linksec.record(cur, l["id"], "answer", "refused", request, ref)
                 return JSONResponse(blk, status_code=409)
@@ -1545,6 +1566,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"running": _reset_lock.locked()}
 
     imports.register(app, tenant, need=need, writer=writer, limited=limited, job_or_404=job_or_404, launch=launch, meta=_meta, intake_on=intake_on)
+    if pilot:  # outermost: establish identity before the read cache or any role/pod lookup
+        app.middleware("http")(pilot.authorize)
     return app
 
 

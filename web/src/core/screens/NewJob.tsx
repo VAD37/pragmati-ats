@@ -17,7 +17,7 @@ import { NO_ERRORS, formFromDraft, formFromJob, placeErrors, toBody, type Errors
 import '../styles/jobs.css';
 
 export function NewJob() {
-  const { cfg, term, toast } = useApp();
+  const { cfg, term, toast, session } = useApp();
   const nav = useNavigate();
   const w = jobWords(cfg.tenant_mode, term);
   const [step, setStep] = useState(0);
@@ -81,7 +81,7 @@ export function NewJob() {
     setCreating(rank ? 'rank' : 'only');
     try {
       const job = await jobsApi.create(body);
-      guideDone('newjob');
+      if (!session.pilot) guideDone('newjob');
       if (!rank) { nav(jobPath(job.id)); return; }
       const run = await jobsApi.scorePool(job.id).catch(() => null); // the job exists: land on it either way
       if (!run) toast(S.homeRankFailed, 'err');
@@ -106,7 +106,7 @@ export function NewJob() {
       <div><Stepper steps={[S.njStepText(w.Job), S.njStepCriteria]} current={step} /></div>
       {step === 0 || !form
         ? <StepText w={w} mode={mode} onMode={(m) => { setMode(m); setDraftFailed(false); }} text={text} onText={(t) => { setText(t); setDraftFailed(false); if (picked && t !== picked.text) setPicked(null); }} copyId={copyId} onCopyId={setCopyId}
-            jobs={jobs} busy={drafting} failed={draftFailed} sampleBusy={sampleBusy} onSample={useSample} onDraft={() => void draft()}
+            jobs={jobs} busy={drafting} failed={draftFailed} sampleBusy={sampleBusy} onSample={session.pilot ? undefined : useSample} onDraft={() => void draft()}
             sourceName={sourceName} onImport={openImport} />
         : <StepCriteria form={form} onForm={(f) => { setForm(f); if (errors.title || errors.years || errors.mustHead || errors.form) setErrors((e) => ({ must: e.must, nice: e.nice })); }}
             unitLabel={term('unit', 'Unit')} budgetLabel={cfg.ui.terminology.position_budget ? term('position_budget', S.njBudget) : null} units={units} errors={errors} onClearError={clearError} busy={creating} pool={pool} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}

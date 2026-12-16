@@ -741,3 +741,11 @@ These amendments supersede conflicting labels in S and C. Existing budgets and t
 - Guest and guest/parts, reviewer. A reopened decision returns to the unanswered queue. A withdrawn profile drops out of that queue. An unreadable document has no score or recruiter note.
 - UploadDrawer history, recruiter. Recent imports show failed and manual counts. View files reopens the receipt by batch. Every unfinished file is identifiable.
 - ShortlistPage, recruiter. Resuming a draft uses the last selection including removals. Superseded reviews keep the recorded outcome. Current actions belong to the latest review.
+
+### Cold read corrections for X
+
+- Home and RankedList. Job and person names open their records and look like links. Review names the flag count. Existing Home and ranked budgets stand.
+- EvidencePane and SecondCheck. Compare scores opens the second check at its reasons. Original file labels the source. Keep seven actions above the list.
+- ShortlistModal and ShortlistPage. Before link creation show that no email goes out. Review links use the creation time and review number to distinguish repeat requests for the same role. Keep the eight-word row budget.
+- Shell, Guide, and session controls. In an authenticated pilot the verified person's role and pod are fixed. No demo impersonation, tour, or reset. Sign-in failure must not show demo data. The public demo retains the role menu and tour.
+- Inspector, HealthTab, DegradedBanner, StepText, and NewJob. In pilot mode remove synthetic data actions and demo controls. Read-only operational facts remain available by role. Reviewers see their assigned packet. Staff see assigned addresses, manual delivery, expiry, preview and copy, with no impersonation link.

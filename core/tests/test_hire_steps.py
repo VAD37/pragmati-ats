@@ -8,7 +8,7 @@ from datetime import datetime
 
 import pytest
 from conftest import as_role, hcm, sa  # noqa: F401
-from test_flow import clear_flags
+from test_flow import clear_flags, shortlist
 
 OK = {"expiry_hours": 72, "blind": True, "confirm_keyword_only": True, "confirm_unchecked": True}
 BM = {"audience": "Branch Manager", "email": "branch.manager@carbonbank.example"}
@@ -32,9 +32,7 @@ def _fresh(hcm, sa):
 def send(c, job, recips, n=1, skip=0):
     """Shortlist n fresh people and send one link per reviewer. Returns (shortlist id, items, {audience: token})."""
     as_role(c, "recruiter")
-    rows = [r for r in c.get(f"/api/jobs/{job}/ranked").json()["rows"] if not (r.get("lock") or {}).get("blocks")][skip:skip + n]
-    sl = c.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]}).json()
-    clear_flags(c, sl)
+    sl, _ = shortlist(c, job, n, skip)
     out = c.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": recips})
     assert out.status_code == 200, out.text
     items = c.get(f"/api/shortlists/{sl['id']}").json()["items"]
@@ -257,7 +255,8 @@ def test_imported_offer_needs_required_reviews_before_placement(hcm):
 def test_newest_sent_review_controls_even_when_drafts_were_created_in_reverse(hcm):
     as_role(hcm, "recruiter")
     row = hcm.get("/api/jobs/cb-ccm/ranked").json()["rows"][6]
-    body = {"job_id": "cb-ccm", "cv_ids": [row["cv_id"]]}
+    body = {"job_id": "cb-ccm", "cv_ids": [row["cv_id"]],
+            "rationales": {str(row["cv_id"]): "Manual review found equivalent experience"}}
     early, late = [hcm.post("/api/shortlists", json=body).json() for _ in range(2)]
     clear_flags(hcm, late)
     sent = hcm.post(f"/api/shortlists/{late['id']}/links", json={**OK, "recipients": [BM, RC]}).json()

@@ -143,6 +143,13 @@ export function ShortlistPage() {
   if (!list) return <div className="page"><PageHead title={title} /><Skeleton rows={4} /></div>;
 
   const { sent, unsent } = shortlistOrder(list);
+  const byJob = new Map<string, number>();
+  const rounds = new Map<string, number>();
+  for (const row of [...sent].reverse()) {
+    const n = 1 + (byJob.get(row.job_id) ?? 0);
+    byJob.set(row.job_id, n);
+    rounds.set(row.id, n);
+  }
   const unsentDetail = unsent ? details[unsent.id] : undefined;
   const sendWord = term('send_shortlist', 'Send to Risk');
 
@@ -336,7 +343,13 @@ export function ShortlistPage() {
                   <div className={`list-row ${isOpen ? 'sel' : ''}`} data-testid="row" role="button" tabIndex={0} aria-expanded={isOpen} title={S.showAnswers}
                     onClick={() => setOpen(isOpen ? null : s.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(isOpen ? null : s.id); } }}>
                     <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />
-                    <strong className="row-title sl-title" data-quote>{s.job_title}</strong>
+                    <span className="sl-title">
+                      <strong className="row-title" data-quote>{s.job_title}</strong>
+                      <span className="sl-stamp num muted">
+                        {(byJob.get(s.job_id) ?? 0) > 1 && <span>{S.reviewRound(rounds.get(s.id)!)}</span>}
+                        <time data-quote {...fmtTime(s.sent_at)} />
+                      </span>
+                    </span>
                     <span className="num">{S.decidedOf(s.decided, s.n_items)}</span>
                     <span className="row-tags grow">{(trail?.tags ?? []).map((t) => <span key={t.word} className={`tag ${CLS[t.out]} num`} data-testid="tag">{t.n} {t.word}</span>)}</span>
                     {!live && s.links[0] && <Flag tone="lock">{linkState(s.links[0])}</Flag>}

@@ -1506,6 +1506,12 @@
    "note": "one model price table"
   },
   {
+   "path": "core/ats_core/identity.py",
+   "axis": "api_contracts",
+   "class": "core",
+   "note": "opt-in Access identity, tenant grants and reviewer binding before cached reads"
+  },
+  {
    "path": "core/ats_core/security.py",
    "axis": "api_contracts",
    "class": "core",

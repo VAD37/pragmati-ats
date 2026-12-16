@@ -53,17 +53,27 @@ def test_clean_imports_and_shortlist_run_from_recorded_results(demo):
     assert all(b["duplicates"] == b["no_text"] == b["flagged"] == b["failed"] == 0 for b in batches)
     rows = client.get(f"/api/jobs/{job}/ranked").json()["rows"]
     assert len(rows) == len({r["candidate_id"] for r in rows}) == 7
+    assert all(r["screened_by"] == "ai" and r["ingest"] == "complete" for r in rows)
 
-    shortlist = client.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]})
+    chosen = [r["cv_id"] for r in rows if r["band"] in ("A", "B")][:2]
+    assert len(chosen) == 2
+    shortlist = client.post("/api/shortlists", json={"job_id": job, "cv_ids": chosen, "rationales": {}})
     assert shortlist.status_code == 200, shortlist.status_code
     body = shortlist.json()
     assert body["check"]["status"] == "passed", body["check"]
-    assert all(r["second_pass"]["cached"] and r["second_pass"]["cost_usd"] == 0 for r in body["items"])
-    assert client.get(f"/api/jobs/{job}/integrity").json() == {"flagged": [], "cleared": 7, "reviewed": 0}
     link = client.post(f"/api/shortlists/{body['id']}/links", json={"blind": True})
     assert link.status_code == 200, link.status_code
     guest = client.get(f"/api/guest/{link.json()['token']}")
     assert guest.status_code == 200 and guest.json()["profiles"][0]["residual_pii_scan"] == "PASS"
+
+    remaining = [r["cv_id"] for r in rows if r["cv_id"] not in chosen]
+    check = client.post(f"/api/jobs/{job}/second-pass", json={"cv_ids": remaining})
+    assert check.status_code == 202, check.text
+    wait_run(client, check.json()["run_id"])
+    rows = client.get(f"/api/jobs/{job}/ranked").json()["rows"]
+    assert len(rows) == 7
+    assert all(r["second_pass"]["status"] == "done" and r["second_pass"]["cached"] and r["second_pass"]["cost_usd"] == 0 for r in rows)
+    assert client.get(f"/api/jobs/{job}/integrity").json() == {"flagged": [], "cleared": 7, "reviewed": 0}
 
 
 @pytest.mark.parametrize("demo", ["integrity"], indirect=True)

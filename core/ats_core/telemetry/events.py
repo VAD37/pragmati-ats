@@ -9,7 +9,7 @@ import os
 import sys
 from datetime import timedelta, timezone
 
-from ats_core import readcache
+from ats_core import identity, readcache
 from ats_core.db import J
 from ats_core.telemetry.registry import REGISTRY, UnknownEvent
 
@@ -431,9 +431,9 @@ def emit(cur, name: str, props: dict | None = None, actor: str | None = None) ->
     run_id = p.get("run_id") if isinstance(p.get("run_id"), int) else None
     cv_id = p.get("cv_id") if isinstance(p.get("cv_id"), int) else None
     cur.execute(
-        "INSERT INTO events(name, props, metric, summary, cost_usd, cached, level, actor, run_id, cv_id)"
-        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id, ts",
-        (name, J(p), REGISTRY[name], summary, cost, cached, level, who, run_id, cv_id))
+        "INSERT INTO events(name, props, metric, summary, cost_usd, cached, level, actor, run_id, cv_id, actor_subject)"
+        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id, ts",
+        (name, J(p), REGISTRY[name], summary, cost, cached, level, who, run_id, cv_id, identity.SUBJECT.get()))
     r = cur.fetchone()
     line = {"ts": r["ts"].astimezone(ICT).isoformat(timespec="seconds"), "level": level, "summary": summary, "cost_usd": cost, "cached": cached,
             "name": name, "metric": REGISTRY[name], "tenant": p["tenant"], "actor": who, "run_id": run_id, "job_id": p.get("job_id"), "cv_id": cv_id}

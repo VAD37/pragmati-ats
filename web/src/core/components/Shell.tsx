@@ -36,6 +36,7 @@ function RoleMenu() {
   const roles = all.filter((r) => DEMO_ROLES.includes(r) || r === session.role || (session.pod_roles ?? []).includes(r));
   const rl = (r: string, short = false) => (r === 'fde' ? (short ? S.roleFdeShort : S.roleFde) : r === 'recruiter' ? S.roleRecruiter : cfg.role_labels?.[r] ?? roleLabel(r));
   const [open, setOpen] = useState(false);
+  if (session.pilot) return <span className="tag" title={`${S.viewingAs}: ${rl(session.role)}`}>{rl(session.role, true)}</span>;
   return (
     <div className="menu-wrap" data-testid="role-switch" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <button type="button" className="btn btn-ghost btn-sm role-btn" aria-haspopup="menu" aria-expanded={open} title={`${S.viewingAs}: ${rl(session.role)}`} onClick={() => setOpen(!open)}>
@@ -74,6 +75,10 @@ function PodSwitch() {
   const pods = (session.pod_roles ?? []).length ? session.pods ?? [] : [];
   const lead = (session.pod_roles ?? []).includes(session.role);
   const name = (n: string) => (isFde ? `${n} · ${DS.isolatedRls}` : n); // the DS literal is for the engineer view only
+  if (session.pilot) {
+    const pod = session.pods?.find((p) => p.id === session.pod);
+    return <span className="pod" data-ds="pod-switcher">{pod?.name ?? session.pod ?? S.allPods}</span>;
+  }
   if (!pods.length) return <span className="pod" data-ds="pod-switcher">{S.allPods}</span>;
   const pick = (v: string) => (lead ? void setRole(session.role, v).catch(() => undefined) : setPodFilter(v || null));
   return (
@@ -86,7 +91,7 @@ function PodSwitch() {
 
 /** Right side of the top bar, in DS order (DS 3.1, SIL 3.1). Every DS literal carries data-ds and shows once. */
 function Tools({ rail, guide }: { rail: boolean; guide: GuideMode }) {
-  const { cfg, isFde, metrics, health, inspectorOpen, setInspectorOpen } = useApp();
+  const { cfg, session, isFde, metrics, health, inspectorOpen, setInspectorOpen } = useApp();
   const b = metrics?.budget;
   const used = b && b.cap_usd > 0 ? Math.round((b.spent_usd / b.cap_usd) * 100) : 0;
   const erpLocked = health?.fault === FAULT_ERP_LOCK;
@@ -104,8 +109,9 @@ function Tools({ rail, guide }: { rail: boolean; guide: GuideMode }) {
             {isFde && <span className="tag" data-ds="isolation" title={DS.isolation}><Icon name="lock" size={12} /><span className="wide-only">{DS.isolation}</span></span>}
           </>}
       <LangToggle />
-      <GuideButton mode={guide} />
+      {!session.pilot && <GuideButton mode={guide} />}
       <RoleMenu />
+      {session.pilot && isFde && !rail && <Link to="/core" className="btn btn-ghost btn-sm" title={S.sharedCore}><Icon name="layers" size={14} /><span className="tool-label">{S.sharedCore}</span></Link>}
       {isFde && <button type="button" className="btn btn-ghost btn-sm" data-testid="inspector-open" title={S.navInspector} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}><Icon name="activity" size={14} /><span className="tool-label">{S.navInspector}</span></button>}
     </>
   );
@@ -225,12 +231,12 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);
   }, []);
-  useEffect(() => { if (inspectorOpen) guideDone('inspector'); }, [inspectorOpen]);
+  useEffect(() => { if (inspectorOpen && !session.pilot) guideDone('inspector'); }, [inspectorOpen, session.pilot]);
   const collapseRail = useCallback((v: boolean) => setInspecting(v), []);
   const ctx = useMemo(() => ({ setHead, collapseRail }), [collapseRail]);
   const rail = cfg.ui.shellLayout === 'rail';
   const collapsed = userCollapsed ?? (inspecting && !wide);
-  const guide = useGuideMode();
+  const guide = useGuideMode(!session.pilot);
   const footer = term('footer', '');
   // Everything the gate counts as page body sits in <main>; the rest carries data-testid="shell-nav" (contract M) and is the same element on both tenants.
   return (
@@ -265,7 +271,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
         {inspectorOpen && <Inspector />}
-        {requestOpen && <AllowanceModal onClose={() => setRequestOpen(false)} />}
+        {requestOpen && !session.pilot && <AllowanceModal onClose={() => setRequestOpen(false)} />}
         <div className="dock" data-testid="shell-nav"><Toasts /></div>
       </div>
     </ShellContext.Provider>

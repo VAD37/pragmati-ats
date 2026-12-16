@@ -37,7 +37,7 @@ function goneOf(e: unknown): GuestGone | 'error' {
 export function GuestPage() {
   const { token = '' } = useParams();
   const focus = useSearchParams()[0].get('c');  // deep link from the review email (Q3): opens on that person; selecting records nothing
-  const { cfg, term } = useApp();
+  const { cfg, term, session } = useApp();
   const [g, setG] = useState<Guest | null>(null);
   const [gone, setGone] = useState<GuestGone | 'error' | null>(null);
   const [cur, setCur] = useState(0);
@@ -76,6 +76,12 @@ export function GuestPage() {
   const v = useMemo(() => (p && !p.held ? viewOf(p) : null), [p]);
   const open = g?.profiles.filter((x) => !x.held) ?? [];
   const k = open.filter((x) => answers[x.ref]).length;
+  useEffect(() => {
+    // Returning to a completed packet after a request to review again should show the reopened decision.
+    if (!open.length || k !== open.length || changing || busy || failed || ask) return;
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [open.length, k, changing, busy, failed, ask, load]);
   const brand = cfg.ui.brand;
   const [markA, markB] = brand.wordmark?.includes('|') ? brand.wordmark.split('|') : [brand.productName.split(' ')[0], brand.productName.split(' ').slice(1).join(' ')];
   const footer = term('footer', '');
@@ -99,7 +105,7 @@ export function GuestPage() {
     }
     const next = { ...answers, [p.ref]: { action, reason: reason || null, at: new Date().toISOString() } };
     setAnswers(next); setAsk(null); setWhy(''); setChanging(false); setBusy(false); setCite(null);
-    guideDone('answer');
+    if (!session.pilot) guideDone('answer');
     const todo = (i: number) => !g.profiles[i].held && !next[g.profiles[i].ref];
     const idx = g.profiles.map((_, i) => i);
     const to = idx.find((i) => i > cur && todo(i)) ?? idx.find(todo);

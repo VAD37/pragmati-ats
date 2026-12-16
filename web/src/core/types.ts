@@ -18,6 +18,7 @@ export interface TenantUIConfig {
   sibling?: { name: string; url: string };
 }
 export interface TenantConfig {
+  pilot?: boolean;
   upload_limits?: { max_files: number; max_bytes: number };
   theme: string | null;
   tenant_mode: 'with_hcm' | 'standalone';
@@ -53,7 +54,7 @@ export interface InspectorHealth {
   windows: HealthWindow[]; incidents: HealthIncident[];
   degraded_minutes: number | null; fallback_share: number | null; keyword_sent_share: number | null;
 }
-export interface Session { role: string; roles: string[]; ops_roles?: string[]; ops_configured?: boolean; pod?: string | null; pod_roles?: string[]; pods?: { id: string; name: string }[] }
+export interface Session { role: string; roles: string[]; pilot?: boolean; ops_roles?: string[]; ops_configured?: boolean; pod?: string | null; pod_roles?: string[]; pods?: { id: string; name: string }[] }
 export type UploadSource = 'external_direct' | 'external_agency' | 'internal_bench';
 export interface DeadLetter { id: number; kind: string; port: string; attempts: number; last_error: string | null; created_at: string; candidate_id: string | null }
 /** GET /api/jobs (docs/ux/v2-api.md). A missing optional field counts as 0. `decided` = people every reviewer answered whose next step is still due (Home rule 2b). */

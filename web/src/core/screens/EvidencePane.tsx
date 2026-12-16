@@ -100,17 +100,18 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
   const [excludeWhy, setExcludeWhy] = useState<string | null>(null);
   const [secondAsk, setSecondAsk] = useState<SecondPassEstimate | null>(null);
   const [secondBusy, setSecondBusy] = useState(false);
+  const secondSection = useRef<HTMLDivElement>(null);
   const lineRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const load = useCallback(() => {
     setErr(false);
     api.evidence(cvId, jobId).then((e) => {
       setEv(e); setBand(e.overridden_band ?? e.score.band);
-      guideDone('evidence');
+      if (!session.pilot) guideDone('evidence');
       const had = e.integrity?.reviewed ?? e.second_pass?.integrity?.reviewed;
       setRev(had ?? null);
     }).catch(() => setErr(true));
-  }, [cvId, jobId]);
+  }, [cvId, jobId, session.pilot]);
   useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setWhy(''); setWhyOpen(!!askWhy); setExcludeWhy(null); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load, askWhy]);
   useEffect(() => { collapseRail(true); return () => collapseRail(false); }, [collapseRail]);
 
@@ -222,6 +223,14 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
             {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench" title={S.evTipBench}>{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
             {ev.agency && <span className="ingest mono num" data-ds="agency" title={S.evTipAgency}>{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
             {lock === 'soft' && <span className="ev-collision" role="note" data-ds="collision">{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span>}
+            {sp?.status === 'done' && cfg.second_pass?.enabled !== false && (
+              <button className="ev-compare" type="button" onClick={() => {
+                const header = secondSection.current?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+                if (header?.getAttribute('aria-expanded') === 'false') header.click();
+                header?.focus();
+                header?.scrollIntoView?.({ block: 'start' });
+              }}>{S.compareScores}</button>
+            )}
             <span className="grow" />
             <Menu label={S.more} icon="more" iconOnly items={menu} />
           </div>
@@ -279,7 +288,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
           )}
         </div>
       </section>
-      <div className="ev-more">
+      <div className="ev-more" ref={secondSection}>
         {cfg.second_pass?.enabled !== false && (
           <SecondCheckSection sp={sp} canRun={SECOND_ROLES.includes(session.role)} runBusy={secondBusy} onRun={() => void askSecond()} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />
         )}

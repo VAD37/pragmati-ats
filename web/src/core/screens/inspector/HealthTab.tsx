@@ -18,7 +18,7 @@ function Row({ k, children }: { k: string; children: ReactNode }) {
 }
 
 export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fault: string | null; metrics: Metrics | null; allowance: Allowance | null; refreshAllowance: () => void }) {
-  const { degraded, toast, cfg, term } = useApp();
+  const { degraded, toast, cfg, term, session } = useApp();
   const [h, setH] = useState<InspectorHealth | null>(null);
   const [dead, setDead] = useState<DeadLetter[]>([]);
   const [note, setNote] = useState('');
@@ -73,8 +73,10 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
             <div key={r.id} className="row">
               <span className="num mono">{r.ticket?.id ?? r.id}</span><span className="num">{usd(r.amount_usd)}</span>
               <span className="grow muted insp-clip" data-quote title={r.reason}>{r.reason}</span>
-              <Button size="sm" icon="check" onClick={() => decide(r.id, true)}>{I.approve}</Button>
-              <Button size="sm" icon="x" onClick={() => decide(r.id, false)}>{I.decline}</Button>
+              {!session.pilot && <>
+                <Button size="sm" icon="check" onClick={() => decide(r.id, true)}>{I.approve}</Button>
+                <Button size="sm" icon="x" onClick={() => decide(r.id, false)}>{I.decline}</Button>
+              </>}
             </div>
           ))}
         </section>
@@ -117,7 +119,7 @@ export function HealthTab({ fault, metrics, allowance, refreshAllowance }: { fau
       <Disclosure label={I.runbook} icon="file">
         <ol className="insp-runbook">{RUNBOOK.map((r) => <li key={r} data-ds="runbook">{r}</li>)}</ol>
         <div className="row">
-          <Button size="sm" icon="activity" onClick={() => void api.probe().then(() => toast(I.tProbe)).catch(() => toast(I.tFailed, 'err'))}>{I.probe}</Button>
+          {!session.pilot && <Button size="sm" icon="activity" onClick={() => void api.probe().then(() => toast(I.tProbe)).catch(() => toast(I.tFailed, 'err'))}>{I.probe}</Button>}
           <input className="input grow" maxLength={120} aria-label={I.update} placeholder={I.update} value={note} onChange={(e) => setNote(e.target.value)} />
           <Button size="sm" icon="send" disabled={!note.trim()} onClick={() => void api.postUpdate(note.trim()).then(() => { toast(I.tPosted); setNote(''); }).catch(() => toast(I.tFailed, 'err'))}>{I.post}</Button>
         </div>
