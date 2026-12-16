@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 7524,
+        "loc": 7529,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,7 +92,7 @@
         "config_pct": 2.0
       }
     ],
-    "total_loc": 22292,
+    "total_loc": 22297,
     "total_core_pct": 95.7,
     "total_adapter_pct": 2.4,
     "total_config_pct": 1.9
@@ -1828,7 +1828,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 356
+      "loc": 361
     },
     {
       "path": "core/ats_core/chase.py",

@@ -80,3 +80,13 @@ Data fixes found by the walks: one `#NN` per person per job on every screen; `Aw
 
 Gate on the merged branch: Python in Docker 565 passed, 2 skipped (commit `c8f0ed3`); shared-core 67.3% of 98 units; guard eval passed; web 122 tests; strict UX gate PASS on all 13 states, both tenants (commit `d5c4aac`).
 Not yet run on this build: cold comprehension walks and the design critique on the new drawers and the Shortlists additions; a browser walk of the new features on the real backend is in progress.
+
+## 16 Dec · Pilot review
+
+The first cold read used independent states. The Carbon reader scored the next action 6/12 and the jury reader 9/12. Both recruiters guessed which repeated job title was their new batch. The design review scored each tenant 26/36 across the nine observable heuristics. Recovery was unobserved. The strongest action on the receipt was Done while the guide expected a reviewer response.
+
+Changes made from that evidence include named flag counts, linked jobs and candidates, Compare scores, Original file, review numbers with creation times, manual delivery before and after link creation, and a primary Answer as Risk or Answer as client in the guided demo. The pilot never displays a staff impersonation link. The access notice now distinguishes a logged open from a decision.
+
+The repeated cold read used browser captures of a single submission per tenant. Both workflows scored 10/12 for the six common actions. Readers found the role, send, reviewer and answer controls. They had to infer the exact change to the default selection and how to return from the guest tab. The browser test now also captures the actual single selection, Carbon approval and Silico release. These captures are synthetic. No timed human test was performed.
+
+Strict checks passed on 14 gated states per tenant with zero required skips. Ranked Carbon had 22 words and eight actions above the list, Silico 23 and nine. Row word maxima were ten and eight respectively. The production frontend build and 169 tests passed. Cold reviews used independent Codex agents. Owner review and a timed walkthrough remain unverified.

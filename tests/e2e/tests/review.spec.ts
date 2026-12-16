@@ -83,6 +83,8 @@ async function sendOne(page: Page, job: typeof carbon | typeof silico) {
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(rowName);
   await row.getByRole('checkbox').check();
+  await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await capture(page, 'selected');
   await page.getByRole('button', { name: `${job.send} (1)`, exact: true }).click();
 
   const modal = page.getByRole('dialog');
@@ -170,6 +172,7 @@ test.describe('Carbon', () => {
     await expect(branch.getByText('Approved', { exact: true })).toBeVisible();
     await expect(risk.getByText('Approved', { exact: true })).toBeVisible();
     await expect(person.getByTestId('step').getByRole('button', { name: 'Set interview' })).toBeEnabled();
+    await capture(page, 'approved');
   });
 });
 
@@ -226,6 +229,7 @@ test.describe('Silico', () => {
     await expect(stage).toContainText('Withdrawn');
     await expect(person.getByTestId('exit-line')).toContainText(reason);
     await expect(person.getByText('Reserved for this pod', { exact: true })).toHaveCount(0);
+    await capture(page, 'released');
     const withdrawnGuest = await request.get(guestPath, { maxRedirects: 0 });
     expect(withdrawnGuest.ok()).toBe(true);
     expect((await withdrawnGuest.json()).profiles).toEqual([{ ref: rowName, withdrawn: true }]);

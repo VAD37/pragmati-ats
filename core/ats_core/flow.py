@@ -174,7 +174,7 @@ def public_links(cur, rows: list[dict]) -> list[dict]:
 
 
 # ---- answers per reviewer ------------------------------------------------------------------------
-def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) -> dict[str, list[dict]]:
+def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None, *, cv_refs: dict[int, str] | None = None) -> dict[str, list[dict]]:
     """{ref: [{audience, link_id, link_status, action, reason, at}]}: one entry per reviewer.
 
     Required roles always appear on a sent shortlist. Expiry stops new answers, not the obligation or an existing decision.
@@ -182,7 +182,7 @@ def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) ->
     An answer older than the newest reset of that reviewer for that person (answer_resets: asked again after a hold, or the offer
     changed after approval) counts as pending; `reset` says why. A reopened reviewer stays owed even when the link died: reissue it."""
     rows = link_rows(cur, shortlist_id) if rows is None else rows
-    refs = list(guestmod.cv_refs(cur, tenant, shortlist_id).values())
+    refs = list((guestmod.cv_refs(cur, tenant, shortlist_id) if cv_refs is None else cv_refs).values())
     required = required_reviewers(tenant) if rows else []
     if required:
         assigned = _assignments(required, rows)
@@ -375,22 +375,27 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
 def job_counts(cur, tenant, job_id: str) -> dict:
     """For the jobs list: `decided` = people every required reviewer answered for and whose submittal has not moved yet (the next step is due);
     `placed` = people placed for this job."""
-    cur.execute("SELECT pod_id FROM jobs WHERE id=%s", (job_id,))
-    pod = (cur.fetchone() or {}).get("pod_id")
-    cur.execute("SELECT s.id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s"
-                " GROUP BY s.id ORDER BY min(l.id) DESC", (job_id,))
+    from ats_core import locks
+
+    # All shortlists share job-wide numbering. Read it once, and pass the same refs to decisions.
+    cur.execute("SELECT s.id, i.cv_id, d.candidate_id FROM shortlists s"
+                " JOIN (SELECT shortlist_id, min(id) AS first_link FROM guest_links GROUP BY shortlist_id) l ON l.shortlist_id=s.id"
+                " JOIN shortlist_items i ON i.shortlist_id=s.id JOIN cv_documents d ON d.id=i.cv_id"
+                " WHERE s.job_id=%s ORDER BY l.first_link DESC, i.position", (job_id,))
+    by_shortlist: dict[int, list[dict]] = {}
+    for item in cur.fetchall():
+        by_shortlist.setdefault(item["id"], []).append(item)
+    refs = guestmod.job_refs(cur, tenant, job_id)
     required = required_reviewers(tenant)
     seen: set = set()
     answered = 0
     done: set = set()
     awaiting, waiting = 0, 0
-    for s in cur.fetchall():
-        dec = decisions(cur, tenant, s["id"])
-        refs = guestmod.cv_refs(cur, tenant, s["id"])
-        cur.execute("SELECT i.position, i.cv_id, d.candidate_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s", (s["id"],))
-        items = cur.fetchall()
-        gone = _withdrawn_refs(cur, tenant, s["id"])  # after fetchall: it runs its own queries on this cursor
-        items = [r for r in items if refs.get(r["cv_id"]) not in gone]
+    for sid, items in by_shortlist.items():
+        current = {r["cv_id"]: refs[r["cv_id"]] for r in items if r["cv_id"] in refs}
+        dec = decisions(cur, tenant, sid, cv_refs=current)
+        gone = locks.withdrawn_on(cur, sid, tenant)
+        items = [r for r in items if r["cv_id"] not in gone]
         items = [r for r in items if r["candidate_id"] is None or r["candidate_id"] not in seen]
         seen.update(r["candidate_id"] for r in items)
         if required:
@@ -399,7 +404,8 @@ def job_counts(cur, tenant, job_id: str) -> dict:
         open_ = sum(1 for r in items if any(e["action"] is None and (required or e["link_status"] == "active") for e in dec.get(refs.get(r["cv_id"]), [])))
         awaiting += open_
         waiting += open_ > 0
-    cur.execute("SELECT candidate_id, status FROM submittals WHERE job_id=%s AND pod_id IS NOT DISTINCT FROM %s", (job_id, pod))
+    cur.execute("SELECT sub.candidate_id, sub.status FROM submittals sub JOIN jobs j ON j.id=sub.job_id"
+                " WHERE sub.job_id=%s AND sub.pod_id IS NOT DISTINCT FROM j.pod_id", (job_id,))
     subs = cur.fetchall()
     return {"decided": len(done - {r["candidate_id"] for r in subs if r["status"] != "SUBMITTED"}),
             **({"answered": answered} if required else {}),

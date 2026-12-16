@@ -77,3 +77,9 @@ faster (local socket, no Docker Desktop VM in between). Warm reads here are most
 warm GETs about 100–400 ms (Silico `/api/jobs` the slowest, near the budget), the guest page and send about 0.2–0.5 s. The first read
 after a restart or reset costs about 10–20 s of CPU for Silico while the memo fills (once per CV); the read cache keeps concurrent
 identical reads from multiplying it. Pool ranking about 0.5–1 s per CV. Not run against the live hosts.
+
+## Synthetic import under the API and database memory limits
+
+`scripts/pilot_container_check.sh IMAGE [carbon|silico|both]` uses a locally built Dockerfile.api image and a local postgres:16 image. It runs fresh test containers with networking disabled outside their shared loopback. The API gets 300 MiB and the database gets 200 MiB. The harness imports 150 synthetic text files inside a ZIP, with mock AI, uncached GETs and one concurrent reader. Two simultaneous invocations with different tenants exercise independent databases. The script reports peak cgroup usage where supported and returns failure for a GET median above 300 ms, any failed upload, missing result or insufficient samples.
+
+This check exercises application memory limits on the machine running Docker. It does not reproduce the Pi processor, USB storage, thermal conditions, OCR, paid model latency or public traffic.
