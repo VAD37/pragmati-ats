@@ -108,3 +108,45 @@ def test_memo_follows_content(c, old_way):
             with app.state.db.tx(None) as cur:
                 cur.execute(undo, back)
         assert body(c.get(path)) == first
+
+
+def test_jobs_reads_lines_only_for_changed_cvs(c, monkeypatch, old_way):
+    db = c.app_.state.db
+
+    def jobs():
+        with db.tx("fde") as cur:
+            return views.jobs_list(cur, c.app_.state.tenant)
+
+    monkeypatch.setattr(views, "SCORED", memo.Memo(4096))
+    baseline = jobs()
+    fetched = []
+    original = views.lines_for
+
+    def record(cur, ids):
+        fetched.extend(ids)
+        return original(cur, ids)
+
+    monkeypatch.setattr(views, "lines_for", record)
+    assert jobs() == baseline
+    assert fetched == []
+    with db.tx("fde") as cur:
+        cur.execute("SELECT l.cv_id, l.line_id, l.masked_text FROM cv_lines l JOIN cv_documents d ON d.id=l.cv_id"
+                    " WHERE d.extraction IS NOT NULL AND d.source_type <> 'internal_bench' LIMIT 1")
+        line = cur.fetchone()
+
+    def replace(text):
+        with db.tx(None) as cur:
+            cur.execute("UPDATE cv_lines SET masked_text=%s WHERE cv_id=%s AND line_id=%s",
+                        (text, line["cv_id"], line["line_id"]))
+
+    replace("Kiểm thử: 新\n• " + line["masked_text"])
+    try:
+        changed = jobs()
+        assert fetched == [line["cv_id"]]
+        assert jobs() == changed
+        assert fetched == [line["cv_id"]]
+        with old_way():
+            assert jobs() == changed
+    finally:
+        replace(line["masked_text"])
+    assert jobs() == baseline

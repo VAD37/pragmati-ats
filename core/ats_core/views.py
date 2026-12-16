@@ -1,6 +1,7 @@
 """Read side: ranked rows (live re-score from cached extractions, $0), evidence, locks, metrics inputs."""
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import defaultdict
 
@@ -92,12 +93,53 @@ def _aliases_many(cur, tenant, job_ids: list[str]) -> dict[str, dict]:
 SCORED = memo.Memo(4096)  # (sc, fallback_reason, facts, integrity report JSON) per row inputs: see _scored
 
 
+def _line_digest(lns: list[Line]) -> str:
+    # Match _count_hits. Lengths are UTF-8 bytes so punctuation and newlines are unambiguous.
+    digest = hashlib.sha256()
+    for ln in lns:
+        digest.update(f"{ln.page}:{ln.n}:".encode())
+        for value in (ln.id, ln.zone, ln.text):
+            data = value.encode()
+            digest.update(f"{len(data)}:".encode())
+            digest.update(data)
+    return digest.hexdigest()
+
+
+def _score_key(d, criteria, line_digest, weights, sort_by, dflags):
+    return memo.digest(d["extraction"], criteria, line_digest, weights, sort_by, dflags, d["flags"],
+                       (d["parsed_meta"] or {}).get("integrity_scan"), rules.today().isoformat())
+
+
+def _count_hits(cur, docs, jobs, weights, sort_by):
+    """Read one digest per visible CV. Only a miss needs the full masked lines in Python.
+    _scored always keys a miss from the actual lines fetched, even if a concurrent edit intervenes."""
+    if not docs:
+        return {}
+    cur.execute("""
+        SELECT cv_id, encode(sha256(convert_to(string_agg(
+                   page::text || ':' || n || ':' || octet_length(line_id) || ':' || line_id ||
+                   octet_length(zone) || ':' || zone || octet_length(masked_text) || ':' || masked_text,
+                   '' ORDER BY page, n), 'UTF8')), 'hex') AS digest
+          FROM cv_lines WHERE cv_id = ANY(%s) GROUP BY cv_id
+    """, ([d["id"] for d in docs],))
+    digests = {r["cv_id"]: r["digest"] for r in cur.fetchall()}
+    criteria = {j["id"]: j["criteria"] for j in jobs}
+    hits = {}
+    empty = _line_digest([])
+    for d in docs:
+        flags = [*d["flags"], *(["hidden_text"] if (d["parsed_meta"] or {}).get("hidden_spans") else [])]
+        key = _score_key(d, criteria[d["job_id"]], digests.get(d["id"], empty), weights, sort_by, flags)
+        result = SCORED.lookup(key)
+        if result is not None:
+            sc, fallback, facts, rep = result
+            hits[d["id"]] = sc, fallback, facts, json.loads(rep)
+    return hits
+
+
 def _scored(d: dict, job_criteria: dict, crit, lns: list[Line], weights: dict | None, sort_by: str, dflags: list[str]):
-    """score() and integrity.report() for one CV row, computed once per distinct input: the stored extraction, the job's criteria,
-    the stored lines, weights, sort, flags, the stored integrity scan and today's date (years of a role that runs to "present")."""
+    """Score and integrity report per distinct extraction, criteria, lines, flags, options and date."""
     pm = d["parsed_meta"] or {}
-    key = memo.digest(d["extraction"], job_criteria, [(ln.id, ln.page, ln.n, ln.zone, ln.text) for ln in lns], weights, sort_by,
-                      dflags, d["flags"], pm.get("integrity_scan"), rules.today().isoformat())
+    key = _score_key(d, job_criteria, _line_digest(lns), weights, sort_by, dflags)
 
     def make():
         ex = load_extraction(d["extraction"])
@@ -143,7 +185,13 @@ def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band
         (job_ids, *([list(cv_ids)] if cv_ids is not None else [])),
     )
     all_docs = cur.fetchall()
-    lines = lines_for(cur, [d["id"] for d in all_docs])
+    # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
+    sort_by = "checklist" if weights else tenant.sort_by
+    if counts_only:
+        all_docs = [d for d in all_docs if d["extraction"] is not None and (include_bench or d["source_type"] != "internal_bench")]
+    hits = _count_hits(cur, all_docs, jobs, weights, sort_by) if counts_only else {}
+    missing = [d["id"] for d in all_docs if d["id"] not in hits]
+    lines = lines_for(cur, missing) if missing else {}
     ovr = _job_keyed(cur, "SELECT DISTINCT ON (job_id, cv_id) job_id, cv_id, band, reason, role FROM overrides WHERE job_id = ANY(%s)"
                           " ORDER BY job_id, cv_id, id DESC", job_ids)
     cands = sorted({d["candidate_id"] for d in all_docs if d["candidate_id"] is not None})
@@ -162,8 +210,6 @@ def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band
     if any("erased" in d["flags"] for d in all_docs):  # an erased person keeps the stored score; the text it was computed from is gone
         erased = _job_keyed(cur, "SELECT job_id, cv_id, score, band, bucket, reason FROM scores WHERE job_id = ANY(%s)", job_ids)
     second = secondpass.latest_many(cur, job_ids)
-    # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
-    sort_by = "checklist" if weights else tenant.sort_by
     by_job: dict[str, list[dict]] = {j: [] for j in job_ids}
     for d in all_docs:
         by_job[d["job_id"]].append(d)
@@ -187,7 +233,8 @@ def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band
                 continue
             pm = d["parsed_meta"] or {}
             dflags = [*d["flags"], *(["hidden_text"] if pm.get("hidden_spans") else [])]
-            sc, fallback_reason, cv_facts, integ = _scored(d, job["criteria"], crit, lines[d["id"]], weights, sort_by, dflags)
+            sc, fallback_reason, cv_facts, integ = hits.get(d["id"]) or _scored(
+                d, job["criteria"], crit, lines[d["id"]], weights, sort_by, dflags)
             last_rule = sc.rule_version
             flags = list(d["flags"])
             if d["source_type"] == "internal_bench" and "bench" not in flags:

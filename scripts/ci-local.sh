@@ -10,6 +10,7 @@
 # Windows: the Python suite fails here for platform reasons only (symlinks, cp1252, file locks, uv's Python 3.15).
 # Use scripts/ci-docker.sh from Git Bash instead: the same checks, with Python on Linux in Docker.
 # It has no --promote; promote with this script on the Mac.
+# ATS_CI_PYTHON=docker runs the same backend, guard and shared-core gates with Linux Python 3.12.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SHA=$(git -C "$ROOT" rev-parse HEAD)
@@ -30,14 +31,20 @@ tar -xf "$WT/tree.tar" -C "$WT"
 rm "$WT/tree.tar"
 cd "$WT"
 
-PG=$(docker run -d -e POSTGRES_USER=ats -e POSTGRES_PASSWORD=ats -e POSTGRES_DB=ats -p 127.0.0.1::5432 postgres:16)
-PORT=$(docker port "$PG" 5432/tcp | cut -d: -f2)
-until docker exec "$PG" pg_isready -U ats >/dev/null 2>&1; do sleep 1; done
+if [ "${ATS_CI_PYTHON:-native}" = docker ]; then
+  # ci-docker checks a git archive of the pinned SHA and uses a private Postgres network.
+  git -C "$ROOT" diff --exit-code "$SHA" -- scripts/ci-docker.sh
+  sh "$ROOT/scripts/ci-docker.sh" --py-only --ref "$SHA"
+else
+  PG=$(docker run -d -e POSTGRES_USER=ats -e POSTGRES_PASSWORD=ats -e POSTGRES_DB=ats -p 127.0.0.1::5432 postgres:16)
+  PORT=$(docker port "$PG" 5432/tcp | cut -d: -f2)
+  until docker exec "$PG" pg_isready -U ats >/dev/null 2>&1; do sleep 1; done
 
-echo "== python"
-uv sync --frozen -q
-uv run ruff check core adapters scripts
-ATS_AI=mock DATABASE_URL="postgresql://ats:ats@localhost:$PORT/ats" uv run pytest -q
+  echo "== python"
+  uv sync --frozen -q
+  uv run ruff check core adapters scripts
+  ATS_AI=mock DATABASE_URL="postgresql://ats:ats@localhost:$PORT/ats" uv run pytest -q
+fi
 
 echo "== web"
 (cd web && npm ci --silent && npx tsc --noEmit && npx vitest run && npm run build)
@@ -69,16 +76,18 @@ done
 uv run --no-project --with playwright python -I tests/ux/metrics.py --strict --base "http://localhost:$UXPORT" || UXFAIL=1
 [ "$UXFAIL" -eq 0 ] || { echo "== ux FAILED"; exit 1; }
 
-echo "== shared-core"
-uv run python scripts/shared_core.py
+if [ "${ATS_CI_PYTHON:-native}" != docker ]; then
+  echo "== shared-core"
+  uv run python scripts/shared_core.py
 
-echo "== guard-eval"
-ATS_AI=mock uv run python scripts/guard_eval.py
+  echo "== guard-eval"
+  ATS_AI=mock uv run python scripts/guard_eval.py
+fi
 
 echo "== all checks passed on $SHA"
 
 if [ "${1:-}" = "--promote" ]; then
   git -C "$ROOT" push origin "$SHA:refs/heads/live"
   echo "== live -> $SHA; waiting for the node to deploy"
-  uv run python scripts/deploy_check.py "$SHA" --timeout-min 25
+  uv run --no-project python scripts/deploy_check.py "$SHA" --timeout-min 25
 fi

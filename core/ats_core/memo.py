@@ -31,6 +31,15 @@ class Memo:
         self.lock = threading.Lock()
         self.hits = self.misses = 0
 
+    def lookup(self, key: str) -> Any | None:
+        """Probe before batching expensive inputs for the misses."""
+        with self.lock:
+            if key not in self.kept:
+                return None
+            self.kept.move_to_end(key)
+            self.hits += 1
+            return self.kept[key]
+
     def get(self, key: str, make: Callable[[], Any]) -> Any:
         with self.lock:
             if key in self.kept:
