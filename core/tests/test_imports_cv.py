@@ -62,7 +62,7 @@ def test_import_is_one_batch_and_the_record_reads_back(hcm):
     rows = {x["id"]: x for x in hcm.get(f"/api/jobs/{JOB}/batches").json()}
     row = rows[b["batch_id"]]
     assert row["source"] == "agency" and row["total"] == 6 and row["finished_at"]
-    assert row["scored"] + row["failed"] == 6
+    assert row["scored"] + row["no_text"] + row["failed"] == 6
     assert {"duplicates", "no_text", "flagged", "cost_usd", "started_at"} <= set(row)
     names = [e["name"] for e in hcm.get("/api/inspector/events").json()] if as_role(hcm, "fde") else []
     assert "cvs.imported" in names
@@ -76,6 +76,7 @@ def test_mailbox_batch_counts_its_defects(hcm):
     wait_run(hcm, r.json()["batch_id"], tries=600)
     row = next(x for x in hcm.get(f"/api/jobs/{JOB}/batches").json() if x["id"] == r.json()["batch_id"])
     assert row["duplicates"] >= 1 and row["flagged"] >= 1 and row["no_text"] >= 1, row
+    assert row["scored"] + row["no_text"] + row["failed"] == row["total"]
     again = hcm.post(f"/api/jobs/{JOB}/import", json={"source": "mailbox"})
     assert again.status_code == 200 and again.json()["n"] == 0  # nothing waiting: never taken twice
 

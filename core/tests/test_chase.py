@@ -122,3 +122,19 @@ def test_csv_trail_on_a_blind_tenant_carries_aliases_only(sa):
     finally:
         sa.cookies.delete("ats_pod")
         as_role(sa, "recruiter")
+
+
+def test_reminder_omits_withdrawn_people_from_waiting_and_total(hcm):
+    as_role(hcm, "recruiter")
+    sl, _, (_, rc) = send(hcm, "cb-ccm", [BM, RC], skip=4)
+    sid = sl["id"]
+    people = hcm.get(f"/api/shortlists/{sid}").json()["items"]
+    remind = f"/api/shortlists/{sid}/links/{rc['id']}/remind"
+    for i, person in enumerate(people):
+        assert hcm.post(f"/api/submittals/{person['submittal_id']}/status",
+                        json={"status": "WITHDRAWN", "reason": "Role paused"}).status_code == 200
+        if i == 0:
+            assert hcm.post(remind).status_code == 200
+            assert "1 of 1 candidates" in mail(hcm).sent[-1]["body"]
+    assert link_of(hcm, sid, rc["id"])["sla"]["state"] is None
+    assert hcm.post(remind).json()["detail"] == "no outstanding answers on this link"

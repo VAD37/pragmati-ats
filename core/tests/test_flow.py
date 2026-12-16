@@ -34,7 +34,8 @@ def _no_desk(hcm):
 def shortlist(c, job, n=2, skip=0):
     rows = [r for r in c.get(f"/api/jobs/{job}/ranked").json()["rows"] if not (r.get("lock") or {}).get("blocks")]
     rows = rows[skip:skip + n]  # a person locked for another pod cannot be sent: test_locks covers that refusal
-    sl = c.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]}).json()
+    notes = {str(r["cv_id"]): "Manual review found equivalent experience" for r in rows if r["band"] in ("C", "D")}
+    sl = c.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows], "rationales": notes}).json()
     clear_flags(c, sl)
     return sl, rows
 

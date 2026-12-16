@@ -1,6 +1,7 @@
 // Mock of bulk CV import (docs/ux/v2-api.md "Imports"): the job's CV sources, an import as a batch, recent batches.
 // Deterministic: fixed waiting counts and three seeded batches, one of them still running (fixed progress).
 import type { Batch, ImportSource } from '../core/types.imports';
+import type { Run } from '../core/types';
 import type { JobsCtx } from './jobs';
 
 type Intake = { enabled: boolean; source_label: string } | undefined;
@@ -17,14 +18,25 @@ const made: Record<string, Imported[]> = {};
 
 function seeded(labels: Record<string, string>): Batch[] {
   const b = (id: string, source: string, h: number, m: number, total: number, scored: number, duplicates: number, no_text: number, flagged: number, done = total): Batch => ({
-    id, source, label: labels[source] ?? source, status: done < total ? 'running' : 'done', started_at: at(h, m), finished_at: done < total ? null : at(h, m + 2),
-    total, done, scored, duplicates, no_text, flagged, failed: total - scored, cost_usd: 0,
+    id, source, label: labels[source] ?? source, status: done < total ? 'running' : scored + no_text < total ? 'partial' : 'done', started_at: at(h, m), finished_at: done < total ? null : at(h, m + 2),
+    total, done, scored, duplicates, no_text, flagged, failed: done - scored - no_text, cost_usd: 0,
   });
   return [
     b('b-seed-3', 'mailbox', 10, 4, 32, 12, 2, 0, 1, 14),
     b('b-seed-2', 'agency', 9, 12, 30, 29, 3, 1, 2),
-    b('b-seed-1', 'upload', 8, 30, 24, 23, 1, 1, 0),
+    b('b-seed-1', 'upload', 8, 30, 24, 22, 1, 1, 0),
   ];
+}
+
+export function seededReceipt(id: string): Run | undefined {
+  const b = seeded({}).find((row) => row.id === id);
+  if (!b) return undefined;
+  return { id, status: b.status as Run['status'], cost_usd: 0, done: b.done, total: b.total, flagged: b.flagged,
+    items: Array.from({ length: b.total }, (_, i) => ({
+      item_id: i + 1, cv_id: `cv-${i + 1}`, filename: `cv_${i + 1}.pdf`,
+      stage: i >= b.done ? 'queued' : i < b.failed ? 'failed' : 'scored',
+      ingest: i >= b.done ? 'partial' : i < b.failed ? 'failed' : i < b.failed + b.no_text ? 'needs_ocr' : 'complete',
+    })) };
 }
 
 export function importsMock(method: string, path: string, b: Record<string, unknown>, ctx: JobsCtx, intake: Intake): unknown {
@@ -44,7 +56,7 @@ export function importsMock(method: string, path: string, b: Record<string, unkn
     const mine: Batch[] = (made[key] ?? []).map((x) => {
       const fin = ctx.runDone(x.id);
       return { id: x.id, source: x.source, label: x.label, status: fin ? 'done' : 'running', started_at: x.started_at, finished_at: fin ? new Date().toISOString() : null,
-        total: x.n, done: fin ? x.n : Math.floor(x.n / 2), scored: x.n - 1, duplicates: Math.floor(x.n / 10), no_text: 1, flagged: x.source === 'agency' ? 2 : 1, failed: 1, cost_usd: 0 };
+        total: x.n, done: fin ? x.n : Math.floor(x.n / 2), scored: x.n - 1, duplicates: Math.floor(x.n / 10), no_text: 1, flagged: x.source === 'agency' ? 2 : 1, failed: 0, cost_usd: 0 };
     });
     return [...mine.reverse(), ...seeded(labels)];
   }

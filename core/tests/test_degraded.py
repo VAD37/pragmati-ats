@@ -123,7 +123,8 @@ def test_confirm_keyword_only_guest_disclosure_and_rescore_note(env):
     upload(c, jid, ["g1", "g2"])
     ids = [r["cv_id"] for r in rows(c, jid) if r["keyword_only"] and r["fallback_reason"] not in UNASSESSED]
     assert len(ids) == 2
-    sid = c.post("/api/shortlists", json={"job_id": jid, "cv_ids": ids}).json()["id"]
+    notes = {str(i): "Manually reviewed Java development experience" for i in ids}
+    sid = c.post("/api/shortlists", json={"job_id": jid, "cv_ids": ids, "rationales": notes}).json()["id"]
     r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True})  # AI paused: the second check could not run either
     assert r.status_code == 409 and r.json()["needs_confirm_unchecked"] is True and r.json()["n"] == 2
     r = c.post(f"/api/shortlists/{sid}/links", json={"expiry_hours": 24, "blind": True, "confirm_unchecked": True})

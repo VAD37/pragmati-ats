@@ -1,6 +1,6 @@
 // Dev/test mock of the HTTP contract (VITE_MOCK=1). Not part of the shared core.
 import { jobPod, jobsMock, mockPods, resetJobs, type JobsCtx } from './jobs';
-import { importsMock } from './imports';
+import { importsMock, seededReceipt } from './imports';
 import { poolMock } from './pool';
 import { handoffMock, resetHandoffs, type Placed } from './handoff';
 import { mailMock, snapshotMail, type MailCtx, type StoredMail } from './mail';
@@ -129,7 +129,7 @@ const state = {
   window: null as null | { cause: string; since: string; ticket: { id: string; status: string; opened_at: string; target_minutes: number } | null },
   windows: [] as { id: number; cause: string; started_at: string; ended_at: string | null; ticket_id: string | null; cvs_affected: number }[],
   shortlistKw: {} as Record<string, string[]>,
-  pulled: false, reviews: {} as Record<string, IntegrityReview>,
+  pulled: false, reviews: {} as Record<string, IntegrityReview & { scope?: string }>,
   spStart: {} as Record<string, number>, removed: {} as Record<string, string[]>,
 };
 /** How long a mock second check shows as running. */
@@ -230,10 +230,13 @@ function listFacts(s: Seed): Record<string, unknown> {
   if (s.src === 'agency') { out.agency = 'TalentBridge'; out.owned_until = '2027-06-13'; }
   return out;
 }
-function integOf(s: Seed) {
+function integOf(s: Seed, second?: SecondPass) {
   const f = s.integ ?? SEED_INTEG[s.id] ?? [];
-  const reviewed = state.reviews[s.id] ?? null;
-  return { status: (f.length ? 'flagged' : 'clear') as 'flagged' | 'clear', findings: f, ...(reviewed ? { reviewed } : {}) };
+  const keys = new Set([...f, ...(second?.integrity?.findings ?? [])].map((finding) => JSON.stringify([finding.kind, finding.label, [...finding.line_refs].sort()])));
+  const scope = keys.size ? JSON.stringify([...keys].sort()) : undefined;
+  const prior = state.reviews[s.id];
+  const reviewed = prior?.decision === 'confirmed' || (scope && prior?.scope === scope) ? prior : null;
+  return { status: (f.length ? 'flagged' : 'clear') as 'flagged' | 'clear', findings: f, ...(scope ? { review_scope: scope } : {}), ...(reviewed ? { reviewed } : {}) };
 }
 /** Seeded second checks. A CV not listed here shows status none until a run is started. */
 const SP_SEED: Record<string, { score?: number; unavailable?: string }> = {
@@ -252,21 +255,20 @@ function spOf(s: Seed, shown: number): SecondPass {
   const def = scoreOf(s, DEFAULT_W);
   const h = [...s.id].reduce((a, c) => a + c.charCodeAt(0), 0);
   const score = Math.max(0, Math.min(100, seed?.score ?? def + ((h % 25) - 10)));
-  const found = spFlag(s); const reviewed = state.reviews[s.id] ?? null;
+  const found = spFlag(s);
   const delta = score - shown;
   return {
     status: 'done', ...SP_BASE, score, band: bandOf(score), delta, disagrees: bandOf(score) !== bandOf(shown) || Math.abs(delta) >= 15,
     reasons: [{ text: 'Credit analysis and Basel reporting are described with figures.', line_ids: ['p1.L2', 'p1.L4'] }, { text: 'Portfolio size is stated, but the years are not dated.', line_ids: ['p1.L5'] }],
-    integrity: { status: found.length ? 'flagged' : 'clear', findings: found, ...(reviewed && found.length ? { reviewed } : {}) }, cost_usd: 0.012, cached: false, at: new Date().toISOString(),
+    integrity: { status: found.length ? 'flagged' : 'clear', findings: found }, cost_usd: 0.012, cached: false, at: new Date().toISOString(),
   };
 }
-const cleared = (id: string) => state.reviews[id]?.decision === 'cleared';
 function checkOf(sid: string): { items: Row[]; check: ShortlistCheck } {
   const sl = state.shortlists[sid]; const gone = state.removed[sid] ?? [];
   const items = seedsOf(tenantId()).map((x) => rowOf(x, DEFAULT_W)).filter((r) => sl?.cv_ids.includes(r.cv_id) && !gone.includes(r.cv_id));
   const reasons: CheckReason[] = [];
   for (const r of items) {
-    if (cleared(r.cv_id)) continue;
+    if (r.integrity?.reviewed?.decision === 'cleared') continue;
     const first = r.integrity?.status === 'flagged' ? r.integrity.findings[0] : null;
     const second = r.second_pass?.status === 'done' && r.second_pass.integrity?.status === 'flagged' ? r.second_pass.integrity.findings[0] : null;
     if (first) reasons.push({ cv_id: r.cv_id, display_name: r.display_name, kind: first.kind, label: first.label, source: 'first_pass' });
@@ -302,10 +304,11 @@ function rowOf(s: Seed, w: Weights): Row {
     keyword_only: by === 'rules_only', fallback_reason: by === 'rules_only' ? (!state.aiOn ? 'ai_off' : state.fault === 'provider_limit' ? 'ai_quota' : state.spentUsd >= state.capUsd ? 'budget' : state.fault === 'ai_timeout' ? 'ai_timeout' : 'low_confidence') : null, // a seeded keyword row on a healthy day: the AI was unsure (as the real seed)
     must_haves: m, screened_by: by, flags: s.flags ?? [], source_type: s.src ?? 'upload', ingest: s.ingest ?? 'complete',
   };
-  row.integrity = integOf(s);
   Object.assign(row, listFacts(s));
   if (s.integ?.some((f) => f.action.startsWith('Score capped'))) { row.score = Math.min(row.score, 69); row.band = bandOf(row.score); }
   row.second_pass = spOf(s, row.score);
+  row.integrity = integOf(s, row.second_pass);
+  if (row.second_pass.integrity) row.second_pass.integrity.reviewed = row.integrity.reviewed;
   if (s.lock) row.lock = { status: 'SOFT_LOCKED', message: s.lock, blocks: true }; // Silico locks finalists: another pod's finalist cannot be sent (contract S2)
   if (ov) row.overridden_band = ov;
   return row;
@@ -365,7 +368,7 @@ function evidenceOf(cv: string): Evidence {
     },
     extraction: { screened_by: r.screened_by, model: r.screened_by === 'ai' ? 'mock-extractor-1' : null, cache_hit: true, cost_usd: 0, fallback_reason: r.screened_by === 'rules_only' ? 'ai_off' : null },
     lines: raw, masked_lines: masked, pii_counts: { EMAIL: 1, PHONE: 1, NAME: 2, ADDRESS: 1 }, flags: r.flags,
-    integrity: integOf(s), second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
+    integrity: r.integrity, second_pass: r.second_pass, original_band: r.band, overridden_band: state.overrides[cv] ?? null,
     ingest: r.ingest, ingest_facts: r.ingest === 'partial' ? { pages_parsed: 1, pages_total: 4, chars: 4096, status: 'partial' } : r.ingest === 'complete' ? { pages_parsed: 2, pages_total: 2, chars: 4180 + s.name.length * 37, status: 'complete' } : { pages_parsed: 0, pages_total: 3, chars: 0, status: r.ingest },
     file: mockFileInfo(s.name, Math.max(seedsOf(t).indexOf(s), 0), SEEDS[t].length, rawLines(s).map((l) => l.text)),
     ...(s.lock ? { lock: { status: 'SOFT_LOCKED', message: s.lock, blocks: true } } : {}),
@@ -394,6 +397,8 @@ function ranked(q: URLSearchParams): Ranked {
 }
 
 function runOf(id: string): Run {
+  const receipt = id.startsWith('b-seed-') && seededReceipt(id);
+  if (receipt) return receipt;
   const r = state.runs[id] ?? { start: Date.now() - 99999, total: 12 };
   const intake = !!(r as { intake?: boolean }).intake;
   const done = Math.min(r.total, Math.floor((Date.now() - r.start) / 450));
@@ -426,13 +431,22 @@ function guestRows(sid: string): Row[] {
 const aliasOf = (t: Tenant, name: string, i: number) => (/#\d+/.test(name) ? name : `${CONFIG[t].guest.ref_prefix ?? 'Candidate'} #${String(i + 1).padStart(2, '0')}`);
 const linksOf = (sid: string) => Object.values(state.links).filter((l) => l.shortlist === sid);
 const linkStatus = (l: { revoked: boolean; expires_at: string }) => (l.revoked ? 'revoked' : new Date(l.expires_at).getTime() < Date.now() ? 'expired' : 'active');
-const closedFor = (job: string, row: Row): boolean => {
-  const status = state.submittals[`${job}:${row.cv_id}`]?.status;
-  return status === 'REJECTED' || status === 'WITHDRAWN';
+const unavailableFor = (job: string, row: Row): boolean => {
+  const current = `${job}:${row.cv_id}`;
+  const ownStatus = state.submittals[current]?.status;
+  if (row.lock?.blocks || ownStatus === 'REJECTED' || ownStatus === 'WITHDRAWN') return true;
+  const t = tenantId();
+  const pod = jobPod(t, job);
+  return Object.entries(state.submittals).some(([key, s]) => {
+    const [other, cv] = key.split(':');
+    if (cv !== row.cv_id || key === current) return false;
+    return s.status === 'OFFER_ACCEPTED' || s.status === 'PLACED'
+      || (t === 'silico' && s.status === 'INTERVIEW_FINAL' && jobPod(t, other) !== pod);
+  });
 };
 /** Reviewer SLA facts as core/ats_core/chase.py gives them: reminded, or escalated 48 h after the send, while an answer is still owed. */
 function slaOf(l: (typeof state.links)[string]) {
-  const owes = linkStatus(l) === 'active' && guestRows(l.shortlist).some((r) => !state.decisions[l.id]?.[r.cv_id]);
+  const owes = linkStatus(l) === 'active' && flowItems(l.shortlist).some((r) => !r.withdrawn && !r.current_review_id && r.decisions.some((d) => d.link_id === l.id && !d.action));
   const old = !!l.made_at && Date.now() - new Date(l.made_at).getTime() >= 48 * 3_600_000;
   return { state: !owes ? null : old ? 'SLA Escalated' : l.reminders ? 'Auto-Reminder Sent' : null, reminded_at: l.reminded_at ?? null, reminders: l.reminders ?? 0 };
 }
@@ -490,10 +504,12 @@ function flowItems(sid: string) {
     }
     const answered = decisions.filter((d) => d.action).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const alias = aliasOf(t, r.display_name, i);
+    const current = links.length ? latestReviewId(sl.job_id, r.cv_id) : undefined;
     const sub = submittalOf(sl?.job_id ?? 'job-1', r.cv_id);
-    const unavailable = r.lock?.blocks || closedFor(sl?.job_id, r);
+    const unavailable = unavailableFor(sl.job_id, r);
     return { ...r, ref: alias, alias, withdrawn: unavailable ? { at: null, reason: 'no longer available' } : null, held: false, held_reason: null, answer: answered[0] ? { action: answered[0].action as string, reason: answered[0].reason, at: answered[0].at as string } : null,
       decisions, decided: decisions.length > 0 && decisions.every((d) => d.action), ...sub,
+      ...(current && current !== sid ? { current_review_id: current, next_status: null } : {}),
       waiting: decisions.filter((d) => !d.action).map((d) => d.audience ?? 'reviewer'), frozen: decisions.some((d) => !d.action && d.reset?.kind === 'offer_changed') };
   });
 }
@@ -514,7 +530,9 @@ function recordAnswer(token: string, b: Record<string, unknown>) {
   const rows = guestRows(l.shortlist); const ref = String(b.ref ?? '');
   const n = /(\d+)\s*$/.exec(ref);
   const row = rows.find((r) => r.display_name === ref) ?? (n ? rows[Number(n[1]) - 1] : undefined);
-  if (!row || closedFor(state.shortlists[l.shortlist]?.job_id, row)) throw fail(404, 'review profile unavailable');
+  if (!row) throw fail(404, 'review profile unavailable');
+  if (unavailableFor(state.shortlists[l.shortlist].job_id, row)) throw Object.assign(new Error(JSON.stringify({ reason: 'withdrawn' })), { status: 409 });
+  if (state.decisions[l.id]?.[row.cv_id] && !b.revise) throw fail(409, 'Already answered');
   const before = flowItems(l.shortlist).find((i) => i.cv_id === row.cv_id);
   (state.decisions[l.id] ??= {})[row.cv_id] = { action: String(b.action ?? ''), reason: String(b.reason ?? ''), at: new Date().toISOString() };
   const after = flowItems(l.shortlist).find((i) => i.cv_id === row.cv_id);
@@ -545,8 +563,18 @@ function saveFlow(t: Tenant) {
 }
 
 /** The newest shortlist of the job holding the person, with the person's item (steps.latest_review). */
+function latestReviewId(job: string, cv: string) {
+  const sent = new Map<string, string>();
+  for (const link of Object.values(state.links)) {
+    const sid = link.shortlist;
+    const sl = state.shortlists[sid];
+    if (!sent.has(sid) && sl?.job_id === job && sl.cv_ids.includes(cv) && !state.removed[sid]?.includes(cv)) sent.set(sid, link.made_at ?? '');
+  }
+  return [...sent.entries()].sort((a, b) => a[1].localeCompare(b[1])).pop()?.[0];
+}
+
 function reviewOf(job: string, cv: string) {
-  const sid = Object.keys(state.shortlists).filter((k) => state.shortlists[k].job_id === job && state.shortlists[k].cv_ids.includes(cv) && linksOf(k).length).pop();
+  const sid = latestReviewId(job, cv);
   const item = sid ? flowItems(sid).find((x) => x.cv_id === cv) : undefined;
   return sid && item ? { sid, item } : null;
 }
@@ -617,7 +645,7 @@ function mailCtx(t: Tenant): MailCtx {
       const prefix = CONFIG[t].guest.ref_prefix ?? 'Candidate';
       const people = guestRows(sid).map((r, i) => {
         const ref = `${prefix} #${String(i + 1).padStart(2, '0')}`; const musts = (r.must_haves ?? []) as string[];
-        if (closedFor(sl.job_id, r)) return { ref, label: ref, score: null, met: 0, total: 0, flag: 'Withdrawn', canOpen: false };
+        if (unavailableFor(sl.job_id, r)) return { ref, label: ref, score: null, met: 0, total: 0, flag: 'Withdrawn', canOpen: false };
         const flag = r.keyword_only ? 'Keyword match only' : r.flags.map((f) => FLAG[f]).find(Boolean) ?? null;
         return { ref, label: blind ? ref : r.display_name, score: r.keyword_only ? null : r.score, met: musts.filter((v) => v === 'met').length, total: musts.length, flag, canOpen: true };
       });
@@ -628,7 +656,7 @@ function mailCtx(t: Tenant): MailCtx {
     link: (sid, lid) => {
       const hit = Object.entries(state.links).find(([, l]) => l.shortlist === sid && String(l.id) === lid); if (!hit) return null;
       const [token, l] = hit;
-      return { token, audience: l.audience ?? null, blind: l.blind, made_at: l.made_at, expires_at: l.expires_at, delivery: l.delivery, mail: l.mail };
+      return { token, audience: l.audience ?? null, blind: l.blind, made_at: l.made_at, expires_at: l.expires_at, delivery: l.delivery, status: linkStatus(l), mail: l.mail };
     },
   };
 }
@@ -703,7 +731,9 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   }
   if ((m = /^\/api\/cvs\/([^/]+)\/integrity\/review$/.exec(pathname))) {
     if (!['recruiter', 'fde', 'admin'].includes(state.role)) throw Object.assign(new Error('forbidden'), { status: 403 });
-    state.reviews[m[1]] = { decision: b.decision as 'confirmed' | 'cleared', by: state.role, at: new Date().toISOString(), note: String(b.note ?? '') || null };
+    const scope = evidenceOf(m[1]).integrity?.review_scope;
+    if (!scope || (b.decision === 'cleared' && b.review_scope !== scope)) throw Object.assign(new Error('review the current findings before saving a decision'), { status: 409 });
+    state.reviews[m[1]] = { decision: b.decision as 'confirmed' | 'cleared', by: state.role, at: new Date().toISOString(), note: String(b.note ?? '') || null, scope };
     ev('cv.integrity_reviewed', { cv_id: m[1], decision: b.decision }); return { ok: true };
   }
   if (pathname === '/api/jobs/job-1/estimate' || (pathname === '/api/jobs/job-1/cvs' && q.get('dry_run') === 'true')) {
@@ -769,7 +799,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   if ((m = /^\/api\/shortlists\/([^/]+)\/links$/.exec(pathname))) {
     const gate = checkOf(m[1]);
     const demand = state.shortlists[m[1]]?.job_id;
-    const held = gate.items.filter((r) => r.lock?.blocks || closedFor(demand, r));
+    const held = gate.items.filter((r) => unavailableFor(demand, r));
     if (held.length) throw Object.assign(new Error(JSON.stringify({ detail: `${held.length} person(s) on this shortlist are no longer available`, reason: 'locked', cv_ids: held.map((r) => r.cv_id) })), { status: 409 });
     const gone = state.removed[m[1]] ?? [];
     if (gate.check.status === 'failed') { ev('shortlist.check_failed', { n: gate.check.reasons.length }, 'guardrail_catch_rate'); throw Object.assign(new Error(JSON.stringify({ needs_review: true, check: gate.check })), { status: 409 }); }
@@ -779,6 +809,13 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     if (gate.check.status === 'unavailable') ev('shortlist.sent_unchecked', { n: nUnchecked });
     const kn = (state.shortlistKw[m[1]] ?? []).filter((c) => !gone.includes(c)).length;
     if (kn > 0 && !b.confirm_keyword_only) throw Object.assign(new Error(JSON.stringify({ needs_confirm: true, keyword_only_count: kn })), { status: 409 });
+    const saved = state.rationales[m[1]] ?? {};
+    const notes = (b.rationales ?? {}) as Record<string, string>;
+    const needed = gate.items.filter((r) => !saved[r.cv_id] && ['C', 'D'].includes(r.overridden_band ?? r.band));
+    const missing = needed.filter((r) => !notes[r.cv_id]);
+    if (missing.length) throw Object.assign(new Error(JSON.stringify({ reason: 'rationale_required', cv_ids: missing.map((r) => r.cv_id) })), { status: 409 });
+    if (needed.some((r) => Array.from(notes[r.cv_id].trim()).length < 20)) throw fail(422, 'Shortlist reason too short');
+    const saveReasons = () => { state.rationales[m![1]] = { ...saved, ...Object.fromEntries(needed.map((r) => [r.cv_id, notes[r.cv_id].trim()])) }; };
     if (kn > 0) ev('shortlist.keyword_confirm', { choice: 'Send anyway', k: kn });
     const id = `ln-${Object.keys(state.links).length + 1}`; const token = `tok${Math.random().toString(36).slice(2, 10)}`;
     const blind = t === 'silico' ? true : !!b.blind;
@@ -794,6 +831,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     if (rc) {
       if (!rc.length || rc.length > 6) throw fail(400, 'recipients: 1 to 6');
       if (rc.some((r) => !r.audience || r.audience.length > 60 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email ?? '')) || new Set(rc.map((r) => r.audience)).size !== rc.length) throw fail(400, 'recipients: audience and email');
+      saveReasons();
       const made = rc.map((r, i) => {
         const lid = `ln-${Object.keys(state.links).length + 1}`; const tk = `tok${Math.random().toString(36).slice(2, 10)}${i}`;
         state.links[tk] = { id: lid, url: `/g/${tk}`, token: tk, expires_at, blind, status: 'active', shortlist: m![1], revoked: false, audience: r.audience, email: r.email, delivery: { status: 'sent', at: now }, made_at: now };
@@ -804,6 +842,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
       ev('guest.link_sent', { link_id: made[0].id }, 'time_to_shortlist');
       return { links: made, keyword_only_count: kn, unchecked_count: nUnchecked, check: gate.check, notices, submittals };
     }
+    saveReasons();
     const link = { id, url: `/g/${token}`, token, expires_at, blind, status: 'active', shortlist: m[1], revoked: false, audience: null, email: null, delivery: { status: 'none', at: null }, made_at: now };
     state.links[token] = link; ev('guest.link_sent', { link_id: id }, 'time_to_shortlist'); return { ...link, notices, submittals };
   }
@@ -821,7 +860,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const l = Object.values(state.links).find((x) => String(x.id) === m![2] && x.shortlist === m![1]); if (!l) throw fail(404, 'link not found');
     if (state.role === 'viewer') throw fail(403, 'viewer is read-only: pick a role to make changes');
     if (linkStatus(l) !== 'active') throw fail(409, 'the link is no longer active');
-    if (!guestRows(l.shortlist).some((r) => !state.decisions[l.id]?.[r.cv_id])) throw fail(409, 'this reviewer has answered for everyone');
+    if (!flowItems(l.shortlist).some((r) => !r.withdrawn && !r.current_review_id && r.decisions.some((d) => d.link_id === l.id && !d.action))) throw fail(409, 'this reviewer has answered for everyone');
     if (l.reminded_at && Date.now() - new Date(l.reminded_at).getTime() < 3_600_000) throw Object.assign(new Error(JSON.stringify({ detail: 'one reminder per link per hour', next_allowed_at: new Date(new Date(l.reminded_at).getTime() + 3_600_000).toISOString() })), { status: 409 });
     l.reminded_at = new Date().toISOString(); l.reminders = (l.reminders ?? 0) + 1;
     ev('link.reminded', { link_id: l.id, shortlist_id: m[1], audience: l.audience, reminders: l.reminders });
@@ -844,7 +883,8 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     if (exit ? !NEXT[s.status] : NEXT[s.status] !== to) throw fail(409, `${s.status} to ${to} is not a legal move`);
     const [jobOf, cvOf] = (Object.keys(state.submittals).find((k) => state.submittals[k] === s) as string).split(':');
     const stepCols = exit ? {} : mockStep(t, to, b, jobOf, cvOf);
-    if (!exit && jobOf && jobsCtx(t).pool().find((r) => r.cv_id === cvOf)?.lock?.blocks) {
+    const candidate = jobsCtx(t).pool().find((r) => r.cv_id === cvOf);
+    if (!exit && candidate && unavailableFor(jobOf, candidate)) {
       throw Object.assign(new Error(JSON.stringify({ detail: 'this person is no longer available: another team holds them', reason: 'locked_elsewhere', lock: { status: 'SOFT_LOCKED' } })), { status: 409 });
     }
     if (exit) (s as { exit_reason?: string | null }).exit_reason = String(b.reason ?? '').trim().slice(0, 200) || null;
@@ -926,9 +966,14 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
       title: job?.title ?? sl?.job_title ?? JOB_TITLE[t][0], unit: job?.unit ?? sl?.unit ?? JOB_TITLE[t][1],
       kwIds: l ? state.shortlistKw[l.shortlist] ?? [] : [],
     });
-    if (sl) guest.profiles = guest.profiles.map((p, i) => closedFor(sl.job_id, rows[i])
-      ? { ref: p.ref, withdrawn: true, held: true, held_text: 'Withdrawn', score: null, band: null, reason: '', evidence: [], removed: {}, residual_pii_scan: 'PASS' }
-      : p);
+    if (sl && l) guest.profiles = guest.profiles.map((p, i) => {
+      if (unavailableFor(sl.job_id, rows[i])) return { ref: p.ref, withdrawn: true, held: true, held_text: 'Withdrawn', score: null, band: null, reason: '', evidence: [], removed: {}, residual_pii_scan: 'PASS' };
+      const cv = rows[i].cv_id;
+      const answer = state.decisions[l.id]?.[cv];
+      const reset = state.resets[resetKey(l.shortlist, l.audience, cv)];
+      if (answer && reset && answer.at <= reset.at) return { ...p, answer: null, reset: { kind: reset.kind } };
+      return answer ? { ...p, answer } : p;
+    });
     return guest;
   }
   if (pathname === '/api/inspector/events') { const after = Number(q.get('after') ?? 0); return state.events.filter((e) => e.id > after); }

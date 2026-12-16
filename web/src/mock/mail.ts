@@ -6,7 +6,7 @@ type Tenant = 'default' | 'silico';
 export interface MailPerson { ref: string; label: string; score: number | null; met: number; total: number; flag: string | null; canOpen: boolean }
 export type StoredMail = Pick<LinkMail, 'subject' | 'text' | 'html' | 'mask'>;
 interface MailShortlist { job_title: string; unit: string; years?: number; musts: string[]; sourceRef?: string | null; people: MailPerson[] }
-interface MailLink { token: string; audience: string | null; blind: boolean; made_at?: string; expires_at: string; delivery?: { status: string; at: string | null }; mail?: StoredMail }
+interface MailLink { token: string; audience: string | null; blind: boolean; made_at?: string; expires_at: string; delivery?: { status: string; at: string | null }; status?: LinkMail['status']; mail?: StoredMail }
 export interface MailCtx {
   tenant: Tenant;
   /** The shortlist as the email shows it, or null when unknown. */
@@ -82,7 +82,8 @@ function render(t: Tenant, sid: string, audience: string, sl: MailShortlist, bas
 const fail = (status: number, detail: string) => Object.assign(new Error(JSON.stringify({ detail })), { status });
 const origin = () => typeof window !== 'undefined' ? window.location.origin : '';
 
-export function snapshotMail(ctx: MailCtx, sid: string, link: MailLink, mask = `${link.token.slice(0, 3)}…`): StoredMail | undefined {
+export function snapshotMail(ctx: MailCtx, sid: string, link: Pick<MailLink, 'token' | 'audience' | 'blind' | 'made_at' | 'expires_at'>,
+  mask = `${link.token.slice(0, 3)}…`): StoredMail | undefined {
   const sl = ctx.shortlist(sid, link.blind);
   if (!link.audience || !sl) return undefined;
   return { ...render(ctx.tenant, sid, link.audience, sl, origin(), mask, link.made_at ?? new Date().toISOString(), link.expires_at), mask };
@@ -100,9 +101,9 @@ export function mailMock(method: string, pathname: string, b: Record<string, unk
   }
   if ((m = /^\/api\/shortlists\/([^/]+)\/links\/([^/]+)\/mail$/.exec(pathname)) && method === 'GET') {
     const l = ctx.link(m[1], m[2]); if (!l || !l.audience) throw fail(404, 'no review email for this link');
-    const r = l.mail ?? snapshotMail(ctx, m[1], l, '…');
+    const r = l.status === 'active' || !l.mail ? snapshotMail(ctx, m[1], l, l.mail?.mask ?? '…') : l.mail;
     if (!r) throw fail(404, 'shortlist not found');
-    return { link_id: m[2], audience: l.audience, ...r, stored: !!l.mail, delivery: l.delivery ?? { status: 'none', at: null } };
+    return { link_id: m[2], audience: l.audience, ...r, status: l.status, stored: !!l.mail, delivery: l.delivery ?? { status: 'none', at: null } };
   }
   return undefined;
 }

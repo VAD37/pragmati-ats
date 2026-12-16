@@ -54,13 +54,13 @@ export const api = {
   estimate: (id: string, n_files: number, demo_batch = false) => post<Estimate>(`/api/jobs/${id}/estimate`, demo_batch ? { demo_batch: true } : { n_files }),
   previewUpload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }) =>
     req<Estimate>('POST', `/api/jobs/${id}/cvs?dry_run=true`, source, files),
-  upload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, source, files),
+  upload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }, confirm_spend?: string) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, { ...source, confirm_spend }, files),
   pullIntake: (id: string) => post<PullResult>(`/api/jobs/${id}/intake/pull`),
   integrity: (id: string) => get<IntegrityReport>(`/api/jobs/${id}/integrity`),
   reviewIntegrity: (cv: string, decision: 'confirmed' | 'cleared', note: string, reviewScope?: string) => post<{ ok?: boolean }>(`/api/cvs/${cv}/integrity/review`, { decision, note, review_scope: reviewScope }),
   deadLetters: () => get<{ max_attempts: number; items: DeadLetter[] }>('/api/inspector/outbox/dead'),
   retryDead: (id: number) => post<{ ok: boolean }>(`/api/inspector/outbox/${id}/retry`),
-  demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),
+  demoBatch: (id: string, confirm_spend?: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`, { confirm_spend }),
   run: (id: string) => get<Run>(`/api/runs/${id}`),
   evidence: (cv: string, job: string) => get<Evidence>(`/api/cvs/${cv}?job_id=${encodeURIComponent(job)}`),
   eraseCandidate: (id: number) => post<ErasureReceipt>(`/api/candidates/${id}/erase`),
@@ -124,6 +124,6 @@ export function linkBlock(e: unknown): LinkBlock | null {
   try {
     const j = JSON.parse(String((e as Error).message)) as LinkBlock & { detail?: LinkBlock };
     const d = j.detail && typeof j.detail === 'object' ? j.detail : j;
-    return d.needs_review || d.pending || d.needs_confirm_unchecked || d.reason === 'locked' ? d : null;
+    return d.needs_review || d.pending || d.needs_confirm_unchecked || d.reason === 'locked' || d.reason === 'rationale_required' ? d : null;
   } catch { return null; }
 }

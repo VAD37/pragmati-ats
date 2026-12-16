@@ -40,7 +40,8 @@ describe('second check (mock api)', () => {
     expect((await api.shortlist(sl.id)).check?.status).toBe('passed');
     expect((await api.createLink(sl.id, 72, false)).status).toBe('active');
     const sl2 = await api.createShortlist('job-1', ['cv-05']);
-    await api.reviewIntegrity('cv-05', 'cleared', '');
+    const scope = (await api.evidence('cv-05', 'job-1')).integrity?.review_scope;
+    await api.reviewIntegrity('cv-05', 'cleared', '', scope);
     expect((await api.shortlist(sl2.id)).check?.status).toBe('passed');
   });
 
@@ -48,7 +49,7 @@ describe('second check (mock api)', () => {
     const p = await api.createShortlist('job-1', ['cv-03']);
     expect(p.second_pass?.pending).toBe(1);
     expect(linkBlock(await api.createLink(p.id, 72, false).catch((x) => x))).toMatchObject({ pending: true });
-    const u = await api.createShortlist('job-1', ['cv-01', 'cv-09']);
+    const u = await api.createShortlist('job-1', ['cv-01', 'cv-09'], { 'cv-09': 'Equivalent experience verified by the panel' });
     expect(linkBlock(await api.createLink(u.id, 72, false).catch((x) => x))).toMatchObject({ needs_confirm_unchecked: true, n: 1 });
     expect((await api.createLink(u.id, 72, false, false, true)).status).toBe('active');
   });

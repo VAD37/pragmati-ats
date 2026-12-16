@@ -6,7 +6,7 @@ import { flow } from '../api.flow';
 import type { Row, SendNotice, ShortlistCheck } from '../types';
 import type { FlowLink, FlowShortlist, Position, Reviewer } from '../types.flow';
 import { useApp } from '../state';
-import { Button, ErrorState, Icon, Modal, Skeleton, Tag } from '../components/ui';
+import { Button, ErrorState, Icon, Modal, Skeleton, Tag, WhyBox } from '../components/ui';
 import { guideDone, setGuideGuestUrl } from '../components/Guide';
 import { absUrl, fmtTime, isKw } from '../util';
 import { poll } from '../poll';
@@ -37,6 +37,9 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   const [blind, setBlind] = useState(alwaysBlind);
   const [sl, setSl] = useState<FlowShortlist | null>(null);
   const people = sl?.items ?? rows;
+  const [draftReasons, setDraftReasons] = useState<Record<string, string>>({});
+  const needsReason = (sl?.items ?? []).filter((p) => !p.rationale && ['C', 'D'].includes(p.overridden_band ?? p.band));
+  const missingReason = needsReason.some((p) => Array.from((draftReasons[p.cv_id] ?? '').trim()).length < 20);
   const [prepErr, setPrepErr] = useState(false);
   const [position, setPosition] = useState<Position | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +78,12 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     if (!sl || busy || removing) return;
     setRemoving(String(cv));
     try {
-      const next = await api.removeFromShortlist(sl.id, cv);
+      const next = await api.removeFromShortlist(sl.id, cv).catch(async () => {
+        const latest = await flow.shortlist(sl.id);
+        if (latest.items.some((item) => String(item.cv_id) === String(cv))) return null;
+        return latest; // The server may have applied the removal before the response was lost.
+      });
+      if (!next) { toast(S.removeFailed, 'err'); return; }
       setSl(next);
       setBlockedIds((ids) => ids.filter((id) => id !== String(cv)));
       setUncheckedAsk(null);
@@ -87,12 +95,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   };
 
   const send = async (confirmKw = confirmed, unchecked: ShortlistCheck | null = null) => {
-    if (!sl || busy || removing) return;
+    if (!sl || busy || removing || missingReason) return;
     if (check?.status === 'unavailable' && !unchecked) { setUncheckedAsk(check); return; }
     setBusy(true);
     try {
       const consent = unchecked ? { confirm_unchecked: true, unchecked_reasons: Object.fromEntries(unchecked.reasons.map((r) => [String(r.cv_id), r.kind])) } : {};
       const r = await flow.send(sl.id, { expiry_hours: hours, blind: alwaysBlind || blind, recipients: to,
+        rationales: Object.fromEntries(needsReason.map((p) => [p.cv_id, draftReasons[p.cv_id].trim()])),
         ...(confirmKw ? { confirm_keyword_only: true } : {}), ...consent });
       const known: Record<string, string> = {};
       r.links.forEach((l) => { const u = l.url || (l.token ? `/g/${l.token}` : ''); if (u && !held) { known[String(l.id)] = absUrl(u); rememberLink(l, u); } });
@@ -100,7 +109,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
       try {
         const kwIds = people.filter((p) => isKw(p)).map((p) => p.cv_id);
         if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
-        const newest = r.links.at(-1);
+        const newest = r.links[r.links.length - 1];
         guideDone('send');
         if (newest && known[String(newest.id)]) setGuideGuestUrl(known[String(newest.id)]);
       } catch { /* Link creation succeeded even if this browser cannot keep the guide or rescore notice. */ }
@@ -110,7 +119,9 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     } catch (e) {
       const lb = linkBlock(e);
       const nc = needsConfirm(e);
-      if (lb?.reason === 'locked') { setBlockedIds((lb.cv_ids ?? []).map(String)); toast(S.sendLocked, 'err'); }
+      if (lb?.reason === 'rationale_required') {
+        try { setSl(await flow.shortlist(sl.id)); } catch { toast(S.linkErr, 'err'); }
+      } else if (lb?.reason === 'locked') { setBlockedIds((lb.cv_ids ?? []).map(String)); toast(S.sendLocked, 'err'); }
       else if (lb?.check) {
         setSl({ ...sl, check: lb.check });
         if (lb.needs_confirm_unchecked) setUncheckedAsk(lb.check);
@@ -185,7 +196,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
         : <>
           <Button disabled={busy || !!removing || !!ask || !!uncheckedAsk} onClick={() => onClose(false)}>{S.cancel}</Button>
           {viewer && <Tag>{S.evViewOnly}</Tag>}
-          <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || !emailsOk || !!removing || !!blocked.length || check?.status === 'pending'} onClick={() => void send()}>{MAIL.createLinks}</Button>
+          <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || missingReason || !emailsOk || !!removing || !!blocked.length || check?.status === 'pending'} onClick={() => void send()}>{MAIL.createLinks}</Button>
         </>}>
       {links ? (
         <>
@@ -230,6 +241,10 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
             })}
           </ul>
           {!viewer && !sl && <Skeleton rows={2} />}
+          {needsReason.map((p) => (
+            <WhyBox key={p.cv_id} label={`${p.display_name} · ${S.evWhyLabel}`} rows={2}
+              value={draftReasons[p.cv_id] ?? ''} onChange={(v) => setDraftReasons((prev) => ({ ...prev, [p.cv_id]: v }))} />
+          ))}
           {check?.status === 'pending' && <div className="sc-line" role="status" data-testid="check-pending"><i className="spin" />{S.checkRunning}</div>}
           <div className="field">
             <div className="sm-to-head">

@@ -30,6 +30,25 @@ STAGE_LABEL = {"SUBMITTED": "Submitted", "INTERVIEW_FINAL": "Interview", "OFFER_
 CSV_COLUMNS = ("job", "unit", "person", "name", "reviewer", "decision", "reason", "answered_at", "stage", "stage_reason", "interview_at", "start_date")
 
 
+def pending_reviews(cur, tenant, sid: int) -> dict[str, list[dict]]:
+    """Only current, available people count towards the reminder and its denominator."""
+    from ats_core import steps
+
+    dec = flow.decisions(cur, tenant, sid)
+    gone = flow._withdrawn_refs(cur, tenant, sid)
+    refs = guestmod.cv_refs(cur, tenant, sid)
+    cur.execute("SELECT s.job_id, d.id AS cv_id, d.candidate_id FROM shortlists s JOIN shortlist_items i ON i.shortlist_id=s.id"
+                " JOIN cv_documents d ON d.id=i.cv_id WHERE s.id=%s", (sid,))
+    rows = cur.fetchall()
+    if not rows:
+        return {}
+    current = steps.latest_reviews(cur, rows[0]["job_id"], [r["candidate_id"] for r in rows if r["candidate_id"]])
+    for r in rows:
+        if current.get(r["candidate_id"], {}).get("shortlist_id", sid) != sid:
+            gone.add(refs.get(r["cv_id"]))
+    return {ref: entries for ref, entries in dec.items() if ref not in gone}
+
+
 def owing(dec: dict[str, list[dict]]) -> dict[int, int]:
     """{link_id: people this reviewer has not answered for yet}."""
     out: dict[int, int] = {}
@@ -55,7 +74,7 @@ def sla_of(tenant, row: dict, owes: bool, now: datetime | None = None) -> dict:
 
 def with_sla(cur, tenant, shortlist_id: int, rows: list[dict], links: list[dict], now: datetime | None = None) -> list[dict]:
     """Add `sla` to the public links of one shortlist (same order as `rows`)."""
-    owes = owing(flow.decisions(cur, tenant, shortlist_id)) if rows else {}
+    owes = owing(pending_reviews(cur, tenant, shortlist_id)) if rows else {}
     by = {r["id"]: r for r in rows}
     return [{**l, "sla": sla_of(tenant, by[l["id"]], l["id"] in owes, now)} for l in links]
 
@@ -106,20 +125,21 @@ def register(app: FastAPI, tenant, *, st, writer, reader, limit, shortlist_view)
                 raise HTTPException(409, "this link was made without a reviewer address")
             if guestmod.link_status(l) != "active":
                 raise HTTPException(409, "the link is no longer active")
-            waiting = owing(flow.decisions(cur, tenant, sid)).get(link_id, 0)
+            reviews = pending_reviews(cur, tenant, sid)
+            waiting = owing(reviews).get(link_id, 0)
             if not waiting:
-                raise HTTPException(409, "this reviewer has answered for everyone")
+                raise HTTPException(409, "no outstanding answers on this link")
             now = datetime.now(UTC)
             if l.get("reminded_at") and now - l["reminded_at"] < GAP:
                 return JSONResponse({"detail": "one reminder per link per hour", "next_allowed_at": (l["reminded_at"] + GAP).isoformat()}, status_code=409)
             cur.execute("UPDATE guest_links SET reminded_at=now(), reminders=reminders+1 WHERE id=%s RETURNING reminders", (link_id,))
             n = cur.fetchone()["reminders"]
-            cur.execute("SELECT s.job_id, j.title, j.unit, (SELECT count(*) FROM shortlist_items i WHERE i.shortlist_id=s.id) AS n"
+            cur.execute("SELECT s.job_id, j.title, j.unit"
                         " FROM shortlists s JOIN jobs j ON j.id=s.job_id WHERE s.id=%s", (sid,))
             job = cur.fetchone()
             key = f"review-reminder-{link_id}-{n}"
             if tenant.get("review_mail"):  # the tenant's reminder template (mailtpl.py); no link in it
-                m = mailtpl.render_reminder(tenant, audience=l["audience"], job=job, waiting=waiting, n=job["n"], created_at=l["created_at"], expires_at=l["expires_at"])
+                m = mailtpl.render_reminder(tenant, audience=l["audience"], job=job, waiting=waiting, n=len(reviews), created_at=l["created_at"], expires_at=l["expires_at"])
                 subject, body, extra = m["subject"], m["text"], {"html": m["html"]}
             else:
                 subject, extra = f"Reminder: shortlist for review: {job['title']}"[:120], {}

@@ -28,6 +28,8 @@ export interface GuestProfileExtra {
   availability?: 'available' | 'bench' | string | null;
   /** The answer this link already holds for the person, if any. */
   answer?: GuestAnswer | null;
+  /** The previous answer is historical. Submit the next decision as a revision. */
+  reset?: { kind: 'ask_again' | 'offer_changed' };
   erased?: boolean;
 }
 export interface GuestExtra {

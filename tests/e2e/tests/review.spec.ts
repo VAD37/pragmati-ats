@@ -70,7 +70,7 @@ async function sendOne(page: Page, job: typeof carbon | typeof silico) {
   const modal = page.getByRole('dialog');
   const sent = page.waitForResponse((response) => response.request().method() === 'POST'
     && /^\/api\/shortlists\/\d+\/links$/.test(new URL(response.url()).pathname));
-  await modal.getByRole('button', { name: 'Send link', exact: true }).click();
+  await modal.getByRole('button', { name: 'Create links', exact: true }).click();
   const response = await sent;
   expect(response.status()).toBe(200);
   expect(await response.json()).toMatchObject({
@@ -152,11 +152,11 @@ test.describe('Carbon', () => {
 test.describe('Silico', () => {
   test.skip(tenant === 'carbon', 'Runs against the Silico stack.');
 
-  test('the client reviews a blind profile and the recruiter sees the interview request', async ({ browser, page, request }) => {
+  test('the client reviews a blind profile, then the recruiter books and withdraws the submission', async ({ browser, page, request }) => {
     const { links, rowName } = await sendOne(page, silico);
     const link = links.get('Client lead')!;
-    const guestPath = new URL(link).pathname;
-    const response = await request.get(`/api/guest/${guestPath.slice('/g/'.length)}`, { maxRedirects: 0 });
+    const guestPath = `/api${new URL(link).pathname.replace('/g/', '/guest/')}`;
+    const response = await request.get(guestPath, { maxRedirects: 0 });
     expect(response.status()).toBe(200);
     const payload = await response.json();
     expect(payload).toMatchObject({ blind: true, audience: 'Client lead', profiles: [{ ref: rowName, residual_pii_scan: 'PASS', answer: null }] });
@@ -175,6 +175,33 @@ test.describe('Silico', () => {
     const person = page.getByTestId('person').filter({ hasText: rowName });
     const decision = person.getByTestId('decision').filter({ hasText: 'Client lead' });
     await expect(decision.getByText('Interview', { exact: true })).toBeVisible();
-    await expect(person.getByTestId('step').getByRole('button', { name: 'Set interview' })).toBeEnabled();
+    const stage = person.getByTestId('stage');
+    await expect(stage).toContainText('Submitted');
+    const interview = person.getByTestId('step');
+    await interview.getByRole('textbox', { name: 'Place or link' }).fill('Local rehearsal room');
+    await interview.getByRole('button', { name: 'Book final interview' }).click();
+    await expect(stage).toContainText('Finalist');
+    await expect(person.getByText('Reserved for this pod', { exact: true })).toBeVisible();
+    await expect(person.getByTestId('step-facts')).toContainText('Local rehearsal room');
+
+    await person.getByRole('button', { name: 'Withdraw…', exact: true }).click();
+    const withdrawal = person.getByTestId('withdraw');
+    await expect(withdrawal).toContainText('Closes submission and releases this hold');
+    const reason = 'The engineer withdrew from this role.';
+    await withdrawal.getByRole('textbox', { name: 'Reason, one line' }).fill(reason);
+    const closed = page.waitForResponse((reply) => reply.request().method() === 'POST'
+      && /^\/api\/submittals\/\d+\/status$/.test(new URL(reply.url()).pathname));
+    await withdrawal.getByRole('button', { name: 'Withdraw submission' }).click();
+    const closedReply = await closed;
+    expect(closedReply.ok()).toBe(true);
+    expect(await closedReply.json()).toMatchObject({ status: 'WITHDRAWN', global_lock_status: 'AVAILABLE' });
+
+    await page.reload();
+    await expect(stage).toContainText('Withdrawn');
+    await expect(person.getByTestId('exit-line')).toContainText(reason);
+    await expect(person.getByText('Reserved for this pod', { exact: true })).toHaveCount(0);
+    const withdrawnGuest = await request.get(guestPath, { maxRedirects: 0 });
+    expect(withdrawnGuest.ok()).toBe(true);
+    expect((await withdrawnGuest.json()).profiles).toEqual([{ ref: rowName, withdrawn: true }]);
   });
 });

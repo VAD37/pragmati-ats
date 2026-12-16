@@ -222,7 +222,7 @@
      "wait": 1200
     },
     {
-     "click": "button:has-text(\"Send link\")"
+     "click": "button:has-text(\"Create links\")"
     },
     {
      "wait": 800
@@ -283,7 +283,7 @@
      "wait": 1200
     },
     {
-     "click": "button:has-text(\"Send link\")"
+     "click": "button:has-text(\"Create links\")"
     },
     {
      "wait": 800

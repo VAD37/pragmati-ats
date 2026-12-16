@@ -101,7 +101,7 @@ export interface Row {
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
 export interface Ranked { rows: Row[]; weights: Weights; sort_by?: 'fit' | 'checklist'; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }
-export interface Estimate { manual_files?: number; cached_files?: number; skipped?: { file: string; reason: string }[]; run_limit_usd?: number; est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number; ceiling_usd?: number | null }
+export interface Estimate { confirmation?: string; manual_files?: number; cached_files?: number; skipped?: { file: string; reason: string }[]; run_limit_usd?: number; est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number; ceiling_usd?: number | null }
 export interface RunItem { item_id?: number; cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string; keyword_only?: boolean }
 export interface Run {
   id: string; status: 'queued' | 'running' | 'done' | 'partial'; total: number; done: number; cost_usd: number; items: RunItem[];

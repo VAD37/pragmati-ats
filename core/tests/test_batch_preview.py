@@ -63,3 +63,51 @@ def test_same_name_failure_isolated_and_no_seed_identity(hcm, monkeypatch):
         cur.execute("SELECT display_name, source_type FROM cv_documents WHERE id=%s", (scored["cv_id"],))
         doc = cur.fetchone()
     assert doc["display_name"] != "Seed Person" and doc["source_type"] == "external_direct"
+
+
+def test_recent_timeouts_still_require_confirmation(hcm, monkeypatch):
+    from ats_core import degraded
+    from ats_core.pipeline.extract import MockAI
+
+    c = as_role(hcm, "recruiter")
+    eng = c.app_.state.engine
+    assert isinstance(eng.ai, MockAI)
+    # Exercise the paid-deployment guard with the existing fake client.
+    monkeypatch.setattr(eng, "ai_mode", "anthropic")
+    with eng.db.tx() as cur:
+        cur.execute("INSERT INTO ai_calls(fallback_reason) SELECT 'ai_timeout' FROM generate_series(1, 3)")
+        assert degraded.sync(cur)["cause"] == "slow_ai"
+    assert eng.make_ctx().fault is None
+    batch = [("files[]", ("cv.txt", cv_text("slow-fresh"), "text/plain"))]
+    before = c.get(f"/api/jobs/{JOB}/batches").json()
+    calls = eng.ai.calls
+    estimate = c.post(URL + "?dry_run=true", files=batch).json()
+    assert estimate["cause"] == "slow_ai" and estimate["modal"] and estimate["est_cost_usd"] > 0
+    assert c.post(URL, files=batch).status_code == 409
+    approved = {"confirm_spend": estimate["confirmation"]}
+    changed = [("files[]", ("cv.txt", cv_text("different"), "text/plain"))]
+    assert c.post(URL, files=changed, data=approved).status_code == 409
+    assert c.post(URL, files=batch + changed, data=approved).status_code == 409
+    assert eng.ai.calls == calls and c.get(f"/api/jobs/{JOB}/batches").json() == before
+    r = c.post(URL, files=batch, data=approved)
+    assert r.status_code == 202, r.text
+    assert wait_run(c, r.json()["run_id"])["fresh"] == 1 and eng.ai.calls == calls + 1
+    # A fully cached batch remains free and needs no approval.
+    assert wait_run(c, c.post(URL, files=batch).json()["run_id"])["cached"] == 1
+    assert eng.ai.calls == calls + 1
+
+
+def test_demo_batch_uses_same_confirmation(hcm, monkeypatch):
+    from ats_core.pipeline.extract import MockAI
+
+    c = as_role(hcm, "recruiter")
+    engine = hcm.app_.state.engine
+    assert isinstance(engine.ai, MockAI)
+    monkeypatch.setattr(engine, "ai_mode", "anthropic")
+    path = f"/api/jobs/{JOB}/demo-batch"
+    estimate = c.post(f"/api/jobs/{JOB}/estimate", json={"demo_batch": True}).json()
+    assert estimate["modal"]
+    assert c.post(path).status_code == 409
+    r = c.post(path, json={"confirm_spend": estimate["confirmation"]})
+    assert r.status_code == 202, r.text
+    assert wait_run(c, r.json()["run_id"])["status"] == "done"

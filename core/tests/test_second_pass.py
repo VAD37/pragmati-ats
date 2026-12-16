@@ -254,15 +254,22 @@ def test_unavailable_needs_confirm_and_records_the_send(sp):
     c.post("/api/inspector/kill", json={"ai_on": False, "reason": "test"})
     try:
         calls = c.fake.calls
-        sl = c.post("/api/shortlists", json={"job_id": JOB, "cv_ids": fresh}).json()
+        notes = {str(i): "Manual work sample confirms equivalent experience" for i in fresh}
+        sl = c.post("/api/shortlists", json={"job_id": JOB, "cv_ids": fresh, "rationales": notes}).json()
         assert c.fake.calls == calls
         assert all(it["second_pass"]["status"] == "unavailable" and it["second_pass"]["unavailable_reason"] == "ai_off" for it in sl["items"])
         assert sl["check"]["status"] == "unavailable" and sl["check"]["n"] == 2
         r = c.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 24, "confirm_keyword_only": True})
         assert r.status_code == 409 and r.json()["needs_confirm_unchecked"] is True and r.json()["n"] == 2
-        r = c.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 24, "confirm_keyword_only": True, "confirm_unchecked": True})
+        payload = {"expiry_hours": 24, "confirm_keyword_only": True, "confirm_unchecked": True}
+        stale = c.post(f"/api/shortlists/{sl['id']}/links", json={**payload, "unchecked_reasons": {str(fresh[0]): "ai_off"}})
+        assert stale.status_code == 409 and stale.json()["n"] == 2
+        assert not c.get(f"/api/shortlists/{sl['id']}").json()["links"]
+        with c.app.state.db.tx() as cur:
+            last = cur.execute("SELECT coalesce(max(id),0) AS id FROM events").fetchone()["id"]
+        r = c.post(f"/api/shortlists/{sl['id']}/links", json={**payload, "unchecked_reasons": {str(cv): "ai_off" for cv in fresh}})
         assert r.status_code == 200 and r.json()["unchecked_count"] == 2
-        ev = events(c, "shortlist.sent_unchecked")[-1]
+        ev = next(e for e in c.get(f"/api/inspector/events?after={last}").json() if e["name"] == "shortlist.sent_unchecked")
         assert ev["props"]["n"] == 2 and ev["props"]["shortlist_id"] == sl["id"]
     finally:
         c.post("/api/inspector/kill", json={"ai_on": True})

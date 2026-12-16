@@ -143,10 +143,20 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN scores s ON s.cv_id=d.id AND s.job_id=d.job_id"
         " LEFT JOIN candidates c ON c.id=d.candidate_id WHERE i.shortlist_id=%s ORDER BY i.position", (shortlist_id,))
     rows = cur.fetchall()
-    own = {}
+    own, reopened = {}, {}
     if link_id is not None:
-        cur.execute("SELECT DISTINCT ON (ref) ref, action, reason, created_at FROM guest_answers WHERE link_id=%s ORDER BY ref, id DESC", (link_id,))
-        own = {a["ref"]: {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()} for a in cur.fetchall()}
+        # This link's latest answer is pending again after a role reset, even if copied to a replacement link.
+        # Only the reset kind belongs in the guest view. The recruiter's note and the prior answer stay off it.
+        cur.execute("SELECT DISTINCT ON (a.ref) a.ref, a.action, a.reason, a.created_at, ("
+                    " SELECT r.kind FROM answer_resets r WHERE r.shortlist_id=l.shortlist_id AND lower(r.audience)=lower(l.audience)"
+                    " AND r.ref=a.ref AND r.created_at>=a.created_at ORDER BY r.id DESC LIMIT 1) AS reset_kind"
+                    " FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
+                    " WHERE a.link_id=%s ORDER BY a.ref, a.id DESC", (link_id,))
+        for a in cur.fetchall():
+            if a["reset_kind"]:
+                reopened[a["ref"]] = {"kind": a["reset_kind"]}
+            else:
+                own[a["ref"]] = {"action": a["action"], "reason": a["reason"], "at": a["created_at"].isoformat()}
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (shortlist_id,))
     job_id = (cur.fetchone() or {}).get("job_id")
     refs = job_refs(cur, tenant, job_id) if job_id else {}
@@ -193,6 +203,8 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         f = ing.get(r["cv_id"]) or {}
         p.update(ingest=r["ingest"], ingest_pages=f.get("pages_parsed"), ingest_pages_total=f.get("pages_total"), ingest_chars=f.get("chars"),
                  answer=own.get(ref))
+        if ref in reopened:
+            p["reset"] = reopened[ref]
         if sc.screened_by == "needs_person":
             # The pipeline uses an internal zero for routing. No qualification was assessed.
             p.update(manual_review=True, score=None, band=None, reason="", facts={}, must_haves=[],

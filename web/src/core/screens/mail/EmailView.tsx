@@ -91,9 +91,10 @@ export function ViewEmail({ sid, link, url }: { sid: string; link: FlowLink; url
   }, [open, link.expires_at, link.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const audience = link.audience ?? '';
   if (!link.audience) return null;
-  const live = !expired && liveReviewLink(link);
+  const revoked = m?.status === 'revoked' || link.status === 'revoked';
+  const live = !revoked && !expired && m?.status !== 'expired' && liveReviewLink(link);
   const body = live && m?.stored && m.audience === link.audience && String(m.link_id) === String(link.id) ? emailBody(m.text, m.mask, url) : null;
-  const state = link.status === 'revoked' ? S.revoked : !live ? S.expired : !m ? null : !m.stored ? MAIL.historical : !body ? MAIL.notStored : null;
+  const state = revoked ? S.revoked : !live ? S.expired : !m ? null : !m.stored ? MAIL.historical : !body ? MAIL.notStored : null;
   const copy = async (value: string, done: string) => {
     if (!liveReviewLink(link)) { setExpired(true); return; }
     try { await navigator.clipboard.writeText(value); toast(done); }
@@ -105,7 +106,11 @@ export function ViewEmail({ sid, link, url }: { sid: string; link: FlowLink; url
       {open && (
         <Drawer width={640} title={MAIL.drawerTitle(audience)} onClose={() => setOpen(false)} surface="mail"
           meta={<span className="mail-facts"><span>{MAIL.demo}</span>{state && <span>{state}</span>}</span>}
-          footer={m && body ? <><Button icon="copy" onClick={() => void copy(m.subject, MAIL.subjectCopied)}>{MAIL.copySubject}</Button><Button variant="primary" icon="copy" data-primary="" onClick={() => void copy(body, MAIL.bodyCopied)}>{MAIL.copyBody}</Button></> : <Button variant="primary" data-primary="" onClick={() => setOpen(false)}>{MAIL.done}</Button>}>
+          footer={m && body ? <>
+            <Button onClick={() => void copy(m.subject, MAIL.subjectCopied)}>{MAIL.copySubject}</Button>
+            <Button onClick={() => void copy(body, MAIL.bodyCopied)}>{MAIL.copyBody}</Button>
+            <Button variant="primary" icon="copy" data-primary="" onClick={() => void copy(`${MAIL.subject}: ${m.subject}\n\n${body}`, MAIL.emailCopied)}>{MAIL.copyEmail}</Button>
+          </> : <Button variant="primary" data-primary="" onClick={() => setOpen(false)}>{MAIL.done}</Button>}>
           {link.email && <div className="mail-subj"><span className="field-label">{MAIL.to}</span><strong data-quote>{link.email}</strong></div>}
           {err ? <ErrorState title={MAIL.loadErr} onRetry={load} /> : m ? <EmailView subject={m.subject} html={m.html} mask={m.mask} url={body ? url : null} audience={audience} /> : <Skeleton rows={4} />}
         </Drawer>

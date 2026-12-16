@@ -20,6 +20,20 @@ On first start the script writes four independent random credentials to `%LOCALA
 
 Use `-JudgePort`, `-CarbonPort`, and `-SilicoPort` to choose other loopback ports. The judge page lists the public backup links. Use the table for a local preview. The separate offline stack can keep its original ports `5301` and `5302`.
 
+
+## Build over Windows SSH
+
+Docker Desktop's credential helper can fail in an SSH session without an interactive Windows logon. For that session, use a fresh config for anonymous access to the public build images. This leaves the account's Docker config untouched.
+
+```powershell
+$backupDockerConfig = Join-Path $env:TEMP ('ats-backup-docker-' + [guid]::NewGuid())
+New-Item -Path $backupDockerConfig -ItemType Directory | Out-Null
+'{"auths":{"https://index.docker.io/v1/":{},"ghcr.io":{}}}' | Set-Content (Join-Path $backupDockerConfig 'config.json') -Encoding Ascii
+$env:DOCKER_CONFIG = $backupDockerConfig
+$env:DOCKER_HOST = 'npipe:////./pipe/dockerDesktopLinuxEngine'
+$env:DOCKER_CONTEXT = $null
+```
+
 ## Enable the public hosts
 
 On Cloudflare, create a dedicated Windows backup tunnel. Route the following three public hostnames to `http://proxy:80` in that tunnel while preserving the incoming Host header.

@@ -23,8 +23,8 @@ def test_staff_shortlist_exception_is_item_specific(sa):
 def test_draft_downgrade_requires_reason_on_send(sa):
     as_role(sa, "fde")
     j = job(sa)
-    row = next(r for r in sa.get(f"/api/jobs/{j}/ranked").json()["rows"] if r["band"] in ("A", "B") and not r.get("lock"))
-    cv = row["cv_id"]
+    cv = sa.get(f"/api/jobs/{j}/ranked").json()["rows"][0]["cv_id"]
+    assert sa.post(f"/api/cvs/{cv}/override", json={"job_id": j, "band": "A", "reason": "Initial approval after review"}).is_success
     sid = sa.post("/api/shortlists", json={"job_id": j, "cv_ids": [cv], "rationales": {}}).json()["id"]
     url = f"/api/shortlists/{sid}"
     assert sa.post(f"/api/cvs/{cv}/override", json={"job_id": j, "band": "D", "reason": "Panel found a missing qualification"}).is_success

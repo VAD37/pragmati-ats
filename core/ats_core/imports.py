@@ -219,10 +219,10 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
             cur.execute(
                 "SELECT r.id, r.status, r.created_at, r.finished_at, r.total, r.done, r.cost_usd,"
                 " coalesce(r.source, CASE WHEN EXISTS (SELECT 1 FROM intake_items i WHERE i.run_id=r.id) THEN 'jobboard' ELSE 'upload' END) AS source,"
-                " (SELECT count(*) FROM run_items x WHERE x.run_id=r.id AND x.stage='scored') AS scored,"
+                " (SELECT count(*) FROM run_items x WHERE x.run_id=r.id AND x.stage='scored' AND x.ingest<>'needs_ocr') AS scored,"
                 " (SELECT count(*) FROM run_items x WHERE x.run_id=r.id AND x.stage='failed') AS failed,"
                 " (SELECT count(*) FROM cv_documents d WHERE d.run_id=r.id AND (d.flags ? 'duplicate' OR d.flags ? 'possible_duplicate')) AS duplicates,"
-                " (SELECT count(*) FROM cv_documents d WHERE d.run_id=r.id AND d.ingest='needs_ocr') AS no_text,"
+                " (SELECT count(*) FROM run_items x WHERE x.run_id=r.id AND x.stage='scored' AND x.ingest='needs_ocr') AS no_text,"
                 " (SELECT count(*) FROM cv_documents d WHERE d.run_id=r.id AND (d.parsed_meta->>'integrity_status'='flagged'"
                 "   OR d.flags ? 'prompt_injection')) AS flagged,"
                 " (SELECT count(*) FROM ai_calls a WHERE a.run_id=r.id AND a.fallback_reason IS NOT NULL) AS keyword"

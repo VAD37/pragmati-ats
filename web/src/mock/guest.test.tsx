@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../core/App';
 import { api } from '../core/api';
+import { flow } from '../core/api.flow';
 import { setLang } from '../core/strings';
 import { viewOf } from '../core/screens/guest/parts';
 
@@ -148,6 +149,51 @@ describe('guest page (mock api)', () => {
     await waitFor(() => expect(screen.getByText('1 of 3 answered')).toBeTruthy());
     expect(spy).toHaveBeenCalledTimes(2);
     spy.mockRestore();
+  });
+
+  it('a reopened hold needs a fresh decision, saved as a revision without exposing the note', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: true, recipients: cfg.guest.reviewers ?? [] });
+    const token = String(sent.links[1].token);
+    const ref = (await api.guest(token)).profiles[0].ref;
+    await api.guestAnswer(token, ref, 'Request Changes / Hold', 'Check dates');
+    const person = (await flow.shortlist(sl.id)).items[0];
+    await flow.askAgain(sl.id, String(person.alias), 'Risk Committee', 'Private note');
+    const spy = vi.spyOn(api, 'guestAnswer');
+    try {
+      mount('/g/' + token);
+      await ready();
+      expect(text()).toContain('Asked again');
+      expect(text()).toContain('0 of 1 answered');
+      expect(text()).not.toMatch(/Private note|Check dates|All 1 answered/);
+      fireEvent.click(primary()[0]);
+      await screen.findByText('All 1 answered');
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith(token, ref, 'Approve Candidate', '', true);
+      expect(text()).not.toContain('Asked again');
+    } finally { spy.mockRestore(); }
+  });
+
+  it('withdrawal while reviewing refreshes once and moves to the remaining person', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01', 'cv-02']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: true, recipients: cfg.guest.reviewers ?? [] });
+    const token = String(sent.links[1].token);
+    mount('/g/' + token);
+    await ready();
+    const person = (await flow.shortlist(sl.id)).items[0];
+    await flow.move(Number(person.submittal_id), 'WITHDRAWN', 'Candidate withdrew');
+    const spy = vi.spyOn(api, 'guestAnswer');
+    try {
+      fireEvent.click(primary()[0]);
+      await screen.findByText('Withdrawn');
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(text()).toContain('0 of 1 answered');
+      expect(text()).not.toMatch(/Answer not saved|Retry/);
+      fireEvent.click(primary()[0]);
+      await screen.findByText('All 1 answered');
+    } finally { spy.mockRestore(); }
   });
 
   it('Hold on Carbon takes a one-line reason; the feedback card keeps it', async () => {

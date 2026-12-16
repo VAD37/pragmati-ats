@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2206,
+        "loc": 2207,
         "core_pct": 61.5,
         "adapter_pct": 23.7,
         "config_pct": 14.8
       },
       {
         "axis": "core_workflows",
-        "loc": 7325,
+        "loc": 7455,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,21 +79,21 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 2914,
+        "loc": 2959,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 5148,
+        "loc": 5168,
         "core_pct": 98.0,
         "adapter_pct": 0.0,
         "config_pct": 2.0
       }
     ],
-    "total_loc": 21786,
-    "total_core_pct": 95.6,
+    "total_loc": 21982,
+    "total_core_pct": 95.7,
     "total_adapter_pct": 2.4,
     "total_config_pct": 2.0
   },
@@ -1240,7 +1240,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 295
+      "loc": 307
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -1317,7 +1317,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1405
+      "loc": 1446
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1471,7 +1471,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 415
+      "loc": 419
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1520,7 +1520,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 201
+      "loc": 212
     },
     {
       "path": "web/src/core/screens/Home.tsx",
@@ -1541,28 +1541,28 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 388
+      "loc": 392
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 265
+      "loc": 288
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 357
+      "loc": 374
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 271
+      "loc": 301
     },
     {
       "path": "web/src/core/App.tsx",
@@ -1702,7 +1702,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1901
+      "loc": 1921
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1821,21 +1821,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 352
+      "loc": 356
     },
     {
       "path": "core/ats_core/chase.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "chasing a reviewer: one reminder per link per hour, SLA facts on the link, decision trail as CSV",
-      "loc": 124
+      "loc": 141
     },
     {
       "path": "core/ats_core/steps.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "hire steps after the answers: order gate, interview and offer data, salary-edit freeze, ask a reviewer again",
-      "loc": 268
+      "loc": 275
     },
     {
       "path": "core/ats_core/linksec.py",
@@ -1856,14 +1856,14 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "review email: per-audience templates from tenant config, smart links, masked sent copy, preview",
-      "loc": 299
+      "loc": 300
     },
     {
       "path": "web/src/core/screens/mail/**",
       "axis": "core_workflows",
       "class": "core",
       "note": "review email preview in the send modal and the sent email drawer",
-      "loc": 108
+      "loc": 113
     }
   ],
   "warnings": [],

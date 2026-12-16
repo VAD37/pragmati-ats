@@ -117,6 +117,11 @@ def test_salary_relock_and_masking(hcm):
     it = item(hcm, sid, ref)
     risk = next(d for d in it["decisions"] if d["audience"] == "Risk Committee")
     assert it["frozen"] and risk["action"] is None and risk["reset"]["kind"] == "offer_changed"
+    def guest_profile(role):
+        return hcm.get(f"/api/guest/{tok[role]}").json()["profiles"][0]
+    assert guest_profile("Risk Committee")["answer"] is None
+    assert guest_profile("Risk Committee")["reset"] == {"kind": "offer_changed"}
+    assert guest_profile("Branch Manager")["answer"]["action"] == APPROVE
     assert next(d for d in it["decisions"] if d["audience"] == "Branch Manager")["action"] == APPROVE  # only Risk reopens
     p = move(hcm, sub, "PLACED")
     assert p.status_code == 409 and p.json()["frozen"] and p.json()["waiting"] == ["Risk Committee"] and "offer changed" in p.json()["detail"]
@@ -124,7 +129,9 @@ def test_salary_relock_and_masking(hcm):
     renewed = hcm.post(f"/api/links/{risk['link_id']}/reissue", json={}).json()
     assert item(hcm, sid, ref)["frozen"] and move(hcm, sub, "PLACED").status_code == 409
     tok["Risk Committee"] = renewed["token"]
+    assert guest_profile("Risk Committee")["reset"] == {"kind": "offer_changed"}
     answer(hcm, tok["Risk Committee"], ref, APPROVE, revise=True)
+    assert "reset" not in guest_profile("Risk Committee")
     it = item(hcm, sid, ref)
     assert not it["frozen"] and it["waiting"] == []
     # masking: a role that may not see salary gets the fact, not the number
@@ -165,6 +172,9 @@ def test_ask_again_after_a_hold(hcm):
     assert len(mail) == 1 and mail[0]["audience"] == "Risk Committee" and "Loan book attached now" in mail[0]["body"]
     it = item(hcm, sid, ref)
     assert it["waiting"] == ["Risk Committee"] and not it["decided"]
+    profile = hcm.get(f"/api/guest/{tok['Risk Committee']}").json()["profiles"][0]
+    assert profile["answer"] is None and profile["reset"] == {"kind": "ask_again"}
+    assert "Loan book attached now" not in json.dumps(profile)
     # the reviewer answers again on the same link: counted
     answer(hcm, tok["Risk Committee"], ref, APPROVE, revise=True)
     assert item(hcm, sid, ref)["waiting"] == [] and move(hcm, items[0]["submittal_id"], "INTERVIEW_FINAL", **IV).status_code == 200
@@ -268,3 +278,9 @@ def test_newest_sent_review_controls_even_when_drafts_were_created_in_reverse(hc
     assert hcm.post(f"/api/links/{sent['links'][1]['id']}/reissue", json={}).status_code == 200
     blocked = move(hcm, sub, "INTERVIEW_FINAL", **IV)
     assert blocked.status_code == 409 and blocked.json()["waiting"] == ["Branch Manager", "Risk Committee"]
+    historical = item(hcm, late["id"], ref)
+    assert historical["decided"] and historical["next_status"] is None
+    assert historical["current_review_id"] == early["id"]
+    assert item(hcm, early["id"], ref)["next_status"] == "INTERVIEW_FINAL"
+    order = [s["id"] for s in hcm.get("/api/shortlists").json()]
+    assert order.index(early["id"]) < order.index(late["id"])

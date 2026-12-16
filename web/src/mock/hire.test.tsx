@@ -5,11 +5,33 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '../core/App';
 import { api } from '../core/api';
 import { flow } from '../core/api.flow';
+import { detailQueue, shortlistOrder } from '../core/screens/ShortlistPage';
+import type { ShortlistSummary } from '../core/types.flow';
 import * as hire from '../core/strings/hire';
 import { nextWorkday } from '../core/screens/shortlist/HireSteps';
 
 const mount = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
 const IV = { interview: { at: '2026-12-21T02:30:00.000Z' } };
+
+describe('review selection', () => {
+  const row = (id: string, day: number, job = 'job', sent = false): ShortlistSummary => {
+    const at = new Date(2026, 11, day).toISOString();
+    return { id, job_id: job, job_title: job, n_items: 1, decided: 0, answered: 0, placed: 0, links: [], created_at: at, sent_at: sent ? at : null };
+  };
+
+  it('keeps a cleared draft empty without hiding another job', () => {
+    const drafts = [row('first', 1), { ...row('empty', 3), n_items: 0 }];
+    expect(shortlistOrder(drafts).unsent).toBeUndefined();
+    expect(shortlistOrder([...drafts, row('other', 2, 'other')]).unsent?.id).toBe('other');
+  });
+
+  it('always refreshes an open review beyond the preloaded rows', () => {
+    const rows = Array.from({ length: 15 }, (_, i) => row(String(i), i + 1, 'job', true));
+    const seen = Object.fromEntries(rows.map((r) => [r.id, JSON.stringify(r)]));
+    expect(detailQueue(rows, '1', seen)).toEqual([rows[1]]);
+    expect(shortlistOrder(rows).sent[0].id).toBe('14');
+  });
+});
 
 describe('hire strings', () => {
   it('vi carries every en key; buttons ≤ 3 words, statuses ≤ 6, no full stop', () => {
@@ -64,6 +86,23 @@ describe('hire steps (mock)', () => {
     expect((await flow.shortlist(sl.id)).items[0].offer).toEqual({ start_date: null, amount_hidden: true });
     await api.setRole('recruiter');
   }, 20000);
+
+  it('an older approval links to the current review without offering another step', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    const body = { expiry_hours: 72 as const, blind: false, recipients: cfg.guest.reviewers ?? [] };
+    const approved = await api.createShortlist('job-1', ['cv-01']);
+    const sent = await flow.send(approved.id, body);
+    for (const l of sent.links) await api.guestAnswer(String(l.token), 'Nguyen Thi Lan', 'Approve Candidate', '');
+    await flow.send(sl.id, body);
+    mount('/shortlist');
+    const reviews = await screen.findAllByTestId('row', {}, { timeout: 3000 });
+    fireEvent.click(reviews[1]);
+    const current = await screen.findByText('Open current review');
+    expect(screen.queryByTestId('step')).toBeNull();
+    fireEvent.click(current);
+    expect((await screen.findByTestId('waiting')).textContent).toContain('Risk Committee');
+  }, 15000);
 
   it('Carbon: a revoked, unanswered Risk review still counts as pending', async () => {
     const cfg = await api.tenant();

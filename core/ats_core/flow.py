@@ -307,13 +307,17 @@ def item_fields(cur, tenant, ports, job: dict, shortlist_id: int, items: list[di
     keys = [placement_key(c, s["id"]) for c, s in subs.items() if s["status"] == "PLACED"]
     sync = sync_states(cur, ports, keys)
     role = steps.role_of(cur)
+    latest = steps.latest_reviews(cur, job["id"], list(subs)) if rows else {}
     n = 0
     for it in items:
         d = dec.get(it["ref"], [])
         s = subs.get(it.get("candidate_id"))
         blk = steps.not_approved(tenant, d) if d else None
+        current = latest.get(it.get("candidate_id"), {}).get("shortlist_id")
+        if current and current != shortlist_id:
+            it["current_review_id"] = current
         it.update(alias=it["ref"], decisions=d, decided=decided(d), submittal_id=s["id"] if s else None, status=s["status"] if s else None,
-                  next_status=submittals.next_of(s["status"]) if s else None, exit_reason=s.get("exit_reason") if s else None,
+                  next_status=submittals.next_of(s["status"]) if s and current == shortlist_id else None, exit_reason=s.get("exit_reason") if s else None,
                   sync=sync.get(placement_key(it["candidate_id"], s["id"])) if s and s["status"] == "PLACED" else None,
                   waiting=[e["audience"] or "reviewer" for e in d if e["action"] is None], frozen=bool(blk and blk["frozen"]),
                   **steps.facts(tenant, role, s))
@@ -338,7 +342,7 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
     cur.execute("SELECT s.id, s.job_id, s.created_at, j.title AS job_title, j.unit, j.pod_id,"
                 " (SELECT count(*) FROM shortlist_items i WHERE i.shortlist_id=s.id) AS n_items,"
                 " (SELECT min(l.created_at) FROM guest_links l WHERE l.shortlist_id=s.id) AS sent_at"
-                " FROM shortlists s JOIN jobs j ON j.id=s.job_id ORDER BY s.id DESC")
+                " FROM shortlists s JOIN jobs j ON j.id=s.job_id ORDER BY sent_at DESC NULLS LAST, s.id DESC")
     out = []
     for s in cur.fetchall():
         if s["sent_at"] is None and not include_unsent:
@@ -387,9 +391,9 @@ def job_counts(cur, tenant, job_id: str) -> dict:
         items = cur.fetchall()
         gone = _withdrawn_refs(cur, tenant, s["id"])  # after fetchall: it runs its own queries on this cursor
         items = [r for r in items if refs.get(r["cv_id"]) not in gone]
-        if required:  # As in steps.latest_review, an older shortlist cannot decide a newer review of the same person.
-            items = [r for r in items if r["candidate_id"] not in seen]
-            seen.update(r["candidate_id"] for r in items)
+        items = [r for r in items if r["candidate_id"] is None or r["candidate_id"] not in seen]
+        seen.update(r["candidate_id"] for r in items)
+        if required:
             answered += sum(1 for r in items if any(e["action"] for e in dec.get(refs.get(r["cv_id"]), [])))
         done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in items if decided(dec.get(refs.get(r["cv_id"]), []))}
         open_ = sum(1 for r in items if any(e["action"] is None and (required or e["link_status"] == "active") for e in dec.get(refs.get(r["cv_id"]), [])))

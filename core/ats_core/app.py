@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -11,7 +13,7 @@ import threading
 import unicodedata
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from ats_core import (
@@ -45,6 +47,7 @@ from ats_core.db import CURRENT_POD, DB, J, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI, jobdraft
 from ats_core.pipeline.assess import UNASSESSED
+from ats_core.pipeline.extract import FAULT_REASON, NoAutomatedAI
 from ats_core.ports import load_adapters
 from ats_core.run_budget import LIMIT_MICROUSD
 from ats_core.telemetry import emit
@@ -545,7 +548,18 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         keys = [s.engine.preview_key(name, data, job["criteria"]) for name, data in files] if files is not None else []
         manual = keys.count(None)
         with s.db.tx() as cur:
+            # A slow_ai window describes earlier calls. Only active controls prevent a new call.
             deg = degraded.current(cur)
+            fault = setting(cur, "fault")
+            blocked = None
+            if not setting(cur, "ai_on", True) or s.engine.ai is None:
+                blocked = "kill_switch"
+            elif setting(cur, "provider_hold") or fault == "provider_limit":
+                blocked = "provider_limit"
+            elif s.engine.spent(cur) >= allowance.cap(cur, tenant):
+                blocked = "tenant_budget"
+            elif fault in FAULT_REASON:
+                blocked = fault
             hits = set()
             if keys:
                 cur.execute("SELECT key, facts FROM extraction_cache WHERE key = ANY(%s)", ([k for k in keys if k],))
@@ -556,11 +570,20 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         limit = LIMIT_MICROUSD / 1_000_000
         result = {"n_files": n, "manual_files": manual, "cached_files": cached, "cold_files": cold,
                   "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd"), "run_limit_usd": limit}
-        if deg:
+        if blocked:
             return result | {"est_cost_usd": 0.0, "cold": False, "modal": False, "modal_kind": "degraded_notice",
-                             "degraded": True, "cause": deg["cause"]}
-        return result | {"degraded": False, "est_cost_usd": min(limit, round(cold * tenant.est_cost_per_cv(), 4)),
-                         "cold": cold > 0, "modal": tenant.cost.get("cold_batch_modal") == "always" and cold > 0}
+                             "degraded": True, "cause": blocked}
+        result.update(degraded=bool(deg), est_cost_usd=min(limit, round(cold * tenant.est_cost_per_cv(), 4)),
+                      cold=cold > 0, modal=tenant.cost.get("cold_batch_modal") == "always" and cold > 0)
+        if deg:
+            result["cause"] = deg["cause"]
+        if files is not None and result["modal"]:
+            # Bind the confirmation to the actual batch and its price, never to a client-supplied count.
+            docs = [(name, hashlib.sha256(data).hexdigest(), key, key in hits)
+                    for (name, data), key in zip(files, keys, strict=True)]
+            payload = json.dumps([tenant.name, job["id"], docs, result["est_cost_usd"], limit]).encode()
+            result["confirmation"] = hmac.digest(security.derived_key("batch-spend"), payload, "sha256").hex()
+        return result
 
     @app.post("/api/jobs/{job_id}/estimate")
     async def estimate(job_id: str, request: Request, role: str = Depends(need())):
@@ -573,9 +596,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return await asyncio.to_thread(batch_estimate, s, j, len(files), files)
         return batch_estimate(s, j, max(0, int(body.get("n_files", 0))))
 
-    def launch(s, job, files, role):
+    async def launch(s, job, files, role, confirmation=None):
+        ai = None
+        if tenant.cost.get("cold_batch_modal") == "always" and s.engine.ai_mode == "anthropic":
+            estimate = await asyncio.to_thread(batch_estimate, s, job, len(files), [(n, d) for n, d, _ in files])
+            if not estimate["modal"]:
+                # A hold can clear or a cache entry disappear after the check. Keep this run free.
+                ai = NoAutomatedAI()
+            elif not isinstance(confirmation, str) or not hmac.compare_digest(confirmation.encode(), estimate["confirmation"].encode()):
+                raise HTTPException(409, {"needs_batch_confirmation": True})
         rid = s.engine.create_run(job["id"], [f[0] for f in files], role)
-        t = asyncio.create_task(s.engine.run_async(rid, job, files))
+        t = asyncio.create_task(s.engine.run_async(rid, job, files, ai=ai))
         s.tasks.add(t)
         t.add_done_callback(s.tasks.discard)
         return rid
@@ -602,7 +633,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return JSONResponse(estimate | {"skipped": skipped})
         # Manual uploads cannot inherit a fixture's identity, agency or bench status from a matching filename.
         files = [(name, data, src.copy()) for name, data in got]
-        return {"run_id": launch(s, j, files, role)} | ({"skipped": skipped} if skipped else {})
+        return {"run_id": await launch(s, j, files, role, form.get("confirm_spend"))} | ({"skipped": skipped} if skipped else {})
 
     SOURCES = ("internal_bench", "external_direct", "external_agency")
 
@@ -622,7 +653,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return setting(cur, "file_meta", {}) or {}
 
     @app.post("/api/jobs/{job_id}/demo-batch", status_code=202)
-    async def demo_batch(job_id: str, request: Request, role: str = Depends(writer)):
+    async def demo_batch(job_id: str, request: Request, role: str = Depends(writer), confirm_spend: str | None = Body(None, embed=True)):
         limited(batch_limit, request)
         s = st(request)
         meta = await _meta(s)
@@ -631,7 +662,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         files = [(f, resetmod.cv_bytes(tenant, f), meta.get(f)) for f in j["demo_batch"]]
         if not files:
             raise HTTPException(404, "no demo batch for this job")
-        return {"run_id": launch(s, j, files, role)}
+        return {"run_id": await launch(s, j, files, role, confirm_spend)}
 
     @app.get("/api/runs/{run_id}")
     def run(run_id: int, request: Request, role: str = Depends(need())):
@@ -818,15 +849,16 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"ok": True}
 
     # ---- shortlists, links, guest ----------------------------------------------------------
-    def shortlist_view(cur, sid, ports=None):
+    def shortlist_view(cur, sid, ports=None, *, staff=False):
         cur.execute("SELECT * FROM shortlists WHERE id=%s", (sid,))
         sl = cur.fetchone()
         if not sl:
             raise HTTPException(404, "shortlist not found")
         ports = ports if ports is not None else app.state.ports
         j = views.get_job(cur, sl["job_id"])
-        cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
-        ids = [r["cv_id"] for r in cur.fetchall()]
+        cur.execute("SELECT cv_id, rationale FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
+        notes = {r["cv_id"]: r["rationale"] for r in cur.fetchall()}
+        ids = list(notes)
         by = {r["cv_id"]: r for r in views.ranked(cur, tenant, j, emit_event=False, include_bench=True, cv_ids=ids)["rows"]}  # these rows only
         link_rows = flow.link_rows(cur, sid)
         links = chase.with_sla(cur, tenant, sid, link_rows, flow.public_links(cur, link_rows))  # reviewer SLA facts per link
@@ -844,6 +876,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                               "held": ref in held, "held_reason": held.get(ref)})
         gone = locks.withdrawn_on(cur, sid, tenant)
         for it in items:
+            if staff and notes[it["cv_id"]]:
+                it["rationale"] = notes[it["cv_id"]]
             it["withdrawn"] = gone.get(it["cv_id"])  # {at, reason} when hard-locked or placed through another job; null otherwise
         # per reviewer: decisions, decided, and the submittal with its next step (flow.py). `answer`/`answers` stay for old clients
         n_decided = flow.item_fields(cur, tenant, ports, j, sid, items, link_rows)
@@ -969,7 +1003,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if not gone:
                 raise HTTPException(404, "cv is not on this shortlist")
             cur.execute("UPDATE shortlist_items SET position=position-1 WHERE shortlist_id=%s AND position>%s", (sid, gone["position"]))
-            return shortlist_view(cur, sid)
+            return shortlist_view(cur, sid, staff=True)
 
     @app.get("/api/shortlists")
     def list_shortlists(request: Request, all: int = 0, role: str = Depends(need())):
@@ -980,13 +1014,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     @app.get("/api/shortlists/{sid}")
     def get_shortlist(sid: int, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
-            view = shortlist_view(cur, sid)
-            if role != security.VIEWER:
-                cur.execute("SELECT cv_id, rationale FROM shortlist_items WHERE shortlist_id=%s AND rationale IS NOT NULL", (sid,))
-                notes = {r["cv_id"]: r["rationale"] for r in cur.fetchall()}
-                for item in view["items"]:
-                    if item["cv_id"] in notes:
-                        item["rationale"] = notes[item["cv_id"]]
+            view = shortlist_view(cur, sid, staff=role != security.VIEWER)
             if role == security.VIEWER:  # no role picked: aliases, and reviewer addresses masked (the sending team reads them)
                 for_viewer(cur, role, view["job_id"], view["items"])
                 for l in view.get("links") or []:

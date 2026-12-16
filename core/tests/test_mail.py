@@ -2,6 +2,7 @@
 """Review email: per-audience templates from tenant config, smart links, no PII on a blind email, masked copies, preview before send."""
 import json
 import re
+from urllib.parse import quote
 
 import pytest
 from ats_core import mailtpl
@@ -121,6 +122,36 @@ def test_reissue_keeps_the_reviewer_template_and_only_the_fresh_link(request, cl
     view = c.get(f"/api/shortlists/{sl['id']}/links/{fresh['id']}/mail").json()
     assert view["stored"] is True and view["subject"] == email["subject"]
     assert fresh["token"] not in json.dumps(view)
+
+
+def test_silico_review_draft_tracks_a_competing_reservation_and_release(sa):
+    as_role(sa, "recruiter")
+    sl, rows, (old,) = send(sa, "si-go", [CL], n=1, blind=True)
+    profile = sa.get(f"/api/guest/{old['token']}").json()["profiles"][0]
+    deep = f"?c={quote(profile['ref'], safe='')}"
+    old_draft = f"/api/shortlists/{sl['id']}/links/{old['id']}/mail"
+    assert deep in sa.get(old_draft, headers=ORIGIN).json()["text"]
+
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("INSERT INTO submittals(candidate_id, job_id, pod_id, status) VALUES (%s,'si-java','pod-us','SUBMITTED')"
+                    " ON CONFLICT (candidate_id, job_id, pod_id) DO UPDATE SET status='SUBMITTED' RETURNING id",
+                    (rows[0]["candidate_id"],))
+        rival = cur.fetchone()["id"]
+    step = f"/api/submittals/{rival}/status"
+    booking = sa.post(step, json={"status": "INTERVIEW_FINAL", "interview": {"at": "2026-12-21T09:30:00+00:00"}})
+    assert booking.status_code == 200, booking.text
+    held = sa.get(old_draft, headers=ORIGIN).json()["text"]
+    assert f"{profile['ref']} · No longer available" in held and deep not in held
+
+    replacement = sa.post(f"/api/links/{old['id']}/reissue", headers=ORIGIN)
+    assert replacement.status_code == 200, replacement.text
+    fresh = replacement.json()
+    assert deep not in sent_to(sa, CL["audience"])["body"]
+    assert fresh["token"] in sent_to(sa, CL["audience"])["body"]
+    release = sa.post(step, json={"status": "WITHDRAWN", "reason": "Competing demand paused"})
+    assert release.status_code == 200, release.text
+    fresh_draft = sa.get(f"/api/shortlists/{sl['id']}/links/{fresh['id']}/mail", headers=ORIGIN).json()["text"]
+    assert deep in fresh_draft and "No longer available" not in fresh_draft
 
 
 def test_mock_message_route_masks_the_key(hcm):

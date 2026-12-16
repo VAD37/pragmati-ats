@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from html import escape
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 
 from ats_core import flow, views
 from ats_core import guest as guestmod
@@ -137,7 +137,7 @@ def people(cur, tenant, shortlist_id: int, blind: bool, keyword_ids: list[int] |
     """One entry per person, from the guest payload: {ref, label, score, met, total, flag, open}. `open`: the person can be opened."""
     profs, _ = guestmod.profiles(cur, tenant, shortlist_id, blind, notify=False, keyword_ids=keyword_ids)
     refs = guestmod.cv_refs(cur, tenant, shortlist_id)
-    gone = {refs[c] for c in locksmod.withdrawn_on(cur, shortlist_id) if c in refs}
+    gone = {refs[c] for c in locksmod.withdrawn_on(cur, shortlist_id, tenant) if c in refs}
     names: list[str] = []
     if blind:  # every name the person data could carry, for the scan below
         cur.execute("SELECT d.display_name, d.parsed_meta FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s",
@@ -308,16 +308,16 @@ def _base(request) -> str:
 
 
 def sent_view(cur, tenant, ports, link: dict, base_url: str) -> dict:
-    """The first email of a link as its reviewer got it, key masked. From the outbox copy; a link made without mail (a seeded desk)
-    is rendered again from today's data with a masked key."""
-    cur.execute("SELECT payload, status FROM outbox WHERE idempotency_key=%s", (flow.mail_key(link["id"]),))
+    """Render an active link's shareable draft from the current shortlist. Keep the archived draft for a dead link."""
+    cur.execute("SELECT payload FROM outbox WHERE idempotency_key=%s", (flow.mail_key(link["id"]),))
     ob = cur.fetchone()
     v = (ob or {}).get("payload", {}).get("view") if ob else None
-    if v:
+    if v and guestmod.link_status(link) != "active":
         return {**v, "stored": True}
+    masked_key = (v or {}).get("mask") or ELLIPSIS
     m = render(cur, tenant, ports, link["shortlist_id"], audience=link.get("audience"), blind=link["blind"], created_at=link["created_at"],
-               expires_at=link["expires_at"], base_url=base_url, token=ELLIPSIS, keyword_ids=list(link.get("keyword_cv_ids") or []))
-    return {"subject": m["subject"], "text": m["text"], "html": m["html"], "mask": ELLIPSIS, "stored": False}
+               expires_at=link["expires_at"], base_url=base_url, token=masked_key, keyword_ids=list(link.get("keyword_cv_ids") or []))
+    return {"subject": m["subject"], "text": m["text"], "html": m["html"], "mask": masked_key, "stored": bool(v)}
 
 
 def register(app: FastAPI, tenant, *, st, reader, writer) -> None:
@@ -345,8 +345,8 @@ def register(app: FastAPI, tenant, *, st, reader, writer) -> None:
         return {"subject": m["subject"], "text": m["text"], "html": m["html"], "audience": aud, "blind": blind}
 
     @app.get("/api/shortlists/{sid}/links/{link_id}/mail")
-    def link_mail(sid: int, link_id: int, request: Request, role: str = Depends(reader)):
-        """The review email of one link as its reviewer got it (key masked), with its delivery state."""
+    def link_mail(sid: int, link_id: int, request: Request, response: Response, role: str = Depends(reader)):
+        """A reviewer's current draft or archived email, with its key masked."""
         s = st(request)
         with s.db.tx(role) as cur:
             cur.execute("SELECT * FROM guest_links WHERE id=%s AND shortlist_id=%s", (link_id, sid))
@@ -355,5 +355,6 @@ def register(app: FastAPI, tenant, *, st, reader, writer) -> None:
                 raise HTTPException(404, "no review email for this link")
             v = sent_view(cur, tenant, s.ports, link, _base(request))
             dv = flow.delivery(cur, [link])[link["id"]]
+        response.headers["Cache-Control"] = "no-store"
         return {"link_id": link_id, "audience": link["audience"], "subject": v["subject"], "text": v["text"], "html": v["html"],
-                "mask": v.get("mask"), "stored": v["stored"], "delivery": dv}
+                "mask": v.get("mask"), "stored": v["stored"], "delivery": dv, "status": guestmod.link_status(link)}

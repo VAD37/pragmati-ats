@@ -69,10 +69,11 @@ export function RankedList() {
   const touchedRef = useRef(false); // local slider state wins once the user has moved one
   const viewed = useRef('');
   const flagsDone = useRef('');
+  const loadedFor = useRef<{ job: string; query: string } | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setRationales({}); setAskWhy(null); baseline.current = {};
+    setQ(''); setRationales({}); setAskWhy(null); baseline.current = {};
     setJob(null); setData(null); setPicked(null); setMine(new Set()); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
     listApi.job(id).then(setJob).catch(() => undefined);
     api.jobs().then((j) => setSummary(j.find((x) => x.id === id) ?? null)).catch(() => undefined);
@@ -81,17 +82,18 @@ export function RankedList() {
   const load = useCallback(() => {
     const mine = ++seq.current;
     setErr(false);
-    const query = { q: q || undefined, include_bench: true, ...(touched ? { w_must: w.must_haves, w_years: w.years, w_skills: w.skills, w_nice: w.nice } : {}) };
+    const query = { include_bench: true, ...(touched ? { w_must: w.must_haves, w_years: w.years, w_skills: w.skills, w_nice: w.nice } : {}) };
     api.ranked(id, query).then((r) => {
       if (mine !== seq.current) return;
+      loadedFor.current = { job: id, query: q };
       if (!touched) for (const row of r.rows) baseline.current[row.cv_id] = row.overridden_band ?? row.band;
       setData(r as ListRanked);
-      if (!q) setTotal(r.rows.length);
+      setTotal(r.rows.length);
       if (!touchedRef.current) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
       if (viewed.current !== id) { viewed.current = id; fire('band.viewed', { job_id: id, rows: r.rows.length }); guideDone('open'); }
     }).catch(() => mine === seq.current && setErr(true));
-  }, [id, q, w, touched]);
-  useEffect(() => { const t = setTimeout(load, touched || q ? 200 : 0); return () => clearTimeout(t); }, [load, touched, q]);
+  }, [id, w, touched]);
+  useEffect(() => { const t = setTimeout(load, touched ? 200 : 0); return () => clearTimeout(t); }, [load, touched]);
   useEffect(() => { collapseRail(!!open); return () => collapseRail(false); }, [open, collapseRail]);
 
   const all = useMemo(() => data?.rows ?? [], [data]);
@@ -102,18 +104,20 @@ export function RankedList() {
   const kwCount = all.filter(isKw).length;
   const outageKw = all.filter(isOutageKw).length; // a low-confidence keyword row on a healthy day is no outage: no "AI scoring is back" banner
   const rows = useMemo(() => {
-    let r = all;
+    // Search changes visibility only. The send dialog always receives the full selection.
+    const term = q.trim().toLowerCase();
+    let r = term ? all.filter((row) => [row.display_name, row.reason].some((value) => value?.toLowerCase().includes(term))) : all;
     if (view === 'flagged') r = r.filter(hasFinding);
     if (view === 'bench') r = r.filter(isBench);
     return bands.length ? r.filter((x) => bands.includes(noText(x) ? 'D' : bandOf(x))) : r;
-  }, [all, bands, view]);
+  }, [all, bands, view, q]);
 
   // A local weight preview cannot promote someone past the saved shortlist check.
   const lower = useMemo(() => new Set(all.filter((r) =>
     [bandOf(r), r.overridden_band ?? baseline.current[r.cv_id]].some((b) => b === 'C' || b === 'D')
   ).map((r) => r.cv_id)), [all]);
   const sel = useMemo(() => {
-    const ids = new Set(picked ?? all.filter(preTick).map((r) => r.cv_id));
+    const ids = new Set(all.filter((r) => picked ? picked.has(r.cv_id) : preTick(r)).map((r) => r.cv_id));
     for (const cv of lower) if (!rationales[cv]) ids.delete(cv);
     return ids;
   }, [picked, all, lower, rationales]);
@@ -142,15 +146,15 @@ export function RankedList() {
 
   // Each visit may open a particular person's evidence, even from a dialog on the same job.
   useEffect(() => {
-    if (!data || flagsDone.current === routeKey) return;
+    if (!data || loadedFor.current?.job !== id || loadedFor.current.query !== q || flagsDone.current === routeKey) return;
     const cv = sp.get('cv');
     const target = cv === 'top' ? data.rows[0] : cv ? data.rows.find((r) => String(r.cv_id) === cv) : undefined;
-    if (cv && !target && q) { setQ(''); return; }
+    if (cv && q) setQ('');
     flagsDone.current = routeKey;
     if (sp.get('flagged') === '1') { const f = data.rows.find(isFlagged); if (f) { setView('flagged'); setOpen(f.cv_id); } }
     else if (target) setOpen(target.cv_id);
     if (sp.get('send') === '1' && data.rows.some(preTick)) setShortlisting(true);
-  }, [data, routeKey, sp, q]);
+  }, [data, id, routeKey, sp, q]);
 
   // Rank the pool (new job with no ranked CVs): start, then poll the run into the facts line.
   const watch = useCallback((runId: string, n: number) => { setPoolErr(false); setPool({ runId, done: 0, n }); }, []);

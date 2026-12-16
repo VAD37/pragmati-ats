@@ -119,6 +119,42 @@ describe('evidence group screens (mock)', () => {
     await within(pane).findByText('On shortlist');
   });
 
+  it('search keeps every checked person in the dialog, even when none match', async () => {
+    mount('/jobs/job-1');
+    await screen.findByText('Le Hoang Nam');
+    for (const cb of screen.getAllByRole('checkbox') as HTMLInputElement[]) if (cb.checked) fireEvent.click(cb);
+    for (const name of ['Nguyen Thi Lan', 'Tran Minh Quan']) fireEvent.click(screen.getByLabelText('Shortlist ' + name));
+    const search = screen.getByLabelText('Name');
+    fireEvent.change(search, { target: { value: 'Lan' } });
+    expect(screen.queryByText('Tran Minh Quan')).toBeNull();
+    fireEvent.change(search, { target: { value: 'Hoang Nam' } });
+    expect(screen.queryByText('Nguyen Thi Lan')).toBeNull();
+    fireEvent.click(screen.getByText('Send to Risk (2)'));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to Risk · 2' });
+    expect(await within(dialog).findByText('Nguyen Thi Lan')).toBeTruthy();
+    expect(within(dialog).getByText('Tran Minh Quan')).toBeTruthy();
+    expect(within(dialog).queryByText('Le Hoang Nam')).toBeNull();
+  });
+
+  it('a draft downgraded while open prompts for a private reason and retries', async () => {
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Send to Risk (2)'));
+    const dialog = await screen.findByRole('dialog', { name: 'Send to Risk · 2' });
+    const send = within(dialog).getByText('Create links').closest('button') as HTMLButtonElement;
+    await waitFor(() => expect(send.disabled).toBe(false));
+    await api.override('cv-01', 'job-1', 'C', 'Missing required certificate');
+    fireEvent.click(send);
+    const field = await within(dialog).findByLabelText(/Nguyen Thi Lan · Why/);
+    expect(send.disabled).toBe(true);
+    const note = 'Training course equivalent confirmed by panel';
+    fireEvent.change(field, { target: { value: note } });
+    fireEvent.click(send);
+    await screen.findByRole('dialog', { name: 'Links ready · 2' });
+    const draft = (await flow.shortlists(true)).find((x) => x.job_id === 'job-1')!;
+    const saved = await flow.shortlist(draft.id);
+    expect(saved.items.find((i) => i.cv_id === 'cv-01')?.rationale).toBe(note);
+  });
+
   it('row: a C exception follows only its own shortlist item', async () => {
     mount('/jobs/job-1');
     const tick = await screen.findByLabelText('Shortlist Vo Thanh Tam') as HTMLInputElement;
@@ -197,6 +233,12 @@ describe('evidence group screens (mock)', () => {
     expect(within(done).getAllByText('Copy link').length).toBe(2);
     expect(within(done).getAllByText('Open as guest').every((a) => a.closest('a')?.getAttribute('target') === '_blank')).toBe(true);
     expect(JSON.parse(localStorage.getItem('ats_guide_v2_default') ?? '{}').done).toContain('send');
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } } }));
+    try {
+      fireEvent.click(within(done).getAllByText('Copy link')[0]);
+      await screen.findByText('Copy failed');
+      expect(screen.queryByText('Link copied')).toBeNull();
+    } finally { vi.unstubAllGlobals(); }
   }, 15000);
 
   it('shortlists: a chased reviewer and a decision hash show only when the payload carries them', async () => {
@@ -371,8 +413,11 @@ describe('second check on the evidence group screens (mock)', () => {
     await pick(['Nguyen Thi Lan', 'Do Quoc Bao']);
     fireEvent.click(screen.getByText('Send to Risk (2)'));
     const dlg = await screen.findByRole('dialog', { name: 'Review 1 flagged first' }, { timeout: 4000 });
-    const failed = vi.spyOn(api, 'removeFromShortlist').mockRejectedValueOnce(new Error('temporary failure'));
+    let rejectRemove: (e: Error) => void = () => undefined;
+    const failed = vi.spyOn(api, 'removeFromShortlist').mockImplementationOnce(() => new Promise((_, reject) => { rejectRemove = reject; }));
     fireEvent.click(within(dlg).getByText('Remove from shortlist'));
+    expect((within(dlg).getByText('Cancel') as HTMLButtonElement).disabled).toBe(true);
+    rejectRemove(new Error('temporary failure'));
     await screen.findByText('Removal failed');
     expect(within(dlg).getByText('Do Quoc Bao')).toBeTruthy();
     expect(within(dlg).queryByText('Create links')).toBeNull();
@@ -385,11 +430,15 @@ describe('second check on the evidence group screens (mock)', () => {
   it('modal: pending disables Send, then passes', async () => {
     mount('/jobs/job-1');
     await pick(['Le Hoang Nam']);
+    const initial = flow.shortlist;
+    const checks = vi.spyOn(flow, 'shortlist').mockImplementationOnce(initial).mockRejectedValueOnce(new Error('temporary read failure'));
     fireEvent.click(screen.getByText('Send to Risk (1)'));
     await screen.findByTestId('check-pending', {}, { timeout: 4000 });
     expect(sendBtn().disabled).toBe(true);
     await waitFor(() => expect(sendBtn().disabled).toBe(false), { timeout: 5000 });
     expect(screen.queryByTestId('check-pending')).toBeNull();
+    expect(checks.mock.calls.length).toBeGreaterThan(2);
+    checks.mockRestore();
   }, 20000);
 
   it('modal: unavailable shows how many were not checked, then sends to every reviewer', async () => {

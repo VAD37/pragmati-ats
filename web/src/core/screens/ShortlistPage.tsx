@@ -46,7 +46,7 @@ export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
   // one node per reviewer: a reissued link replaces the older one of the same audience (its answers moved with it)
   const firstAt = (a: string | null) => d.links.findIndex((x) => x.audience === a);  // a reviewer keeps its place in the graph after a reissue
   const nodes = d.links.filter((l, i) => l.audience && !d.links.slice(i + 1).some((x) => x.audience === l.audience)).sort((x, y) => firstAt(x.audience) - firstAt(y.audience)).map((l) => {
-    const outs = people.filter((p) => !p.it.withdrawn).flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
+    const outs = people.filter((p) => !p.it.withdrawn && !p.it.current_review_id).flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
     const state: ApprovalState = outs.length > 0 && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
     const owes = outs.includes(null);
     // A waiting reviewer past the SLA shows the DS state; one a person reminded reads "Reminded {time}" ("Auto-Reminder Sent" is for a system reminder, none today).
@@ -82,6 +82,22 @@ export function LinkActions({ url, onCopy, onRevoke }: { url: string | null; onC
   );
 }
 
+/** Empty drafts still supersede older drafts for the same job. A send supersedes any earlier draft. */
+export function shortlistOrder(rows: ShortlistSummary[]) {
+  const newest = new Map<string, ShortlistSummary>();
+  const ordered = [...rows].sort((a, b) => (b.sent_at ?? b.created_at ?? '').localeCompare(a.sent_at ?? a.created_at ?? ''));
+  for (const s of ordered) if (!newest.has(s.job_id)) newest.set(s.job_id, s);
+  const unsent = [...newest.values()].find((s) => !s.sent_at && s.n_items > 0);
+  return { sent: ordered.filter((s) => s.sent_at), unsent };
+}
+
+export function detailQueue(rows: ShortlistSummary[], open: string | null, seen: Record<string, string>) {
+  const { sent, unsent } = shortlistOrder(rows);
+  const want = sent.filter((s, i) => s.id === open || (i < 12 && seen[s.id] !== JSON.stringify(s)));
+  if (unsent && seen[unsent.id] !== JSON.stringify(unsent)) want.push(unsent);
+  return want;
+}
+
 export function ShortlistPage() {
   const { toast, term, session, cfg, podFilter } = useApp();
   const [sp] = useSearchParams();
@@ -104,11 +120,12 @@ export function ShortlistPage() {
   const openRef = useRef(open); openRef.current = open;
   // details: the open shortlist every round; another one only the first time and when its summary changed (an answer, a link)
   const load = useCallback(() => flow.shortlists(true).then(async (all) => {
-    const want = all.filter((s) => !podFilter || s.pod_id === podFilter).slice(0, 12).filter((s) => s.id === openRef.current || seen.current[s.id] !== JSON.stringify(s));
+    const visible = all.filter((s) => !podFilter || s.pod_id === podFilter);
+    const want = detailQueue(visible, openRef.current, seen.current);
     const ds = await Promise.all(want.map((s) => flow.shortlist(s.id).then((d) => { seen.current[s.id] = JSON.stringify(s); return d; }).catch(() => null)));
     setList(all); setErr(false);
     setDetails((was) => ({ ...was, ...Object.fromEntries(ds.filter((d): d is FlowShortlist => !!d).map((d) => [d.id, d])) }));
-    return all;
+    return shortlistOrder(visible).sent;
   }).catch(() => { setErr(true); return null; }), [podFilter]);
   useEffect(() => { if (open) void flow.shortlist(open).then((d) => setDetails((was) => ({ ...was, [d.id]: d }))).catch(() => undefined); }, [open]);
   useEffect(() => {
@@ -125,9 +142,7 @@ export function ShortlistPage() {
   if (err && !list) return <div className="page"><PageHead title={title} /><ErrorState title={S.shortlistsErr} onRetry={() => void load()} /></div>;
   if (!list) return <div className="page"><PageHead title={title} /><Skeleton rows={4} /></div>;
 
-  const sent = list.filter((s) => s.sent_at);
-  const lastSent = (job: string) => sent.filter((s) => s.job_id === job).map((s) => String(s.sent_at)).sort().pop() ?? '';
-  const unsent = list.filter((s) => !s.sent_at && s.n_items > 0 && String(s.created_at ?? '') > lastSent(s.job_id))[0];
+  const { sent, unsent } = shortlistOrder(list);
   const unsentDetail = unsent ? details[unsent.id] : undefined;
   const sendWord = term('send_shortlist', 'Send to Risk');
 
@@ -232,16 +247,20 @@ export function ShortlistPage() {
     const reserve = cfg.hire_steps?.reserve_on_interview;
     const unavailable = it.withdrawn && !(it.status && OUT_WORD[it.status]);
     const reserved = reserve && !unavailable && (it.status === 'INTERVIEW_FINAL' || it.status === 'OFFER_ACCEPTED');
-    const active = !it.withdrawn && !it.held && !!it.next_status && it.submittal_id != null && canMove;
+    const active = !it.current_review_id && !it.withdrawn && !it.held && !!it.next_status && it.submittal_id != null && canMove;
     const canStep = active && closing?.id !== it.submittal_id && !it.frozen
       && (go || (moved && lines.length === 0 && !cfg.hire_steps?.required_reviewers?.length));
-    const owed = !it.withdrawn && it.next_status ? (it.waiting ?? lines.filter((x) => !x.out).map((x) => x.audience ?? '')) : [];
+    const owed = !it.current_review_id && !it.withdrawn && it.next_status ? (it.waiting ?? lines.filter((x) => !x.out).map((x) => x.audience ?? '')) : [];
     return (
       <li key={it.cv_id} className="sl-person" data-testid="person">
         <div className="sl-person-head">
           <strong data-quote>{alias && cfg.guest.always_blind ? alias : alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
           {unavailable && <><Flag tone="lock">{HIRE.unavailable}</Flag><Button size="sm" variant="ghost" onClick={() => void load()}>{HIRE.refresh}</Button></>}
+          {it.current_review_id != null && <Button size="sm" variant="ghost" onClick={() => {
+            setOpen(sent.find((s) => String(s.id) === String(it.current_review_id))?.id ?? null);
+            document.getElementById('review-' + it.current_review_id)?.scrollIntoView?.({ block: 'start' });
+          }}>{HIRE.current}</Button>}
           {reserved && <Tag>{HIRE.reserved}</Tag>}
           <span className="grow" />
           {it.sync && <Link to="/handoffs" className="sl-sync" data-testid="sync-link"><Tag icon={it.sync.state === 'sent' ? 'check' : it.sync.state === 'failed' ? 'x' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : it.sync.state === 'failed' ? S.syncFailed : S.syncQueued}</Tag></Link>}
@@ -313,7 +332,7 @@ export function ShortlistPage() {
               const trail = d ? decisionTrail(d) : null; const nodes = trail?.nodes ?? [];
               const live = s.links.some((l) => l.status === 'active' && hoursLeft(l.expires_at) > 0);
               return (
-                <li key={s.id} className={`sl-row-wrap ${isOpen ? 'sl-open' : ''}`}>
+                <li key={s.id} id={`review-${s.id}`} className={`sl-row-wrap ${isOpen ? 'sl-open' : ''}`}>
                   <div className={`list-row ${isOpen ? 'sel' : ''}`} data-testid="row" role="button" tabIndex={0} aria-expanded={isOpen} title={S.showAnswers}
                     onClick={() => setOpen(isOpen ? null : s.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(isOpen ? null : s.id); } }}>
                     <Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} />

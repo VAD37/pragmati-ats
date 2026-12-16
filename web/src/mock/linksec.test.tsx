@@ -23,14 +23,19 @@ describe('link security strings', () => {
 });
 
 describe('link security (mock)', () => {
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
   beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'default'); await api.reset(); await api.setRole('recruiter'); });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  afterEach(() => {
+    cleanup();
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  });
 
   it.each(['default', 'silico'] as const)('copies the scoped email and replaces the old link on %s', async (tenant) => {
     localStorage.setItem('mock_tenant', tenant);
     await api.setRole('fde'); await api.reset(); await api.setRole('recruiter');
     const writeText = vi.fn<(value: string) => Promise<void>>().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const silico = tenant === 'silico';
     const title = 'Observability Engineer';
     const job = silico ? (await jobsApi.create({ title, unit: 'US FinTech Pod', criteria: {
@@ -38,11 +43,12 @@ describe('link security (mock)', () => {
       must_haves: [{ id: 'm1', text: 'Operate distributed tracing', keywords: ['tracing'] }],
     } })).id : 'job-1';
     const cfg = await api.tenant();
-    const shortlist = await api.createShortlist(job, [silico ? 'cv-13' : 'cv-01']);
+    const shortlist = await api.createShortlist(job, [silico ? 'cv-13' : 'cv-01'], silico ? { 'cv-13': 'Relevant production tracing experience' } : undefined);
     const reviewers = cfg.guest.reviewers ?? [];
     const preview = await mailApi.preview(shortlist.id, { audience: reviewers[0].audience, blind: silico, expiry_hours: 72 });
     expect(preview.text).toContain('/g/preview');
     if (silico) expect(preview.text).toContain('Must-haves: Operate distributed tracing');
+    await waitFor(async () => expect((await flow.shortlist(shortlist.id)).check?.status).toBe('passed'), { timeout: 4500 });
     const { links } = await flow.send(shortlist.id, { expiry_hours: 72, blind: silico, recipients: reviewers });
     for (const link of links) {
       rememberLink(link, link.url!);
@@ -64,6 +70,8 @@ describe('link security (mock)', () => {
       expect(body).toContain(`${link.url}?c=${silico ? 'Engineer' : 'Candidate'}%20%2301`);
       expect(body).toContain(silico ? 'Must-haves: Operate distributed tracing' : 'Must-haves: Credit analysis');
       for (const other of links.filter((l) => l.id !== link.id)) expect(body).not.toContain(other.url);
+      fireEvent.click(within(drawer).getByRole('button', { name: 'Copy email' }));
+      expect(writeText.mock.lastCall?.[0]).toBe(`Subject: ${subject}\n\n${body}`);
       fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
     }
 

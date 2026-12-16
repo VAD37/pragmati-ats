@@ -12,6 +12,7 @@ import { Button, Disclosure, EmptyState, ErrorState, Icon, Skeleton, WhyBox } fr
 import { guideDone } from '../components/Guide';
 import { countdown, fmtTime } from '../util';
 import { S } from '../strings';
+import { HIRE } from '../strings/hire';
 import { AnswerTag, CvCard, EvidenceCard, PersonHead, PersonList, PersonStepper, viewOf } from './guest/parts';
 
 /** The key is in the URL: no Referer leaves this page and no crawler indexes it (contract R3). Removed when the page unmounts. */
@@ -52,6 +53,7 @@ export function GuestPage() {
 
   const load = useCallback(() => {
     setGone(null);
+    setG(null); setAsk(null); setWhy(''); setChanging(false); setFailed(null); setCite(null);
     api.guest(token).then((raw) => {
       const d = { ...raw, profiles: raw.profiles.map((p) => (p.withdrawn ? { ...p, held: true } : p)) };  // withdrawn: no data, no answer
       setG(d);
@@ -86,9 +88,15 @@ export function GuestPage() {
     if (!p || !g) return;
     setBusy(true); setFailed(null);
     try {
-      try { await api.guestAnswer(token, p.ref, action, reason, !!answers[p.ref]); }
-      catch (e) { if ((e as { status?: number }).status !== 409) throw e; await api.guestAnswer(token, p.ref, action, reason, true); }
-    } catch { setFailed({ action, reason }); setBusy(false); return; }
+      await api.guestAnswer(token, p.ref, action, reason, !!answers[p.ref] || !!p.reset);
+    } catch (e) {
+      setBusy(false);
+      // A person was withdrawn or another tab answered. Reload the current packet, never overwrite an unseen decision.
+      const status = (e as { status?: number }).status;
+      if (status === 409 || status === 410 || status === 404) load();
+      else setFailed({ action, reason });
+      return;
+    }
     const next = { ...answers, [p.ref]: { action, reason: reason || null, at: new Date().toISOString() } };
     setAnswers(next); setAsk(null); setWhy(''); setChanging(false); setBusy(false); setCite(null);
     guideDone('answer');
@@ -128,7 +136,10 @@ export function GuestPage() {
   const min = ask ? minFor(ask) : 0;
   const ready = why.trim().length >= min;
   const people = { people: g.profiles, cur, onPick: pick, answerOf };
-  const kw = g.disclosure?.keyword_only_count ? <div className="gp-note num">{S.gKeyword(g.disclosure.keyword_only_count, open.length)}</div> : undefined;
+  const note = <>
+    {p?.reset && !mine && <div className="gp-note" role="status">{p.reset.kind === 'offer_changed' ? HIRE.offerChanged : HIRE.askedAgain}</div>}
+    {!!g.disclosure?.keyword_only_count && <div className="gp-note num">{S.gKeyword(g.disclosure.keyword_only_count, open.length)}</div>}
+  </>;
   const onCite = (id: string) => setCite((c) => ({ id, n: (c?.n ?? 0) + 1 }));
   // SIL 3.2 collapsible feedback card: what this reviewer said about the person, kept beside the evidence.
   const feedback = mine && (
@@ -164,13 +175,13 @@ export function GuestPage() {
             <PersonStepper {...people} />
             <div className="two-col">
               <CvCard p={p} v={v} cite={cite} title={S.gRedactedCv} />
-              <div className="gp-col"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={kw} />{feedback}</div>
+              <div className="gp-col"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={note} />{feedback}</div>
             </div>
           </>
         ) : (
           <>
             <PersonList {...people} />
-            <div className="gp-col gp-canvas"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={kw} /><CvCard p={p} v={v} cite={cite} title={S.gBlindProfile} collapsible />{feedback}</div>
+            <div className="gp-col gp-canvas"><PersonHead p={p} /><EvidenceCard p={p} v={v} onCite={onCite} note={note} /><CvCard p={p} v={v} cite={cite} title={S.gBlindProfile} collapsible />{feedback}</div>
           </>
         )}
       </main>

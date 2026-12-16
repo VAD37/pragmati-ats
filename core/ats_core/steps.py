@@ -51,13 +51,22 @@ def public(tenant) -> dict:
 
 
 # ---- who still has to approve --------------------------------------------------------------------
+def latest_reviews(cur, job_id: str, candidate_ids: list[int]) -> dict[int, dict]:
+    """One current shortlist and CV per person. First send, not draft creation or reissue, dates a review."""
+    if not candidate_ids:
+        return {}
+    cur.execute("SELECT DISTINCT ON (d.candidate_id) d.candidate_id, i.shortlist_id, i.cv_id"
+                " FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN shortlists s ON s.id=i.shortlist_id"
+                " JOIN guest_links l ON l.shortlist_id=s.id WHERE d.candidate_id=ANY(%s) AND s.job_id=%s"
+                " GROUP BY d.candidate_id, i.shortlist_id, i.cv_id ORDER BY d.candidate_id, min(l.id) DESC, i.cv_id",
+                (candidate_ids, job_id))
+    return {r["candidate_id"]: r for r in cur.fetchall()}
+
+
 def latest_review(cur, tenant, sub: dict) -> tuple[int, str] | None:
-    """(shortlist id, ref) of the newest sent shortlist of the submittal's job holding the person; None if never sent by link."""
-    # The first invitation dates the review. Drafts can be sent out of order, and reissue does not start a new review.
-    cur.execute("SELECT i.shortlist_id, i.cv_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN shortlists s ON s.id=i.shortlist_id"
-                " JOIN guest_links l ON l.shortlist_id=s.id WHERE d.candidate_id=%s AND s.job_id=%s"
-                " GROUP BY i.shortlist_id, i.cv_id ORDER BY min(l.id) DESC, i.cv_id LIMIT 1", (sub["candidate_id"], sub["job_id"]))
-    r = cur.fetchone()
+    """(shortlist id, ref) for this person's current review."""
+    cid = sub["candidate_id"]
+    r = latest_reviews(cur, sub["job_id"], [cid]).get(cid)
     if not r:
         return None
     ref = guestmod.cv_refs(cur, tenant, r["shortlist_id"]).get(r["cv_id"])

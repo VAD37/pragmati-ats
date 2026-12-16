@@ -12,7 +12,7 @@ export interface FlowLink { sla?: LinkSla | null;
 }
 /** `actions` is empty once the link is revoked or expired. */
 export interface LinkScope { shortlist_id: string | number; audience: string | null; view: 'blind' | 'named'; actions: ('read' | 'answer')[] }
-export interface SendBody { expiry_hours: 24 | 48 | 72; blind: boolean; confirm_keyword_only?: boolean; confirm_unchecked?: boolean; unchecked_reasons?: Record<string, string>; recipients: Reviewer[] }
+export interface SendBody { rationales?: Record<string, string>; expiry_hours: 24 | 48 | 72; blind: boolean; confirm_keyword_only?: boolean; confirm_unchecked?: boolean; unchecked_reasons?: Record<string, string>; recipients: Reviewer[] }
 export type SubmittalStatus = 'SUBMITTED' | 'INTERVIEW_FINAL' | 'OFFER_ACCEPTED' | 'PLACED' | 'WITHDRAWN' | 'REJECTED' | 'CANCELLED';
 export interface SendReply {
   links: FlowLink[]; keyword_only_count: number; unchecked_count: number; check?: ShortlistCheck; notices: SendNotice[];
@@ -31,6 +31,7 @@ export interface StepBody { interview?: { at: string; place?: string }; offer?: 
 export interface LinkSla { state: 'Auto-Reminder Sent' | 'SLA Escalated' | null; reminded_at: string | null; reminders: number }
 export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; attempts?: number; window_hours?: number }
 export interface FlowItem extends Row {
+  current_review_id?: string | number;
   rationale?: string;
   alias?: string; decisions?: Decision[]; decided?: boolean;
   submittal_id?: number | null; status?: SubmittalStatus | null; next_status?: SubmittalStatus | null; sync?: Sync | null;
