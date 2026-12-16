@@ -12,7 +12,7 @@ export interface FlowLink { sla?: LinkSla | null;
 }
 /** `actions` is empty once the link is revoked or expired. */
 export interface LinkScope { shortlist_id: string | number; audience: string | null; view: 'blind' | 'named'; actions: ('read' | 'answer')[] }
-export interface SendBody { expiry_hours: 24 | 48 | 72; blind: boolean; confirm_keyword_only?: boolean; confirm_unchecked?: boolean; recipients: Reviewer[] }
+export interface SendBody { expiry_hours: 24 | 48 | 72; blind: boolean; confirm_keyword_only?: boolean; confirm_unchecked?: boolean; unchecked_reasons?: Record<string, string>; recipients: Reviewer[] }
 export type SubmittalStatus = 'SUBMITTED' | 'INTERVIEW_FINAL' | 'OFFER_ACCEPTED' | 'PLACED' | 'WITHDRAWN' | 'REJECTED' | 'CANCELLED';
 export interface SendReply {
   links: FlowLink[]; keyword_only_count: number; unchecked_count: number; check?: ShortlistCheck; notices: SendNotice[];

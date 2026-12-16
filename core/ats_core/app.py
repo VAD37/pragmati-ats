@@ -852,6 +852,14 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 "items": items, "links": links,
                 "answers": [{"ref": k, **v} for k, v in latest.items()], "check": secondpass.check(items, tenant)}
 
+    def shortlist_reasons(body: dict) -> dict[str, str]:
+        notes = body.get("rationales", {})
+        if not isinstance(notes, dict) or any(
+            not isinstance(v, str) or len(v.strip()) < 20 or "\x00" in v for v in notes.values()
+        ):
+            raise HTTPException(422, "Each shortlist reason must be at least 20 characters")
+        return {key: value.strip() for key, value in notes.items()}
+
     @app.post("/api/shortlists")
     async def make_shortlist(request: Request, role: str = Depends(writer)):
         write_limited(request)
@@ -865,11 +873,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             j = job_or_404(cur, body["job_id"])
             ids = job_cv_ids(cur, j["id"], ids)  # only CVs of this job: another job's CV never lands on the shortlist
             # Legacy callers omit the map. The recruiter UI sends it even when empty.
-            notes = body.get("rationales", {})
-            if not isinstance(notes, dict) or any(
-                not isinstance(v, str) or not 20 <= len(v.strip()) <= 2000 or "\x00" in v for v in notes.values()
-            ):
-                raise HTTPException(422, "Each shortlist reason must be 20–2000 characters")
+            notes = shortlist_reasons(body)
             if "rationales" in body:
                 rows = views.ranked(cur, tenant, j, emit_event=False, include_bench=True, cv_ids=ids)["rows"]
                 if any(r["band"] in ("C", "D") and str(r["cv_id"]) not in notes for r in rows):
@@ -878,7 +882,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             sid = cur.fetchone()["id"]
             for pos, cid in enumerate(ids, 1):
                 cur.execute("INSERT INTO shortlist_items(shortlist_id, cv_id, position, rationale) VALUES (%s,%s,%s,%s)",
-                            (sid, cid, pos, notes.get(str(cid), "").strip() or None))
+                            (sid, cid, pos, notes.get(str(cid))))
             emit(cur, "shortlist.added", {"job_id": body["job_id"], "shortlist_id": sid, "n": len(ids)})
         sp, started = tenant.second_pass, None
         if sp["enabled"] and sp["on_shortlist"] and ids:  # the second check starts with the shortlist, on CVs without a current result
@@ -1032,8 +1036,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 except flow.RecipientError as e:
                     raise HTTPException(400, str(e)) from None
             job_row = views.get_job(cur, sl["job_id"])
-            cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
-            ids = [r["cv_id"] for r in cur.fetchall()]
+            cur.execute("SELECT cv_id, rationale FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
+            saved = {r["cv_id"]: r["rationale"] for r in cur.fetchall()}
+            ids = list(saved)
             if blk := locks.send_blocked(cur, sid, sl["job_id"], tenant):  # a person locked for another pod or job is not sent
                 return JSONResponse(blk, status_code=409)
             rk = {r["cv_id"]: r for r in views.ranked(cur, tenant, job_row, emit_event=False, include_bench=True, cv_ids=ids)["rows"]}
@@ -1044,11 +1049,22 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             if chk["status"] == "pending":
                 return JSONResponse({"pending": True, "check": chk}, status_code=409)
             unchecked = chk["n"] if chk["status"] == "unavailable" else 0
-            if unchecked and body.get("confirm_unchecked") is not True:
+            unchecked_reasons = {str(r["cv_id"]): r["kind"] for r in chk["reasons"]} if unchecked else {}
+            reviewed_reasons = body.get("unchecked_reasons", unchecked_reasons)
+            if unchecked and (body.get("confirm_unchecked") is not True or reviewed_reasons != unchecked_reasons):
                 return JSONResponse({"needs_confirm_unchecked": True, "n": unchecked, "check": chk}, status_code=409)
             kw = [i for i in ids if rk.get(i, {}).get("keyword_only")]
             if kw and body.get("confirm_keyword_only") is not True:
                 return JSONResponse({"needs_confirm": True, "keyword_only_count": len(kw)}, status_code=409)
+            # A draft can outlive a band change. Validate against the same current rows as the send.
+            notes = shortlist_reasons(body)
+            needed = [i for i in ids if rk.get(i, {}).get("band") in ("C", "D") and not saved[i]]
+            missing = [i for i in needed if str(i) not in notes]
+            if missing:
+                return JSONResponse({"reason": "rationale_required", "cv_ids": missing}, status_code=409)
+            for cid in needed:
+                cur.execute("UPDATE shortlist_items SET rationale=%s WHERE shortlist_id=%s AND cv_id=%s",
+                            (notes[str(cid)], sid, cid))
             # every gate above ran once for the whole send; from here one link per reviewer (or the one old-style link)
             made = [guestmod.new_link(cur, sid, hours, blind, kw, rc and rc["audience"], rc and rc["email"]) for rc in (recips or [None])]
             link, held_cvs = made[0], set()

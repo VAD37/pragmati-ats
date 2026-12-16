@@ -18,3 +18,22 @@ def test_staff_shortlist_exception_is_item_specific(sa):
     as_role(sa, "viewer")
     res = sa.get(f"/api/shortlists/{sid}")
     assert res.is_success and why not in res.text
+
+
+def test_draft_downgrade_requires_reason_on_send(sa):
+    as_role(sa, "fde")
+    j = job(sa)
+    row = next(r for r in sa.get(f"/api/jobs/{j}/ranked").json()["rows"] if r["band"] in ("A", "B") and not r.get("lock"))
+    cv = row["cv_id"]
+    sid = sa.post("/api/shortlists", json={"job_id": j, "cv_ids": [cv], "rationales": {}}).json()["id"]
+    url = f"/api/shortlists/{sid}"
+    assert sa.post(f"/api/cvs/{cv}/override", json={"job_id": j, "band": "D", "reason": "Panel found a missing qualification"}).is_success
+    payload = {"expiry_hours": 24, "confirm_keyword_only": True, "confirm_unchecked": True}
+    blocked = sa.post(f"{url}/links", json=payload)
+    assert blocked.status_code == 409 and blocked.json() == {"reason": "rationale_required", "cv_ids": [cv]}
+    assert sa.post(f"{url}/links", json={**payload, "rationales": {str(cv): "too short"}}).status_code == 422
+    assert not sa.get(url).json()["links"]
+    reason = "The panel wants to verify equivalent experience."
+    sent = sa.post(f"{url}/links", json={**payload, "rationales": {str(cv): reason}})
+    assert sent.is_success and reason not in sent.text
+    assert sa.get(url).json()["items"][0]["rationale"] == reason

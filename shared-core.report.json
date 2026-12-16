@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2204,
-        "core_pct": 61.4,
+        "loc": 2206,
+        "core_pct": 61.5,
         "adapter_pct": 23.7,
         "config_pct": 14.8
       },
       {
         "axis": "core_workflows",
-        "loc": 7174,
+        "loc": 7325,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,20 +79,20 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 2892,
+        "loc": 2914,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 5084,
+        "loc": 5148,
         "core_pct": 98.0,
         "adapter_pct": 0.0,
         "config_pct": 2.0
       }
     ],
-    "total_loc": 21547,
+    "total_loc": 21786,
     "total_core_pct": 95.6,
     "total_adapter_pct": 2.4,
     "total_config_pct": 2.0
@@ -1240,7 +1240,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest links",
-      "loc": 290
+      "loc": 295
     },
     {
       "path": "core/ats_core/ranking.py",
@@ -1317,7 +1317,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1386
+      "loc": 1405
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1471,7 +1471,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 412
+      "loc": 415
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1541,28 +1541,28 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 365
+      "loc": 388
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 227
+      "loc": 265
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 333
+      "loc": 357
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 251
+      "loc": 271
     },
     {
       "path": "web/src/core/App.tsx",
@@ -1593,11 +1593,18 @@
       "loc": 20
     },
     {
+      "path": "web/src/core/reviewLinks.ts",
+      "axis": "base_ui_components",
+      "class": "core",
+      "note": "review link expiry and clipboard helpers",
+      "loc": 31
+    },
+    {
       "path": "web/src/core/util*.ts",
       "axis": "base_ui_components",
       "class": "core",
       "note": "pure helpers (util.ts, util.list.ts)",
-      "loc": 183
+      "loc": 184
     },
     {
       "path": "web/src/core/styles/**",
@@ -1632,7 +1639,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 491
+      "loc": 493
     },
     {
       "path": "adapters/__init__.py",
@@ -1653,7 +1660,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 114
+      "loc": 115
     },
     {
       "path": "core/ats_core/prices.py",
@@ -1695,7 +1702,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1869
+      "loc": 1901
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1751,7 +1758,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "guest review parts",
-      "loc": 233
+      "loc": 239
     },
     {
       "path": "web/src/core/screens/inspector/**",
@@ -1779,7 +1786,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "link security line on a reviewer link: scope, expiry, opens, reissue",
-      "loc": 137
+      "loc": 138
     },
     {
       "path": "core/ats_core/pool.py",
@@ -1814,7 +1821,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 348
+      "loc": 352
     },
     {
       "path": "core/ats_core/chase.py",
@@ -1828,7 +1835,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "hire steps after the answers: order gate, interview and offer data, salary-edit freeze, ask a reviewer again",
-      "loc": 266
+      "loc": 268
     },
     {
       "path": "core/ats_core/linksec.py",
@@ -1856,7 +1863,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "review email preview in the send modal and the sent email drawer",
-      "loc": 81
+      "loc": 108
     }
   ],
   "warnings": [],

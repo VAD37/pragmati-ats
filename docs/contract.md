@@ -146,7 +146,8 @@ Metric map: `time_to_shortlist` = first `cvs.uploaded` → `guest.link_sent` per
 - `GET /api/jobs/{job_id}/integrity`. Roles: recruiter, fde, admin.
   - Answer: `{flagged: [IntegrityRow], cleared: n, reviewed: n}`.
   - `IntegrityRow = {cv_id, display_name, score, band, status, findings, reviewed?: {decision, by, at, note}}`.
-- `POST /api/cvs/{cv_id}/integrity/review` with body `{decision: "confirmed"|"cleared", note}`. Roles: recruiter, fde, admin. Emits `cv.integrity_reviewed`.
+- `POST /api/cvs/{cv_id}/integrity/review` with body `{decision: "confirmed"|"cleared", note, review_scope?}`. Roles: recruiter, fde, admin. Emits `cv.integrity_reviewed`.
+- `Evidence.integrity.review_scope` identifies the current findings by kind, label and source citations across both checks. A repeated finding with the same label and citations counts once. Clearance requires this value. The write returns 409 if the findings changed or there is nothing to review. An earlier clearance with no recorded scope needs another review. An exclusion continues to block any unresolved finding until the recruiter removes the person.
 - `GET /api/runs/{id}` gains `flagged: n`.
 
 **Data shapes.**
@@ -238,7 +239,7 @@ The AI adapter passes `output_config={"effort": effort}`. Sonnet 5.5 rejects dis
     - `cleared` lets the CV pass the gate;
     - `confirmed` keeps it failing until the CV is removed from the shortlist (`DELETE /api/shortlists/{sid}/items/{cv_id}`, new, writer roles).
   - `check.pending` answers 409 `{pending: true}`.
-  - `check.unavailable` answers 409 `{needs_confirm_unchecked: true, n}`. The body `confirm_unchecked: true` sends anyway; the event records it.
+  - `check.unavailable` answers 409 `{needs_confirm_unchecked: true, n, check}`. The dialog lists the affected CVs and reasons and asks before sending. The body `confirm_unchecked: true` sends anyway and the event records it. The dialog also sends `unchecked_reasons` as a map from CV id to reason kind. If it differs from the current check, the API returns 409 with the latest list for confirmation.
 - `GET /api/jobs/{job_id}` ranked rows gain `second_pass` (status `none` when never run).
 
 **Live, at $0.** On live (`ATS_AUTOMATED_AI=off`) the second check replays `fixtures/ai_cache` only.

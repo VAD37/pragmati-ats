@@ -9,8 +9,8 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from ats_core.pipeline.assess import rules_data
 from ats_core.db import J
+from ats_core.pipeline.assess import rules_data
 from ats_core.pipeline.extract import AIRefusal
 from ats_core.prices import cost_usd
 from conftest import BASE, as_role, drop, make_client, wait_run

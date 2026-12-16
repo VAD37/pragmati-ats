@@ -1440,6 +1440,12 @@
    "note": ""
   },
   {
+   "path": "web/src/core/reviewLinks.ts",
+   "axis": "base_ui_components",
+   "class": "core",
+   "note": "review link expiry and clipboard helpers"
+  },
+  {
    "path": "web/src/core/util*.ts",
    "axis": "base_ui_components",
    "class": "core",

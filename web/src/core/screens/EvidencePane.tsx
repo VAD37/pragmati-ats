@@ -206,7 +206,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
     <>
     <SlideOver title={ev.alias ?? ev.display_name} meta={ev.alias ? <span className="muted" data-quote>{ev.display_name}</span> : undefined} onClose={onClose}
       footer={<>
-        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={(v) => setWhy(Array.from(v).slice(0, 2000).join(''))} rows={2} /></div>}
+        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={setWhy} rows={2} /></div>}
         {blockCause}
         {shortlisted
           ? <Button variant="primary" icon="check" className="ev-on" data-primary="" aria-pressed="true" disabled={viewer} onClick={() => onShortlist(false)}>{S.onShortlist}</Button>

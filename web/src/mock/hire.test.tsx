@@ -65,6 +65,19 @@ describe('hire steps (mock)', () => {
     await api.setRole('recruiter');
   }, 20000);
 
+  it('Carbon: a revoked, unanswered Risk review still counts as pending', async () => {
+    const cfg = await api.tenant();
+    const sl = await api.createShortlist('job-1', ['cv-01']);
+    const sent = await flow.send(sl.id, { expiry_hours: 72, blind: false, recipients: cfg.guest.reviewers ?? [] });
+    await api.guestAnswer(String(sent.links[0].token), 'Nguyen Thi Lan', 'Approve Candidate', '');
+    await flow.revoke(sent.links[1].id);
+    expect((await flow.shortlists()).find((s) => s.id === sl.id)).toMatchObject({ n_items: 1, decided: 0 });
+    mount('/shortlist?job=job-1');
+    const first = within((await screen.findAllByTestId('person', {}, { timeout: 3000 }))[0]);
+    expect(first.getByTestId('waiting').textContent).toBe('Waiting: Risk Committee');
+    expect(first.queryByTestId('step')).toBeNull();
+  }, 15000);
+
   it('Carbon: a hold gets Ask again with a note; the line reads Asked again', async () => {
     const cfg = await api.tenant();
     const sl = await api.createShortlist('job-1', ['cv-01']);

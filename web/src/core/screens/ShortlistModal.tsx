@@ -10,7 +10,7 @@ import { Button, ErrorState, Icon, Modal, Skeleton, Tag } from '../components/ui
 import { guideDone, setGuideGuestUrl } from '../components/Guide';
 import { absUrl, fmtTime, isKw } from '../util';
 import { poll } from '../poll';
-import { liveReviewLink, rememberLink } from '../reviewLinks';
+import { forgetLink, liveReviewLink, rememberLink } from '../reviewLinks';
 import { S } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { KeywordConfirm } from './KeywordConfirm';
@@ -91,15 +91,19 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     if (check?.status === 'unavailable' && !unchecked) { setUncheckedAsk(check); return; }
     setBusy(true);
     try {
-      const r = await flow.send(sl.id, { expiry_hours: hours, blind: alwaysBlind || blind, recipients: to, ...(confirmKw ? { confirm_keyword_only: true } : {}), ...(unchecked ? { confirm_unchecked: true } : {}) });
+      const consent = unchecked ? { confirm_unchecked: true, unchecked_reasons: Object.fromEntries(unchecked.reasons.map((r) => [String(r.cv_id), r.kind])) } : {};
+      const r = await flow.send(sl.id, { expiry_hours: hours, blind: alwaysBlind || blind, recipients: to,
+        ...(confirmKw ? { confirm_keyword_only: true } : {}), ...consent });
       const known: Record<string, string> = {};
       r.links.forEach((l) => { const u = l.url || (l.token ? `/g/${l.token}` : ''); if (u && !held) { known[String(l.id)] = absUrl(u); rememberLink(l, u); } });
-      const kwIds = people.filter((p) => isKw(p)).map((p) => p.cv_id);
-      if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
       setUrls(known); setLinks(r.links); setNotices(r.notices ?? []);
-      const newest = r.links[r.links.length - 1];
-      guideDone('send');
-      if (newest && known[String(newest.id)]) setGuideGuestUrl(known[String(newest.id)]);
+      try {
+        const kwIds = people.filter((p) => isKw(p)).map((p) => p.cv_id);
+        if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
+        const newest = r.links.at(-1);
+        guideDone('send');
+        if (newest && known[String(newest.id)]) setGuideGuestUrl(known[String(newest.id)]);
+      } catch { /* Link creation succeeded even if this browser cannot keep the guide or rescore notice. */ }
       if (r.links.some((l) => l.blind)) {
         void Promise.all(people.map((p) => api.evidence(p.cv_id, jobId))).then((evs) => setStripped(evs.reduce((a, e) => a + Object.values(e.pii_counts).reduce((x, y) => x + y, 0), 0))).catch(() => undefined);
       }
@@ -116,9 +120,14 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     }
     setBusy(false);
   };
-  const copy = (l: FlowLink) => { void navigator.clipboard?.writeText(urls[String(l.id)]); toast(S.linkCopied); };
+  const copy = async (link: FlowLink) => {
+    const url = urls[String(link.id)];
+    if (!url || !liveReviewLink(link) || !navigator.clipboard) { toast(MAIL.copyFailed, 'err'); return; }
+    try { await navigator.clipboard.writeText(url); toast(S.linkCopied); }
+    catch { toast(MAIL.copyFailed, 'err'); }
+  };
   const revoke = async (l: FlowLink) => {
-    try { const r = await flow.revoke(l.id); setLinks((cur) => (cur ?? []).map((x) => (x.id === l.id ? { ...x, status: r?.status ?? 'revoked' } : x))); toast(S.linkRevoked); }
+    try { const r = await flow.revoke(l.id); forgetLink(l); setLinks((cur) => (cur ?? []).map((x) => (x.id === l.id ? { ...x, status: r?.status ?? 'revoked' } : x))); toast(S.linkRevoked); }
     catch { toast(S.saveFailed, 'err'); }
   };
 
@@ -155,13 +164,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
 
   if (flagged.length && !links) {
     return (
-      <Modal width={560} title={title} onClose={() => onClose(false)}
-        footer={<Button onClick={() => onClose(false)}>{S.cancel}</Button>}>
+      <Modal width={560} title={title} onClose={() => onClose(false)} blocking={!!removing}
+        footer={<Button disabled={!!removing} onClick={() => onClose(false)}>{S.cancel}</Button>}>
         <ul className="sm-names" data-testid="send-blocked">
           {flagged.map((r) => (
             <li key={r.cv_id} className="sm-name sm-name-warn" title={r.label}>
-              <Icon name="flag" size={12} /><RouterLink data-quote to={`/jobs/${jobId}?cv=${encodeURIComponent(r.cv_id)}`} onClick={() => onClose(false)}>{r.display_name}</RouterLink>
-              {!viewer && <Button size="sm" icon="x" disabled={!!removing} busy={removing === String(r.cv_id)} onClick={() => void remove(r.cv_id)}>{S.removeShortlist}</Button>}
+              <Icon name="flag" size={12} />{removing ? <span data-quote>{r.display_name}</span> : <RouterLink data-quote to={`/jobs/${jobId}?cv=${encodeURIComponent(r.cv_id)}`} onClick={() => onClose(false)}>{r.display_name}</RouterLink>}
+              {!viewer && <Button size="sm" icon="x" aria-label={S.removeName(r.display_name)} disabled={!!removing} busy={removing === String(r.cv_id)} onClick={() => void remove(r.cv_id)}>{S.removeShortlist}</Button>}
             </li>
           ))}
         </ul>
@@ -170,11 +179,11 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   }
 
   return (
-    <Modal width={560} title={title} onClose={() => onClose(!!links)}
+    <Modal width={560} title={title} onClose={() => onClose(!!links)} blocking={!!ask || !!uncheckedAsk || busy || !!removing}
       footer={links
         ? <Button variant="primary" data-primary="" onClick={() => onClose(true)}>{S.done}</Button>
         : <>
-          <Button onClick={() => onClose(false)}>{S.cancel}</Button>
+          <Button disabled={busy || !!removing || !!ask || !!uncheckedAsk} onClick={() => onClose(false)}>{S.cancel}</Button>
           {viewer && <Tag>{S.evViewOnly}</Tag>}
           <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || !emailsOk || !!removing || !!blocked.length || check?.status === 'pending'} onClick={() => void send()}>{MAIL.createLinks}</Button>
         </>}>
@@ -195,7 +204,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
                       <time data-quote className="num" {...fmtTime(l.delivery?.at ?? new Date().toISOString())} />
                     </span>
                     <span className="grow" />
-                    {live && url && !held && <LinkActions url={url} onCopy={() => copy(l)} onRevoke={() => void revoke(l)} />}
+                    {live && url && !held && <LinkActions url={url} onCopy={() => void copy(l)} onRevoke={() => void revoke(l)} />}
                     {sl && <ViewEmail sid={sl.id} link={l} url={live && !held ? url ?? null : null} />}
                   </div>
                 </li>
@@ -212,12 +221,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
       ) : (
         <>
           <ul className="sm-names" aria-label={sendWord}>
-            {people.map((p) => (
-              <li key={p.cv_id} className="sm-name"><span data-quote>{p.display_name}</span>
-                {blockedIds.includes(String(p.cv_id)) && <Tag>{S.sendLocked}</Tag>}
-                <Button variant="icon" size="sm" icon="x" aria-label={S.removeName(p.display_name)} title={S.removeShortlist} disabled={!sl || busy || !!removing} busy={removing === String(p.cv_id)} onClick={() => void remove(p.cv_id)} />
-              </li>
-            ))}
+            {people.map((p) => {
+              const cannotSend = blockedIds.includes(String(p.cv_id));
+              return <li key={p.cv_id} className="sm-name"><span data-quote>{p.display_name}</span>
+                {cannotSend && <Tag>{S.sendUnavailable}</Tag>}
+                <Button variant={cannotSend ? undefined : 'icon'} size="sm" icon="x" aria-label={S.removeName(p.display_name)} title={S.removeShortlist} disabled={!sl || busy || !!removing} busy={removing === String(p.cv_id)} onClick={() => void remove(p.cv_id)}>{cannotSend ? S.removeShortlist : null}</Button>
+              </li>;
+            })}
           </ul>
           {!viewer && !sl && <Skeleton rows={2} />}
           {check?.status === 'pending' && <div className="sc-line" role="status" data-testid="check-pending"><i className="spin" />{S.checkRunning}</div>}
@@ -266,7 +276,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
       {uncheckedAsk && <Modal width={440} title={S.secondUnavailable} onClose={() => setUncheckedAsk(null)}
         footer={<><Button onClick={() => setUncheckedAsk(null)}>{S.uncheckedBack}</Button><Button variant="primary" data-primary="" onClick={() => { setUncheckedAsk(null); void send(confirmed, uncheckedAsk); }}>{S.uncheckedSend}</Button></>}>
         <ul className="facts-list" data-testid="unchecked-confirm">
-          {uncheckedAsk.reasons.map((r) => <li key={r.cv_id}><strong data-quote>{r.display_name}</strong><span data-quote>{r.label}</span></li>)}
+          {uncheckedAsk.reasons.map((r) => <li key={r.cv_id}><strong data-quote>{r.display_name}</strong><div data-quote>{r.label}</div></li>)}
         </ul>
       </Modal>}
     </Modal>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailDoc } from './EmailView';
+import { emailBody, emailDoc } from './EmailView';
 
 const HTML = '<p><a href="https://x.test/g/abc…">Open shortlist</a> <a href="https://x.test/g/abc…?c=Candidate%20%2301">Open</a> <a href="https://other.test/help">Help</a></p>';
 
@@ -18,5 +18,11 @@ describe('emailDoc', () => {
   });
   it('keeps a preview inert', () => {
     expect(emailDoc('<a href="http://h/g/preview?c=E%20%2301">Open</a>', null, null)).not.toContain('href=');
+  });
+  it('reactivates only the matching reviewer’s links in the clipboard body', () => {
+    const text = 'Open shortlist: https://x.test/g/abc…\n   https://x.test/g/abc…?c=Candidate%20%2301';
+    expect(emailBody(text, 'abc…', '/g/abcDEFghi123')).toBe('Open shortlist: https://x.test/g/abcDEFghi123\n   https://x.test/g/abcDEFghi123?c=Candidate%20%2301');
+    expect(emailBody(text, 'abc…', '/g/def321')).toBeNull();
+    expect(emailBody(text, 'abc…', null)).toBeNull();
   });
 });

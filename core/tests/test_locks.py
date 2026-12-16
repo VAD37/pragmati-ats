@@ -185,6 +185,8 @@ def test_send_refused_when_a_person_is_hard_locked_elsewhere(sa):
     sl, rows, cid = _shortlist(sa, "si-go")
     _lock_elsewhere(sa, cid, "si-java", "pod-us", "HARD_LOCKED")
     _as_role(sa, "fde")
+    draft = next(x for x in sa.get("/api/shortlists?all=1").json() if x["id"] == sl["id"])
+    assert draft["n_items"] == len(rows)  # the blocked person still needs a removal action
     r = sa.post(f"/api/shortlists/{sl['id']}/links", json=SEND)
     assert r.status_code == 409 and r.json()["reason"] == "locked" and r.json()["cv_ids"] == [rows[0]["cv_id"]], r.text
 

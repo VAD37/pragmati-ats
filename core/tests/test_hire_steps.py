@@ -250,20 +250,21 @@ def test_newest_sent_review_controls_even_when_drafts_were_created_in_reverse(hc
     body = {"job_id": "cb-ccm", "cv_ids": [row["cv_id"]]}
     early, late = [hcm.post("/api/shortlists", json=body).json() for _ in range(2)]
     clear_flags(hcm, late)
-    path = lambda sl: f"/api/shortlists/{sl['id']}/links"
-    sent = hcm.post(path(late), json={**OK, "recipients": [BM, RC]}).json()
+    sent = hcm.post(f"/api/shortlists/{late['id']}/links", json={**OK, "recipients": [BM, RC]}).json()
     sub, ref = sent["submittals"][0]["submittal_id"], late["items"][0]["ref"]
     for link in sent["links"]:
         answer(hcm, link["token"], ref, APPROVE)
     assert item(hcm, late["id"], ref)["decided"]
     # An existing installation may contain duplicate destinations. Those old decisions must not advance a candidate.
     with hcm.app_.state.db.tx() as cur:
-        cur.execute("UPDATE guest_links SET email=%s WHERE id=%s", (BM["email"], sent["links"][1]["id"]))
-    assert not item(hcm, late["id"], ref)["decided"]
+        cur.execute("UPDATE guest_links SET email=%s WHERE shortlist_id=%s", (BM["email"], late["id"]))
+        assert cur.rowcount == 2
+    # A status change rechecks the database even when a previous GET of this shortlist is cached.
     assert move(hcm, sub, "INTERVIEW_FINAL", **IV).status_code == 409
+    assert not item(hcm, late["id"], ref)["decided"]
     with hcm.app_.state.db.tx() as cur:
         cur.execute("UPDATE guest_links SET email=%s WHERE id=%s", (RC["email"], sent["links"][1]["id"]))
-    assert hcm.post(path(early), json={**OK, "recipients": [BM]}).status_code == 200
+    assert hcm.post(f"/api/shortlists/{early['id']}/links", json={**OK, "recipients": [BM]}).status_code == 200
     assert hcm.post(f"/api/links/{sent['links'][1]['id']}/reissue", json={}).status_code == 200
     blocked = move(hcm, sub, "INTERVIEW_FINAL", **IV)
     assert blocked.status_code == 409 and blocked.json()["waiting"] == ["Branch Manager", "Risk Committee"]

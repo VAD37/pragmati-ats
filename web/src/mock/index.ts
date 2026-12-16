@@ -491,7 +491,7 @@ function flowItems(sid: string) {
     const answered = decisions.filter((d) => d.action).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const alias = aliasOf(t, r.display_name, i);
     const sub = submittalOf(sl?.job_id ?? 'job-1', r.cv_id);
-    const unavailable = r.lock?.blocks || sub.status === 'REJECTED' || sub.status === 'WITHDRAWN';
+    const unavailable = r.lock?.blocks || closedFor(sl?.job_id, r);
     return { ...r, ref: alias, alias, withdrawn: unavailable ? { at: null, reason: 'no longer available' } : null, held: false, held_reason: null, answer: answered[0] ? { action: answered[0].action as string, reason: answered[0].reason, at: answered[0].at as string } : null,
       decisions, decided: decisions.length > 0 && decisions.every((d) => d.action), ...sub,
       waiting: decisions.filter((d) => !d.action).map((d) => d.audience ?? 'reviewer'), frozen: decisions.some((d) => !d.action && d.reset?.kind === 'offer_changed') };
@@ -622,8 +622,8 @@ function mailCtx(t: Tenant): MailCtx {
         return { ref, label: blind ? ref : r.display_name, score: r.keyword_only ? null : r.score, met: musts.filter((v) => v === 'met').length, total: musts.length, flag, canOpen: true };
       });
       return { job_title: job?.title ?? sl.job_title ?? JOB_TITLE[t][0], unit: job?.unit ?? sl.unit ?? JOB_TITLE[t][1],
-        years: job ? job.criteria.required_years : t === 'silico' ? 6 : 8,
-        musts: job ? job.criteria.must_haves.map((r) => r.text) : MUST[t], sourceRef: job?.source_ref, people };
+        years: job ? Number(job.criteria.required_years) || undefined : t === 'silico' ? 6 : 8,
+        musts: job ? (job.criteria.must_haves ?? []).map((r) => r.text) : MUST[t], sourceRef: job?.source_ref, people };
     },
     link: (sid, lid) => {
       const hit = Object.entries(state.links).find(([, l]) => l.shortlist === sid && String(l.id) === lid); if (!hit) return null;
@@ -730,7 +730,15 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   }
   if (pathname === '/api/shortlists') {
     const id = `sl-${Object.keys(state.shortlists).length + 1}`; const cvIds = b.cv_ids as string[];
-    if (b.rationales) state.rationales[id] = b.rationales as Record<string, string>;
+    if (b.rationales !== undefined) {
+      const notes = b.rationales as Record<string, string>;
+      const selected = ranked(new URLSearchParams('include_bench=true')).rows.filter((r) => cvIds.includes(r.cv_id));
+      if (!notes || Object.values(notes).some((v) => typeof v !== 'string' || Array.from(v.trim()).length < 20)
+          || selected.some((r) => ['C', 'D'].includes(r.overridden_band ?? r.band) && !notes[r.cv_id])) {
+        throw fail(422, 'A shortlist reason is required for each band C or D candidate');
+      }
+      state.rationales[id] = Object.fromEntries(cvIds.filter((cv) => notes[cv]).map((cv) => [cv, notes[cv].trim()]));
+    }
     state.shortlists[id] = { job_id: String(b.job_id), cv_ids: cvIds, created_at: new Date().toISOString() }; state.shortlistKw[id] = ranked(new URLSearchParams()).rows.filter((r) => cvIds.includes(r.cv_id) && r.keyword_only).map((r) => r.cv_id);
     ev('shortlist.added', { n: cvIds.length });
     const todo = seedsOf(t).filter((x) => cvIds.includes(x.id) && spOf(x, 0).status === 'none' && CONFIG[t].second_pass?.enabled);
@@ -761,7 +769,7 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
   if ((m = /^\/api\/shortlists\/([^/]+)\/links$/.exec(pathname))) {
     const gate = checkOf(m[1]);
     const demand = state.shortlists[m[1]]?.job_id;
-    const held = gate.items.filter((r) => r.lock?.blocks || ['REJECTED', 'WITHDRAWN'].includes(state.submittals[`${demand}:${r.cv_id}`]?.status));
+    const held = gate.items.filter((r) => r.lock?.blocks || closedFor(demand, r));
     if (held.length) throw Object.assign(new Error(JSON.stringify({ detail: `${held.length} person(s) on this shortlist are no longer available`, reason: 'locked', cv_ids: held.map((r) => r.cv_id) })), { status: 409 });
     const gone = state.removed[m[1]] ?? [];
     if (gate.check.status === 'failed') { ev('shortlist.check_failed', { n: gate.check.reasons.length }, 'guardrail_catch_rate'); throw Object.assign(new Error(JSON.stringify({ needs_review: true, check: gate.check })), { status: 409 }); }

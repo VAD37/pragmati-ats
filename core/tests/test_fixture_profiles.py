@@ -1,7 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
-
 from conftest import as_role, drop, make_client, wait_run
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture(params=[("with_hcm", "cb-ccm", 7), ("standalone", "si-java", 6)])

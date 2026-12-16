@@ -363,7 +363,7 @@ describe('second check on the evidence group screens (mock)', () => {
     expect(candidate.getAttribute('href')).toMatch(/\?cv=.+/);
     expect(within(dlg).queryByText('Create links')).toBeNull();
     fireEvent.click(candidate);
-    expect((await screen.findByTestId('evidence')).textContent).toContain('Do Quoc Bao');
+    await within(await screen.findByTestId('evidence')).findByRole('heading', { name: 'Do Quoc Bao' });
   }, 20000);
 
   it('modal: removing the flagged name unblocks Send', async () => {

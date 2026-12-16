@@ -9,9 +9,9 @@ import sys
 from ats_core import criteria_lint, flow, handoff
 from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
-from ats_core.fixture_profiles import selected_profile
 from ats_core.db import DB, J, set_setting
 from ats_core.engine import Engine
+from ats_core.fixture_profiles import selected_profile
 from ats_core.locks import recompute
 from ats_core.pipeline.extract import NoAutomatedAI
 from ats_core.telemetry import emit
