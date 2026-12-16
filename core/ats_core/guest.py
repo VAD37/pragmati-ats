@@ -173,7 +173,8 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         p = {"ref": ref, "score": None if kw else sc_live["score"], "band": sc_live["band"], "reason": sc_live["reason"], "keyword_only": kw,
              "flags": [f for f in sc_live["flags"] if f in ("assessment_failed", "needs_ocr")]}
         if lv and lv.get("override"):
-            p["band_note"] = lv["override"]["note"]
+            # The rationale is internal, even for a named reviewer.
+            p["band_note"] = "Band changed by recruiter"
         if blind:
             got = _blind_one(r, text[r["cv_id"]], sc, p, tenant.employer_aliases)
             if got is None:
@@ -192,6 +193,10 @@ def profiles(cur, tenant, shortlist_id: int, blind: bool, notify: bool = True, k
         f = ing.get(r["cv_id"]) or {}
         p.update(ingest=r["ingest"], ingest_pages=f.get("pages_parsed"), ingest_pages_total=f.get("pages_total"), ingest_chars=f.get("chars"),
                  answer=own.get(ref))
+        if sc.screened_by == "needs_person":
+            # The pipeline uses an internal zero for routing. No qualification was assessed.
+            p.update(manual_review=True, score=None, band=None, reason="", facts={}, must_haves=[],
+                     evidence={"parts": []} if blind else [])
         if has_locks and r["source_type"] == "internal_bench":
             p["availability"] = "bench"
         elif has_locks and r["global_lock_status"] == "AVAILABLE":

@@ -26,9 +26,13 @@ def test_erase_deletes_person_keeps_score_and_receipts(env):
     jid = job(c)
     row = first_row(c, jid)
     cid, cv, name, score, band = row["candidate_id"], row["cv_id"], row["display_name"], row["score"], row["band"]
-    sl = c.post("/api/shortlists", json={"job_id": jid, "cv_ids": [cv]}).json()["id"]
+    note = "Personal referral from branch manager"
+    payload = {"job_id": jid, "cv_ids": [cv], "rationales": {str(cv): note}}
+    sl = c.post("/api/shortlists", json=payload).json()["id"]
+    assert c.get(f"/api/shortlists/{sl}").json()["items"][0]["rationale"] == note
     link = c.post(f"/api/shortlists/{sl}/links", json={"expiry_hours": 24}).json()
     before = c.get(f"/api/guest/{link['token']}").json()
+    assert note not in str(before)
     assert not before["profiles"][0].get("held")
     with c.app.state.db.tx() as cur:
         cur.execute("SELECT count(*) AS n FROM cv_lines WHERE cv_id=%s", (cv,))
@@ -37,6 +41,7 @@ def test_erase_deletes_person_keeps_score_and_receipts(env):
     assert c.post(f"/api/candidates/{cid}/erase", json={"confirm_name": "not the name"}).status_code == 400
     r = c.post(f"/api/candidates/{cid}/erase", json={})
     assert r.status_code == 200
+    assert note not in c.get(f"/api/shortlists/{sl}").text
     rc = r.json()
     assert rc["receipt"].startswith("ER-") and rc["candidate_ref"] == f"cand-{cid}" and rc["erased_by"] == "fde" and len(rc["record_sha256"]) == 64
     assert c.post(f"/api/candidates/{cid}/erase", json={}).status_code == 409  # once

@@ -6,10 +6,11 @@ from __future__ import annotations
 import json
 
 from ats_core.config import fixtures_dir
+from ats_core.fixture_profiles import select_items
 
 
 class FixtureCvSource:
-    """One external CV source read from a fixture file. Items fit every job: the source is the inbox, the job is where they land."""
+    """A fixture inbox with optional job-specific decks for isolated demos."""
 
     def __init__(self, tenant, key: str, label: str, fixture: str, source_type: str = "external_direct") -> None:
         self.tenant, self.key, self.fixture, self.source_type = tenant, key, fixture, source_type
@@ -22,7 +23,8 @@ class FixtureCvSource:
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
     def items(self, job_id: str) -> list[dict]:
-        return [{**i, "source_label": self.label} for i in self._doc().get("items", [])]
+        items = select_items(self.tenant, job_id, self.key, self._doc().get("items", []))
+        return [{**i, "source_label": self.label} for i in items]
 
     def meta(self) -> dict:
         return {"source_type": self.source_type, **({"agency": self.agency} if self.source_type == "external_agency" else {})}

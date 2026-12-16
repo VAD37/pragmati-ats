@@ -1,0 +1,29 @@
+{
+  "clean": {
+    "preloaded": {
+      "si-java": [
+        "nguyen-duc-anh-senior-java-spring.pdf",
+        "lam-bao-chau-junior-java-developer.pdf"
+      ]
+    },
+    "sources": {
+      "jobboard": {"si-java": ["jb-si-001", "jb-si-002", "jb-si-003"]},
+      "agency": {"si-java": ["ag-si-027"]},
+      "mailbox": {"si-java": ["mb-si-031"]}
+    }
+  },
+  "integrity": {
+    "preloaded": {"si-java": []},
+    "sources": {
+      "jobboard": {"si-java": ["jb-si-004", "jb-si-005", "jb-si-006", "jb-si-007", "jb-si-008", "jb-si-009", "jb-si-010"]}
+    }
+  },
+  "operational": {
+    "preloaded": {
+      "si-java": ["vu-thi-thanh-huyen-java-developer.pdf", "dinh-cong-minh-backend-engineer-codility-failed.pdf"]
+    },
+    "sources": {
+      "agency": {"si-java": ["ag-si-001"]}
+    }
+  }
+}

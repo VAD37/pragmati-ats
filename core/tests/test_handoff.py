@@ -8,6 +8,24 @@ from conftest import as_role, hcm, sa  # noqa: F401
 
 def offer_accepted(c, job_id: str, bench: bool = False) -> dict:
     """A free person on this job with a submittal at OFFER_ACCEPTED (the step before PLACED). Returns {submittal_id, candidate_id}."""
+    if c.app_.state.tenant.get("hire_steps", {}).get("required_reviewers"):
+        from test_hire_steps import APPROVE, BM, IV, RC, answer, move, send
+
+        # Start from a fresh review. An imported offer without the required decisions must not reach payroll.
+        rows = c.get(f"/api/jobs/{job_id}/ranked").json()["rows"]
+        with c.app_.state.db.tx(None) as cur:
+            cur.execute("SELECT candidate_id FROM submittals WHERE status <> 'SUBMITTED'")
+            moved = {r["candidate_id"] for r in cur.fetchall()}
+        skip = next(i for i, row in enumerate(r for r in rows if not (r.get("lock") or {}).get("blocks"))
+                    if row["candidate_id"] not in moved)
+        _, (it,), tokens = send(c, job_id, [BM, RC], skip=skip)
+        for token in tokens.values():
+            answer(c, token, it["ref"], APPROVE)
+        sub = it["submittal_id"]
+        assert move(c, sub, "INTERVIEW_FINAL", **IV).status_code == 200
+        assert move(c, sub, "OFFER_ACCEPTED", offer={"amount": 1500}).status_code == 200
+        as_role(c, "fde")
+        return {"submittal_id": sub, "candidate_id": it["candidate_id"]}
     with c.app_.state.db.tx(None) as cur:
         cur.execute("SELECT pod_id FROM jobs WHERE id=%s", (job_id,))
         pod = cur.fetchone()["pod_id"]

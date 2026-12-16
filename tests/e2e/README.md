@@ -1,11 +1,16 @@
-# End-to-end (stack only)
+# Review workflow tests
 
-The Playwright walks (`walk.spec.ts`, `degraded.spec.ts`) were deleted on 15 Dec 2026: they asserted the pre-v2 UI (table rows, the batch drawer text, the allowance modal, "Instruction in CV ignored") and could not pass, and no gate ran them.
+The Playwright tests drive the v2 browser UI against the real API, seeded Postgres and mock AI.
 
-What replaced them:
-- **UI gate:** `tests/ux/` (see its README). Measures every screen state on both tenants against `docs/ux/v2-contract.md`, in the mock UI.
-- **Screens and flows:** the vitest suites under `web/src` (`web/src/mock/*.test.tsx`, `web/src/core/screens/*.test.tsx`), run with `npx vitest run` in `web/`.
-- **Backend:** pytest under `core/tests` (guest links, locks, degraded mode, telemetry).
-- **Live smoke:** `scripts/e2e.sh live <carbon|silico|all>` still works. It runs `scripts/live_smoke.py`: GET requests only, zero AI cost.
+- Carbon sends one candidate to the Branch Manager and Risk Committee. Each reviewer answers in a fresh browser context. The recruiter sees the remaining reviewer after the first approval and can set an interview after the second.
+- Silico sends a blind profile to the client lead. The test checks the guest API response and the profile shown in the browser for the candidate's identity. The recruiter sees the resulting interview request.
 
-What is left here is the throwaway stack: `compose.e2e.yml`, `Caddyfile.e2e` and `playwright.config.ts`. `scripts/e2e.sh local` brings the stack up, but there are no specs to run on it. A new spec belongs under `tests/e2e/tests/`, written against `data-testid` ids (`docs/ux/v2-contract.md` section M), not against text.
+Run both tenants from the repo root with `scripts/e2e.sh local all`. The script builds the app and starts a disposable stack per tenant. Use `carbon` or `silico` in place of `all` to run one tenant.
+
+To use an already running, disposable seeded stack, run this in `tests/e2e` with its local port and tenant name:
+
+```sh
+E2E_TENANT=carbon E2E_BASE_URL=http://localhost:18081 npm run walk
+```
+
+The walks create shortlists and review decisions. They require a loopback address and the mock AI and mail adapters. Browser requests to other origins are blocked.

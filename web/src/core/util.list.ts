@@ -9,8 +9,8 @@ export const BANDS: Band[] = ['A', 'B', 'C', 'D'];
 export const bandOf = (r: ListRow): Band => r.overridden_band ?? r.band;
 export const noText = (r: ListRow): boolean => r.screened_by === 'needs_person' || r.flags.includes('needs_ocr') || r.ingest === 'needs_ocr' || r.ingest === 'failed';
 /** Manipulation finding that nobody has decided yet. */
-export const isFlagged = (r: ListRow): boolean => r.integrity?.status === 'flagged' && !r.integrity.reviewed;
-export const hasFinding = (r: ListRow): boolean => r.integrity?.status === 'flagged';
+export const hasFinding = (r: ListRow): boolean => r.integrity?.status === 'flagged' || r.second_pass?.integrity?.status === 'flagged';
+export const isFlagged = (r: ListRow): boolean => hasFinding(r) && !(r.integrity?.reviewed ?? r.second_pass?.integrity?.reviewed);
 export const isBench = (r: ListRow): boolean => r.flags.includes('bench') || /bench/.test(r.source_type) || !!r.bench_rolloff_date;
 export const isLocked = (r: ListRow): boolean => !!r.lock || r.flags.includes('pod_lock');
 /** Another pod holds this person: no tick, no send, no move to finalist here (contract S2). */
@@ -28,7 +28,8 @@ export const codilityFail = (r: ListRow): boolean => r.flags.includes('assessmen
 const BLOCKING = ['assessment_failed', 'pod_lock', 'needs_ocr', 'duplicate'];
 /** Band A rows arrive ticked. Locked, held, flagged and keyword-scored rows never do (H9). */
 export const preTick = (r: ListRow): boolean =>
-  !isKw(r) && bandOf(r) === 'A' && !isFlagged(r) && !isLocked(r) && !r.held && !r.flags.some((f) => BLOCKING.includes(f));
+  !isKw(r) && !noText(r) && bandOf(r) === 'A' && !isFlagged(r) && r.integrity?.reviewed?.decision !== 'confirmed' &&
+  !isLocked(r) && !r.held && !r.flags.some((f) => BLOCKING.includes(f));
 
 /** Years in the role, one figure everywhere: the scorer's relevant years from "16.4 years Java (8 asked)", one decimal (same as the evidence line and the reviewer page). */
 export const yearsRe = /(\d+(?:\.\d+)?)\s*years?\b[^·(]*\(\s*(\d+(?:\.\d+)?)\s*asked\)/i;

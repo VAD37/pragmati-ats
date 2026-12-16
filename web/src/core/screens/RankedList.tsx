@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { poll } from '../poll';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api, fire } from '../api';
 import { listApi } from '../api.list';
 import type { Band, JobSummary, Run, SecondPassEstimate, Weights } from '../types';
@@ -31,6 +31,7 @@ type View = 'all' | 'flagged' | 'bench';
 export function RankedList() {
   const { id = '' } = useParams();
   const [sp] = useSearchParams();
+  const routeKey = useLocation().key;
   const { cfg, aiOff, term, toast, setKw, session } = useApp();
   const collapseRail = useRailCollapse();
   const bench = cfg.ui.benchStaffing === true; // config flag: people are engineers on a bench, not candidates
@@ -48,6 +49,9 @@ export function RankedList() {
   const [touched, setTouched] = useState(false);
   const [wOpen, setWOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string> | null>(null); // null = untouched: Band A is ticked
+  const [rationales, setRationales] = useState<Record<string, string>>({});
+  const [askWhy, setAskWhy] = useState<string | null>(null);
+  const baseline = useRef<Record<string, Band>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [add, setAdd] = useState<AddStart | null>(null);
   const [drag, setDrag] = useState(false);
@@ -68,6 +72,7 @@ export function RankedList() {
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setRationales({}); setAskWhy(null); baseline.current = {};
     setJob(null); setData(null); setPicked(null); setMine(new Set()); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
     listApi.job(id).then(setJob).catch(() => undefined);
     api.jobs().then((j) => setSummary(j.find((x) => x.id === id) ?? null)).catch(() => undefined);
@@ -79,6 +84,7 @@ export function RankedList() {
     const query = { q: q || undefined, include_bench: true, ...(touched ? { w_must: w.must_haves, w_years: w.years, w_skills: w.skills, w_nice: w.nice } : {}) };
     api.ranked(id, query).then((r) => {
       if (mine !== seq.current) return;
+      if (!touched) for (const row of r.rows) baseline.current[row.cv_id] = row.overridden_band ?? row.band;
       setData(r as ListRanked);
       if (!q) setTotal(r.rows.length);
       if (!touchedRef.current) setW((cur) => (JSON.stringify(cur) === JSON.stringify(r.weights) ? cur : r.weights)); // same object -> no reload loop
@@ -102,32 +108,49 @@ export function RankedList() {
     return bands.length ? r.filter((x) => bands.includes(noText(x) ? 'D' : bandOf(x))) : r;
   }, [all, bands, view]);
 
-  const sel = useMemo(() => picked ?? new Set(all.filter(preTick).map((r) => r.cv_id)), [picked, all]);
+  // A local weight preview cannot promote someone past the saved shortlist check.
+  const lower = useMemo(() => new Set(all.filter((r) =>
+    [bandOf(r), r.overridden_band ?? baseline.current[r.cv_id]].some((b) => b === 'C' || b === 'D')
+  ).map((r) => r.cv_id)), [all]);
+  const sel = useMemo(() => {
+    const ids = new Set(picked ?? all.filter(preTick).map((r) => r.cv_id));
+    for (const cv of lower) if (!rationales[cv]) ids.delete(cv);
+    return ids;
+  }, [picked, all, lower, rationales]);
   // the second check counts only rows ticked in this visit, not the ones that load pre-ticked
   const [mine, setMine] = useState<Set<string>>(new Set());
-  const tick = useCallback((cv: string, on: boolean) => {
+  const tick = useCallback((cv: string, on: boolean, rationale?: string) => {
     if (on && all.some((r) => r.cv_id === cv && lockBlocks(r))) return; // another pod holds them (contract S2)
+    if (on && lower.has(cv) && !rationale) { setAskWhy(cv); setOpen(cv); return; }
+    setRationales((prev) => {
+      const next = { ...prev };
+      if (on && rationale) next[cv] = rationale; else delete next[cv];
+      return next;
+    });
     setMine((m) => { const n = new Set(m); if (on) n.add(cv); else n.delete(cv); return n; });
     setPicked((cur) => {
       const n = new Set(cur ?? all.filter(preTick).map((r) => r.cv_id));
       if (on) n.add(cv); else n.delete(cv);
       return n;
     });
-  }, [all]);
+  }, [all, lower]);
   const sendRows = all.filter((r) => sel.has(r.cv_id));
   const mineN = [...sel].filter((x) => mine.has(x)).length;
   const keywordPicked = sendRows.filter(isKw);
   const codilityRow = sendRows.find(codilityFail);
   const send = useCallback(() => { if (keywordPicked.length && !confirmed) setConfirmAsk(true); else setShortlisting(true); }, [keywordPicked.length, confirmed]);
 
-  // Query flags from the Guide and Home: ?cv=top, ?send=1, ?flagged=1, ?run={id}. Each fires once per job.
+  // Each visit may open a particular person's evidence, even from a dialog on the same job.
   useEffect(() => {
-    if (!data || flagsDone.current === id) return;
-    flagsDone.current = id;
+    if (!data || flagsDone.current === routeKey) return;
+    const cv = sp.get('cv');
+    const target = cv === 'top' ? data.rows[0] : cv ? data.rows.find((r) => String(r.cv_id) === cv) : undefined;
+    if (cv && !target && q) { setQ(''); return; }
+    flagsDone.current = routeKey;
     if (sp.get('flagged') === '1') { const f = data.rows.find(isFlagged); if (f) { setView('flagged'); setOpen(f.cv_id); } }
-    else if (sp.get('cv') === 'top' && data.rows[0]) setOpen(data.rows[0].cv_id);
+    else if (target) setOpen(target.cv_id);
     if (sp.get('send') === '1' && data.rows.some(preTick)) setShortlisting(true);
-  }, [data, id, sp]);
+  }, [data, routeKey, sp, q]);
 
   // Rank the pool (new job with no ranked CVs): start, then poll the run into the facts line.
   const watch = useCallback((runId: string, n: number) => { setPoolErr(false); setPool({ runId, done: 0, n }); }, []);
@@ -315,7 +338,7 @@ export function RankedList() {
           </Card>
         </div>
 
-        {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} onShortlist={(on) => tick(open, on)} onClose={() => setOpen(null)} onChanged={load} />}
+        {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} lowerBand={lower.has(open)} askWhy={askWhy === open} onShortlist={(on, why) => tick(open, on, why)} onClose={() => { setAskWhy(null); setOpen(null); }} onChanged={load} />}
       </div>
 
       {drag && <div className="jl-drop" data-testid="drop-overlay"><Icon name="upload" size={20} />{S.dropOverlay}</div>}
@@ -323,8 +346,8 @@ export function RankedList() {
       {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
       {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => setConfirmAsk(false)} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
       {shortlisting && (
-        <ShortlistModal jobId={id} confirmed={confirmed} jobTitle={title} rows={sendRows}
-          onClose={(sent) => { setShortlisting(false); setConfirmed(false); if (sent) setPicked(new Set()); }}
+        <ShortlistModal jobId={id} rationales={rationales} confirmed={confirmed} jobTitle={title} rows={sendRows}
+          onClose={(sent) => { setShortlisting(false); setConfirmed(false); if (sent) { setPicked(new Set()); setRationales({}); } }}
           {...({ onUntick: (cvId: string) => tick(cvId, false) } as object) /* seam with the send modal: removing a name chip unticks the row */} />
       )}
     </div>

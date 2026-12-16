@@ -55,6 +55,7 @@ permissions:
   submittal_status: [fde, recruiter, admin]
   show_cost: [fde, admin]
 hire_steps:  # after the reviewers answer (core/ats_core/steps.py): every reviewer must give `approve` before each forward step
+  required_reviewers: [Branch Manager, Risk Committee]  # distinct demo destinations simulate roles; the pilot must verify the people
   approve: Approve Candidate
   hold: Request Changes / Hold     # the recruiter can ask this reviewer again, with a note
   offer: {field: amount, currency: VND, period: month, relock: Risk Committee, see: [recruiter, exec_hr, fde, admin]}  # an amount changed after Risk approved reopens Risk's answer

@@ -1,10 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
-// One walk per tenant. Steps retry inside the walk (lib/walk.ts), never at test level,
-// because a worker restart would lose the shared page state.
+// The test runner uses one seeded tenant stack per invocation.
 export default defineConfig({
   testDir: './tests',
-  timeout: 15 * 60_000,
+  timeout: 60_000,
   retries: 0,
   workers: 1,
   reporter: [['list']],

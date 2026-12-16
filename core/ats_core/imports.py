@@ -102,6 +102,49 @@ def register(app: FastAPI, tenant: Tenant, **h) -> None:
     register_cv(app, tenant, h)
 
 
+def lock_source(cur, job_id, key):
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"intake:{job_id}:{key}",))
+
+
+def claim_batch(s, job, role, key, label, items, seed_meta, base, *, board_pull=False):
+    """Recheck after fetching. The claims, ordered receipts, run and event commit together."""
+    job_id = job["id"]
+    with s.db.tx(role) as cur:
+        lock_source(cur, job_id, key)
+        cur.execute("SELECT item_key FROM intake_items WHERE job_id=%s AND source=%s", (job_id, key))
+        seen = {r["item_key"] for r in cur.fetchall()}
+        already = len(seen)
+        got = []
+        for i in items:
+            if i["key"] not in seen:
+                got.append(i)
+                seen.add(i["key"])
+        if not got:
+            return None, 0, already
+        rid, ids = s.engine.insert_run(cur, job_id, [i["file"] for i in got], key)
+        files = []
+        for item_id, i in zip(ids, got, strict=True):
+            source_label = i.get("source_label") or label
+            cur.execute("INSERT INTO intake_items(job_id,source,item_key,filename,source_label,received_at,run_id,run_item_id)"
+                        " VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                        (job_id, key, i["key"], i["file"], source_label, i.get("received_at"), rid, item_id))
+            files.append((i["file"], i["data"], {**(seed_meta.get(i["file"]) or {}), **base,
+                          "source": "job_board" if key == "jobboard" else key,
+                          "source_label": source_label, "received_at": i.get("received_at"),
+                          **({"display_name": i["display_name"]} if i.get("display_name") else {})}))
+        props = {"job_id": job_id, "run_id": rid}
+        if board_pull:
+            emit(cur, "intake.pulled", {**props, "received": len(got), "already_ingested": already,
+                                         "source_label": label}, actor=role)
+        else:
+            emit(cur, "cvs.imported", {**props, "n": len(got), "source": label}, actor=role)
+    ai = None if automated_ai() else NoAutomatedAI()
+    task = asyncio.create_task(s.engine.run_async(rid, job, files, ai))
+    s.tasks.add(task)
+    task.add_done_callback(s.tasks.discard)
+    return rid, len(got), already
+
+
 def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
     """Part B routes: GET /api/jobs/{id}/import-sources, POST /api/jobs/{id}/import, GET /api/jobs/{id}/batches."""
     imp_limit = security.RateLimit(10, 600)
@@ -113,9 +156,9 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
             out.append(("jobboard", ports.intake, tenant.intake["source_label"] or getattr(ports.intake, "label", "Job board")))
         return out + [(p.key, p, p.label) for p in ports.cv_sources]  # each loaded CvSourcePort adapter is its own switch
 
-    def seen_keys(cur, job_id: str) -> dict[str, object]:
-        cur.execute("SELECT item_key, ingested_at FROM intake_items WHERE job_id=%s", (job_id,))
-        return {r["item_key"]: r["ingested_at"] for r in cur.fetchall()}
+    def seen_keys(cur, job_id: str) -> dict[tuple[str, str], object]:
+        cur.execute("SELECT source, item_key, ingested_at FROM intake_items WHERE job_id=%s", (job_id,))
+        return {(r["source"], r["item_key"]): r["ingested_at"] for r in cur.fetchall()}
 
     @app.get("/api/jobs/{job_id}/import-sources")
     def import_sources(job_id: str, request: Request, role: str = Depends(h.need())):
@@ -129,7 +172,7 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
         out = [{"key": "upload", "label": "Upload", "waiting": None, "last_pull_at": up.isoformat() if up else None}]
         for key, port, label in sources(s.ports):
             keys = [i["key"] for i in port.items(job_id)]
-            took = [seen[k] for k in keys if k in seen]
+            took = [seen[key, k] for k in keys if (key, k) in seen]
             out.append({"key": key, "label": label, "waiting": len(keys) - len(took),
                         "last_pull_at": max(took).isoformat() if took else None})
         return out
@@ -157,34 +200,14 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
         port, label = by_key[key]
         with s.db.tx(role) as cur:
             j = h.job_or_404(cur, job_id)
-            seen = frozenset(seen_keys(cur, job_id))
+            seen = frozenset(k for src, k in seen_keys(cur, job_id) if src == key)
         items = [i for i in await asyncio.to_thread(port.fetch_new, job_id, seen) if i["key"] not in seen][: lim or cap]
         if not items:
             return JSONResponse({"batch_id": None, "n": 0, "source": key}, status_code=200)
-        with s.db.tx(role) as cur:  # claim the keys first: two quick presses never take one item twice
-            got = []
-            for i in items:
-                cur.execute("INSERT INTO intake_items(job_id, item_key, filename, source_label, received_at) VALUES (%s,%s,%s,%s,%s)"
-                            " ON CONFLICT DO NOTHING RETURNING item_key", (job_id, i["key"], i["file"], label, i.get("received_at")))
-                if cur.fetchone():
-                    got.append(i)
-        if not got:
-            return JSONResponse({"batch_id": None, "n": 0, "source": key}, status_code=200)
         seed_meta = await h.meta(s)
         base = port.meta() if hasattr(port, "meta") else {"source_type": "external_direct"}
-        files = [(i["file"], i["data"], {**(seed_meta.get(i["file"]) or {}), **base, "source": "job_board" if key == "jobboard" else key,
-                                         "source_label": label, "received_at": i.get("received_at"),
-                                         **({"display_name": i["display_name"]} if i.get("display_name") else {})}) for i in got]
-        rid = s.engine.create_run(j["id"], [f[0] for f in files], role, emit_upload=False)
-        with s.db.tx(role) as cur:
-            cur.execute("UPDATE runs SET source=%s WHERE id=%s", (key, rid))
-            cur.execute("UPDATE intake_items SET run_id=%s WHERE job_id=%s AND item_key = ANY(%s)", (rid, job_id, [i["key"] for i in got]))
-            emit(cur, "cvs.imported", {"job_id": job_id, "run_id": rid, "n": len(got), "source": label}, actor=role)
-        ai = None if automated_ai() else NoAutomatedAI()  # not a person choosing to spend: cache hit or keyword rules
-        t = asyncio.create_task(s.engine.run_async(rid, j, files, ai))
-        s.tasks.add(t)
-        t.add_done_callback(s.tasks.discard)
-        return JSONResponse({"batch_id": rid, "n": len(got), "source": key}, status_code=202)
+        rid, n, _ = claim_batch(s, j, role, key, label, items, seed_meta, base)
+        return JSONResponse({"batch_id": rid, "n": n, "source": key}, status_code=202 if rid else 200)
 
     @app.get("/api/jobs/{job_id}/batches")
     def batches(job_id: str, request: Request, role: str = Depends(h.need())):

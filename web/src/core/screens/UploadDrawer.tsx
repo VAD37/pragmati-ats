@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { poll } from '../poll';
-import { api, fire } from '../api';
+import { api, ApiError, fire } from '../api';
 import type { Estimate, Run, UploadSource } from '../types';
 import type { AddStart, ListRunItem } from '../types.list';
 import type { Batch, ImportSource } from '../types.imports';
@@ -38,7 +38,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   const [source, setSource] = useState<UploadSource>('external_direct');
   const [agency, setAgency] = useState('');
   const [over, setOver] = useState(false);
-  const [gate, setGate] = useState<{ est: Estimate; files: File[] | null; fresh: number; cached: number } | null>(null);
+  const [gate, setGate] = useState<{ est: Estimate; files: File[] | null; src: UploadSource; total: number } | null>(null);
   const [pulled, setPulled] = useState<number | null>(null); // applications received by an intake pull or a source import
   const [skipped, setSkipped] = useState<{ file: string; reason: string }[]>([]); // files a .zip held that are not CVs, with the API's reason
   const [srcs, setSrcs] = useState<ImportSource[] | null>(null);
@@ -51,30 +51,43 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
+  const uploadError = (error: unknown) => {
+    setErr(true); setBusy(false);
+    if (error instanceof ApiError && error.status === 400) {
+      try { setSkipped(JSON.parse(error.message).detail?.skipped ?? []); } catch { /* plain HTTP error */ }
+    }
+  };
+  const origin = (src: UploadSource) => src === 'external_direct' ? undefined : { source_type: src, agency: agency.trim() };
   const startRun = async (files: File[] | null, src: UploadSource = source) => {
     setGate(null); setErr(false); setBusy(true);
-    last.current = () => void startRun(files, src);
+    last.current = () => void begin(files, src);
     try {
-      const r = files ? await api.upload(jobId, files, src === 'external_direct' ? undefined : { source_type: src, agency: agency.trim() }) : await api.demoBatch(jobId);
+      const r = files ? await api.upload(jobId, files, origin(src)) : await api.demoBatch(jobId);
       const { run_id } = r; setSkipped((r as { skipped?: { file: string; reason: string }[] }).skipped ?? []);
       t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(run_id));
-    } catch { setErr(true); }
+    } catch (e) { uploadError(e); }
     setBusy(false);
   };
   const begin = async (files: File[] | null, src: UploadSource = source) => {
+    setBusy(true); setErr(false); setSkipped([]); setPulled(null);
+    last.current = () => void begin(files, src);
     if (finops && cfg.cost.cold_batch_modal_usd != null) {
       try {
-        const est = await api.estimate(jobId, files?.length ?? 0, !files);
-        const total = est.n_files ?? files?.length ?? 0;
-        const fresh = est.cold_files ?? total;
-        if (est.modal) { setBusy(false); setGate({ est, files, fresh, cached: Math.max(0, total - fresh) }); fire('guardrail.shown', { kind: 'cost_modal', job_id: jobId }); return; }
-      } catch { /* no estimate: do not block the upload */ }
+        const est = files ? await api.previewUpload(jobId, files, origin(src)) : await api.estimate(jobId, 0, true);
+        if (est.modal) {
+          setBusy(false); setGate({ est, files, src, total: est.n_files ?? files?.length ?? 0 });
+          fire('guardrail.shown', { kind: 'cost_modal', job_id: jobId });
+          return;
+        }
+      } catch (e) { uploadError(e); return; }
     }
     await startRun(files, src);
   };
   const pull = async () => {
     setErr(false); setBusy(true); last.current = () => void pull();
-    try { const r = await api.pullIntake(jobId); setPulled(r.received); t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(r.run_id)); }
+    try { const r = await api.pullIntake(jobId); setPulled(r.received);
+      if (r.run_id != null) { t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(r.run_id)); }
+      else setSrcs((xs) => xs?.map((x) => x.key === 'jobboard' ? { ...x, waiting: 0 } : x) ?? xs); }
     catch { setErr(true); }
     setBusy(false);
   };
@@ -84,7 +97,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
     setErr(false); setBusy(true); last.current = () => void fromSource(key);
     try {
       const r = await importsApi.start(jobId, key);
-      if (r.batch_id == null) setSrcs((xs) => xs?.map((x) => (x.key === key ? { ...x, waiting: 0 } : x)) ?? xs);
+      if (r.batch_id == null) { setPulled(0); setSrcs((xs) => xs?.map((x) => (x.key === key ? { ...x, waiting: 0 } : x)) ?? xs); }
       else { setPulled(r.n); t0.current = Date.now(); startedAt.current = new Date(); setRunId(String(r.batch_id)); }
     } catch { setErr(true); }
     setBusy(false);
@@ -110,7 +123,7 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
     return () => { live = false; stop(); };
   }, [runId]);
 
-  const picking0 = !runId && start.kind === 'upload';
+  const picking0 = !runId && (start.kind === 'upload' || pulled === 0);
   const runningRef = useRef(false);
   runningRef.current = batches.some((b) => !b.finished_at);
   useEffect(() => { // the source rows and recent imports, live while a batch runs
@@ -123,10 +136,11 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
     return () => { live = false; stop(); };
   }, [jobId, picking0]);
 
-  const onFiles = (fl: FileList | null) => { if (fl && fl.length && !(source === 'external_agency' && !agency.trim())) void begin(Array.from(fl)); };
+  const onFiles = (fl: FileList | null) => { if (!busy && fl && fl.length && !(source === 'external_agency' && !agency.trim())) void begin(Array.from(fl)); };
   const finished = run?.status === 'done' || run?.status === 'partial';
-  // one line per file: a later row for the same file (e.g. Scored) replaces its Queued row
-  const items = Object.values(((run?.items ?? []) as ListRunItem[]).reduce<Record<string, ListRunItem>>((m, it) => { if (!m[it.filename] || it.stage !== 'queued') m[it.filename] = it; return m; }, {}));
+  const items = (run?.items ?? []) as ListRunItem[];
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item.filename, (counts.get(item.filename) ?? 0) + 1);
   const win = useWindow(items.length, FILE_H);
   const eta = run && run.done > 0 && !finished ? Math.max(1, Math.round((((Date.now() - t0.current) / 1000) / run.done) * (run.total - run.done))) : null;
   const pct = run && run.total ? Math.round((run.done / run.total) * 100) : finished ? 100 : 0;
@@ -151,11 +165,13 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
       meta={runId ? <time data-testid="run-meta" dateTime={time.dateTime} title={time.title}>{time.text}</time> : undefined}>
       <input ref={fileRef} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} aria-label={S.chooseFiles} />
       {err && <ErrorState title={S.uploadErr} onRetry={last.current ?? undefined} />}
+      {skipped.length > 0 && <div className="jl-split-line num" data-testid="zip-skipped">{S.imSkipped(skipped.length)}{skipped.map((x, i) => <div key={i} data-testid="skipped-file"><span className="mono" data-quote>{x.file}</span> · {x.reason}</div>)}</div>}
+      {picking && pulled === 0 && <div role="status" data-testid="pull-result">{S.pullNone}</div>}
       {picking && !err && (
         <>
           <label className="field">
             <span className="field-label">{S.sourceLabel}</span>
-            <select className="select" value={source} onChange={(e) => setSource(e.target.value as UploadSource)}>
+            <select className="select" disabled={busy} value={source} onChange={(e) => setSource(e.target.value as UploadSource)}>
               <option value="external_direct">{S.sourceDirect}</option>
               <option value="external_agency">{S.sourceAgency}</option>
               <option value="internal_bench">{term('internal', term('internal_source', S.tagInternal))}</option>
@@ -164,14 +180,15 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
           {source === 'external_agency' && (
             <label className="field">
               <span className="field-label">{S.agencyName}</span>
-              <input className="input" maxLength={80} value={agency} onChange={(e) => setAgency(e.target.value)} />
+              <input className="input" maxLength={80} disabled={busy} value={agency} onChange={(e) => setAgency(e.target.value)} />
             </label>
           )}
           <div className={`jl-dropzone ${over ? 'over' : ''}`} data-testid="dropzone"
             onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onFiles(e.dataTransfer.files); }}>
             <Icon name="upload" size={20} />
-            <span>{S.imDrop}</span>
+            <span>{busy ? S.imCheck : S.imDrop}</span>
+            {cfg.upload_limits && <span className="im-fact">{S.imLimits(cfg.upload_limits.max_files, cfg.upload_limits.max_bytes / 1024 ** 2)}</span>}
           </div>
           {srcErr && <ErrorState title={S.imErr} />}
           {rows.length > 0 && (
@@ -209,7 +226,8 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
           )}
         </>
       )}
-      {!picking && !err && (
+      {!picking && busy && <div role="status">{S.imCheck}</div>}
+      {!picking && !err && !busy && !gate && (
         <>
           <div className="jl-run-head">
             <span className="jl-count num grow" data-testid="run-count">{finished && run?.total === 0 && pulled !== null ? '' : S.parsedLine(run?.done ?? 0, run?.total ?? 0, eta)}</span>
@@ -219,7 +237,6 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
           {run && run.total > 0 && engineer && (finops
             ? <div className="jl-split-line mono num" data-ds="run-split"><span>{LIST_DS.splitCached(cached)}</span><span>·</span><span>{LIST_DS.splitFresh(fresh, usd(run.cost_usd))}</span></div>
             : <div className="jl-split-line num">{S.splitQuiet(cached, fresh)}</div>)}
-          {skipped.length > 0 && <div className="jl-split-line num" data-testid="zip-skipped">{S.imSkipped(skipped.length)}{skipped.map((x) => <div key={x.file} data-testid="skipped-file"><span className="mono" data-quote>{x.file}</span> · {x.reason}</div>)}</div>}
           {finished && pulled !== null && (
             <div className="jl-result num" role="status" data-testid="pull-result">
               <span className="grow">{pulled === 0 ? S.pullNone : S.pullDone(run?.total ?? pulled, run?.flagged ?? 0)}</span>
@@ -229,10 +246,10 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
           {items.length > 0 && (
             <div className="jl-files" onScroll={win.onScroll} data-testid="run-files">
               <div style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}>
-                {items.slice(win.start, win.end).map((it) => (
-                  <div key={it.cv_id + it.filename}>
+                {items.slice(win.start, win.end).map((it, i) => (
+                  <div key={it.item_id ?? win.start + i}>
                     <div className="jl-file" data-testid="run-file">
-                      <span className="mono grow" data-quote>{it.filename}</span>
+                      <span className="mono grow" data-quote>{(counts.get(it.filename) ?? 0) > 1 && `#${win.start + i + 1} · `}{it.filename}</span>
                       <span className={`jl-pill ${failed(it) ? 'lock' : it.stage === 'scored' ? 'ok' : 'quiet'}`} data-ds="run-stage">{failed(it) ? LIST_DS.stage.failed : LIST_DS.stage[it.stage] ?? it.stage}</span>
                     </div>
                     {it.owned_until && <div className="jl-file-note"><div className="jl-inline agency num"><Icon name="briefcase" size={14} />{S.dupOwned(fmtTime(it.owned_until).text.split(',')[0])}</div></div>}
@@ -244,12 +261,15 @@ export function UploadDrawer({ jobId, start, demo = false, onClose, onDone, onSh
         </>
       )}
       {gate && (
-        <Modal title={S.costTitle(gate.fresh)} blocking
-          footer={<><Button onClick={() => { setGate(null); if (start.kind !== 'upload') onClose(); }}>{S.cancel}</Button><Button variant="primary" data-primary onClick={() => void startRun(gate.files)}><span data-ds="finops">{LIST_DS.confirmSpend}</span></Button></>}>
+        <Modal title={S.imTotal(gate.total)} blocking
+          footer={<><Button onClick={() => { setGate(null); if (start.kind !== 'upload') onClose(); }}>{S.cancel}</Button><Button variant="primary" data-primary onClick={() => void startRun(gate.files, gate.src)}><span data-ds="finops">{LIST_DS.confirmSpend}</span></Button></>}>
           <dl className="jl-facts num" data-testid="cost-gate">
-            <dt>{S.costFresh}</dt><dd>{gate.fresh}</dd>
-            <dt>{S.costCached}</dt><dd>{gate.cached}</dd>
-            <dt>{S.costProjected}</dt><dd>{usd(gate.est.est_cost_usd)}</dd>
+            <dt>{S.costFresh}</dt><dd>{gate.est.cold_files}</dd>
+            <dt>{S.costCached}</dt><dd>{gate.est.cached_files ?? 0}</dd>
+            {!!gate.est.manual_files && <><dt>{S.imManual}</dt><dd>{gate.est.manual_files}</dd></>}
+            {!!gate.est.skipped?.length && <><dt>{S.imSkip}</dt><dd>{gate.est.skipped.length}</dd></>}
+            <dt>{S.costProjected}</dt><dd>{usd(gate.est.est_cost_usd, 4)}</dd>
+            {gate.est.run_limit_usd != null && <><dt>{S.imCap}</dt><dd>{usd(gate.est.run_limit_usd, 3)}</dd></>}
             {quota != null && <><dt>{S.costQuota}</dt><dd>{usd(quota, 0)}</dd></>}
           </dl>
         </Modal>

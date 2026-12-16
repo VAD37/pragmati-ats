@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ats_core.submittals import EXITS
 from ats_core.views import LOCKERS, RANK_STATUS, STEP_OF_LOCK, blocking
 
 
@@ -31,16 +32,16 @@ def hold_for_submittal(cur, sid: int) -> None:
     hold(cur, r and r["candidate_id"])
 
 
-def held_elsewhere(cur, candidate_id: int, skip_ids=(), pod_id: str | None = None, *, tenant=None, soft_pod: str | None = None) -> str | None:
+def held_elsewhere(cur, candidate_id: int, skip_ids=(), *, tenant=None, soft_pod: str | None = None) -> str | None:
     """The strongest lock another submittal of this person holds that keeps them from this pod: HARD_LOCKED or PLACED always,
-    SOFT_LOCKED (a finalist) too when the tenant locks from the final interview. `pod_id`: skip that pod's own submittals.
+    SOFT_LOCKED (a finalist) too when the tenant locks from the final interview.
     `soft_pod`: a finalist in that pod does not count (another job of the same pod). Read inside hold()."""
     hold_set = blocking(tenant)
     cur.execute("SELECT id, status, pod_id FROM candidate_submittals(%s)", (candidate_id,))
     worst = None
     for r in cur.fetchall():
         st = LOCKERS.get(r["status"])
-        if r["id"] in skip_ids or st not in hold_set or (pod_id is not None and r["pod_id"] == pod_id):
+        if r["id"] in skip_ids or st not in hold_set:
             continue
         if st not in HARD and soft_pod is not None and r["pod_id"] == soft_pod:
             continue
@@ -55,18 +56,25 @@ def move_blocked(cur, s: dict, status: str, tenant=None) -> dict | None:
     None: the move may go ahead. Call after hold()."""
     if status not in LOCKERS:
         return None
-    lk = held_elsewhere(cur, s["candidate_id"], (s["id"],), s["pod_id"], tenant=tenant)
+    lk = held_elsewhere(cur, s["candidate_id"], (s["id"],), soft_pod=s["pod_id"], tenant=tenant)
     own = LOCKERS.get(s["status"])
     if lk is not None and own is not None and RANK_STATUS[own] >= RANK_STATUS[lk]:
         lk = None  # both held before the rule (old data, two finalists or two offers): the first to move on wins, the other is blocked
     if lk is None:
         return None
-    return {"detail": "this person is no longer available: another team holds them", "reason": "locked_elsewhere", "lock": {"status": lk}}
+    return {"detail": "this person is no longer available: held for another job", "reason": "locked_elsewhere", "lock": {"status": lk}}
 
 
 def _job_pod(cur, job_id: str) -> str | None:
     cur.execute("SELECT pod_id FROM jobs WHERE id=%s", (job_id,))
     return (cur.fetchone() or {}).get("pod_id")
+
+
+def _job_state(cur, job_id: str) -> tuple[set[int], set[int]]:
+    """Own submission ids and people whose review is closed for this job only."""
+    cur.execute("SELECT id, candidate_id, status FROM submittals WHERE job_id=%s", (job_id,))
+    rows = cur.fetchall()
+    return {r["id"] for r in rows}, {r["candidate_id"] for r in rows if r["status"] in EXITS}
 
 
 def send_blocked(cur, shortlist_id: int, job_id: str, tenant=None) -> dict | None:
@@ -75,13 +83,13 @@ def send_blocked(cur, shortlist_id: int, job_id: str, tenant=None) -> dict | Non
     cur.execute("SELECT d.id AS cv_id, d.candidate_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id "
                 "WHERE i.shortlist_id=%s ORDER BY d.candidate_id", (shortlist_id,))
     rows = [r for r in cur.fetchall() if r["candidate_id"] is not None]
-    cur.execute("SELECT id FROM submittals WHERE job_id=%s", (job_id,))
-    own = {r["id"] for r in cur.fetchall()}
+    for r in rows:
+        hold(cur, r["candidate_id"])  # ascending, then re-read any exits committed while we waited
+    own, closed = _job_state(cur, job_id)
     pod = _job_pod(cur, job_id)
     bad = []
     for r in rows:
-        hold(cur, r["candidate_id"])  # same order as the status move: candidate rows, ascending
-        if held_elsewhere(cur, r["candidate_id"], own, tenant=tenant, soft_pod=pod):
+        if r["candidate_id"] in closed or held_elsewhere(cur, r["candidate_id"], own, tenant=tenant, soft_pod=pod):
             bad.append(r["cv_id"])
     if not bad:
         return None
@@ -106,22 +114,24 @@ WITHDRAWN_REASON = "no longer available"  # neutral: never the other team, job o
 
 
 def withdrawn_on(cur, shortlist_id: int, tenant=None) -> dict[int, dict]:
-    """{cv_id: {at, reason}} for people on this shortlist locked through a submittal for another job (send_blocked's rule).
-    Derived from the submittals (no stored flag): a lock that is released un-withdraws the person."""
+    """{cv_id: {at, reason}} for closed reviews and holds elsewhere. Releasing a hold restores only open reviews."""
     cur.execute("SELECT s.job_id, i.cv_id, d.candidate_id FROM shortlist_items i JOIN shortlists s ON s.id=i.shortlist_id "
                 "JOIN cv_documents d ON d.id=i.cv_id WHERE i.shortlist_id=%s", (shortlist_id,))
     rows = [r for r in cur.fetchall() if r["candidate_id"] is not None]
     if not rows:
         return {}
-    cur.execute("SELECT id FROM submittals WHERE job_id=%s", (rows[0]["job_id"],))
-    own = {r["id"] for r in cur.fetchall()}
+    own, closed = _job_state(cur, rows[0]["job_id"])
     pod = _job_pod(cur, rows[0]["job_id"])
     steps = sorted(STEP_OF_LOCK[st] for st in blocking(tenant))
     out = {}
     for r in rows:
-        if held_elsewhere(cur, r["candidate_id"], own, tenant=tenant, soft_pod=pod):
-            cur.execute("SELECT max(ts) AS at FROM events WHERE name='submittal.moved' AND props->>'candidate_id'=%s "
-                        "AND props->>'to' = ANY(%s)", (str(r["candidate_id"]), steps))
+        if r["candidate_id"] in closed or held_elsewhere(cur, r["candidate_id"], own, tenant=tenant, soft_pod=pod):
+            if r["candidate_id"] in closed:
+                cur.execute("SELECT max(ts) AS at FROM events WHERE name='submittal.moved' AND props->>'candidate_id'=%s "
+                            "AND props->>'job_id'=%s AND props->>'to'=ANY(%s)", (str(r["candidate_id"]), rows[0]["job_id"], list(EXITS)))
+            else:
+                cur.execute("SELECT max(ts) AS at FROM events WHERE name='submittal.moved' AND props->>'candidate_id'=%s "
+                            "AND props->>'to' = ANY(%s)", (str(r["candidate_id"]), steps))
             at = (cur.fetchone() or {}).get("at")
             out[r["cv_id"]] = {"at": at.isoformat() if at else None, "reason": WITHDRAWN_REASON}
     return out

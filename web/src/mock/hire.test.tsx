@@ -90,7 +90,7 @@ describe('hire steps (mock)', () => {
     const sl = await api.createShortlist('job-1', ['cv-01']);
     cleanup(); mount('/shortlist');
     fireEvent.click(await screen.findByText(/^Send to Risk \(1\)$/, {}, { timeout: 4000 }));
-    const send = await screen.findByText('Send link', {}, { timeout: 4000 });
+    const send = await screen.findByText('Create links', {}, { timeout: 4000 });
     await waitFor(() => expect((send.closest('button') as HTMLButtonElement).disabled).toBe(false), { timeout: 4000 });
     fireEvent.click(send);
     const line = await screen.findByTestId('answers-in', {}, { timeout: 4000 });
@@ -103,11 +103,31 @@ describe('hire steps, Silico (mock)', () => {
   beforeEach(async () => { localStorage.clear(); localStorage.setItem('mock_tenant', 'silico'); await api.reset(); await api.setRole('recruiter'); });
   afterEach(cleanup);
 
+  it('records a withdrawal with a reason, preserving the request and other engineer', async () => {
+    mount('/shortlist?job=job-seed');
+    const people = await screen.findAllByTestId('person', {}, { timeout: 3000 });
+    const first = within(people[0]);
+    expect(first.getByText('Interview requested')).toBeTruthy();
+    expect(first.getByText('Booking reserves this engineer')).toBeTruthy();
+    fireEvent.click(first.getByText('Book final interview'));
+    await first.findByText('Reserved for this pod');
+    fireEvent.click(first.getByText('Withdraw…'));
+    const form = within(first.getByTestId('withdraw'));
+    const submit = form.getByRole('button', { name: 'Withdraw submission' }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(form.getByRole('textbox'), { target: { value: 'Project paused' } });
+    fireEvent.click(submit);
+    expect((await first.findByTestId('exit-line')).textContent).toContain('WithdrawnProject paused');
+    expect(first.queryByTestId('step')).toBeNull();
+    expect(first.queryByText('Reserved for this pod')).toBeNull();
+    expect(within(people[1]).getByTestId('waiting').textContent).toBe('Waiting: Client lead');
+  }, 15000);
+
   it('the offer takes a start date; no amount, no currency on screen', async () => {
     mount('/shortlist?job=job-seed');
     const people = await screen.findAllByTestId('person', {}, { timeout: 3000 });
     expect(within(people[1]).getByTestId('waiting').textContent).toBe('Waiting: Client lead');
-    fireEvent.click(within(people[0]).getByText('Set interview'));
+    fireEvent.click(within(people[0]).getByText('Book final interview'));
     await waitFor(() => expect(within(screen.getAllByTestId('person')[0]).getByLabelText('Start date')).toBeTruthy(), { timeout: 3000 });
     const p0 = screen.getAllByTestId('person')[0];
     expect(within(p0).queryByLabelText(/VND|Offer,/)).toBeNull();

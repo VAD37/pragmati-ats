@@ -6,21 +6,36 @@ import { mailApi } from '../../api.mail';
 import type { FlowLink, Reviewer } from '../../types.flow';
 import type { LinkMail, MailPreview } from '../../types.mail';
 import { Button, Drawer, ErrorState, Segmented, Skeleton } from '../../components/ui';
-import { fmtTime } from '../../util';
+import { liveReviewLink } from '../../reviewLinks';
+import { useApp } from '../../state';
 import { S } from '../../strings';
 import { MAIL } from '../../strings/mail';
 import '../../styles/mail.css';
 
-const KEY = /\/g\/([^/?#]+)/;
+const GUEST_HREF = /^(?:https?:\/\/[^/?#\s]+)?\/g\/([^/?#\s]+)(?:\?|$)/;
+const REAL_LINK = /^(?:https?:\/\/[^/?#\s]+)?\/g\/([A-Za-z0-9_-]+)$/;
+
+function mailKey(mask: string | null, url: string | null): string | null {
+  const token = url ? REAL_LINK.exec(url)?.[1] : null;
+  return token && `${token.slice(0, 3)}…` === mask ? token : null;
+}
+
+export function emailBody(text: string, mask: string | null, url: string | null): string | null {
+  const token = mailKey(mask, url);
+  if (!token) return null;
+  const restored = text.split(`/g/${mask}`).join(`/g/${token}`);
+  return restored === text ? null : restored;
+}
 
 /** The frame document: guest links get the real key when `url` is known (`mask` stands for it in the HTML), else lose their href. */
 export function emailDoc(html: string, mask: string | null, url: string | null): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const real = url ? KEY.exec(url)?.[1] ?? null : null;
+  const real = mailKey(mask, url);
   doc.querySelectorAll('a[href]').forEach((a) => {
     const href = a.getAttribute('href') ?? '';
-    if (!KEY.test(href)) return;
-    if (real && mask && href.includes(`/g/${mask}`)) {
+    const key = GUEST_HREF.exec(href)?.[1];
+    if (!key) return;
+    if (real && key === mask) {
       a.setAttribute('href', href.replace(`/g/${mask}`, `/g/${real}`));
       a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener noreferrer');
     } else {
@@ -60,26 +75,39 @@ export function MailPreviewPanel({ sid, to, blind, hours }: { sid: string; to: R
   );
 }
 
-const deliveryText = (m: LinkMail): string => (m.delivery.status === 'queued' ? S.evQueued : m.delivery.status === 'failed' ? S.evFailed : S.sent);
-
 /** Q2: the `View email` action of one reviewer line, and its drawer. `url`: the reviewer's link when this browser holds it. */
 export function ViewEmail({ sid, link, url }: { sid: string; link: FlowLink; url: string | null }) {
+  const { toast } = useApp();
   const [open, setOpen] = useState(false);
   const [m, setM] = useState<LinkMail | null>(null);
   const [err, setErr] = useState(false);
-  const load = () => { setErr(false); mailApi.ofLink(sid, link.id).then(setM).catch(() => setErr(true)); };
-  useEffect(() => { if (open && !m) load(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [expired, setExpired] = useState(false);
+  const load = () => { setErr(false); setM(null); mailApi.ofLink(sid, link.id).then(setM).catch(() => setErr(true)); };
+  useEffect(() => {
+    if (!open || !liveReviewLink(link)) return;
+    setExpired(false);
+    const timer = setTimeout(() => setExpired(true), Date.parse(link.expires_at) - Date.now());
+    return () => clearTimeout(timer);
+  }, [open, link.expires_at, link.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const audience = link.audience ?? '';
   if (!link.audience) return null;
-  const at = m?.delivery.at ? fmtTime(m.delivery.at) : null;
+  const live = !expired && liveReviewLink(link);
+  const body = live && m?.stored && m.audience === link.audience && String(m.link_id) === String(link.id) ? emailBody(m.text, m.mask, url) : null;
+  const state = link.status === 'revoked' ? S.revoked : !live ? S.expired : !m ? null : !m.stored ? MAIL.historical : !body ? MAIL.notStored : null;
+  const copy = async (value: string, done: string) => {
+    if (!liveReviewLink(link)) { setExpired(true); return; }
+    try { await navigator.clipboard.writeText(value); toast(done); }
+    catch { toast(MAIL.copyFailed, 'err'); }
+  };
   return (
     <>
-      <Button size="sm" icon="eye" onClick={() => setOpen(true)}>{MAIL.view}</Button>
+      <Button size="sm" icon="eye" onClick={() => { setOpen(true); load(); }}>{MAIL.view}</Button>
       {open && (
         <Drawer width={640} title={MAIL.drawerTitle(audience)} onClose={() => setOpen(false)} surface="mail"
-          meta={m ? <span className="mail-facts"><span>{deliveryText(m)}</span>{at && <time dateTime={at.dateTime} title={at.title}>{at.text}</time>}{!url && <span>{MAIL.notStored}</span>}</span> : undefined}
-          footer={<Button variant="primary" data-primary="" onClick={() => setOpen(false)}>{MAIL.done}</Button>}>
-          {err ? <ErrorState title={MAIL.loadErr} onRetry={load} /> : m ? <EmailView subject={m.subject} html={m.html} mask={m.mask} url={url} audience={audience} /> : <Skeleton rows={4} />}
+          meta={<span className="mail-facts"><span>{MAIL.demo}</span>{state && <span>{state}</span>}</span>}
+          footer={m && body ? <><Button icon="copy" onClick={() => void copy(m.subject, MAIL.subjectCopied)}>{MAIL.copySubject}</Button><Button variant="primary" icon="copy" data-primary="" onClick={() => void copy(body, MAIL.bodyCopied)}>{MAIL.copyBody}</Button></> : <Button variant="primary" data-primary="" onClick={() => setOpen(false)}>{MAIL.done}</Button>}>
+          {link.email && <div className="mail-subj"><span className="field-label">{MAIL.to}</span><strong data-quote>{link.email}</strong></div>}
+          {err ? <ErrorState title={MAIL.loadErr} onRetry={load} /> : m ? <EmailView subject={m.subject} html={m.html} mask={m.mask} url={body ? url : null} audience={audience} /> : <Skeleton rows={4} />}
         </Drawer>
       )}
     </>

@@ -1,0 +1,31 @@
+{
+  "clean": {
+    "preloaded": {
+      "cb-ccm": [
+        "dang-thu-trang-senior-credit-manager.pdf",
+        "truong-my-duyen-credit-analyst-3y.txt"
+      ]
+    },
+    "sources": {
+      "jobboard": {"cb-ccm": ["jb-ca-001", "jb-ca-002", "jb-ca-003"]},
+      "agency": {"cb-ccm": ["ag-ca-003"]},
+      "mailbox": {"cb-ccm": ["mb-ca-028"]}
+    }
+  },
+  "integrity": {
+    "preloaded": {"cb-ccm": []},
+    "sources": {
+      "jobboard": {"cb-ccm": ["jb-ca-004", "jb-ca-005", "jb-ca-006", "jb-ca-007", "jb-ca-008", "jb-ca-009", "jb-ca-010", "jb-ca-011"]}
+    }
+  },
+  "operational": {
+    "preloaded": {
+      "cb-ccm": ["bui-thanh-tam-credit-officer-retail.pdf", "phan-van-khoa-treasury-dealer.pdf"],
+      "cb-cro": ["nguyen-hoang-nam-deputy-cro.pdf"]
+    },
+    "sources": {
+      "agency": {"cb-ccm": ["ag-ca-001"]},
+      "mailbox": {"cb-ccm": ["mb-ca-010"]}
+    }
+  }
+}

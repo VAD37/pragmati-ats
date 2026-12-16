@@ -336,7 +336,8 @@
    "class": "core",
    "tenant": null,
    "evidence": [
-    "core/ats_core/reset.py"
+    "core/ats_core/reset.py",
+    "core/ats_core/fixture_profiles.py"
    ]
   },
   {
@@ -1155,6 +1156,12 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "demo reset"
+  },
+  {
+   "path": "core/ats_core/fixture_profiles.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "demo fixture selection"
   },
   {
    "path": "core/ats_core/outbox.py",

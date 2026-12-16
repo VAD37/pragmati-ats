@@ -46,3 +46,19 @@ def test_override_needs_reason_and_drives_everything(sa):
     assert counts["A"] == sum(1 for x in after if x["band"] == "A")
     p = _guest(sa, "si-java", [low["cv_id"]])[0]
     assert p["band"] == "A" and p["band_note"].startswith("Band changed by")
+    assert "panel interview" not in str(p)
+
+
+def test_guest_scan_is_unassessed_instead_of_zero(hcm):
+    from ats_core.guest import profiles
+
+    job = "cb-ccm"
+    scan = next(r for r in hcm.get(f"/api/jobs/{job}/ranked").json()["rows"]
+                if r["screened_by"] == "needs_person")
+    sid = hcm.post("/api/shortlists", json={"job_id": job, "cv_ids": [scan["cv_id"]]}).json()["id"]
+    with hcm.app_.state.db.tx("admin") as cur:
+        for blind in (True, False):
+            person = profiles(cur, hcm.app_.state.tenant, sid, blind)[0][0]
+            assert person["manual_review"] is True
+            assert person["score"] is None and person["band"] is None
+            assert not person["must_haves"] and not person["facts"]

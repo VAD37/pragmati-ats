@@ -18,6 +18,7 @@ export interface TenantUIConfig {
   sibling?: { name: string; url: string };
 }
 export interface TenantConfig {
+  upload_limits?: { max_files: number; max_bytes: number };
   theme: string | null;
   tenant_mode: 'with_hcm' | 'standalone';
   ui: TenantUIConfig;
@@ -37,7 +38,7 @@ export interface TenantConfig {
   /** Optional: absent means the second check is offered; the server answers 404 when a tenant has it off. */
   second_pass?: { enabled: boolean; label?: string; model?: string; max_cvs?: number };
   /** What the steps after the answers take (core/ats_core/steps.py): the approve and hold answers, and the offer field. */
-  hire_steps?: { approve: string; hold: string | null; offer: { field: 'amount' | 'start_date'; currency?: string; period?: string } };
+  hire_steps?: { reserve_on_interview?: boolean; required_reviewers?: string[]; approve: string; hold: string | null; offer: { field: 'amount' | 'start_date'; currency?: string; period?: string } };
 }
 export type DegradedCause = 'kill_switch' | 'provider_limit' | 'tenant_budget' | 'slow_ai';
 export interface Ticket { id: string; status: string; opened_at: string; target_minutes: number }
@@ -73,18 +74,19 @@ export interface Job { id: string; title: string; unit: string; criteria: { must
 export type FindingKind = 'prompt_injection' | 'hidden_text' | 'keyword_block' | 'skills_only' | 'jd_echo' | 'years_inconsistent' | 'forged_reply' | 'ai_unassessed' | 'truncated';
 export interface Finding { kind: FindingKind | string; label: string; line_refs: string[]; action: string }
 export interface IntegrityReview { decision: 'confirmed' | 'cleared'; by: string; at: string; note?: string | null }
-export interface Integrity { status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
+export interface Integrity { status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null; review_scope?: string }
 export interface IntegrityRow { cv_id: string; display_name: string; score: number; band: Band; status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
 export interface IntegrityReport { flagged: IntegrityRow[]; cleared: number; reviewed: number }
 export interface SecondReason { text: string; line_ids?: string[]; line_refs?: string[] }
 export interface SecondPass {
   status: 'none' | 'pending' | 'done' | 'unavailable'; model?: string; label?: string; score?: number; band?: Band; delta?: number; disagrees?: boolean;
   reasons?: (SecondReason | string)[]; integrity?: Integrity; cost_usd?: number; cached?: boolean; at?: string; unavailable_reason?: 'ai_off' | 'budget' | 'ai_quota' | 'ai_error' | string;
+  unavailable_label?: string;
 }
 export interface SecondPassEstimate { run_id?: string; n: number; cached?: number; estimate_usd: number; already_done?: number }
 export interface CheckReason { cv_id: string; display_name: string; kind: string; label: string; source: 'first_pass' | 'second_pass' }
 export interface ShortlistCheck { status: 'passed' | 'pending' | 'failed' | 'unavailable'; reasons: CheckReason[] }
-export interface PullResult { run_id: string; received: number; already_ingested: number }
+export interface PullResult { run_id: string | number | null; received: number; already_ingested: number }
 
 export interface Row {
   cv_id: string; candidate_id: string; display_name: string; alias?: string | null; score: number; band: Band; bucket: string; reason: string;
@@ -99,8 +101,8 @@ export interface Row {
 }
 export interface Weights { must_haves: number; years: number; skills: number; nice: number }
 export interface Ranked { rows: Row[]; weights: Weights; sort_by?: 'fit' | 'checklist'; cost_usd: number; cached: boolean; rule_version: string; bench_count?: number }
-export interface Estimate { est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number; ceiling_usd?: number | null }
-export interface RunItem { cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string; keyword_only?: boolean }
+export interface Estimate { manual_files?: number; cached_files?: number; skipped?: { file: string; reason: string }[]; run_limit_usd?: number; est_cost_usd: number; cold: boolean; modal: boolean; cold_files?: number; n_files?: number; ceiling_usd?: number | null }
+export interface RunItem { item_id?: number; cv_id: string; filename: string; stage: 'queued' | 'parsed' | 'redacted' | 'scored' | 'failed'; ingest: string; keyword_only?: boolean }
 export interface Run {
   id: string; status: 'queued' | 'running' | 'done' | 'partial'; total: number; done: number; cost_usd: number; items: RunItem[];
   flagged?: number; cached?: number; fresh?: number; fallbacks?: number; pii_masked?: number; injection_flagged?: number;

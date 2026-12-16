@@ -32,7 +32,9 @@ function findingOf(ev: Evidence): Integrity | null {
   const first = ev.integrity?.status === 'flagged' ? ev.integrity.findings : [];
   const sp = ev.second_pass;
   const second = sp?.status === 'done' && sp.integrity?.status === 'flagged' ? sp.integrity.findings : [];
-  const out = [...first, ...second.filter((f) => !first.some((x) => x.kind === f.kind)).map((f) => ({ ...f, label: `${f.label} · ${S.secondSuffix}` }))];
+  const out = [...first, ...second.filter((f) => !first.some((x) => x.kind === f.kind && x.label === f.label &&
+    JSON.stringify([...x.line_refs].sort()) === JSON.stringify([...f.line_refs].sort())))
+    .map((f) => ({ ...f, label: `${f.label} · ${S.secondSuffix}` }))];
   if (!out.length && ev.flags.includes('prompt_injection')) {
     const line = ev.injection_span ?? ev.masked_lines.find((l) => /ignore (all|previous)|system prompt|rank this/i.test(l.text))?.id;
     out.push({ kind: 'prompt_injection', label: S.hiddenInstruction, line_refs: line ? [line] : [], action: '' });
@@ -77,7 +79,7 @@ function Masked({ text }: { text: string }) {
   return <>{text.split(/(\[[A-Z_]+\])/g).map((p, i) => (/^\[[A-Z_]+\]$/.test(p) ? <span key={i} className="ev-ph">{p}</span> : <span key={i}>{p}</span>))}</>;
 }
 
-export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, onChanged }: { cvId: string; jobId: string; shortlisted: boolean; onShortlist: (on: boolean) => void; onClose: () => void; onChanged: () => void }) {
+export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onShortlist, onClose, onChanged }: { cvId: string; jobId: string; shortlisted: boolean; lowerBand?: boolean; askWhy?: boolean; onShortlist: (on: boolean, rationale?: string) => void; onClose: () => void; onChanged: () => void }) {
   const { toast, session, cfg, isFde } = useApp();
   const collapseRail = useRailCollapse();
   const [ev, setEv] = useState<Evidence | null>(null);
@@ -106,19 +108,18 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
       setEv(e); setBand(e.overridden_band ?? e.score.band);
       guideDone('evidence');
       const had = e.integrity?.reviewed ?? e.second_pass?.integrity?.reviewed;
-      if (had) setRev(had);
-      else if (e.integrity?.status === 'flagged' || e.second_pass?.integrity?.status === 'flagged') api.integrity(jobId).then((r) => setRev(r.flagged.find((x) => x.cv_id === cvId)?.reviewed ?? null)).catch(() => undefined);
+      setRev(had ?? null);
     }).catch(() => setErr(true));
   }, [cvId, jobId]);
-  useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setWhy(''); setWhyOpen(false); setExcludeWhy(null); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load]);
+  useEffect(() => { setEv(null); setRev(null); setHit(null); setTab('evidence'); setWhy(''); setWhyOpen(!!askWhy); setExcludeWhy(null); load(); fire('reason.opened', { cv_id: cvId }); }, [cvId, jobId, load, askWhy]);
   useEffect(() => { collapseRail(true); return () => collapseRail(false); }, [collapseRail]);
 
   const pendingSecond = ev?.second_pass?.status === 'pending';
   useEffect(() => {
     if (!pendingSecond) return;
-    const t = setTimeout(() => { api.evidence(cvId, jobId).then(setEv).catch(() => undefined); }, 1000);
+    const t = setTimeout(load, 1000);
     return () => clearTimeout(t);
-  }, [pendingSecond, ev, cvId, jobId]);
+  }, [pendingSecond, ev, load]);
 
   if (err) return <SlideOver title={S.evidenceErr} onClose={onClose}><ErrorState title={S.evidenceErr} onRetry={load} /></SlideOver>;
   if (!ev) return <SlideOver title={' '} onClose={onClose}><Skeleton rows={6} /></SlideOver>;
@@ -132,7 +133,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
   const partial = (ev.ingest_facts?.status ?? ev.ingest) === 'partial';
   const sp = ev.second_pass;
   const canErase = (session.role === 'fde' || session.role === 'admin') && ev.candidate_id != null && !ev.flags.includes('erased');
-  const needWhy = (current === 'C' || current === 'D') && !shortlisted;
+  const needWhy = (lowerBand || current === 'C' || current === 'D') && !shortlisted;
   const blockCause = lock === 'hard' || lock === 'placed' || ev.lock?.blocks ? <span className="tag" data-ds="lock">{EV_DS.hardLock}</span> : viewer ? <Tag>{S.evViewOnly}</Tag> : null;
 
   const jump = (id: string) => {
@@ -143,14 +144,14 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     // DS 5.3.3: excluding a person is a logged human decision and needs 20+ characters.
     if (decision === 'confirmed' && note.trim().length < 20) { setExcludeWhy(note); return; }
     setBusy(true);
-    try { await api.reviewIntegrity(cvId, decision, note.trim()); setExcludeWhy(null); toast(S.decisionSaved); load(); onChanged(); }
-    catch { toast(S.saveFailed, 'err'); }
+    try { await api.reviewIntegrity(cvId, decision, note.trim(), ev.integrity?.review_scope); setExcludeWhy(null); toast(S.decisionSaved); load(); onChanged(); }
+    catch (e) { toast(S.saveFailed, 'err'); if ((e as { status?: number }).status === 409) load(); }
     setBusy(false);
   };
   // Band C or D: the first press opens the justification box (DS 5.3.3); the second, with 20+ characters, adds the person.
   const add = () => {
-    if (needWhy && !whyOpen) { setWhyOpen(true); return; }
-    onShortlist(true); setWhy(''); setWhyOpen(false);
+    if (needWhy && (!whyOpen || Array.from(why.trim()).length < 20)) { setWhyOpen(true); return; }
+    onShortlist(true, needWhy ? why.trim() : undefined); setWhy(''); setWhyOpen(false);
   };
   const saveBand = async () => {
     setBusy(true);
@@ -205,11 +206,11 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
     <>
     <SlideOver title={ev.alias ?? ev.display_name} meta={ev.alias ? <span className="muted" data-quote>{ev.display_name}</span> : undefined} onClose={onClose}
       footer={<>
-        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={setWhy} rows={2} /></div>}
+        {needWhy && whyOpen && !blockCause && <div className="ev-foot-why"><WhyBox label={S.evWhyLabel} value={why} onChange={(v) => setWhy(Array.from(v).slice(0, 2000).join(''))} rows={2} /></div>}
         {blockCause}
         {shortlisted
           ? <Button variant="primary" icon="check" className="ev-on" data-primary="" aria-pressed="true" disabled={viewer} onClick={() => onShortlist(false)}>{S.onShortlist}</Button>
-          : <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause || (needWhy && whyOpen && why.trim().length < 20)} onClick={add}>{S.addToShortlist}</Button>}
+          : <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause || (needWhy && whyOpen && Array.from(why.trim()).length < 20)} onClick={add}>{S.addToShortlist}</Button>}
       </>}>
       <section className="ev-card" aria-label={S.tabEvidence}>
         <header className="ev-card-head">
@@ -324,7 +325,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, onShortlist, onClose, o
         <Drawer title={`${S.blindCv} · ${ev.display_name}`} width={960} testId="drawer" onClose={() => setBlindOpen(false)}
           footer={<>
             <Button icon="refresh" title={S.evTipBlindPdf} onClick={() => setBlindText(blindSummary())}><span data-ds="blind">{EV_DS.blindRegenerate(cfg.ui.brand.productName.split(' ')[0])}</span></Button>
-            <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { if (!shortlisted) onShortlist(true); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
+            <Button variant="primary" icon="plus" data-primary="" disabled={!!blockCause} onClick={() => { if (!shortlisted) add(); setBlindOpen(false); }}><span data-ds="blind">{EV_DS.blindAdd}</span></Button>
           </>}>
           <div className="ev-blind">
             <div className="ev-cv mono" data-quote aria-label={S.tabMasked}>

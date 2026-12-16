@@ -1,6 +1,12 @@
 // Copy for the Import CVs drawer (bulk CV import). One owner per file; en and vi carry the same keys; ../strings.ts merges them into S.
 // Titles and facts only (contract A).
 export const en = {
+  imLimits: (n: number, mb: number) => `${n} CVs · ${mb} MiB total`,
+  imManual: 'Manual review',
+  imCap: 'Run limit',
+  imSkip: 'Skipped',
+  imCheck: 'Checking files…',
+  imTotal: (n: number) => `Import ${n} CV${n === 1 ? '' : 's'}?`,
   imDrop: 'Drop files or a .zip',
   imSources: 'Sources',
   imWaiting: (n: number) => `${n} waiting`,
@@ -18,6 +24,12 @@ export const en = {
   imErr: 'Sources did not load',
 };
 export const vi: typeof en = {
+  imLimits: (n: number, mb: number) => `${n} CV · tổng ${mb} MiB`,
+  imManual: 'Đọc thủ công',
+  imCap: 'Giới hạn mỗi lượt',
+  imSkip: 'Bỏ qua',
+  imCheck: 'Đang kiểm tra…',
+  imTotal: (n: number) => `Nhập ${n} CV?`,
   imDrop: 'Thả tệp hoặc tệp .zip',
   imSources: 'Nguồn',
   imWaiting: (n: number) => `${n} đang chờ`,

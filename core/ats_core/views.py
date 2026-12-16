@@ -109,6 +109,16 @@ def _scored(d: dict, job_criteria: dict, crit, lns: list[Line], weights: dict | 
     return sc, fallback, facts, json.loads(rep)  # the report goes into the row: a fresh copy per read
 
 
+def document_integrity(cur, tenant, job: dict, document: dict) -> dict:
+    """The canonical first-pass report used by review and the shortlist gate."""
+    if not document["extraction"] or "erased" in document["flags"]:
+        return {"status": "clear", "findings": []}
+    criteria = job["criteria"]
+    lines = lines_for(cur, [document["id"]])[document["id"]]
+    flags = [*document["flags"], *(["hidden_text"] if (document["parsed_meta"] or {}).get("hidden_spans") else [])]
+    return _scored(document, criteria, criteria_of(criteria), lines, None, tenant.sort_by, flags)[3]
+
+
 def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None = None, min_score: float | None = None,
            q: str | None = None, include_bench: bool = False, emit_event: bool = True, cv_ids: list[int] | None = None) -> dict:
     """The ranked list of one job. `cv_ids`: only these CVs of the job (a shortlist, a guest page). Each row is the same as in the
@@ -290,20 +300,25 @@ def reviews_for(cur, job_id: str) -> dict[int, dict]:
 
 def reviews_many(cur, job_ids: list[str]) -> dict[tuple[str, int], dict]:
     """{(job_id, cv_id): latest integrity review} for several jobs, one query."""
-    cur.execute("SELECT DISTINCT ON (job_id, cv_id) job_id, cv_id, decision, note, role, created_at FROM integrity_reviews WHERE job_id = ANY(%s)"
+    cur.execute("SELECT DISTINCT ON (job_id, cv_id) job_id, cv_id, decision, note, role, created_at, finding_scope FROM integrity_reviews WHERE job_id = ANY(%s)"
                 " ORDER BY job_id, cv_id, id DESC", (job_ids,))
-    return {(r["job_id"], r["cv_id"]): {"decision": r["decision"], "by": r["role"], "at": r["created_at"].isoformat(), "note": r["note"]}
+    return {(r["job_id"], r["cv_id"]): {"decision": r["decision"], "by": r["role"], "at": r["created_at"].isoformat(),
+                                      "note": r["note"], "finding_scope": r["finding_scope"]}
             for r in cur.fetchall()}
 
 
 def integrity_view(cur, tenant, job: dict) -> dict:
     """GET /api/jobs/{id}/integrity: flagged rows (with their review), CVs with nothing found, flagged CVs a person decided."""
     rows = ranked(cur, tenant, job, include_bench=True, emit_event=False)["rows"]
-    flagged = [{"cv_id": r["cv_id"], "display_name": r["display_name"], "score": r["score"], "band": r["band"], "status": "flagged",
-                "findings": r["integrity"]["findings"], "reviewed": r["integrity"]["reviewed"]}
-               for r in rows if r["integrity"]["status"] == "flagged"]
-    return {"flagged": flagged, "cleared": sum(1 for r in rows if r["integrity"]["status"] == "clear"),
-            "reviewed": sum(1 for f in flagged if f["reviewed"])}
+    flagged = []
+    for r in rows:
+        report = r["integrity"]
+        findings = secondpass.findings(report, r["second_pass"]["integrity"])
+        if not findings:
+            continue
+        flagged.append({"cv_id": r["cv_id"], "display_name": r["display_name"], "score": r["score"], "band": r["band"], "status": "flagged",
+                        "findings": [f for f, _ in findings], "reviewed": report["reviewed"], "review_scope": report["review_scope"]})
+    return {"flagged": flagged, "cleared": len(rows) - len(flagged), "reviewed": sum(1 for f in flagged if f["reviewed"])}
 
 
 def _warn_locks(cur, shown: dict[str, list[dict]]):
@@ -367,7 +382,7 @@ def jobs_list(cur, tenant=None) -> list[dict]:
             bc = {"A": 0, "B": 0, "C": 0, "D": 0}
             for r in lists[j["id"]]["rows"]:
                 bc[r["band"]] += 1
-                flagged_open += r["integrity"]["status"] == "flagged" and not r["integrity"].get("reviewed")
+                flagged_open += bool(r["integrity"].get("review_scope")) and not r["integrity"].get("reviewed")
         else:
             bc = _stored_counts(cur, j["id"])
         out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n_cvs.get(j["id"], 0), "band_counts": bc,

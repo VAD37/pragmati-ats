@@ -1,8 +1,8 @@
 """Hire steps after the reviewers answer. Shared core; the tenant differences are config (`hire_steps` in tenants/*.yaml).
 
-- Order: a submittal moves forward one step at a time, and only once every live reviewer gave the tenant's approve answer for
+- Order: a submittal moves forward one step at a time, and only once every required reviewer gave the tenant's approve answer for
   the person (`hire_steps.approve`: e.g. both reviewers' `Approve Candidate`, or a client lead's `Request Interview`), on the
-  newest sent shortlist of the job that holds the person. A person never sent through a review link has nobody to wait for.
+  newest sent shortlist of the job that holds the person. Required roles apply even to imported submittals with no links.
   REJECTED and WITHDRAWN stay open from any non-final state.
 - Interview (move to INTERVIEW_FINAL): a date and time with a zone, and an optional place or link text.
 - Offer (move to OFFER_ACCEPTED): `hire_steps.offer.field` says what it takes. `amount`: a monthly amount in the tenant
@@ -41,19 +41,22 @@ def conf(tenant) -> dict:
 
 
 def public(tenant) -> dict:
-    """What the web needs to draw the steps (GET /api/tenant `hire_steps`): no role list."""
+    """Public review and offer rules. Salary access stays server-side."""
     c = conf(tenant)
     o = c["offer"]
     return {"approve": c["approve"], "hold": c["hold"],
+            **({"reserve_on_interview": True} if tenant.lock_exclusive_from == "INTERVIEW_FINAL" else {}),
+            **({"required_reviewers": required} if (required := flow.required_reviewers(tenant)) else {}),
             "offer": {"field": o["field"], **({"currency": o.get("currency"), "period": o.get("period", "month")} if o["field"] == "amount" else {})}}
 
 
 # ---- who still has to approve --------------------------------------------------------------------
 def latest_review(cur, tenant, sub: dict) -> tuple[int, str] | None:
     """(shortlist id, ref) of the newest sent shortlist of the submittal's job holding the person; None if never sent by link."""
+    # The first invitation dates the review. Drafts can be sent out of order, and reissue does not start a new review.
     cur.execute("SELECT i.shortlist_id, i.cv_id FROM shortlist_items i JOIN cv_documents d ON d.id=i.cv_id JOIN shortlists s ON s.id=i.shortlist_id"
-                " WHERE d.candidate_id=%s AND s.job_id=%s AND EXISTS (SELECT 1 FROM guest_links l WHERE l.shortlist_id=s.id)"
-                " ORDER BY s.id DESC LIMIT 1", (sub["candidate_id"], sub["job_id"]))
+                " JOIN guest_links l ON l.shortlist_id=s.id WHERE d.candidate_id=%s AND s.job_id=%s"
+                " GROUP BY i.shortlist_id, i.cv_id ORDER BY min(l.id) DESC, i.cv_id LIMIT 1", (sub["candidate_id"], sub["job_id"]))
     r = cur.fetchone()
     if not r:
         return None
@@ -62,11 +65,14 @@ def latest_review(cur, tenant, sub: dict) -> tuple[int, str] | None:
 
 
 def not_approved(tenant, entries: list[dict]) -> dict | None:
-    """None when every live reviewer gave the approve answer; else {detail, reason, waiting, answers, frozen}."""
+    """None when every required reviewer approved; else {detail, reason, waiting, answers, frozen}."""
     ok = conf(tenant)["approve"]
-    if not entries:
+    required = flow.required_reviewers(tenant)
+    if not entries and not required:
         return {"detail": "no live reviewer for this person: reissue the review link", "reason": "not_approved", "waiting": [], "answers": [], "frozen": False}
     owed = [e["audience"] or "reviewer" for e in entries if e["action"] is None]
+    present = {e["audience"] for e in entries}
+    owed.extend(a for a in required if a not in present)
     other = [{"audience": e["audience"], "action": e["action"]} for e in entries if e["action"] and e["action"] != ok]
     if not owed and not other:
         return None
@@ -79,8 +85,8 @@ def not_approved(tenant, entries: list[dict]) -> dict | None:
 
 def gate(cur, tenant, sub: dict) -> dict | None:
     lr = latest_review(cur, tenant, sub)
-    if lr is None:  # seeded or imported outside a send: no reviewer to wait for
-        return None
+    if lr is None:
+        return not_approved(tenant, []) if flow.required_reviewers(tenant) else None
     sid, ref = lr
     return not_approved(tenant, flow.decisions(cur, tenant, sid).get(ref) or [])
 

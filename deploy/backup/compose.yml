@@ -1,0 +1,135 @@
+name: ats-backup
+
+x-db: &db
+  image: postgres:16
+  restart: unless-stopped
+  healthcheck:
+    test: [CMD, pg_isready, -h, 127.0.0.1, -U, ats, -d, ats]
+    interval: 3s
+    timeout: 3s
+    retries: 30
+  networks: [data]
+
+x-api: &api
+  build:
+    context: ../..
+    dockerfile: Dockerfile.api
+    args:
+      GIT_COMMIT: ${ATS_BACKUP_RELEASE:?set ATS_BACKUP_RELEASE to the application commit}
+  restart: unless-stopped
+  # /api/health can answer while Postgres is down. Check the migrated jobs table too.
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - |
+        import os
+        import urllib.request
+        import psycopg
+
+        urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()
+        with psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=2) as conn:
+            conn.execute('SELECT 1 FROM jobs LIMIT 1')
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 60s
+  networks: [data]
+
+x-api-env: &api-env
+  ATS_AI: mock
+  ATS_AUTOMATED_AI: 'off'
+
+services:
+  db-carbon:
+    <<: *db
+    environment:
+      POSTGRES_USER: ats
+      POSTGRES_DB: ats
+      POSTGRES_PASSWORD: ${ATS_BACKUP_DB_CARBON:?initialize Windows backup secrets}
+    volumes: [db-carbon:/var/lib/postgresql/data]
+  db-silico:
+    <<: *db
+    environment:
+      POSTGRES_USER: ats
+      POSTGRES_DB: ats
+      POSTGRES_PASSWORD: ${ATS_BACKUP_DB_SILICO:?initialize Windows backup secrets}
+    volumes: [db-silico:/var/lib/postgresql/data]
+
+  api-carbon:
+    <<: *api
+    environment:
+      <<: *api-env
+      ATS_TENANT: carbon
+      APP_SECRET_KEY: ${ATS_BACKUP_APP_CARBON:?initialize Windows backup secrets}
+      DATABASE_URL: postgresql://ats:${ATS_BACKUP_DB_CARBON}@db-carbon:5432/ats
+      PUBLIC_URL: ${ATS_BACKUP_CARBON_URL:-https://ats-carbon-backup.vad37.com}
+      ATS_SIBLING_URL: ${ATS_BACKUP_SILICO_URL:-https://ats-silico-backup.vad37.com}
+    depends_on:
+      db-carbon: { condition: service_healthy }
+  api-silico:
+    <<: *api
+    environment:
+      <<: *api-env
+      ATS_TENANT: silico
+      APP_SECRET_KEY: ${ATS_BACKUP_APP_SILICO:?initialize Windows backup secrets}
+      DATABASE_URL: postgresql://ats:${ATS_BACKUP_DB_SILICO}@db-silico:5432/ats
+      PUBLIC_URL: ${ATS_BACKUP_SILICO_URL:-https://ats-silico-backup.vad37.com}
+      ATS_SIBLING_URL: ${ATS_BACKUP_CARBON_URL:-https://ats-carbon-backup.vad37.com}
+    depends_on:
+      db-silico: { condition: service_healthy }
+
+  proxy:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.web
+      args:
+        GIT_COMMIT: ${ATS_BACKUP_RELEASE:?set ATS_BACKUP_RELEASE to the application commit}
+    restart: unless-stopped
+    environment:
+      ATS_BACKUP_JUDGE_URL: ${ATS_BACKUP_JUDGE_URL:-https://ats-backup.vad37.com}
+    ports:
+      - 127.0.0.1:${ATS_BACKUP_JUDGE_PORT:-5380}:8080
+      - 127.0.0.1:${ATS_BACKUP_CARBON_PORT:-5381}:8081
+      - 127.0.0.1:${ATS_BACKUP_SILICO_PORT:-5382}:8082
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./judge
+        target: /srv/judge
+        read_only: true
+        bind: { create_host_path: false }
+    depends_on:
+      api-carbon: { condition: service_healthy }
+      api-silico: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/deploy-version']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [data, edge]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [public]
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${ATS_BACKUP_TUNNEL_TOKEN:-}
+    depends_on:
+      proxy: { condition: service_healthy }
+    networks: [edge]
+
+networks:
+  data:
+    internal: true
+  edge: {}
+
+volumes:
+  db-carbon: {}
+  db-silico: {}

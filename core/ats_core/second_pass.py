@@ -9,6 +9,8 @@ The shortlist check joins both passes: a CV with a possible-manipulation finding
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -115,8 +117,34 @@ def attach(cur, tenant, job_id: str, rows: list[dict], got: dict[int, dict] | No
     """Add `second_pass` to ranked rows. Read only: the rows' scores and order are already final. `got`: latest(job_id), already read."""
     got = latest(cur, job_id) if got is None else got
     for r in rows:
-        r["second_pass"] = shape(got.get(r["cv_id"]), tenant, r.get("score"), r.get("original_band") or r.get("band"),
-                                 (r.get("integrity") or {}).get("reviewed"))
+        r["second_pass"] = shape(got.get(r["cv_id"]), tenant, r.get("score"), r.get("original_band") or r.get("band"))
+        bind_review(r["integrity"], r["second_pass"], r["integrity"].get("reviewed"))
+
+
+def _finding_key(finding: dict) -> tuple:
+    return finding["kind"], finding["label"], tuple(sorted(finding.get("line_refs") or []))
+
+
+def findings(first: dict, second: dict) -> list[tuple[dict, str]]:
+    """Both sets of evidence, merging a repeated finding only when its label and citations match."""
+    found = {}
+    for source, report in (("first_pass", first), ("second_pass", second)):
+        for finding in report.get("findings") or []:
+            found.setdefault(_finding_key(finding), (finding, source))
+    return list(found.values())
+
+
+def bind_review(first: dict, second: dict, review: dict | None) -> None:
+    """Expose the evidence revision and keep a clearance only while it covers that revision."""
+    report = second["integrity"]
+    keys = sorted(_finding_key(f) for f, _ in findings(first, report))
+    scope = hashlib.sha256(json.dumps(keys, ensure_ascii=False).encode()).hexdigest() if keys else None
+    if scope:
+        first["review_scope"] = scope
+    current = None
+    if review and (review["decision"] == "confirmed" or (scope and review.get("finding_scope") == scope)):
+        current = {k: v for k, v in review.items() if k != "finding_scope"}
+    first["reviewed"] = report["reviewed"] = current
 
 
 # ---- the shortlist check -------------------------------------------------------------------------
@@ -132,17 +160,11 @@ def check(items: list[dict], tenant) -> dict:
         decision = (integ.get("reviewed") or {}).get("decision")
         sp = it.get("second_pass") or {}
         base = {"cv_id": it["cv_id"], "display_name": it.get("display_name")}
-        if decision != "cleared":
-            found = [(f, "first_pass") for f in ((integ.get("findings") or []) if integ.get("status") == "flagged" else [])]
-            kinds = {f["kind"] for f, _ in found}
-            for f in (sp.get("integrity") or {}).get("findings") or []:
-                if f["kind"] not in kinds:
-                    kinds.add(f["kind"])
-                    found.append((f, "second_pass"))
-            if found:
-                label = "; ".join(dict.fromkeys(f["label"] for f, _ in found))
-                failed.append({**base, "kind": found[0][0]["kind"], "label": label, "source": found[0][1], "reviewed": decision,
-                               "kinds": [f["kind"] for f, _ in found]})
+        found = findings(integ, sp.get("integrity") or {})
+        if found and decision != "cleared":
+            label = "; ".join(dict.fromkeys(f["label"] for f, _ in found))
+            failed.append({**base, "kind": found[0][0]["kind"], "label": label, "source": found[0][1], "reviewed": decision,
+                           "kinds": list(dict.fromkeys(f["kind"] for f, _ in found))})
         if not enabled:
             continue
         st = sp.get("status", "none")

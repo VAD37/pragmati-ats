@@ -153,12 +153,14 @@ def test_old_double_finalists_first_to_move_on_wins(sa, pods):
     assert r.status_code == 409 and r.json()["lock"] == {"status": "HARD_LOCKED"}
 
 
-def _shortlist(sa, job):
+def _shortlist(sa, job, available_only=False):
     _as_role(sa, "fde")
-    rows = sa.get(f"/api/jobs/{job}/ranked").json()["rows"][:2]
+    rows = [r for r in sa.get(f"/api/jobs/{job}/ranked").json()["rows"] if not available_only or not r.get("lock")][:2]
     sl = sa.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]}).json()
     for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:
-        sa.post(f"/api/cvs/{why['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked by hand"})
+        scope = next(it["integrity"]["review_scope"] for it in sl["items"] if it["cv_id"] == why["cv_id"])
+        review = {"decision": "cleared", "note": "checked by hand", "review_scope": scope}
+        assert sa.post(f"/api/cvs/{why['cv_id']}/integrity/review", json=review).status_code == 200
     with sa.app_.state.db.tx() as cur:
         cur.execute("SELECT candidate_id FROM cv_documents WHERE id=%s", (rows[0]["cv_id"],))
         cid = cur.fetchone()["candidate_id"]
@@ -315,3 +317,52 @@ def test_soft_lock_elsewhere_is_a_notice_by_default(sa, finalist_default):
     r = sa.post(f"/api/shortlists/{sl['id']}/links", json=SEND)
     assert r.status_code == 200, r.text
     assert {"kind": "soft_locked", "cv_ids": [rows[0]["cv_id"]]} in r.json()["notices"]
+
+
+def test_one_pod_can_interview_twice_but_accept_only_one_offer(sa, pods):
+    us, _ = pods
+    cid, (a, b) = _submitted(sa, ("si-java", "pod-us"), ("si-sre-us", "pod-us"))
+    for sid in (a, b):
+        assert us.post(f"/api/submittals/{sid}/status", json=mv("INTERVIEW_FINAL")).status_code == 200
+    results = race(sa, cid, [lambda: us.post(f"/api/submittals/{a}/status", json=mv("OFFER_ACCEPTED")),
+                             lambda: us.post(f"/api/submittals/{b}/status", json=mv("OFFER_ACCEPTED"))])
+    assert sorted(r.status_code for r in results) == [200, 409]
+    assert next(r for r in results if r.status_code == 409).json()["lock"] == {"status": "HARD_LOCKED"}
+    assert sorted(statuses(sa, cid)[0].values()) == ["INTERVIEW_FINAL", "OFFER_ACCEPTED"]
+
+
+def test_withdrawal_closes_only_own_review_and_releases_person(sa):
+    _as_role(sa, "fde")
+    assert sa.post("/api/admin/reset?wait=1").status_code == 200
+    sl, rows, cid = _shortlist(sa, "si-java", available_only=True)
+    send_url = f"/api/shortlists/{sl['id']}/links"
+    link = sa.post(send_url, json=SEND).json()
+    assert "token" in link, link
+    guest = f"/api/guest/{link['token']}"
+    first, other = sa.get(guest).json()["profiles"]
+    answer = {"ref": first["ref"], "action": "Request Interview"}
+    assert sa.post(guest + "/answer", json=answer).status_code == 200
+    assert statuses(sa, cid)[1] == "AVAILABLE"
+    sub = next(x for x in link["submittals"] if x["cv_id"] == rows[0]["cv_id"])
+    url = f"/api/submittals/{sub['submittal_id']}/status"
+    assert sa.post(url, json=mv("INTERVIEW_FINAL")).status_code == 200
+    assert statuses(sa, cid)[1] == "SOFT_LOCKED"
+    for bad in (None, " ", {}, "x" * 201):
+        assert sa.post(url, json={"status": "WITHDRAWN", "reason": bad}).status_code == 400
+    assert statuses(sa, cid)[1] == "SOFT_LOCKED"
+    withdraw = {"status": "WITHDRAWN", "reason": "  Project paused  "}
+    assert sa.post(url, json=withdraw).json()["global_lock_status"] == "AVAILABLE"
+    assert sa.post(url, json=withdraw).json()["moved"] is False
+    assert sa.post(url, json=mv("OFFER_ACCEPTED")).status_code == 409
+    view = sa.get(f"/api/shortlists/{sl['id']}").json()["items"][0]
+    assert (view["status"], view["exit_reason"], view["next_status"]) == ("WITHDRAWN", "Project paused", None)
+    assert view["answer"]["action"] == answer["action"]
+    profiles = sa.get(guest).json()["profiles"]
+    assert profiles[0] == {"ref": first["ref"], "withdrawn": True}
+    assert sa.post(guest + "/answer", json=answer).json()["reason"] == "withdrawn"
+    assert sa.post(guest + "/answer", json={**answer, "ref": other["ref"]}).status_code == 200
+    refusal = sa.post(send_url, json=SEND)
+    assert refusal.status_code == 409 and refusal.json()["cv_ids"] == [rows[0]["cv_id"]]
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("SELECT count(*) AS n FROM events WHERE name='lock.released' AND props->>'candidate_id'=%s", (str(cid),))
+        assert cur.fetchone()["n"] == 1

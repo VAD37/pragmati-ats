@@ -31,6 +31,7 @@ export interface StepBody { interview?: { at: string; place?: string }; offer?: 
 export interface LinkSla { state: 'Auto-Reminder Sent' | 'SLA Escalated' | null; reminded_at: string | null; reminders: number }
 export interface Sync { state: 'sent' | 'held' | 'queued' | 'failed' | string; attempts?: number; window_hours?: number }
 export interface FlowItem extends Row {
+  rationale?: string;
   alias?: string; decisions?: Decision[]; decided?: boolean;
   submittal_id?: number | null; status?: SubmittalStatus | null; next_status?: SubmittalStatus | null; sync?: Sync | null;
   /** The one-line reason typed when the submittal was rejected or withdrawn. */

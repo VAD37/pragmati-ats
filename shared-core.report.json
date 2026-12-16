@@ -58,42 +58,42 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2154,
-        "core_pct": 60.8,
-        "adapter_pct": 24.1,
-        "config_pct": 15.1
+        "loc": 2204,
+        "core_pct": 61.4,
+        "adapter_pct": 23.7,
+        "config_pct": 14.8
       },
       {
         "axis": "core_workflows",
-        "loc": 7029,
+        "loc": 7174,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 4177,
+        "loc": 4193,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 2864,
+        "loc": 2892,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 5050,
+        "loc": 5084,
         "core_pct": 98.0,
         "adapter_pct": 0.0,
         "config_pct": 2.0
       }
     ],
-    "total_loc": 21274,
-    "total_core_pct": 95.5,
+    "total_loc": 21547,
+    "total_core_pct": 95.6,
     "total_adapter_pct": 2.4,
     "total_config_pct": 2.0
   },
@@ -433,7 +433,8 @@
       "class": "core",
       "tenant": null,
       "evidence": [
-        "core/ats_core/reset.py"
+        "core/ats_core/reset.py",
+        "core/ats_core/fixture_profiles.py"
       ]
     },
     {
@@ -1232,7 +1233,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 611
+      "loc": 663
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1253,14 +1254,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate lock recompute",
-      "loc": 139
+      "loc": 147
     },
     {
       "path": "core/ats_core/reset.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 239
+      "loc": 254
+    },
+    {
+      "path": "core/ats_core/fixture_profiles.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "demo fixture selection",
+      "loc": 21
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1309,7 +1317,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1375
+      "loc": 1386
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1323,7 +1331,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 337
+      "loc": 350
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1372,7 +1380,7 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "bulk CV source: agency portal",
-      "loc": 37
+      "loc": 39
     },
     {
       "path": "adapters/hr_mailbox_mock/**",
@@ -1386,7 +1394,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "job import and bulk CV import: sources, zip upload, batches",
-      "loc": 265
+      "loc": 284
     },
     {
       "path": "adapters/bench_erp/**",
@@ -1435,35 +1443,35 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "second check (stronger model, own score) and the shortlist integrity gate",
-      "loc": 299
+      "loc": 315
     },
     {
       "path": "adapters/jobboard_mock/**",
       "axis": "functional_modules",
       "class": "adapter",
       "note": "mock job-board feed behind IntakePort",
-      "loc": 30
+      "loc": 32
     },
     {
       "path": "tenants/*.yaml",
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 326
+      "loc": 327
     },
     {
       "path": "web/src/core/api*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 240
+      "loc": 243
     },
     {
       "path": "web/src/core/types*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 411
+      "loc": 412
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1477,7 +1485,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 321
+      "loc": 322
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1624,7 +1632,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 465
+      "loc": 491
     },
     {
       "path": "adapters/__init__.py",
@@ -1687,7 +1695,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1835
+      "loc": 1869
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1806,7 +1814,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "reviewer flow: links per reviewer, delivery, decisions, submittals at send, next step",
-      "loc": 305
+      "loc": 348
     },
     {
       "path": "core/ats_core/chase.py",
@@ -1820,14 +1828,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "hire steps after the answers: order gate, interview and offer data, salary-edit freeze, ask a reviewer again",
-      "loc": 262
+      "loc": 266
     },
     {
       "path": "core/ats_core/linksec.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "link security: access log per review link, scope, reissue, CISO audit CSV, guest-route guard",
-      "loc": 299
+      "loc": 300
     },
     {
       "path": "adapters/mail_mock/**",

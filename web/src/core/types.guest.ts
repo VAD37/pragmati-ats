@@ -11,6 +11,7 @@ export interface GuestFacts {
   nice?: { met: number; total: number };
 }
 export interface GuestProfileExtra {
+  manual_review?: boolean;
   /** Role line beside the alias (`Engineer #01 — Staff Go/K8s Engineer`). Never a name or an employer. */
   role?: string | null;
   must_haves?: GuestMustHave[];

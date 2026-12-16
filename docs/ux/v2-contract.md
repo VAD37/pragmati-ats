@@ -728,3 +728,13 @@ Teacher: "a full end to end workflow". Today `Interview`, `Offer accepted` and `
 
 Budgets: Shortlists unchanged above the list (≤ 15 words, ≤ 2 clickables): T adds nothing above the list. Per person: ≤ 1 step row, ≤ 3 clickables in it, status ≤ 6 words. Send modal sent state: +1 line, +1 link.
 Cold read, 15 Dec (fresh Haiku as Carbon recruiter, Silico recruiter, jury; element list only): all three named the part's job and the next click at each stage (`Set interview` → `Offer accepted` → `Mark placed`) and the hold path (`Ask again`, note, `Send`). Miss fixed before build: `Over budget` read as "whose budget?" → `Above position budget`. Guessed labels not from T: `VN-PaySync`, `Bench ERP`, `Locked elsewhere` (S4 and K5 words).
+
+## X. Decision states after pilot review
+
+These amendments supersede conflicting labels in S and C. Existing budgets and tenant vocabulary apply.
+
+- UploadDrawer, recruiter. Files or ZIP with a total size and count limit. File count is the number of documents inside. Cost preview distinguishes fresh, cached, manual and skipped items where enabled. One import action. Each file keeps its own progress even with repeated names. No work and retry are distinct.
+- ShortlistModal and SecondCheck, recruiter. Remove from this list only after server confirmation. A failed check needs review. An unavailable check names affected profiles, offers Back or explicit confirmation, and never implies an AI pass. Distinct required reviewers use different addresses.
+- ShortlistPage and EmailView, recruiter. The demo creates review links without sending real mail. Preview is inert. Each active recipient has a separately copyable subject and body with that recipient's current link. Expired and revoked links have no active copy action. Reissue replaces a link.
+- ShortlistPage and HireSteps, pod lead. Booking a final interview reserves one engineer. Withdrawal closes that submission with a reason and releases its hold. A competing hold keeps its owner private. Other people can progress. The bank's pending reviewer stays visible after expiry.
+- EvidencePane and RankedList, recruiter. Band change keeps its reason. A lower-band exception has a saved rationale. Unreadable material calls for manual review. A missing score has no numerical value.

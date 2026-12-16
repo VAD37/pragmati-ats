@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 
 from ats_core.config import fixtures_dir
+from ats_core.fixture_profiles import select_items
 
 
 class MockJobBoard:
@@ -21,7 +22,8 @@ class MockJobBoard:
 
     def items(self, job_id: str) -> list[dict]:
         """Every feed item of the job, without file bytes (used to estimate and to record the fixture cache)."""
-        return [{**i, "source_label": self.label} for i in self._feed() if i.get("job_id") == job_id]
+        items = [i for i in self._feed() if i.get("job_id") == job_id]
+        return [{**i, "source_label": self.label} for i in select_items(self.tenant, job_id, "jobboard", items)]
 
     def fetch_new(self, job_id: str, seen: frozenset[str] = frozenset()) -> list[dict]:
         base = fixtures_dir() / "cvs" / self.tenant.name / "intake"

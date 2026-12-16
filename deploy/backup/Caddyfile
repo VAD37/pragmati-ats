@@ -1,0 +1,88 @@
+# The dedicated backup tunnel terminates HTTPS and preserves the Host header.
+{
+	auto_https off
+	admin off
+}
+
+(version) {
+	handle /deploy-version {
+		root * /srv
+		header Content-Type text/plain
+		header Cache-Control no-store
+		file_server
+	}
+}
+
+(tenant) {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# Keep request logs off so guest-link tokens stay out of proxy logs.
+	import version
+	handle /llms.txt {
+		redir {$ATS_BACKUP_JUDGE_URL:https://ats-backup.vad37.com}/llms.txt 302
+	}
+	handle /api/* {
+		@upload path_regexp ^/api/jobs/[^/]+/cvs/?$
+		@jobtext path /api/jobs /api/jobs/ /api/jobs/draft
+		@small {
+			not path_regexp ^/api/jobs/[^/]+/cvs/?$
+			not path /api/jobs /api/jobs/ /api/jobs/draft
+		}
+		request_body @upload {
+			max_size 56MB
+		}
+		request_body @jobtext {
+			max_size 256KB
+		}
+		request_body @small {
+			max_size 64KB
+		}
+		reverse_proxy {args[0]}:8000
+	}
+	handle /mock/* {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy {args[0]}:8000
+	}
+	handle /g/* {
+		root * /srv/www
+		header Cache-Control no-store
+		header Referrer-Policy no-referrer
+		header X-Robots-Tag "noindex, nofollow"
+		rewrite * /index.html
+		file_server
+	}
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		header /index.html Cache-Control no-cache
+		file_server
+	}
+}
+
+http://ats-carbon-backup.vad37.com, http://:8081 {
+	import tenant api-carbon
+}
+
+http://ats-silico-backup.vad37.com, http://:8082 {
+	import tenant api-silico
+}
+
+http://ats-backup.vad37.com, http://:8080 {
+	encode zstd gzip
+	import version
+	header /llms.txt Access-Control-Allow-Origin *
+	handle {
+		root * /srv/judge
+		file_server
+	}
+}
+
+http:// {
+	respond 404
+}

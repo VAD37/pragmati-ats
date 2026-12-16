@@ -122,6 +122,12 @@ function FactItem({ f, onCite }: { f: FactLine; onCite: (lineId: string) => void
 /** AI-EvidenceCard (DS 5.3.3): badge and trust chips in the header band, then must-haves and the three fact lines. */
 export function EvidenceCard({ p, v, onCite, note }: { p: GuestProfile; v: PersonView; onCite: (lineId: string) => void; note?: ReactNode }) {
   const [showMet, setShowMet] = useState(false);
+  if (p.manual_review) return (
+    <section className="gp-card gp-ai">
+      <header className="gp-ai-head"><Tag>{S.imManual}</Tag></header>
+      <div className="gp-card-body">{S.gNoAssessment}{note}</div>
+    </section>
+  );
   const partial = v.must.filter((m) => m.verdict === 'partial');
   const met = v.must.filter((m) => m.verdict === 'met');
   const missing = v.must.filter((m) => m.verdict !== 'met' && m.verdict !== 'partial');
@@ -208,7 +214,7 @@ export function PersonStepper({ people, cur, onPick, answerOf }: PeopleProps) {
         {people.map((p, i) => (
           <button key={p.ref} type="button" className="gp-pip" aria-pressed={i === cur} aria-label={p.ref} disabled={!!p.held} onClick={() => onPick(i)}>
             <span className="num">{i + 1}</span>
-            {p.held ? <Tag icon="lock">{p.withdrawn ? S.evWithdrawn : S.gHeld}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} size="sm" keyword={!!p.keyword_only} />}
+            {p.held ? <Tag icon="lock">{p.withdrawn ? S.evWithdrawn : S.gHeld}</Tag> : p.manual_review ? <Tag>{S.imManual}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} size="sm" keyword={!!p.keyword_only} />}
             {answerOf(p.ref)}
           </button>
         ))}
@@ -227,7 +233,7 @@ export function PersonList({ people, cur, onPick, answerOf }: PeopleProps) {
             <button type="button" className="gp-item" data-testid="row" aria-pressed={i === cur} disabled={!!p.held} onClick={() => onPick(i)}>
               <span className="gp-item-top">
                 <span className="gp-item-name" data-quote><strong>{p.ref}</strong>{p.role ? ` — ${p.role}` : ''}</span>
-                {p.held ? <Tag icon="lock">{p.withdrawn ? S.evWithdrawn : S.gHeld}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} keyword={!!p.keyword_only} />}
+                {p.held ? <Tag icon="lock">{p.withdrawn ? S.evWithdrawn : S.gHeld}</Tag> : p.manual_review ? <Tag>{S.imManual}</Tag> : <BandChip band={p.band ?? 'D'} score={p.score} keyword={!!p.keyword_only} />}
               </span>
               {!p.held && <span className="gp-item-sub"><Signals p={p} short /><span className="gp-grow" />{answerOf(p.ref)}</span>}
             </button>

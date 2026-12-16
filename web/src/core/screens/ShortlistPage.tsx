@@ -14,15 +14,10 @@ import { ViewEmail } from './mail/EmailView';
 import { LinkSecurity, canReissue } from './shortlist/LinkSecurity';
 import { LINKSEC } from '../strings/linksec';
 import { HIRE } from '../strings/hire';
+import { MAIL } from '../strings/mail';
+import { forgetLink, knownLink, liveReviewLink, rememberLink } from '../reviewLinks';
 import { AskAgain, StepFacts, StepRow, type StepSend } from './shortlist/HireSteps';
 import '../styles/evidence.css';
-
-const LINK_URLS = 'ats_link_urls';
-/** The API returns a link's token once (only its hash is stored), so the browser keeps the URL from the send reply. */
-export function rememberLink(id: string | number, url: string) {
-  try { const m = JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}'); m[String(id)] = url; localStorage.setItem(LINK_URLS, JSON.stringify(m)); } catch { /* storage blocked */ }
-}
-const knownLink = (id: string | number): string | null => { try { return JSON.parse(localStorage.getItem(LINK_URLS) ?? '{}')[String(id)] ?? null; } catch { return null; } };
 
 type Outcome = 'ok' | 'hold' | 'no';
 const outcomeOf = (action: string): Outcome => (/declin|\bpass\b/i.test(action) ? 'no' : /hold|change/i.test(action) ? 'hold' : 'ok');
@@ -41,7 +36,7 @@ export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
     const lines: TrailLine[] = (it.decisions ?? []).map((x) => ({ ...x, out: x.action ? outcomeOf(x.action) : null,
       word: x.action ? answerWord(x.action) : x.reset ? (x.reset.kind === 'ask_again' ? HIRE.askedAgain : HIRE.offerChanged) : S.ansPending }));
     // a person counts in the chips only once every reviewer answered (the header's "decided"): one approval and one pending is not "Approved"
-    const done = lines.length > 0 && lines.every((l) => l.out);
+    const done = !it.withdrawn && lines.length > 0 && lines.every((l) => l.out);
     const worst = done ? lines.filter((l) => l.out).sort((a, b) => RANK[b.out as Outcome] - RANK[a.out as Outcome])[0] ?? null : null;
     return { it, lines, worst };
   });
@@ -51,7 +46,7 @@ export function decisionTrail(d: Pick<FlowShortlist, 'items' | 'links'>) {
   // one node per reviewer: a reissued link replaces the older one of the same audience (its answers moved with it)
   const firstAt = (a: string | null) => d.links.findIndex((x) => x.audience === a);  // a reviewer keeps its place in the graph after a reissue
   const nodes = d.links.filter((l, i) => l.audience && !d.links.slice(i + 1).some((x) => x.audience === l.audience)).sort((x, y) => firstAt(x.audience) - firstAt(y.audience)).map((l) => {
-    const outs = people.flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
+    const outs = people.filter((p) => !p.it.withdrawn).flatMap((p) => p.lines.filter((x) => String(x.link_id) === String(l.id))).map((x) => x.out);
     const state: ApprovalState = outs.length > 0 && outs.every((o) => o === 'ok') ? 'Approved' : outs.includes('no') ? 'Declined' : outs.includes('hold') ? 'Hold' : 'Pending';
     const owes = outs.includes(null);
     // A waiting reviewer past the SLA shows the DS state; one a person reminded reads "Reminded {time}" ("Auto-Reminder Sent" is for a system reminder, none today).
@@ -70,8 +65,8 @@ const linkState = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked :
 
 const stageTip = (s: SubmittalStatus): string => (OUT_WORD[s] ? S.evTipOut : s === 'INTERVIEW_FINAL' ? S.evTipInterview : s === 'OFFER_ACCEPTED' ? S.evTipOffer : s === 'PLACED' ? S.evTipPlaced : S.evTipSubmitted);
 const nextTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evNextTipInterview : s === 'OFFER_ACCEPTED' ? S.evNextTipOffer : S.evNextTipPlaced);
-/** What happened to the mail for this link, from `delivery.status`. */
-export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : l.delivery?.status === 'queued' ? S.evQueued : l.delivery?.status === 'failed' ? S.evFailed : S.sent);
+/** Review links are usable independently of the demo mail adapter. */
+export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : !liveReviewLink(l) ? S.expired : MAIL.linkReady);
 
 /** The actions on one review link: two labelled safe ones, and revoke as an icon that asks once before it acts. */
 export function LinkActions({ url, onCopy, onRevoke }: { url: string | null; onCopy: () => void; onRevoke?: () => void }) {
@@ -103,7 +98,7 @@ export function ShortlistPage() {
   const downstream = cfg.adapters.includes('bench_erp') ? 'Bench ERP' : 'VN-PaySync';
   const downTerm = term('downstream', downstream);
   const [chasing, setChasing] = useState<string | null>(null);
-  const [rejecting, setRejecting] = useState<{ id: number; why: string } | null>(null);
+  const [closing, setClosing] = useState<{ id: number; status: 'WITHDRAWN' | 'REJECTED'; why: string } | null>(null);
 
   const seen = useRef<Record<string, string>>({}); // the summary each kept detail was read with
   const openRef = useRef(open); openRef.current = open;
@@ -136,8 +131,25 @@ export function ShortlistPage() {
   const unsentDetail = unsent ? details[unsent.id] : undefined;
   const sendWord = term('send_shortlist', 'Send to Risk');
 
-  const copy = (url: string) => { void navigator.clipboard?.writeText(absUrl(url)); toast(S.linkCopied); };
-  const revoke = async (l: FlowLink) => { try { await flow.revoke(l.id); toast(S.linkRevoked); void load(); } catch { toast(S.saveFailed, 'err'); } };
+  const copy = async (url: string) => {
+    try { await navigator.clipboard.writeText(absUrl(url)); toast(S.linkCopied); }
+    catch { toast(MAIL.copyFailed, 'err'); }
+  };
+  const replaceLink = (sid: string, old: FlowLink, fresh?: FlowLink) => {
+    forgetLink(old);
+    if (fresh?.url) rememberLink(fresh, fresh.url);
+    setDetails((prev) => {
+      const sl = prev[sid];
+      if (!sl) return prev;
+      const links = sl.links.map((l) => l.id === old.id ? { ...l, status: 'revoked' } : l);
+      return { ...prev, [sid]: { ...sl, links: fresh ? [...links, { ...fresh, token: null }] : links } };
+    });
+    void load();
+  };
+  const revoke = async (sid: string, l: FlowLink) => {
+    try { await flow.revoke(l.id); replaceLink(sid, l); toast(S.linkRevoked); }
+    catch { toast(S.saveFailed, 'err'); }
+  };
   const remind = async (sid: string, l: FlowLink) => {
     setChasing(String(l.id));
     try { await flow.remind(sid, l.id); toast(S.evReminded); await load(); }
@@ -157,10 +169,10 @@ export function ShortlistPage() {
     const done = () => { root.classList.remove('sl-print'); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done); window.print();
   };
-  const reject = async () => {
-    if (!rejecting || !rejecting.why.trim()) return;
-    setBusy(rejecting.id);
-    try { await flow.move(rejecting.id, 'REJECTED', rejecting.why.trim()); toast(S.stepSaved); setRejecting(null); await load(); }
+  const closeSubmission = async () => {
+    if (!closing || !closing.why.trim()) return;
+    setBusy(closing.id);
+    try { await flow.move(closing.id, closing.status, closing.why.trim()); toast(S.stepSaved); setClosing(null); await load(); }
     catch { toast(S.stepFailed, 'err'); }
     setBusy(null);
   };
@@ -217,28 +229,38 @@ export function ShortlistPage() {
     const go = !!it.decided && lines.every((x) => x.out === 'ok');
     const moved = !!it.status && it.status !== 'SUBMITTED';
     // the API's order rule (contract T1): a step only once every reviewer approved; a person moved before any link has nobody to wait for
-    const canStep = (go || (moved && lines.length === 0)) && !it.frozen && !!it.next_status && it.submittal_id != null && canMove;
-    const owed = it.next_status ? (it.waiting ?? lines.filter((x) => !x.out).map((x) => x.audience ?? '')) : [];
+    const reserve = cfg.hire_steps?.reserve_on_interview;
+    const unavailable = it.withdrawn && !(it.status && OUT_WORD[it.status]);
+    const reserved = reserve && !unavailable && (it.status === 'INTERVIEW_FINAL' || it.status === 'OFFER_ACCEPTED');
+    const active = !it.withdrawn && !it.held && !!it.next_status && it.submittal_id != null && canMove;
+    const canStep = active && closing?.id !== it.submittal_id && !it.frozen
+      && (go || (moved && lines.length === 0 && !cfg.hire_steps?.required_reviewers?.length));
+    const owed = !it.withdrawn && it.next_status ? (it.waiting ?? lines.filter((x) => !x.out).map((x) => x.audience ?? '')) : [];
     return (
       <li key={it.cv_id} className="sl-person" data-testid="person">
         <div className="sl-person-head">
           <strong data-quote>{alias && cfg.guest.always_blind ? alias : alias && alias !== it.display_name ? `${alias} · ${it.display_name}` : it.display_name}</strong>
           {it.held && <Flag tone="lock" title={it.held_reason ?? undefined}>{S.heldBack}</Flag>}
-          {it.withdrawn && <Flag tone="lock">{S.evWithdrawn}</Flag>}
+          {unavailable && <><Flag tone="lock">{HIRE.unavailable}</Flag><Button size="sm" variant="ghost" onClick={() => void load()}>{HIRE.refresh}</Button></>}
+          {reserved && <Tag>{HIRE.reserved}</Tag>}
           <span className="grow" />
           {it.sync && <Link to="/handoffs" className="sl-sync" data-testid="sync-link"><Tag icon={it.sync.state === 'sent' ? 'check' : it.sync.state === 'failed' ? 'x' : 'clock'}>{it.sync.state === 'sent' ? S.sentToSystem(downstream) : it.sync.state === 'held' ? S.syncHeld : it.sync.state === 'failed' ? S.syncFailed : S.syncQueued}</Tag></Link>}
           {it.status && <span className="ev-dots sl-stage" title={`${stageTip(it.status)} · ${statusWord('PLACED')} → ${downTerm}`} data-testid="stage"><span>{S.evStage}</span><strong>{statusWord(it.status)}</strong></span>}
           {owed.length > 0 && <span className="muted" data-testid="waiting">{HIRE.waiting(owed.join(', '))}</span>}
           {canStep && it.next_status === 'PLACED' && <Button size="sm" icon="chevron-right" title={nextTip(it.next_status)} busy={busy === it.submittal_id} onClick={() => void move(it)}>{nextWord(it.next_status)} → <span data-quote>{downTerm}</span></Button>}
-          {it.next_status && it.submittal_id != null && canMove && rejecting?.id !== it.submittal_id && <Button size="sm" variant="ghost" onClick={() => setRejecting({ id: it.submittal_id as number, why: '' })}>{S.evReject}</Button>}
+          {active && it.submittal_id != null && closing?.id !== it.submittal_id && <>
+            <Button size="sm" variant="ghost" disabled={busy === it.submittal_id} onClick={() => setClosing({ id: it.submittal_id as number, status: 'WITHDRAWN', why: '' })}>{HIRE.withdraw}</Button>
+            <Button size="sm" variant="ghost" disabled={busy === it.submittal_id} onClick={() => setClosing({ id: it.submittal_id as number, status: 'REJECTED', why: '' })}>{S.evReject}</Button>
+          </>}
         </div>
-        <StepFacts it={it} canEdit={canMove && it.status === 'OFFER_ACCEPTED'} busy={busy === it.submittal_id} onEdit={(n) => editOffer(it, n)} />
-        {canStep && it.next_status !== 'PLACED' && rejecting?.id !== it.submittal_id && <StepRow key={`${it.submittal_id}-${it.next_status}`} it={it} offer={cfg.hire_steps?.offer} busy={busy === it.submittal_id} onSend={(b) => void move(it, b)} />}
-        {rejecting && rejecting.id === it.submittal_id && (
-          <form className="sl-reject" data-testid="reject" onSubmit={(e) => { e.preventDefault(); void reject(); }}>
-            <input className="input" autoFocus required maxLength={200} aria-label={S.evRejectWhy} placeholder={S.evRejectWhy} value={rejecting.why} onChange={(e) => setRejecting({ id: rejecting.id, why: e.target.value })} />
-            <Button size="sm" variant="danger" type="submit" disabled={!rejecting.why.trim()} busy={busy === it.submittal_id}>{S.evRejectDo}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setRejecting(null)}>{S.cancel}</Button>
+        <StepFacts it={it} canEdit={active && closing?.id !== it.submittal_id && it.status === 'OFFER_ACCEPTED'} busy={busy === it.submittal_id} onEdit={(n) => editOffer(it, n)} />
+        {canStep && it.next_status !== 'PLACED' && <StepRow reserve={reserve} key={`${it.submittal_id}-${it.next_status}`} it={it} offer={cfg.hire_steps?.offer} busy={busy === it.submittal_id} onSend={(b) => void move(it, b)} />}
+        {active && closing && closing.id === it.submittal_id && (
+          <form className="sl-reject" data-testid={closing.status === 'WITHDRAWN' ? 'withdraw' : 'reject'} onSubmit={(e) => { e.preventDefault(); void closeSubmission(); }}>
+            {closing.status === 'WITHDRAWN' && <span>{reserved ? HIRE.releaseHint : HIRE.withdrawHint}</span>}
+            <input className="input" autoFocus required maxLength={200} aria-label={S.evRejectWhy} placeholder={S.evRejectWhy} value={closing.why} onChange={(e) => setClosing({ ...closing, why: e.target.value })} />
+            <Button size="sm" variant="danger" type="submit" disabled={!closing.why.trim()} busy={busy === it.submittal_id}>{closing.status === 'WITHDRAWN' ? HIRE.withdrawDo : S.evRejectDo}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setClosing(null)}>{S.cancel}</Button>
           </form>
         )}
         <ul className="sl-decisions">
@@ -258,7 +280,7 @@ export function ShortlistPage() {
                 <span className={`tag ${out ? CLS[out] : ''}`} title={!out && x.reset?.kind === 'offer_changed' ? HIRE.reopenedTip(x.audience ?? '') : undefined}>{x.word}</span>
                 {x.at && <time data-quote className="num muted" {...fmtTime(x.at)} />}
                 {x.decision_hash && <span className="mono muted sl-hash" data-ds="decision-hash" title="decision_hash">{x.decision_hash}</span>}
-                {out === 'hold' && canMove && it.next_status && x.audience && x.link_status === 'active' && <AskAgain audience={x.audience} onSend={(note) => askAgain(sid, it.ref ?? alias, x.audience as string, note)} />}
+                {out === 'hold' && active && closing?.id !== it.submittal_id && x.audience && x.link_status === 'active' && <AskAgain audience={x.audience} onSend={(note) => askAgain(sid, it.ref ?? alias, x.audience as string, note)} />}
                 {x.reason && <div className="sl-reason" data-quote>{x.reason}</div>}
                 {!out && x.reset?.note && <div className="sl-reason" data-quote>{x.reset.note}</div>}
               </li>
@@ -303,6 +325,7 @@ export function ShortlistPage() {
                   {isOpen && d && trail && (
                     <div className="sl-detail">
                       <div className="sl-detail-head">
+                        <span className="muted">{MAIL.demo}</span>
                         <span className="grow" />
                         <Menu label={S.evExport} icon="download" items={[{ id: 'csv', label: 'CSV', icon: 'file', onSelect: () => void exportCsv(d) }, { id: 'audit', label: LINKSEC.audit, icon: 'shield', onSelect: () => void exportCsv(d, true) }, { id: 'print', label: S.evPrint, icon: 'list', onSelect: print }]} />
                       </div>
@@ -310,23 +333,23 @@ export function ShortlistPage() {
                         {nodes.length > 1 && <ApprovalGraph nodes={nodes.map((n) => ({ label: n.label, state: n.state, text: n.text, by: n.by }))} />}
                         <ul className="sl-links">
                           {d.links.map((l) => {
-                            const url = l.url || knownLink(l.id); const on = l.status === 'active' && hoursLeft(l.expires_at) > 0;
+                            const on = liveReviewLink(l);
+                            const url = on ? l.url || knownLink(l) : null;
                             return (
-                              <li key={String(l.id)} data-testid="link-line" title={S.demoMail}>
+                              <li key={`${l.id}-${l.expires_at}`} data-testid="link-line">
                                 <Icon name="link" size={14} />
                                 <span className="ev-dots">
                                   <strong data-quote>{l.audience ?? S.openGuest}</strong>
                                   {l.email && <span className="sl-mail" data-quote>{l.email}</span>}
                                   <span>{deliveryWord(l)}</span>
-                                  {l.status !== 'revoked' && !on && <span className="muted">{S.expired}</span>}
                                   {l.sla?.reminded_at && <span data-testid="reminded">{S.evReminded} <time data-quote className="num" {...fmtTime(l.sla.reminded_at)} /></span>}
                                 </span>
                                 {l.sla?.state === EV_DS.slaEscalated && nodes.length < 2 && <span className={`tag ${l.sla.state === EV_DS.slaEscalated ? 'sl-no' : 'sl-hold'}`} data-ds="sla" data-testid="sla">{l.sla.state}</span>}
                                 <span className="grow" />
-                                <ViewEmail sid={d.id} link={l} url={url} />
+                                <ViewEmail sid={d.id} link={l} url={viewer ? null : url} />
                                 {on && !viewer && !remindedLately(l) && nodes.find((n) => String(n.link_id) === String(l.id))?.owes && <Button size="sm" icon="send" title={S.evRemindTip} busy={chasing === String(l.id)} onClick={() => void remind(d.id, l)}>{S.evRemind}</Button>}
-                                {on && <LinkActions url={url} onCopy={() => url && copy(url)} onRevoke={viewer ? undefined : () => void revoke(l)} />}
-                                <LinkSecurity l={l} toast={toast} reissue={!viewer && canReissue(d.links, l)} onReissued={(n) => { if (n.url) rememberLink(n.id, n.url); void load(); }} />
+                                {on && <LinkActions url={viewer ? null : url} onCopy={() => { if (url && liveReviewLink(l)) void copy(url); }} onRevoke={viewer ? undefined : () => void revoke(d.id, l)} />}
+                                <LinkSecurity l={l} toast={toast} reissue={!viewer && canReissue(d.links, l)} onReissued={(n) => replaceLink(d.id, l, n)} />
                               </li>
                             );
                           })}

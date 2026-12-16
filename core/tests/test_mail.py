@@ -3,6 +3,7 @@
 import json
 import re
 
+import pytest
 from ats_core import mailtpl
 from conftest import as_role, hcm, sa  # noqa: F401
 from test_flow import BM, OK, RC, events, mail, shortlist
@@ -100,6 +101,26 @@ def test_silico_email_is_white_label_and_blind(sa):
     assert "silico talent" in blob and "engineer #" in blob
     assert all(x["display_name"].lower() not in blob for x in rows)
     assert m["subject"].endswith(f"engineers for {jobs[0]['title']}") and "request an interview" in m["body"]
+
+
+@pytest.mark.parametrize("client,recipient", [("hcm", RC), ("sa", CL)])
+def test_reissue_keeps_the_reviewer_template_and_only_the_fresh_link(request, client, recipient):
+    c = as_role(request.getfixturevalue(client), "recruiter")
+    job = "cb-ccm" if client == "hcm" else next(j["id"] for j in c.get("/api/jobs").json() if j.get("n_cvs", 1))
+    sl, _, (old,) = send(c, job, [recipient], n=1, blind=True)
+    original = sent_to(c, recipient["audience"])
+    replacement = c.post(f"/api/links/{old['id']}/reissue", headers=ORIGIN)
+    assert replacement.status_code == 200, replacement.text
+    fresh = replacement.json()
+    email = sent_to(c, recipient["audience"])
+    assert email["to"] == original["to"] and email["subject"] == original["subject"]
+    assert "Must-haves:" in email["body"] and "?c=" in email["html"]
+    assert fresh["token"] in everything(email) and old["token"] not in everything(email)
+    assert c.get(f"/api/guest/{old['token']}").status_code == 410
+    assert c.get(f"/api/guest/{fresh['token']}").json()["audience"] == recipient["audience"]
+    view = c.get(f"/api/shortlists/{sl['id']}/links/{fresh['id']}/mail").json()
+    assert view["stored"] is True and view["subject"] == email["subject"]
+    assert fresh["token"] not in json.dumps(view)
 
 
 def test_mock_message_route_masks_the_key(hcm):

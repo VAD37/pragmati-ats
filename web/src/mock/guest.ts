@@ -82,6 +82,11 @@ function mustOf(t: Tenant, verdicts: string[], lines: Line[], dropped = -1): Gue
 }
 
 function profileOf(t: Tenant, r: Row, i: number, prefix: string, opts: { fifteen: boolean; kw: boolean; signals: boolean; dropped: boolean; answer?: GuestAnswer }): GuestProfile {
+  if (r.screened_by === 'needs_person') return {
+    ref: `${prefix} #${String(i + 1).padStart(2, '0')}`, manual_review: true, score: null, band: null,
+    reason: '', evidence: [], must_haves: [], facts: {}, cv_lines: [], ingest: r.ingest,
+    removed: {}, residual_pii_scan: 'PASS', answer: opts.answer ?? null,
+  };
   const lines = cvLines(t);
   const must = mustOf(t, opts.fifteen ? VERDICT15 : (r.must_haves as string[]), lines, opts.dropped ? 4 : -1);
   const n = (re: RegExp, d: number) => Number(re.exec(r.reason)?.[1] ?? d);

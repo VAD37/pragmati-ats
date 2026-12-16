@@ -17,9 +17,9 @@ def ip(n):
 def test_upload_limit_and_file_cap(sa):
     codes = [sa.post("/api/jobs/nope/cvs", headers=ip(1)).status_code for _ in range(11)]  # no files: 400, but each try counts
     assert codes[:10] == [400] * 10 and codes[10] == 429
-    files = [("files[]", (f"f{i}.txt", b"x", "text/plain")) for i in range(26)]
+    files = [("files[]", (f"f{i}.txt", b"x", "text/plain")) for i in range(201)]
     r = sa.post("/api/jobs/nope/cvs", files=files, headers=ip(2))
-    assert r.status_code == 413 and "25" in r.json()["detail"]
+    assert r.status_code == 413 and "200" in r.json()["detail"]
 
 
 def test_demo_batch_intake_and_link_limits(sa):

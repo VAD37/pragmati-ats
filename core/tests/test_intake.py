@@ -134,7 +134,7 @@ def test_review_confirmed_and_cleared_emit_events(app_client):
     rc = as_role(c, "recruiter")
     assert rc.post(f"/api/cvs/{a['cv_id']}/integrity/review", json={"decision": "malicious"}).status_code == 400
     r1 = rc.post(f"/api/cvs/{a['cv_id']}/integrity/review", json={"decision": "confirmed", "note": "instruction to the AI in the summary"})
-    r2 = rc.post(f"/api/cvs/{b['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked with the candidate"})
+    r2 = rc.post(f"/api/cvs/{b['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked with the candidate", "review_scope": b["review_scope"]})
     assert r1.status_code == 200 and r1.json()["reviewed"]["decision"] == "confirmed"
     assert r2.json()["reviewed"]["by"] == "recruiter"
     as_role(c, "fde")

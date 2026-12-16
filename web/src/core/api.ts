@@ -2,6 +2,7 @@ import type {
   AiCall, Allowance, AllowanceRequest, Estimate, InspectorHealth, NeedsConfirm, Evidence, InspectorRun, Guest, Health, InspectorEvent, Job, JobSummary, Link, Manifest, Metrics, Ranked, Run,
   Session, Shortlist, TenantConfig, Row, UploadSource, DeadLetter, ErasureReceipt, IntegrityReport, PullResult, SecondPassEstimate, ShortlistCheck,
 } from './types';
+import type { FlowShortlist } from './types.flow';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -51,10 +52,12 @@ export const api = {
   job: (id: string) => get<Job>(`/api/jobs/${id}`),
   ranked: (id: string, q: RankedQuery = {}) => get<Ranked>(`/api/jobs/${id}/ranked${qs(q)}`),
   estimate: (id: string, n_files: number, demo_batch = false) => post<Estimate>(`/api/jobs/${id}/estimate`, demo_batch ? { demo_batch: true } : { n_files }),
+  previewUpload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }) =>
+    req<Estimate>('POST', `/api/jobs/${id}/cvs?dry_run=true`, source, files),
   upload: (id: string, files: File[], source?: { source_type: UploadSource; agency?: string }) => req<{ run_id: string }>('POST', `/api/jobs/${id}/cvs`, source, files),
   pullIntake: (id: string) => post<PullResult>(`/api/jobs/${id}/intake/pull`),
   integrity: (id: string) => get<IntegrityReport>(`/api/jobs/${id}/integrity`),
-  reviewIntegrity: (cv: string, decision: 'confirmed' | 'cleared', note: string) => post<{ ok?: boolean }>(`/api/cvs/${cv}/integrity/review`, { decision, note }),
+  reviewIntegrity: (cv: string, decision: 'confirmed' | 'cleared', note: string, reviewScope?: string) => post<{ ok?: boolean }>(`/api/cvs/${cv}/integrity/review`, { decision, note, review_scope: reviewScope }),
   deadLetters: () => get<{ max_attempts: number; items: DeadLetter[] }>('/api/inspector/outbox/dead'),
   retryDead: (id: number) => post<{ ok: boolean }>(`/api/inspector/outbox/${id}/retry`),
   demoBatch: (id: string) => post<{ run_id: string }>(`/api/jobs/${id}/demo-batch`),
@@ -62,10 +65,10 @@ export const api = {
   evidence: (cv: string, job: string) => get<Evidence>(`/api/cvs/${cv}?job_id=${encodeURIComponent(job)}`),
   eraseCandidate: (id: number) => post<ErasureReceipt>(`/api/candidates/${id}/erase`),
   override: (cv: string, job_id: string, band: string, reason: string) => post<{ ok: boolean }>(`/api/cvs/${cv}/override`, { job_id, band, reason }),
-  createShortlist: (job_id: string, cv_ids: string[]) => post<Shortlist>('/api/shortlists', { job_id, cv_ids }),
+  createShortlist: (job_id: string, cv_ids: string[], rationales?: Record<string, string>) => post<Shortlist>('/api/shortlists', { job_id, cv_ids, rationales }),
   shortlist: (id: string) => get<Shortlist>(`/api/shortlists/${id}`),
   createLink: (sid: string, expiry_hours: number, blind: boolean, confirm_keyword_only = false, confirm_unchecked = false) => post<Link>(`/api/shortlists/${sid}/links`, { expiry_hours, blind, ...(confirm_keyword_only ? { confirm_keyword_only: true } : {}), ...(confirm_unchecked ? { confirm_unchecked: true } : {}) }),
-  removeFromShortlist: (sid: string, cv: string) => req<{ ok?: boolean }>('DELETE', `/api/shortlists/${sid}/items/${encodeURIComponent(cv)}`),
+  removeFromShortlist: (sid: string, cv: string) => req<FlowShortlist>('DELETE', `/api/shortlists/${sid}/items/${encodeURIComponent(cv)}`),
   secondPass: (job: string, cv_ids: string[], dry_run = false) => post<SecondPassEstimate>(`/api/jobs/${job}/second-pass`, dry_run ? { cv_ids, dry_run: true } : { cv_ids }),
   rescoreAi: (job: string) => post<{ run_id: string; n: number; est_cost_usd: number }>(`/api/jobs/${job}/rescore-ai`, { scope: 'fallback' }),
   allowance: () => get<Allowance>('/api/allowance'),
@@ -115,12 +118,12 @@ export function needsConfirm(e: unknown): NeedsConfirm | null {
 }
 
 /** What a 409 from POST /links says. Any field may be absent. */
-export interface LinkBlock { needs_review?: boolean; pending?: boolean; needs_confirm_unchecked?: boolean; n?: number; check?: ShortlistCheck }
+export interface LinkBlock { needs_review?: boolean; pending?: boolean; needs_confirm_unchecked?: boolean; n?: number; check?: ShortlistCheck; reason?: string; cv_ids?: (string | number)[] }
 export function linkBlock(e: unknown): LinkBlock | null {
   if ((e as { status?: number }).status !== 409) return null;
   try {
     const j = JSON.parse(String((e as Error).message)) as LinkBlock & { detail?: LinkBlock };
     const d = j.detail && typeof j.detail === 'object' ? j.detail : j;
-    return d.needs_review || d.pending || d.needs_confirm_unchecked ? d : null;
+    return d.needs_review || d.pending || d.needs_confirm_unchecked || d.reason === 'locked' ? d : null;
   } catch { return null; }
 }

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
 import json
 import logging
 import os
@@ -26,7 +25,6 @@ from ats_core import (
     flow,
     handoff,
     imports,
-    integrity,
     linksec,
     locks,
     mailtpl,
@@ -45,10 +43,10 @@ from ats_core import second_pass as secondpass
 from ats_core.config import ROOT, Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import CURRENT_POD, DB, J, set_setting, setting
 from ats_core.engine import Engine
-from ats_core.engine import criteria_of as engine_criteria
 from ats_core.pipeline import AnthropicAI, MockAI, jobdraft
-from ats_core.pipeline.extract import NoAutomatedAI
+from ats_core.pipeline.assess import UNASSESSED
 from ats_core.ports import load_adapters
+from ats_core.run_budget import LIMIT_MICROUSD
 from ats_core.telemetry import emit
 from ats_core.telemetry import events as tevents
 
@@ -118,6 +116,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             app.include_router(r, dependencies=[Depends(mock_guard)])
         app.state.outbox = outbox.Outbox(db, app.state.ports)
         app.state.tasks = set()
+        eng.recover_uploads()
 
         async def probe_tick():
             """One probe-loop pass. With ATS_AUTOMATED_AI=off it does nothing: only the FDE's "Probe now" calls the provider."""
@@ -224,7 +223,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     draft_limit, job_limit, pool_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
     # Open demo hardening (15 Dec): anything that can spend the tenant's AI budget or send mail is limited per IP.
     upload_limit, batch_limit, intake_limit = security.RateLimit(10, 600), security.RateLimit(5, 600), security.RateLimit(5, 600)
-    link_limit, MAX_UPLOAD_FILES = security.RateLimit(20, 600), int((tenant.raw.get("uploads") or {}).get("max_files") or 25)
+    link_limit, preview_limit = security.RateLimit(20, 600), security.RateLimit(10, 600)
     guard = linksec.Guard()  # guest routes: unknown-token flood -> 429, and a cap on all guest calls per IP
     # M3: one shared limiter for the writing routes that had none (shortlist, second check, band change, integrity review,
     # submittal move, shortlist item delete, revoke), 60 a minute per IP. Reads that log an event per hit (ranked list, CV
@@ -278,7 +277,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.get("/api/tenant")
     def get_tenant():
-        return tenant.public() | {"hire_steps": steps.public(tenant)}  # what the shortlist steps take (core/ats_core/steps.py)
+        limits = {"max_files": imports.max_files(tenant), "max_bytes": imports.max_total_bytes(tenant)}
+        return tenant.public() | {"hire_steps": steps.public(tenant), "upload_limits": limits}
 
     @app.get("/api/tenant.js")
     def tenant_js():
@@ -540,36 +540,38 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             for_viewer(cur, role, j["id"], out.get("rows") or [])
             return out
 
+    def batch_estimate(s, job, n, files=None):
+        # Estimate each uncached document independently. Concurrent copies may race the cache.
+        keys = [s.engine.preview_key(name, data, job["criteria"]) for name, data in files] if files is not None else []
+        manual = keys.count(None)
+        with s.db.tx() as cur:
+            deg = degraded.current(cur)
+            hits = set()
+            if keys:
+                cur.execute("SELECT key, facts FROM extraction_cache WHERE key = ANY(%s)", ([k for k in keys if k],))
+                hits = {row["key"] for row in cur.fetchall() if row["facts"].get("items") is not None
+                        or row["facts"].get("unassessed") in UNASSESSED}
+        cached = sum(key in hits for key in keys)
+        cold = n - manual - cached
+        limit = LIMIT_MICROUSD / 1_000_000
+        result = {"n_files": n, "manual_files": manual, "cached_files": cached, "cold_files": cold,
+                  "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd"), "run_limit_usd": limit}
+        if deg:
+            return result | {"est_cost_usd": 0.0, "cold": False, "modal": False, "modal_kind": "degraded_notice",
+                             "degraded": True, "cause": deg["cause"]}
+        return result | {"degraded": False, "est_cost_usd": min(limit, round(cold * tenant.est_cost_per_cv(), 4)),
+                         "cold": cold > 0, "modal": tenant.cost.get("cold_batch_modal") == "always" and cold > 0}
+
     @app.post("/api/jobs/{job_id}/estimate")
     async def estimate(job_id: str, request: Request, role: str = Depends(need())):
         body = await request.json()
         s = st(request)
         with s.db.tx(role) as cur:
             j = job_or_404(cur, job_id)
-            n = int(body.get("n_files", 0))
-            if body.get("demo_batch"):
-                cold = 0
-                for f in j["demo_batch"]:
-                    try:
-                        sha = hashlib.sha256(resetmod.cv_bytes(tenant, f)).hexdigest()
-                    except FileNotFoundError:
-                        cold += 1
-                        continue
-                    cur.execute("SELECT 1 FROM cv_documents WHERE raw_sha256=%s AND extraction->>'screened_by'='ai' LIMIT 1", (sha,))
-                    if not cur.fetchone():
-                        cold += 1
-                n = len(j["demo_batch"])
-            else:
-                cold = n
-        est = round(cold * tenant.est_cost_per_cv(), 4)
-        mode = tenant.cost.get("cold_batch_modal", "never")
-        with s.db.tx() as cur:
-            deg = degraded.current(cur)
-        if deg:  # nothing will be spent: the UI must stop promising AI
-            return {"est_cost_usd": 0.0, "cold": False, "cold_files": cold, "n_files": n, "modal": False, "modal_kind": "degraded_notice",
-                    "degraded": True, "cause": deg["cause"], "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd")}
-        return {"degraded": False, "est_cost_usd": est, "cold": cold > 0, "cold_files": cold, "n_files": n,
-                "modal": mode == "always" and cold > 0, "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd")}
+        if body.get("demo_batch"):
+            files = [(f, resetmod.cv_bytes(tenant, f)) for f in j["demo_batch"]]
+            return await asyncio.to_thread(batch_estimate, s, j, len(files), files)
+        return batch_estimate(s, j, max(0, int(body.get("n_files", 0))))
 
     def launch(s, job, files, role):
         rid = s.engine.create_run(job["id"], [f[0] for f in files], role)
@@ -579,27 +581,33 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return rid
 
     @app.post("/api/jobs/{job_id}/cvs", status_code=202)
-    async def upload(job_id: str, request: Request, role: str = Depends(writer)):
-        limited(upload_limit, request)
+    async def upload(job_id: str, request: Request, dry_run: bool = False, role: str = Depends(writer)):
+        limited(preview_limit if dry_run else upload_limit, request)
+        max_files = imports.max_files(tenant)
         s = st(request)
-        form = await request.form(max_files=MAX_UPLOAD_FILES + 1, max_fields=20)  # the body cap (BodyLimit) ran before any byte was spooled
+        form = await request.form(max_files=max_files + 1, max_fields=20)  # the body cap (BodyLimit) ran before any byte was spooled
         ups = form.getlist("files[]") + form.getlist("files")
         if not ups:
             raise HTTPException(400, "no files")
-        if len(ups) > MAX_UPLOAD_FILES:
-            raise HTTPException(413, f"at most {MAX_UPLOAD_FILES} files per upload")
+        if len(ups) > max_files:
+            raise HTTPException(413, f"at most {max_files} files per upload")
         src, _agency = _source(form)
-        seed_meta = await _meta(s)
-        got, skipped = await imports.unpack(ups, tenant)  # several files and .zip archives in one batch, within the tenant's limits
-        files = [(n, b, {**(seed_meta.get(n) or {}), **src}) for n, b in got] if got else imports.none_left(skipped)
         with s.db.tx(role) as cur:
             j = job_or_404(cur, job_id)
+        got, skipped = await imports.unpack(ups, tenant)
+        if not got:
+            imports.none_left(skipped)
+        if dry_run:
+            estimate = await asyncio.to_thread(batch_estimate, s, j, len(got), got)
+            return JSONResponse(estimate | {"skipped": skipped})
+        # Manual uploads cannot inherit a fixture's identity, agency or bench status from a matching filename.
+        files = [(name, data, src.copy()) for name, data in got]
         return {"run_id": launch(s, j, files, role)} | ({"skipped": skipped} if skipped else {})
 
     SOURCES = ("internal_bench", "external_direct", "external_agency")
 
     def _source(form) -> tuple[dict, str | None]:
-        """Upload source from the form. Nothing given: the seed's per-file meta (or direct) stands. An agency upload names the agency."""
+        """Manual uploads default to direct. An agency upload names the agency."""
         st_, agency = (form.get("source_type") or "").strip(), (form.get("agency") or "").strip()
         if not st_:
             return {}, None
@@ -632,8 +640,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             r = cur.fetchone()
             if not r:
                 raise HTTPException(404, "run not found")
-            cur.execute("SELECT cv_id, filename, stage, ingest FROM run_items WHERE run_id=%s ORDER BY id", (run_id,))
-            items = [{"cv_id": i["cv_id"], "filename": i["filename"], "stage": STAGE.get(i["stage"], i["stage"]),
+            cur.execute("SELECT id, cv_id, filename, stage, ingest FROM run_items WHERE run_id=%s ORDER BY id", (run_id,))
+            items = [{"item_id": i["id"], "cv_id": i["cv_id"], "filename": i["filename"], "stage": STAGE.get(i["stage"], i["stage"]),
                       "ingest": i["ingest"] if i["stage"] != "queued" else "partial"} for i in cur.fetchall()]
             status = r["status"]
             cur.execute("SELECT count(*) FILTER (WHERE cache_hit) AS cached, count(*) FILTER (WHERE NOT cache_hit AND screened_by='ai') AS fresh,"
@@ -673,10 +681,9 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             ex = d["extraction"] or {}
             flags = list(d["flags"])
             job_row = views.get_job(cur, jid)
-            crit = engine_criteria(job_row["criteria"]) if job_row else None
-            integ = integrity.report((d["parsed_meta"] or {}).get("integrity_scan"), sc["detail"] or {}, views.lines_for(cur, [cv_id])[cv_id], crit, flags)
-            integ["reviewed"] = views.reviews_for(cur, jid).get(cv_id)
-            sp_row = secondpass.latest(cur, jid).get(cv_id)
+            integ = views.document_integrity(cur, tenant, job_row, d)
+            second = secondpass.shape(secondpass.latest(cur, jid).get(cv_id), tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"])
+            secondpass.bind_review(integ, second, views.reviews_for(cur, jid).get(cv_id))
             if log_this_read(request):
                 emit(cur, "cv.opened", {"cv_id": cv_id, "job_id": jid})
             anon = role == security.VIEWER  # M2: no role picked: masked lines and the alias only, never the raw text or the name
@@ -694,7 +701,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                     "file": files.info(cur, d, role in files.roles(tenant)),
                     "overridden_band": o["band"] if o else None, "injection_span": inj_span, "integrity": integ,
                     "lock": views.lock_for(cur, tenant, d["candidate_id"], (job_row or {}).get("pod_id")) if d["candidate_id"] else None,
-                    "second_pass": secondpass.shape(sp_row, tenant, (sc["detail"] or {}).get("score", sc["score"]), sc["band"], integ["reviewed"]),
+                    "second_pass": second,
                     "override": {"band": o["band"], "reason": o["reason"], "by_role": o["role"], "at": o["created_at"].isoformat()} if o else None}
 
     # ---- automated intake (job-board feed) and the integrity review --------------------------
@@ -713,7 +720,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             raise HTTPException(404, "no intake source configured")
         with s.db.tx(role) as cur:
             j = job_or_404(cur, job_id)
-            cur.execute("SELECT item_key FROM intake_items WHERE job_id=%s", (job_id,))
+            cur.execute("SELECT item_key FROM intake_items WHERE job_id=%s AND source='jobboard'", (job_id,))
             seen = frozenset(r["item_key"] for r in cur.fetchall())
         items = await asyncio.to_thread(s.ports.intake.fetch_new, job_id, seen)
         items = [i for i in items if i["key"] not in seen]
@@ -721,28 +728,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         if not items:
             return {"run_id": None, "received": 0, "already_ingested": len(seen), "source_label": label}
         seed_meta = await _meta(s)
-        with s.db.tx(role) as cur:  # claim the keys first: two quick presses never ingest one item twice
-            got = []
-            for i in items:
-                cur.execute("INSERT INTO intake_items(job_id, item_key, filename, source_label, received_at) VALUES (%s,%s,%s,%s,%s)"
-                            " ON CONFLICT DO NOTHING RETURNING item_key", (job_id, i["key"], i["file"], i.get("source_label") or label, i.get("received_at")))
-                if cur.fetchone():
-                    got.append(i)
-        if not got:
-            return {"run_id": None, "received": 0, "already_ingested": len(seen) + len(items), "source_label": label}
-        files = [(i["file"], i["data"], {**(seed_meta.get(i["file"]) or {}), "source_type": "external_direct", "source": "job_board",
-                                          "source_label": i.get("source_label") or label, "received_at": i.get("received_at"),
-                                          **({"display_name": i["display_name"]} if i.get("display_name") else {})}) for i in got]
-        rid = s.engine.create_run(j["id"], [f[0] for f in files], role, emit_upload=False)
-        with s.db.tx(role) as cur:
-            cur.execute("UPDATE intake_items SET run_id=%s WHERE job_id=%s AND item_key = ANY(%s)", (rid, job_id, [i["key"] for i in got]))
-            emit(cur, "intake.pulled", {"job_id": job_id, "run_id": rid, "received": len(got), "already_ingested": len(seen),
-                                        "source_label": label}, actor=role)
-        ai = None if automated_ai() else NoAutomatedAI()  # the feed is not a person choosing to spend: cache hit or keyword rules
-        t = asyncio.create_task(s.engine.run_async(rid, j, files, ai))
-        s.tasks.add(t)
-        t.add_done_callback(s.tasks.discard)
-        return JSONResponse({"run_id": rid, "received": len(got), "already_ingested": len(seen), "source_label": label}, status_code=202)
+        rid, n, already = imports.claim_batch(s, j, role, "jobboard", label, items, seed_meta,
+                                               {"source_type": "external_direct"}, board_pull=True)
+        return JSONResponse({"run_id": rid, "received": n, "already_ingested": already, "source_label": label},
+                            status_code=202 if rid else 200)
 
     @app.post("/api/jobs/{job_id}/intake/reset")
     def intake_reset(job_id: str, request: Request, role: str = Depends(need("fde", "admin"))):
@@ -771,12 +760,20 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         note = body.get("note") if isinstance(body.get("note"), str) else ""
         note = note.strip()[:500]
         with st(request).db.tx(role) as cur:
-            cur.execute("SELECT id, job_id FROM cv_documents WHERE id=%s", (cv_id,))
+            cur.execute("SELECT * FROM cv_documents WHERE id=%s", (cv_id,))
             d = cur.fetchone()
             if not d:
                 raise HTTPException(404, "cv not found")
-            cur.execute("INSERT INTO integrity_reviews(cv_id, job_id, decision, note, role) VALUES (%s,%s,%s,%s,%s) RETURNING created_at",
-                        (cv_id, d["job_id"], body["decision"], note or None, role))
+            job = job_or_404(cur, d["job_id"])
+            report = views.document_integrity(cur, tenant, job, d)
+            second = secondpass.shape(secondpass.latest(cur, job["id"]).get(cv_id), tenant, None, None)
+            secondpass.bind_review(report, second, None)
+            scope = report.get("review_scope")
+            if not scope or (body["decision"] == "cleared" and body.get("review_scope") != scope):
+                raise HTTPException(409, "review the current findings before saving a decision")
+            cur.execute("INSERT INTO integrity_reviews(cv_id, job_id, decision, note, role, finding_scope)"
+                        " VALUES (%s,%s,%s,%s,%s,%s) RETURNING created_at",
+                        (cv_id, d["job_id"], body["decision"], note or None, role, scope))
             at = cur.fetchone()["created_at"]
             emit(cur, "cv.integrity_reviewed", {"cv_id": cv_id, "job_id": d["job_id"], "decision": body["decision"]}, actor=role)
         return {"ok": True, "reviewed": {"decision": body["decision"], "by": role, "at": at.isoformat(), "note": note or None}}
@@ -867,10 +864,21 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         with s.db.tx(role) as cur:
             j = job_or_404(cur, body["job_id"])
             ids = job_cv_ids(cur, j["id"], ids)  # only CVs of this job: another job's CV never lands on the shortlist
+            # Legacy callers omit the map. The recruiter UI sends it even when empty.
+            notes = body.get("rationales", {})
+            if not isinstance(notes, dict) or any(
+                not isinstance(v, str) or not 20 <= len(v.strip()) <= 2000 or "\x00" in v for v in notes.values()
+            ):
+                raise HTTPException(422, "Each shortlist reason must be 20–2000 characters")
+            if "rationales" in body:
+                rows = views.ranked(cur, tenant, j, emit_event=False, include_bench=True, cv_ids=ids)["rows"]
+                if any(r["band"] in ("C", "D") and str(r["cv_id"]) not in notes for r in rows):
+                    raise HTTPException(422, "A shortlist reason is required for each band C or D candidate")
             cur.execute("INSERT INTO shortlists(job_id) VALUES (%s) RETURNING id", (body["job_id"],))
             sid = cur.fetchone()["id"]
             for pos, cid in enumerate(ids, 1):
-                cur.execute("INSERT INTO shortlist_items VALUES (%s,%s,%s)", (sid, cid, pos))
+                cur.execute("INSERT INTO shortlist_items(shortlist_id, cv_id, position, rationale) VALUES (%s,%s,%s,%s)",
+                            (sid, cid, pos, notes.get(str(cid), "").strip() or None))
             emit(cur, "shortlist.added", {"job_id": body["job_id"], "shortlist_id": sid, "n": len(ids)})
         sp, started = tenant.second_pass, None
         if sp["enabled"] and sp["on_shortlist"] and ids:  # the second check starts with the shortlist, on CVs without a current result
@@ -945,7 +953,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         guest answers are keyed by position, and a sent link must not change under the guest."""
         write_limited(request)
         with st(request).db.tx(role) as cur:
-            cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
+            cur.execute("SELECT job_id FROM shortlists WHERE id=%s FOR NO KEY UPDATE", (sid,))
             if not cur.fetchone():
                 raise HTTPException(404, "shortlist not found")
             cur.execute("SELECT 1 FROM guest_links WHERE shortlist_id=%s LIMIT 1", (sid,))
@@ -969,6 +977,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     def get_shortlist(sid: int, request: Request, role: str = Depends(need())):
         with st(request).db.tx(role) as cur:
             view = shortlist_view(cur, sid)
+            if role != security.VIEWER:
+                cur.execute("SELECT cv_id, rationale FROM shortlist_items WHERE shortlist_id=%s AND rationale IS NOT NULL", (sid,))
+                notes = {r["cv_id"]: r["rationale"] for r in cur.fetchall()}
+                for item in view["items"]:
+                    if item["cv_id"] in notes:
+                        item["rationale"] = notes[item["cv_id"]]
             if role == security.VIEWER:  # no role picked: aliases, and reviewer addresses masked (the sending team reads them)
                 for_viewer(cur, role, view["job_id"], view["items"])
                 for l in view.get("links") or []:
@@ -1007,10 +1021,16 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(503, "mail delivery is not set up")
         base_url = linksec.public_base(request)  # never a host the client picked
         with s.db.tx(role) as cur:
-            cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
+            # Serialize sends so two partial sends cannot assign one destination to different required roles.
+            cur.execute("SELECT job_id FROM shortlists WHERE id=%s FOR NO KEY UPDATE", (sid,))
             sl = cur.fetchone()
             if not sl:
                 raise HTTPException(404, "shortlist not found")
+            if recips:
+                try:
+                    flow.check_assignments(cur, tenant, sid, recips)
+                except flow.RecipientError as e:
+                    raise HTTPException(400, str(e)) from None
             job_row = views.get_job(cur, sl["job_id"])
             cur.execute("SELECT cv_id FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             ids = [r["cv_id"] for r in cur.fetchall()]
@@ -1124,7 +1144,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 linksec.record(cur, l["id"], "answer", "refused", request, ref if ref in guestmod.shortlist_refs(cur, tenant, l["shortlist_id"]) else None)
                 return JSONResponse({"detail": e.msg}, status_code=e.status)
             linksec.record(cur, l["id"], "answer", "ok", request, ref)
-            flow.after_answer(cur, tenant, l, ref)  # decision.logged, once, when every live reviewer has answered
+            flow.after_answer(cur, tenant, l, ref)  # decision.logged once when the reviewer set has answered
             return out
 
     # ---- pod locks, submittals -------------------------------------------------------------
@@ -1171,7 +1191,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 if cur.fetchone():
                     raise HTTPException(409, "already placed with another pod")
             if why == "ok":
-                why_out = str(body.get("reason") or "").strip()[:200] if status in submittals.EXITS else ""  # the one-line reason for leaving the flow
+                why_out = ""
+                if status in submittals.EXITS:
+                    note = body.get("reason")
+                    if not isinstance(note, str) or not 1 <= len(note.strip()) <= 200:
+                        raise HTTPException(400, "A reason of 1 to 200 characters is required")
+                    why_out = note.strip()
                 cur.execute("UPDATE submittals SET status=%s, exit_reason=%s WHERE id=%s", (status, why_out or None, sid))
                 steps.write(cur, sid, cols)
                 emit(cur, "submittal.moved", {"submittal_id": sid, "candidate_id": s["candidate_id"], "job_id": s["job_id"],
@@ -1481,13 +1506,17 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
 def intake_forget(cur, job_id: str) -> int:
     """Delete the CVs the feed brought into this job (scores, lines, overrides, reviews cascade; shortlist entries go); forget the cursor."""
+    imports.lock_source(cur, job_id, "jobboard")
+    cur.execute("SELECT 1 FROM runs WHERE job_id=%s AND source='jobboard' AND status IN ('queued','running')", (job_id,))
+    if cur.fetchone():
+        raise HTTPException(409, "Wait for the job board import to finish")
     cur.execute("SELECT id FROM cv_documents WHERE job_id=%s AND parsed_meta->>'source'='job_board'", (job_id,))
     ids = [d["id"] for d in cur.fetchall()]
     if ids:  # the candidate master rows stay (other jobs or submittals may hold them); a re-pull finds the same person again
         cur.execute("DELETE FROM shortlist_items WHERE cv_id = ANY(%s)", (ids,))
         files.forget(cur, ids)  # their original bytes too, unless another document uses them
         cur.execute("DELETE FROM cv_documents WHERE id = ANY(%s)", (ids,))
-    cur.execute("DELETE FROM intake_items WHERE job_id=%s", (job_id,))
+    cur.execute("DELETE FROM intake_items WHERE job_id=%s AND source='jobboard'", (job_id,))
     return len(ids)
 
 

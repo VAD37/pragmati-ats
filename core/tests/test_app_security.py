@@ -342,7 +342,10 @@ def test_erase_takes_typed_words_about_the_person(sa):
     row = sa.get(f"/api/jobs/{j}/ranked").json()["rows"][-1]
     said = "Pham Thi Erased is great, call her at home"
     assert sa.post(f"/api/cvs/{row['cv_id']}/override", json={"job_id": j, "band": "C", "reason": said}, headers=ip(50)).status_code == 200
-    assert sa.post(f"/api/cvs/{row['cv_id']}/integrity/review", json={"decision": "cleared", "note": said}, headers=ip(50)).status_code == 200
+    with sa.app_.state.db.tx() as cur:
+        cur.execute("UPDATE cv_documents SET flags=flags || '[\"prompt_injection\"]'::jsonb WHERE id=%s", (row["cv_id"],))
+    scope = sa.get(f"/api/cvs/{row['cv_id']}").json()["integrity"]["review_scope"]
+    assert sa.post(f"/api/cvs/{row['cv_id']}/integrity/review", json={"decision": "cleared", "note": said, "review_scope": scope}, headers=ip(50)).status_code == 200
     assert sa.post(f"/api/candidates/{row['candidate_id']}/erase", json={}, headers=ip(50)).status_code == 200
     with sa.app_.state.db.tx() as cur:
         cur.execute("SELECT reason FROM overrides WHERE cv_id=%s", (row["cv_id"],))

@@ -119,7 +119,8 @@ def test_illegal_moves_409_and_forward_ok(sa, fde):
     assert go("SUBMITTED").status_code == 409  # backwards
     assert go("CANCELLED").status_code == 400  # system only
     assert go("OFFER_ACCEPTED").status_code == 200
-    assert go("WITHDRAWN").status_code == 200
+    assert go("WITHDRAWN").status_code == 400  # missing reason
+    assert sa.post(f"/api/submittals/{sid}/status", json={"status": "WITHDRAWN", "reason": "Unavailable for start date"}).status_code == 200
     assert go("PLACED").status_code == 409  # terminal
     assert go("INTERVIEW_FINAL").status_code == 409
 

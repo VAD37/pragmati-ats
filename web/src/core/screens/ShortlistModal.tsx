@@ -3,18 +3,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { api, linkBlock, needsConfirm } from '../api';
 import { flow } from '../api.flow';
-import type { Row, SendNotice } from '../types';
+import type { Row, SendNotice, ShortlistCheck } from '../types';
 import type { FlowLink, FlowShortlist, Position, Reviewer } from '../types.flow';
 import { useApp } from '../state';
 import { Button, ErrorState, Icon, Modal, Skeleton, Tag } from '../components/ui';
 import { guideDone, setGuideGuestUrl } from '../components/Guide';
 import { absUrl, fmtTime, isKw } from '../util';
+import { poll } from '../poll';
+import { liveReviewLink, rememberLink } from '../reviewLinks';
 import { S } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { KeywordConfirm } from './KeywordConfirm';
-import { LinkActions, deliveryWord, rememberLink } from './ShortlistPage';
-import { CheckBanner, SECOND_ROLES, uncheckedCount } from './SecondCheck';
-import { MailPreviewPanel } from './mail/EmailView';
+import { LinkActions, deliveryWord } from './ShortlistPage';
+import { MailPreviewPanel, ViewEmail } from './mail/EmailView';
 import { MAIL } from '../strings/mail';
 import { HIRE } from '../strings/hire';
 import '../styles/evidence.css';
@@ -23,24 +24,26 @@ const POLL_MS = 800;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** DS Guest-ReviewTokenModal (560). `shortlistId` reuses a shortlist that already exists (Shortlists › Not sent). */
-export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '', onUntick, shortlistId }: {
-  jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string; onUntick?: (cvId: string) => void; shortlistId?: string;
+export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTitle = '', onUntick, shortlistId, rationales = {} }: {
+  jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string; onUntick?: (cvId: string) => void; shortlistId?: string; rationales?: Record<string, string>;
 }) {
   const { cfg, toast, term, session } = useApp();
   const viewer = session.role === 'viewer';
   const alwaysBlind = cfg.guest.always_blind;
-  const [gone, setGone] = useState<string[]>([]);
-  const people = rows.filter((r) => !gone.includes(r.cv_id));
   const [to, setTo] = useState<Reviewer[]>(() => (cfg.guest.reviewers ?? []).map((r) => ({ ...r })));
   const [hours, setHours] = useState<24 | 48 | 72>(72);
   const [editing, setEditing] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [blind, setBlind] = useState(alwaysBlind);
   const [sl, setSl] = useState<FlowShortlist | null>(null);
+  const people = sl?.items ?? rows;
   const [prepErr, setPrepErr] = useState(false);
   const [position, setPosition] = useState<Position | null>(null);
   const [busy, setBusy] = useState(false);
-  const [ask, setAsk] = useState<number | null>(null);
+  const [ask, setAsk] = useState<{ count: number; unchecked: ShortlistCheck | null } | null>(null);
+  const [uncheckedAsk, setUncheckedAsk] = useState<ShortlistCheck | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [links, setLinks] = useState<FlowLink[] | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [notices, setNotices] = useState<SendNotice[]>([]);
@@ -53,29 +56,44 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     setPrepErr(false);
     if (viewer || !rows.length) return;
     let live = true;
-    (shortlistId ? Promise.resolve(shortlistId) : api.createShortlist(jobId, rows.map((r) => r.cv_id)).then((c) => c.id))
+    (shortlistId ? Promise.resolve(shortlistId) : api.createShortlist(jobId, rows.map((r) => r.cv_id), rationales).then((c) => c.id))
       .then((id) => flow.shortlist(id)).then((full) => { if (live) setSl(full); }).catch(() => live && setPrepErr(true));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, shortlistId, viewer]);
   useEffect(() => prepare(), [prepare]);
   useEffect(() => { flow.job(jobId).then((j) => setPosition(j.position ?? null)).catch(() => undefined); }, [jobId]);
-  const refresh = useCallback(() => { if (sl) flow.shortlist(sl.id).then(setSl).catch(() => undefined); }, [sl?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (check?.status !== 'pending' || links) return; const t = setTimeout(refresh, POLL_MS); return () => clearTimeout(t); }, [check?.status, sl, links, refresh]);
+  const sid = sl?.id;
+  useEffect(() => {
+    if (!sid || check?.status !== 'pending' || links || removing) return;
+    let active = true;
+    const stop = poll(async () => { const view = await flow.shortlist(sid); if (active) setSl(view); }, POLL_MS);
+    return () => { active = false; stop(); };
+  }, [sid, check?.status, links, removing]);
 
-  const untick = (cv: string) => {
-    setGone((g) => [...g, cv]); onUntick?.(cv);
-    if (sl) void api.removeFromShortlist(sl.id, cv).then(refresh).catch(() => undefined);
-    if (n <= 1) onClose(false);
+  const remove = async (cv: string) => {
+    if (!sl || busy || removing) return;
+    setRemoving(String(cv));
+    try {
+      const next = await api.removeFromShortlist(sl.id, cv);
+      setSl(next);
+      setBlockedIds((ids) => ids.filter((id) => id !== String(cv)));
+      setUncheckedAsk(null);
+      setAsk(null);
+      onUntick?.(cv);
+      if (!next.items.length) onClose(false);
+    } catch { toast(S.removeFailed, 'err'); }
+    finally { setRemoving(null); }
   };
 
-  const send = async (confirmKw = confirmed) => {
-    if (!sl) return;
+  const send = async (confirmKw = confirmed, unchecked: ShortlistCheck | null = null) => {
+    if (!sl || busy || removing) return;
+    if (check?.status === 'unavailable' && !unchecked) { setUncheckedAsk(check); return; }
     setBusy(true);
     try {
-      const r = await flow.send(sl.id, { expiry_hours: hours, blind: alwaysBlind || blind, recipients: to, ...(confirmKw ? { confirm_keyword_only: true } : {}), ...(check?.status === 'unavailable' ? { confirm_unchecked: true } : {}) });
+      const r = await flow.send(sl.id, { expiry_hours: hours, blind: alwaysBlind || blind, recipients: to, ...(confirmKw ? { confirm_keyword_only: true } : {}), ...(unchecked ? { confirm_unchecked: true } : {}) });
       const known: Record<string, string> = {};
-      r.links.forEach((l) => { const u = l.url || (l.token ? `/g/${l.token}` : ''); if (u) { known[String(l.id)] = absUrl(u); rememberLink(l.id, u); } });
+      r.links.forEach((l) => { const u = l.url || (l.token ? `/g/${l.token}` : ''); if (u && !held) { known[String(l.id)] = absUrl(u); rememberLink(l, u); } });
       const kwIds = people.filter((p) => isKw(p)).map((p) => p.cv_id);
       if (kwIds.length) localStorage.setItem('ats_kw_sent', JSON.stringify({ job: jobId, jobTitle, ids: kwIds, at: Date.now() }));
       setUrls(known); setLinks(r.links); setNotices(r.notices ?? []);
@@ -88,10 +106,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
     } catch (e) {
       const lb = linkBlock(e);
       const nc = needsConfirm(e);
-      if (lb?.needs_review) { if (lb.check) setSl({ ...sl, check: lb.check }); else refresh(); }
-      else if (lb?.pending) refresh();
-      else if (nc) setAsk(nc.keyword_only_count);
-      else { const st = (e as { status?: number } | null)?.status; const locked = st === 409 && /"reason":\s*"locked"/.test(String((e as Error | null)?.message ?? '')); toast(locked ? S.sendLocked : st === 503 ? S.mailOff : st === 400 ? S.badRecipients : S.linkErr, 'err'); if (locked) refresh(); }
+      if (lb?.reason === 'locked') { setBlockedIds((lb.cv_ids ?? []).map(String)); toast(S.sendLocked, 'err'); }
+      else if (lb?.check) {
+        setSl({ ...sl, check: lb.check });
+        if (lb.needs_confirm_unchecked) setUncheckedAsk(lb.check);
+      } else if (lb?.pending) setSl({ ...sl, check: { status: 'pending', reasons: [] } });
+      else if (nc) setAsk({ count: nc.keyword_only_count, unchecked });
+      else { const st = (e as { status?: number } | null)?.status; toast(st === 503 ? S.mailOff : st === 400 ? S.badRecipients : S.linkErr, 'err'); }
     }
     setBusy(false);
   };
@@ -103,12 +124,12 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
 
   const sendWord = term('send_shortlist', 'Send to Risk');
   const flagged = check?.status === 'failed' ? [...new Map(check.reasons.map((r) => [r.cv_id, r])).values()] : [];
-  const held = (sl?.items ?? []).some((i) => i.held);
+  const held = (alwaysBlind || blind) && (sl?.items ?? []).some((i) => i.held);
+  const blocked = people.filter((p) => blockedIds.includes(String(p.cv_id)));
 
   // Facts, only when true.
   const facts: { text: string; ok?: boolean; title?: string }[] = [];
-  const unchecked = uncheckedCount(sl?.items ?? []);
-  if (unchecked > 0) facts.push({ text: S.evNotChecked(unchecked) });
+  if (check?.status === 'unavailable') facts.push({ text: S.evNotChecked(check.reasons.length) });
   people.filter((p) => p.flags.includes('assessment_failed')).forEach((p) => facts.push({ text: S.codilityFail(p.display_name) }));
   people.filter((p) => p.flags.includes('pod_lock')).forEach((p) => facts.push({ text: S.softLocked(p.display_name), title: p.lock?.message }));
   const kwN = people.filter((p) => isKw(p)).length;
@@ -125,19 +146,22 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   else if (links && stripped !== null && links.some((l) => l.blind)) after.push({ text: EV_DS.scanPass(stripped), ds: 'scan', tone: 'ok', title: S.evTipScan });
 
   // The sheet opens as a summary (names, recipients, expiry, scope) with one Edit; a missing or bad address opens the fields.
-  useEffect(() => { if (to.length > 0 && !to.every((r) => EMAIL.test(r.email.trim()))) setEditing(true); }, [to]);
-  const emailsOk = to.length > 0 && to.every((r) => EMAIL.test(r.email.trim()));
-  const title = links ? S.sendTitle(S.sent, links.length) : flagged.length ? S.blockedTitle(flagged.length) : S.sendTitle(sendWord, n);
+  const addresses = to.map((r) => r.email.trim().toLowerCase());
+  const repeated = (address: string) => !!address && addresses.indexOf(address) !== addresses.lastIndexOf(address);
+  const duplicateEmails = addresses.some(repeated);
+  const emailsOk = addresses.length > 0 && addresses.every((address) => EMAIL.test(address)) && !duplicateEmails;
+  useEffect(() => { if (!emailsOk) setEditing(true); }, [emailsOk]);
+  const title = links ? S.sendTitle(MAIL.linksReady, links.length) : flagged.length ? S.blockedTitle(flagged.length) : S.sendTitle(sendWord, n);
 
   if (flagged.length && !links) {
     return (
       <Modal width={560} title={title} onClose={() => onClose(false)}
-        footer={<><Button onClick={() => onClose(false)}>{S.cancel}</Button><RouterLink className="btn btn-primary" data-primary="" data-testid="primary-action" to={`/jobs/${jobId}?flagged=1`} onClick={() => onClose(false)}><Icon name="flag" />{S.openFlagged(flagged.length)}</RouterLink></>}>
+        footer={<Button onClick={() => onClose(false)}>{S.cancel}</Button>}>
         <ul className="sm-names" data-testid="send-blocked">
           {flagged.map((r) => (
             <li key={r.cv_id} className="sm-name sm-name-warn" title={r.label}>
-              <Icon name="flag" size={12} /><RouterLink data-quote to={`/jobs/${jobId}?flagged=1`} onClick={() => onClose(false)}>{r.display_name}</RouterLink>
-              {!viewer && <Button variant="icon" size="sm" icon="x" title={S.removeName(r.display_name)} onClick={() => untick(r.cv_id)} />}
+              <Icon name="flag" size={12} /><RouterLink data-quote to={`/jobs/${jobId}?cv=${encodeURIComponent(r.cv_id)}`} onClick={() => onClose(false)}>{r.display_name}</RouterLink>
+              {!viewer && <Button size="sm" icon="x" disabled={!!removing} busy={removing === String(r.cv_id)} onClick={() => void remove(r.cv_id)}>{S.removeShortlist}</Button>}
             </li>
           ))}
         </ul>
@@ -152,13 +176,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
         : <>
           <Button onClick={() => onClose(false)}>{S.cancel}</Button>
           {viewer && <Tag>{S.evViewOnly}</Tag>}
-          <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || !emailsOk || check?.status === 'pending'} onClick={() => void send()}>{S.sendLink}</Button>
+          <Button variant="primary" icon="send" data-primary="" busy={busy} disabled={viewer || !sl || !n || !emailsOk || !!removing || !!blocked.length || check?.status === 'pending'} onClick={() => void send()}>{MAIL.createLinks}</Button>
         </>}>
       {links ? (
         <>
           <ul className="sm-sent">
             {links.map((l) => {
-              const live = l.status === 'active'; const url = urls[String(l.id)];
+              const live = liveReviewLink(l); const url = urls[String(l.id)];
               return (
                 <li key={l.id} className={live ? '' : 'off'} title={S.demoMail} data-testid="sent-line">
                   <div className="sm-sent-row" data-testid="row">
@@ -172,11 +196,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
                     </span>
                     <span className="grow" />
                     {live && url && !held && <LinkActions url={url} onCopy={() => copy(l)} onRevoke={() => void revoke(l)} />}
+                    {sl && <ViewEmail sid={sl.id} link={l} url={live && !held ? url ?? null : null} />}
                   </div>
                 </li>
               );
             })}
           </ul>
+          <span className="muted">{MAIL.demo}</span>
           <ul className="sm-facts">{after.map((f) => <li key={f.text} title={f.title} data-ds={f.ds} className={f.tone}>{f.text}</li>)}</ul>
           {/* contract T4: where the answers land */}
           <div className="sm-answers" data-testid="answers-in">{HIRE.answersIn} <RouterLink to={`/shortlist?job=${encodeURIComponent(jobId)}`} onClick={() => onClose(true)}>{term('nav_3', S.navLinks)}</RouterLink></div>
@@ -187,11 +213,14 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
         <>
           <ul className="sm-names" aria-label={sendWord}>
             {people.map((p) => (
-              <li key={p.cv_id} className="sm-name"><span data-quote>{p.display_name}</span><Button variant="icon" size="sm" icon="x" title={S.removeName(p.display_name)} onClick={() => untick(p.cv_id)} /></li>
+              <li key={p.cv_id} className="sm-name"><span data-quote>{p.display_name}</span>
+                {blockedIds.includes(String(p.cv_id)) && <Tag>{S.sendLocked}</Tag>}
+                <Button variant="icon" size="sm" icon="x" aria-label={S.removeName(p.display_name)} title={S.removeShortlist} disabled={!sl || busy || !!removing} busy={removing === String(p.cv_id)} onClick={() => void remove(p.cv_id)} />
+              </li>
             ))}
           </ul>
           {!viewer && !sl && <Skeleton rows={2} />}
-          {sl && check?.status === 'pending' && <CheckBanner sid={sl.id} check={check} items={sl.items} canWrite={SECOND_ROLES.includes(session.role)} onChanged={refresh} />}
+          {check?.status === 'pending' && <div className="sc-line" role="status" data-testid="check-pending"><i className="spin" />{S.checkRunning}</div>}
           <div className="field">
             <div className="sm-to-head">
               <span className="field-label">{S.sendTo}</span>
@@ -204,11 +233,12 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
                 <label key={r.audience} style={{ display: 'contents' }}>
                   <span data-quote>{r.audience}</span>
                   {editing
-                    ? <input className="input" type="email" value={r.email} aria-label={S.emailFor(r.audience)} aria-invalid={!EMAIL.test(r.email.trim())} onChange={(e) => setTo(to.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
+                    ? <input className="input" type="email" value={r.email} aria-label={S.emailFor(r.audience)} aria-invalid={!EMAIL.test(addresses[i]) || repeated(addresses[i])} onChange={(e) => setTo(to.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
                     : <strong className="sm-mail" data-quote>{r.email}</strong>}
                 </label>
               ))}
             </div>
+            {duplicateEmails && <span role="alert">{S.useDistinctEmails}</span>}
             {previewing && sl && <MailPreviewPanel sid={sl.id} to={to} blind={alwaysBlind || blind} hours={hours} />}
           </div>
           <div className="sm-grid">
@@ -232,7 +262,13 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
           {facts.length > 0 && <ul className="sm-facts">{facts.map((f) => <li key={f.text} className={f.ok ? 'ok' : ''} title={f.title}>{f.text}</li>)}</ul>}
         </>
       )}
-      {ask !== null && <KeywordConfirm k={ask} n={n} onWait={() => { setAsk(null); onClose(false); }} onSend={() => { setAsk(null); void send(true); }} />}
+      {ask && <KeywordConfirm k={ask.count} n={n} onWait={() => { setAsk(null); onClose(false); }} onSend={() => { setAsk(null); void send(true, ask.unchecked); }} />}
+      {uncheckedAsk && <Modal width={440} title={S.secondUnavailable} onClose={() => setUncheckedAsk(null)}
+        footer={<><Button onClick={() => setUncheckedAsk(null)}>{S.uncheckedBack}</Button><Button variant="primary" data-primary="" onClick={() => { setUncheckedAsk(null); void send(confirmed, uncheckedAsk); }}>{S.uncheckedSend}</Button></>}>
+        <ul className="facts-list" data-testid="unchecked-confirm">
+          {uncheckedAsk.reasons.map((r) => <li key={r.cv_id}><strong data-quote>{r.display_name}</strong><span data-quote>{r.label}</span></li>)}
+        </ul>
+      </Modal>}
     </Modal>
   );
 }

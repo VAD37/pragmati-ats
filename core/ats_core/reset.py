@@ -9,6 +9,7 @@ import sys
 from ats_core import criteria_lint, flow, handoff
 from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
+from ats_core.fixture_profiles import selected_profile
 from ats_core.db import DB, J, set_setting
 from ats_core.engine import Engine
 from ats_core.locks import recompute
@@ -32,6 +33,19 @@ def sync_rls_tiers(db: DB, tenant: Tenant):
 def read_seed(tenant: Tenant) -> dict:
     p = fixtures_dir() / "seed" / f"{tenant.name}.json"
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"pods": [], "jobs": []}
+
+
+def profile_seed(seed: dict, profile: dict) -> dict:
+    preloaded = profile["preloaded"]
+    jobs_by_id = {job["id"]: job for job in seed["jobs"]}
+    jobs = [{**jobs_by_id[job_id], "preloaded": files, "demo_batch": []} for job_id, files in preloaded.items()]
+    pods = {job.get("pod_id") for job in jobs}
+    files = {name for batch in preloaded.values() for name in batch}
+    return {
+        "jobs": jobs,
+        "pods": [p for p in seed.get("pods", []) if p["id"] in pods],
+        "candidates": [c for c in seed.get("candidates", []) if c["file"] in files],
+    }
 
 
 def cv_bytes(tenant: Tenant, name: str) -> bytes:
@@ -98,6 +112,9 @@ def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
 
 def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     seed = read_seed(tenant)
+    profile = selected_profile(tenant)
+    if profile is not None:
+        seed = profile_seed(seed, profile)
     mail = getattr(ports, "mail", None)
     if mail is not None and hasattr(mail, "clear"):  # the mock mailbox is demo state too
         mail.clear()
@@ -127,7 +144,7 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     with db.tx() as cur:
         cur.execute("SELECT * FROM jobs ORDER BY id")
         jobs = cur.fetchall()
-    rolloffs = ports.bench.list_rolloffs() if ports is not None and ports.bench is not None else []
+    rolloffs = ports.bench.list_rolloffs() if profile is None and ports is not None and ports.bench is not None else []
     rolloff_jobs = {b["file"]: b.get("jobs") for b in rolloffs}  # a roll-off may name the demands it shows in; none named = every standard demand
 
     def feeds(b: dict, job: dict) -> bool:

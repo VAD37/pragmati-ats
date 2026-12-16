@@ -92,6 +92,7 @@ def _drop_typed_text(cur, tenant, docs) -> None:
     ids = [d["id"] for d in docs]
     if not ids:
         return
+    cur.execute("UPDATE shortlist_items SET rationale=NULL WHERE cv_id = ANY(%s)", (ids,))
     cur.execute("UPDATE overrides SET reason=%s WHERE cv_id = ANY(%s) AND reason IS NOT NULL", (REMOVED_TEXT, ids))
     cur.execute("UPDATE integrity_reviews SET note=NULL WHERE cv_id = ANY(%s)", (ids,))
     for d in docs:

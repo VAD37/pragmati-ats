@@ -204,7 +204,7 @@ class ReissueError(ValueError):
         self.status, self.msg = status, msg
 
 
-def reissue(cur, old: dict, job: dict, hours: int, base_url: str, actor: str) -> tuple[dict, str]:
+def reissue(cur, old: dict, job: dict, hours: int, base_url: str, actor: str, *, tenant, ports) -> tuple[dict, str]:
     """Revoke `old` and make a new link for the same reviewer, queued on the outbox like a send. Returns (link with url and token, outbox key)."""
     if not old.get("audience") or not old.get("email"):
         raise ReissueError(409, "this link was made without a reviewer address")
@@ -225,7 +225,7 @@ def reissue(cur, old: dict, job: dict, hours: int, base_url: str, actor: str) ->
                 " FROM guest_answers WHERE link_id=%s ORDER BY id", (new["id"], old["id"]))
     cur.execute("SELECT count(*) AS n FROM shortlist_items WHERE shortlist_id=%s", (sid,))
     n_items = cur.fetchone()["n"]
-    key = flow.queue_mail(cur, new, job, n_items, base_url)
+    key = flow.queue_mail(cur, new, job, n_items, base_url, tenant=tenant, ports=ports)
     emit(cur, "link.reissued", {"link_id": new["id"], "old_link_id": old["id"], "shortlist_id": sid, "job_id": job["id"],
                                 "audience": old["audience"], "expiry_hours": hours}, actor=actor)
     return new, key
@@ -335,7 +335,8 @@ def register(app: FastAPI, tenant, *, st, writer, reader, limit, job_of) -> None
             cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (old["shortlist_id"],))
             job = job_of(cur, cur.fetchone()["job_id"])
             try:
-                new, key = reissue(cur, old, job, int(hours or window_of(old, int(tenant.guest.get("default_hours", 72)))), public_base(request), role)
+                new, key = reissue(cur, old, job, int(hours or window_of(old, int(tenant.guest.get("default_hours", 72)))),
+                                   public_base(request), role, tenant=tenant, ports=s.ports)
             except ReissueError as e:
                 raise HTTPException(e.status, e.msg) from None
         await flow.deliver_now(s.outbox, [key])

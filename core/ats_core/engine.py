@@ -214,12 +214,21 @@ class Engine:
             out.append({"job_id": jid, "run_id": rid, **self.rescore_run(rid, job, rows, actor)})
         return out
 
-    def extraction_key(self, filename: str, data: bytes, criteria: dict) -> str:
-        """The assessment-cache key this file gets for this job on ingest (same parse and mask path as ingest_cv)."""
+    def _preview_doc(self, filename: str, data: bytes) -> MaskedDoc:
+        """Match the parse and mask steps in ingest_cv without writing a document."""
         doc = parse_file(filename, data)
         for ln in doc.lines:
             ln.text = nonul(ln.text)
-        return assess_key(mask(doc, [guess_name(doc, filename)], list(self.tenant.employer_aliases)), criteria_of(criteria), self.tenant.model)
+        return mask(doc, [guess_name(doc, filename)], list(self.tenant.employer_aliases))
+
+    def extraction_key(self, filename: str, data: bytes, criteria: dict) -> str:
+        return assess_key(self._preview_doc(filename, data), criteria_of(criteria), self.tenant.model, self.tenant.prompt)
+
+    def preview_key(self, filename: str, data: bytes, criteria: dict) -> str | None:
+        masked = self._preview_doc(filename, data)
+        if masked.needs_ocr or not any(line.text.strip() for line in masked.lines):
+            return None
+        return assess_key(masked, criteria_of(criteria), self.tenant.model, self.tenant.prompt)
 
     # ---- one CV ---------------------------------------------------------------------------
     @staticmethod
@@ -232,17 +241,17 @@ class Engine:
         found = find_names(doc.lines)
         return found[0] if found else f"Candidate {n}"
 
-    def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None, ai=None) -> int:
+    def ingest_cv(self, job: dict, filename: str, data: bytes, run_id: int | None = None, meta: dict | None = None, ai=None, *, item_id: int | None = None) -> int:
         """`ai` replaces the engine's client for this CV only (the job-board pull on a node with ATS_AUTOMATED_AI=off: cache or rules)."""
         meta = meta or {}
         doc = parse_file(filename, data)
         for ln in doc.lines:
             ln.text = nonul(ln.text)
         doc.meta, doc.hidden_spans = nonul(doc.meta), nonul(doc.hidden_spans)
-        self._stage(run_id, filename, "parsed")
+        self._stage(run_id, item_id, "parsed")
         name = guess_name(doc, filename)
         masked = mask(doc, [name], list(self.tenant.employer_aliases))
-        self._stage(run_id, filename, "redacted")
+        self._stage(run_id, item_id, "redacted")
         inj = scan_injection(doc)
         found = integrity.scan_doc(doc.lines, doc.hidden_spans, doc.meta)
         ctx = self.make_ctx(ai=ai)
@@ -274,6 +283,8 @@ class Engine:
         base = {"job_id": job["id"], "run_id": run_id}
         with self.db.tx() as cur:
             dhash = dedupe_hash(doc, name, sha)  # one hash for lookup and insert
+            # Concurrent submissions of the same person must both reach the duplicate checks.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("candidate:" + dhash,))
             cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dhash,))
             cand = cur.fetchone()
             if cand is not None:
@@ -360,51 +371,83 @@ class Engine:
                 emit(cur, "ai.fallback", {**base, "cv_id": cv_id, "reason": ex.fallback_reason, "cost_usd": ex.cost_usd})
                 if ex.fallback_reason == "ai_quota" and degraded.open_provider(cur):
                     log.error("AI provider usage limit reached: scoring by keyword rules until the probe succeeds")
+            if item_id is not None:
+                # Persist the document and its receipt together or neither survives a restart.
+                cur.execute("UPDATE run_items SET cv_id=%s, stage='scored', ingest=%s WHERE run_id=%s AND id=%s"
+                            " AND stage IN ('queued','parsed','redacted')", (cv_id, ingest, run_id, item_id))
+                if cur.rowcount != 1:
+                    raise RuntimeError("inactive import item")
+                cur.execute("UPDATE runs SET done=done+1 WHERE id=%s", (run_id,))
         return cv_id
 
     # ---- runs -----------------------------------------------------------------------------
     def create_run(self, job_id: str, names: list[str], role: str = "admin", emit_upload: bool = True) -> int:
         with self.db.tx(role) as cur:
-            cur.execute("INSERT INTO runs(job_id, status, total) VALUES (%s,'queued',%s) RETURNING id", (job_id, len(names)))
-            rid = cur.fetchone()["id"]
-            for n in names:
-                cur.execute("INSERT INTO run_items(run_id, filename) VALUES (%s,%s)", (rid, n))
+            rid, _ = self.insert_run(cur, job_id, names)
             if emit_upload:
                 emit(cur, "cvs.uploaded", {"job_id": job_id, "run_id": rid, "n": len(names)})
         return rid
 
-    def _stage(self, run_id: int | None, filename: str, stage: str) -> None:
-        """Progress for the batch drawer: queued -> parsed -> redacted -> scored|failed."""
-        if run_id is None:
+    @staticmethod
+    def insert_run(cur, job_id, names, source=None):
+        cur.execute("INSERT INTO runs(job_id, status, total, source) VALUES (%s,'queued',%s,%s) RETURNING id",
+                    (job_id, len(names), source))
+        rid = cur.fetchone()["id"]
+        ids = []
+        for name in names:
+            cur.execute("INSERT INTO run_items(run_id, filename) VALUES (%s,%s) RETURNING id", (rid, name))
+            ids.append(cur.fetchone()["id"])
+        return rid, ids
+
+    def _stage(self, run_id, item_id, stage: str) -> None:
+        if item_id is None:
             return
         with self.db.tx() as cur:
             cur.execute("UPDATE run_items SET stage=%s, ingest=CASE WHEN %s='parsed' THEN 'partial' ELSE ingest END"
-                        " WHERE run_id=%s AND filename=%s AND cv_id IS NULL AND stage IN ('queued','parsed')", (stage, stage, run_id, filename))
+                        " WHERE run_id=%s AND id=%s AND stage IN ('queued','parsed')", (stage, stage, run_id, item_id))
+            if cur.rowcount != 1:
+                raise RuntimeError("inactive import item")
 
-    def process_item(self, run_id: int, job: dict, filename: str, data: bytes, meta: dict | None, ai=None):
+    def process_item(self, run_id, item_id, job, filename, data, meta, ai=None):
         try:
-            cv_id = self.ingest_cv(job, filename, data, run_id, meta, ai=ai)
+            self.ingest_cv(job, filename, data, run_id, meta, ai=ai, item_id=item_id)
+        except Exception as e:  # noqa: BLE001 - isolate a single failed CV
             with self.db.tx() as cur:
-                cur.execute("SELECT ingest FROM cv_documents WHERE id=%s", (cv_id,))
-                ing = cur.fetchone()["ingest"]
-                cur.execute("UPDATE run_items SET cv_id=%s, stage='scored', ingest=%s WHERE run_id=%s AND filename=%s AND cv_id IS NULL AND stage IN ('queued','parsed','redacted')",
-                            (cv_id, ing, run_id, filename))
-        except Exception as e:  # noqa: BLE001
-            with self.db.tx() as cur:
-                cur.execute("UPDATE run_items SET stage='failed', ingest='failed' WHERE run_id=%s AND filename=%s AND stage IN ('queued','parsed','redacted')", (run_id, filename))
-                emit(cur, "error.shown", {"run_id": run_id, "job_id": job["id"], "where": "ingest", "error": str(e)[:200], "detail": type(e).__name__})
-        finally:
-            with self.db.tx() as cur:
-                cur.execute("UPDATE runs SET done=done+1, status='running' WHERE id=%s", (run_id,))
+                cur.execute("UPDATE run_items SET stage='failed', ingest='failed' WHERE run_id=%s AND id=%s"
+                            " AND stage IN ('queued','parsed','redacted')", (run_id, item_id))
+                if cur.rowcount:
+                    cur.execute("UPDATE runs SET done=done+1 WHERE id=%s", (run_id,))
+                    emit(cur, "error.shown", {"run_id": run_id, "job_id": job["id"], "where": "ingest",
+                                              "error": "Could not process this file", "detail": type(e).__name__})
 
     def start_run(self, run_id):
         with self.db.tx() as cur:
-            cur.execute("UPDATE runs SET status='running' WHERE id=%s", (run_id,))
-            cur.execute("SELECT job_id FROM runs WHERE id=%s", (run_id,))
-            emit(cur, "run.started", {"run_id": run_id, "job_id": cur.fetchone()["job_id"]})
+            cur.execute("UPDATE runs SET status='running' WHERE id=%s AND status='queued' RETURNING job_id", (run_id,))
+            if not (row := cur.fetchone()):
+                return None
+            emit(cur, "run.started", {"run_id": run_id, "job_id": row["job_id"]})
+            cur.execute("SELECT id FROM run_items WHERE run_id=%s ORDER BY id", (run_id,))
+            return [x["id"] for x in cur.fetchall()]
+
+    def recover_uploads(self):
+        """Single API worker only. No pre-restart task is still running. Never replay AI work."""
+        with self.db.tx() as cur:
+            cur.execute("SELECT id FROM runs WHERE kind='upload' AND status IN ('queued','running')")
+            pending = cur.fetchall()
+        for row in pending:
+            self.finish_run(row["id"])
 
     def finish_run(self, run_id):
         with self.db.tx() as cur:
+            cur.execute("SELECT kind FROM runs WHERE id=%s AND status IN ('queued','running') FOR UPDATE", (run_id,))
+            if not (run := cur.fetchone()):
+                return
+            if run["kind"] == "upload":
+                cur.execute("UPDATE run_items SET stage='failed', ingest='failed' WHERE run_id=%s"
+                            " AND stage IN ('queued','parsed','redacted')", (run_id,))
+                cur.execute("DELETE FROM intake_items i USING run_items x WHERE i.run_id=%s AND x.run_id=i.run_id"
+                            " AND x.id=i.run_item_id AND x.stage='failed'", (run_id,))
+                cur.execute("UPDATE runs SET done=total WHERE id=%s", (run_id,))
             cur.execute("SELECT COALESCE(SUM(cost_usd),0) AS c, count(*) AS n, count(*) FILTER (WHERE cache_hit) AS h,"
                         " count(*) FILTER (WHERE screened_by='ai' AND NOT cache_hit) AS ai FROM ai_calls WHERE run_id=%s", (run_id,))
             a = cur.fetchone()
@@ -430,21 +473,34 @@ class Engine:
         return (cur.fetchone() or {}).get("kind") == "rescore"
 
     def run_sync(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]]):
-        self.start_run(run_id)
-        for name, data, meta in files:
-            self.process_item(run_id, job, name, data, meta)
-        self.finish_run(run_id)
+        ids = self.start_run(run_id)
+        if ids is None:
+            return
+        try:
+            for item_id, file in zip(ids, files, strict=True):
+                self.process_item(run_id, item_id, job, *file)
+        finally:
+            self.finish_run(run_id)
 
     async def run_async(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]], ai=None):
         if self._sem is None:
             self._sem = asyncio.Semaphore(CONCURRENCY)
-        await asyncio.to_thread(self.start_run, run_id)
 
-        async def one(f):
+        async def one(item_id, file):
             async with self._sem:
-                await asyncio.to_thread(self.process_item, run_id, job, f[0], f[1], f[2], ai)
+                await asyncio.to_thread(self.process_item, run_id, item_id, job, *file, ai)
 
-        await asyncio.gather(*(one(f) for f in files))
+        try:
+            ids = await asyncio.to_thread(self.start_run, run_id)
+            if ids is None:
+                return
+            work = list(zip(ids, files, strict=True))
+            # Drain siblings even when one failed outside its normal error handler.
+            results = await asyncio.gather(*(one(*pair) for pair in work), return_exceptions=True)
+            if any(isinstance(r, BaseException) for r in results):
+                log.error("Import %s had worker failures", run_id)
+        except Exception:
+            log.exception("Import %s interrupted", run_id)
         await asyncio.to_thread(self.finish_run, run_id)
 
     # ---- re-score keyword rows once the AI is back ---------------------------------------------

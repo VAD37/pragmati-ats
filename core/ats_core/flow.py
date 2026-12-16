@@ -2,12 +2,14 @@
 a submittal per person at send, and the next step after an answer. Routes stay thin; this module holds the rules.
 
 - A reviewer is a guest link with an `audience`. Two reviewers on one shortlist never overwrite each other.
-- A person is `decided` when every live reviewer has answered. `decision.logged` is emitted once, at that moment.
+- A person is `decided` once all required reviewers have answered (all live reviewers for open review).
+  A link is an invitation, not proof of a person's identity. The demo simulates separate roles with separate addresses.
 - The link's key (its token) is stored as a hash only. It rides the outbox payload until the mail port took it, then it is cut out.
 """
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 from ats_core import guest as guestmod
 from ats_core import handoff, outbox, submittals
@@ -21,6 +23,35 @@ MAIL_KIND, MAIL_PORT = "review_link", "MailPort"
 
 class RecipientError(ValueError):
     pass
+
+
+def required_reviewers(tenant) -> list[str]:
+    return (tenant.get("hire_steps") or {}).get("required_reviewers") or []
+
+
+def check_assignments(cur, tenant, shortlist_id: int, recipients: list[dict]) -> None:
+    """Reserve distinct destinations for required roles across sends, including people invited one at a time."""
+    required = required_reviewers(tenant)
+    if not required:
+        return
+    labels = {a.casefold(): a for a in required}
+    for row in recipients:
+        role = labels.get(row["audience"].casefold())
+        if not role:
+            raise RecipientError(f"Choose a configured reviewer: {', '.join(required)}")
+        row["audience"] = role
+    assigned = _assignments(required, [*link_rows(cur, shortlist_id), *recipients])
+    if any(row["audience"] not in assigned for row in recipients):
+        raise RecipientError("Use a different email address for each required reviewer.")
+
+
+def _assignments(required: list[str], rows: list[dict]) -> dict[str, dict]:
+    """Newest invitation for each role. Legacy rows with a missing or shared destination cannot count."""
+    latest = {(r.get("audience") or "").casefold(): r for r in rows}
+    by_role = {a: latest[a.casefold()] for a in required if a.casefold() in latest}
+    addresses = {a: (r.get("email") or "").strip().casefold() for a, r in by_role.items()}
+    counts = Counter(addresses.values())
+    return {a: r for a, r in by_role.items() if addresses[a] and counts[addresses[a]] == 1}
 
 
 def clean_recipients(raw) -> list[dict]:
@@ -146,12 +177,16 @@ def public_links(cur, rows: list[dict]) -> list[dict]:
 def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) -> dict[str, list[dict]]:
     """{ref: [{audience, link_id, link_status, action, reason, at}]}: one entry per reviewer.
 
-    A reviewer is an audience (its newest link that answered, else its newest live link) or, for a link with no audience, the link itself.
-    A dead link that never answered is nobody. `action` None = still pending.
+    Required roles always appear on a sent shortlist. Expiry stops new answers, not the obligation or an existing decision.
+    With no required roles, use the newest answered or live link for each audience, or the link itself if anonymous.
     An answer older than the newest reset of that reviewer for that person (answer_resets: asked again after a hold, or the offer
     changed after approval) counts as pending; `reset` says why. A reopened reviewer stays owed even when the link died: reissue it."""
     rows = link_rows(cur, shortlist_id) if rows is None else rows
     refs = list(guestmod.cv_refs(cur, tenant, shortlist_id).values())
+    required = required_reviewers(tenant) if rows else []
+    if required:
+        assigned = _assignments(required, rows)
+        rows = [{**row, "audience": role} for role, row in assigned.items()]
     ans, resets = {}, {}
     if rows:
         cur.execute("SELECT DISTINCT ON (link_id, ref) link_id, ref, action, reason, created_at FROM guest_answers"
@@ -170,7 +205,7 @@ def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) ->
             reopened = a is not None and rs is not None and a["created_at"] <= rs["created_at"]
             if reopened:
                 a = None
-            if a is None and st != "active" and not reopened:
+            if not required and a is None and st != "active" and not reopened:
                 continue
             who = ("a", l["audience"].lower()) if l.get("audience") else ("l", l["id"])
             e = {"audience": l.get("audience"), "link_id": l["id"], "link_status": st, "action": a["action"] if a else None,
@@ -178,7 +213,13 @@ def decisions(cur, tenant, shortlist_id: int, rows: list[dict] | None = None) ->
                  "reset": {"kind": rs["kind"], "note": rs["note"], "at": rs["created_at"].isoformat()} if rs and a is None else None}
             if a is not None or who not in by or by[who]["action"] is None:
                 by[who] = e
-        out[ref] = sorted(by.values(), key=lambda e: e["link_id"])
+        if required:
+            out[ref] = [by.get(("a", role.lower())) or {
+                "audience": role, "link_id": f"missing:{role}", "link_status": "missing",
+                "action": None, "reason": None, "at": None, "reset": None,
+            } for role in required]
+        else:
+            out[ref] = sorted(by.values(), key=lambda e: e["link_id"])
     return out
 
 
@@ -187,7 +228,7 @@ def decided(entries: list[dict]) -> bool:
 
 
 def after_answer(cur, tenant, link: dict, ref: str) -> bool:
-    """A reviewer just answered. Emit decision.logged the first time every live reviewer has answered for this person."""
+    """A reviewer just answered. Emit decision.logged once per person when the review is complete."""
     sid = link["shortlist_id"]
     entries = decisions(cur, tenant, sid).get(ref) or []
     if not decided(entries):
@@ -198,6 +239,8 @@ def after_answer(cur, tenant, link: dict, ref: str) -> bool:
     cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (sid,))
     job_id = (cur.fetchone() or {}).get("job_id")
     emit(cur, "decision.logged", {"job_id": job_id, "shortlist_id": sid, "ref": ref, "reviewers": len(entries),
+                                  "link_ids": [e["link_id"] for e in entries],
+                                  **({"audiences": required} if (required := required_reviewers(tenant)) else {}),
                                   "actions": [e["action"] for e in entries]}, actor="guest")
     return True
 
@@ -302,10 +345,11 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
             continue
         rows = link_rows(cur, s["id"])
         dec = decisions(cur, tenant, s["id"], rows)
-        gone = _withdrawn_refs(cur, tenant, s["id"])  # locked for another pod since the send: out of "k of n answered"
+        # Keep all people visible in a draft so the recruiter can remove anyone unavailable before sending.
+        gone = _withdrawn_refs(cur, tenant, s["id"]) if rows else set()
         dec = {ref: e for ref, e in dec.items() if ref not in gone}
         links = public_links(cur, rows)
-        answered_by: dict[int, int] = {}
+        answered_by: dict[int | str, int] = {}
         for entries in dec.values():
             for e in entries:
                 answered_by[e["link_id"]] = answered_by.get(e["link_id"], 0) + (e["action"] is not None)
@@ -325,13 +369,17 @@ def list_shortlists(cur, tenant, include_unsent: bool = False) -> list[dict]:
 
 
 def job_counts(cur, tenant, job_id: str) -> dict:
-    """For the jobs list: `decided` = people every live reviewer answered for and whose submittal has not moved yet (the next step is due);
+    """For the jobs list: `decided` = people every required reviewer answered for and whose submittal has not moved yet (the next step is due);
     `placed` = people placed for this job."""
     cur.execute("SELECT pod_id FROM jobs WHERE id=%s", (job_id,))
     pod = (cur.fetchone() or {}).get("pod_id")
-    cur.execute("SELECT DISTINCT s.id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s", (job_id,))
+    cur.execute("SELECT s.id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id=%s"
+                " GROUP BY s.id ORDER BY min(l.id) DESC", (job_id,))
+    required = required_reviewers(tenant)
+    seen: set = set()
+    answered = 0
     done: set = set()
-    awaiting, waiting = 0, 0  # people still waiting on a live reviewer; sent shortlists with anyone still waiting
+    awaiting, waiting = 0, 0
     for s in cur.fetchall():
         dec = decisions(cur, tenant, s["id"])
         refs = guestmod.cv_refs(cur, tenant, s["id"])
@@ -339,13 +387,18 @@ def job_counts(cur, tenant, job_id: str) -> dict:
         items = cur.fetchall()
         gone = _withdrawn_refs(cur, tenant, s["id"])  # after fetchall: it runs its own queries on this cursor
         items = [r for r in items if refs.get(r["cv_id"]) not in gone]
+        if required:  # As in steps.latest_review, an older shortlist cannot decide a newer review of the same person.
+            items = [r for r in items if r["candidate_id"] not in seen]
+            seen.update(r["candidate_id"] for r in items)
+            answered += sum(1 for r in items if any(e["action"] for e in dec.get(refs.get(r["cv_id"]), [])))
         done |= {r["candidate_id"] or f"cv-{r['cv_id']}" for r in items if decided(dec.get(refs.get(r["cv_id"]), []))}
-        open_ = sum(1 for r in items if any(e["action"] is None and e["link_status"] == "active" for e in dec.get(refs.get(r["cv_id"]), [])))
+        open_ = sum(1 for r in items if any(e["action"] is None and (required or e["link_status"] == "active") for e in dec.get(refs.get(r["cv_id"]), [])))
         awaiting += open_
         waiting += open_ > 0
     cur.execute("SELECT candidate_id, status FROM submittals WHERE job_id=%s AND pod_id IS NOT DISTINCT FROM %s", (job_id, pod))
     subs = cur.fetchall()
     return {"decided": len(done - {r["candidate_id"] for r in subs if r["status"] != "SUBMITTED"}),
+            **({"answered": answered} if required else {}),
             "placed": sum(1 for r in subs if r["status"] == "PLACED"), "awaiting": awaiting, "waiting_shortlists": waiting}
 
 

@@ -10,6 +10,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from ats_core.pipeline.assess import rules_data
+from ats_core.db import J
 from ats_core.pipeline.extract import AIRefusal
 from ats_core.prices import cost_usd
 from conftest import BASE, as_role, drop, make_client, wait_run
@@ -183,7 +184,8 @@ def test_gate_flagged_cleared_confirmed_and_remove(sp):
     blocked = events(c, "shortlist.check_failed")[-1]
     assert blocked["level"] == "guard" and "possible manipulation" in blocked["summary"] and "malicious" not in blocked["summary"].lower()
     rc = as_role(c, "recruiter")
-    assert rc.post(f"/api/cvs/{a}/integrity/review", json={"decision": "cleared", "note": "checked"}).status_code == 200
+    scope = rc.get(f"/api/cvs/{a}?job_id={JOB}").json()["integrity"]["review_scope"]
+    assert rc.post(f"/api/cvs/{a}/integrity/review", json={"decision": "cleared", "note": "checked", "review_scope": scope}).status_code == 200
     assert rc.post(f"/api/cvs/{b}/integrity/review", json={"decision": "confirmed", "note": "instruction to the AI"}).status_code == 200
     as_role(c, "fde")
     view = c.get(f"/api/shortlists/{sl['id']}").json()
@@ -201,6 +203,35 @@ def test_gate_flagged_cleared_confirmed_and_remove(sp):
     assert events(c, "shortlist.check_passed")[-1]["props"]["shortlist_id"] == sl["id"]
     late = c.delete(f"/api/shortlists/{sl['id']}/items/{a}")  # a link exists: the shortlist no longer changes under the guest
     assert late.status_code == 409 and late.json()["link_exists"] is True
+
+
+def test_clearance_expires_when_the_second_check_adds_a_finding(sp):
+    c = as_role(sp, "fde")
+    flagged, clean = flagged_and_clean(c, 1)
+    cv = flagged[-1]
+    assert c.post(f"/api/cvs/{clean[0]}/integrity/review", json={"decision": "cleared"}).status_code == 409
+    sl = c.post("/api/shortlists", json={"job_id": JOB, "cv_ids": [cv]}).json()
+    review_url = f"/api/cvs/{cv}/integrity/review"
+    scope = c.get(f"/api/cvs/{cv}").json()["integrity"]["review_scope"]
+    assert c.post(review_url, json={"decision": "cleared", "review_scope": scope}).status_code == 200
+    assert c.get(f"/api/shortlists/{sl['id']}").json()["check"]["status"] == "passed"
+    finding = {"kind": "truncated", "label": "Only part of the CV was read", "line_refs": []}
+    try:
+        with c.app.state.db.tx() as cur:
+            cur.execute("INSERT INTO second_pass(job_id, cv_id, status, model, prompt_version, findings)"
+                        " VALUES (%s,%s,'done',%s,'assess_v2',%s) RETURNING id", (JOB, cv, SONNET, J([finding])))
+            added = cur.fetchone()["id"]
+        changed = c.get(f"/api/cvs/{cv}").json()["integrity"]
+        assert changed["reviewed"] is None and changed["review_scope"] != scope
+        r = c.post(f"/api/shortlists/{sl['id']}/links", json={"expiry_hours": 24, "confirm_unchecked": True, "confirm_keyword_only": True})
+        assert r.status_code == 409 and r.json()["needs_review"]
+        assert c.post(review_url, json={"decision": "cleared", "review_scope": scope}).status_code == 409
+        assert c.post(review_url, json={"decision": "cleared", "review_scope": changed["review_scope"]}).status_code == 200
+        assert c.get(f"/api/shortlists/{sl['id']}").json()["check"]["status"] == "passed"
+    finally:
+        with c.app.state.db.tx() as cur:
+            cur.execute("DELETE FROM second_pass WHERE id=%s", (added,))
+            cur.execute("DELETE FROM integrity_reviews WHERE cv_id=%s AND finding_scope=ANY(%s)", (cv, [scope, changed["review_scope"]]))
 
 
 def test_shortlist_check_failed_event_when_checks_come_in(sp):

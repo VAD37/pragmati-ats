@@ -1,5 +1,5 @@
 // Evidence group (E): pane, send modal, Shortlists with the decision log and the next step. Mock api.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../core/App';
@@ -119,6 +119,39 @@ describe('evidence group screens (mock)', () => {
     await within(pane).findByText('On shortlist');
   });
 
+  it('row: a C exception follows only its own shortlist item', async () => {
+    mount('/jobs/job-1');
+    const tick = await screen.findByLabelText('Shortlist Vo Thanh Tam') as HTMLInputElement;
+    fireEvent.click(tick);
+    expect(tick.checked).toBe(false);
+    const pane = await screen.findByTestId('evidence');
+    const reason = 'The work sample verified the missing skills';
+    fireEvent.change(await within(pane).findByLabelText(/Why \(20\+ characters\)/), { target: { value: reason } });
+    fireEvent.click(within(pane).getByText('Add to shortlist'));
+    fireEvent.click(within(pane).getByLabelText('Close'));
+    fireEvent.click(screen.getByText('Send to Risk (3)'));
+    await waitFor(async () => {
+      const made = (await flow.shortlists(true)).find((x) => x.job_id === 'job-1');
+      expect(made).toBeTruthy();
+      const sl = await flow.shortlist(made!.id);
+      expect(sl.items.filter((i) => i.rationale)).toEqual([expect.objectContaining({ cv_id: 'cv-06', rationale: reason })]);
+    });
+    expect(JSON.stringify(localStorage)).not.toContain(reason);
+  });
+
+  it('blind drawer: a D exception must still provide a reason', async () => {
+    localStorage.setItem('mock_tenant', 'silico');
+    await api.reset(); await api.setRole('recruiter');
+    mount('/jobs/job-1');
+    fireEvent.click(await screen.findByText('Engineer #06'));
+    const pane = await screen.findByTestId('evidence');
+    fireEvent.click(await within(pane).findByLabelText('More'));
+    fireEvent.click(await screen.findByText('Blind CV'));
+    fireEvent.click(await screen.findByText('Add to Client Guest Shortlist'));
+    expect(await within(pane).findByLabelText(/Why \(20\+ characters\)/)).toBeTruthy();
+    expect((screen.getByLabelText('Shortlist Engineer #06') as HTMLInputElement).checked).toBe(false);
+  });
+
   it('standalone tenant: pills in the card header, More opens the blind CV drawer with its one primary', async () => {
     localStorage.setItem('mock_tenant', 'silico');
     await api.reset(); await api.setRole('recruiter');
@@ -138,7 +171,7 @@ describe('evidence group screens (mock)', () => {
     await within(pane).findByText('On shortlist');
   });
 
-  it('send: reviewers prefilled, Send link off while an email is empty, one sent line per reviewer', async () => {
+  it('send: requires separate reviewer addresses and creates one demo link per reviewer', async () => {
     mount('/jobs/job-1');
     await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
     fireEvent.click(screen.getByText('Send to Risk (2)'));
@@ -147,14 +180,17 @@ describe('evidence group screens (mock)', () => {
     fireEvent.click(within(dlg).getByText('Edit'));
     const mail = within(dlg).getByLabelText('Email, Risk Committee') as HTMLInputElement;
     expect(mail.value).toBe('risk.committee@carbonbank.example');
-    const send = within(dlg).getByText('Send link').closest('button') as HTMLButtonElement;
+    const send = within(dlg).getByText('Create links').closest('button') as HTMLButtonElement;
     await waitFor(() => expect(send.disabled).toBe(false), { timeout: 4000 });
     expect(within(dlg).getByText('1 open position')).toBeTruthy();
     fireEvent.change(mail, { target: { value: '' } });
     expect(send.disabled).toBe(true);
+    fireEvent.change(mail, { target: { value: 'BRANCH.MANAGER@carbonbank.example' } });
+    expect(send.disabled).toBe(true);
+    expect(within(dlg).getByRole('alert').textContent).toBe('Use different reviewer addresses');
     fireEvent.change(mail, { target: { value: 'risk@carbonbank.example' } });
     fireEvent.click(send);
-    const done = await screen.findByRole('dialog', { name: 'Sent · 2' }, { timeout: 3000 });
+    const done = await screen.findByRole('dialog', { name: 'Links ready · 2' }, { timeout: 3000 });
     expect(within(done).getAllByTestId('sent-line').map((l) => l.textContent)).toEqual([expect.stringContaining('Branch Manager'), expect.stringContaining('Risk Committee')]);
     expect(within(done).getAllByTestId('sent-line')[1].textContent).toContain('risk@carbonbank.example');
     expect(within(done).getAllByTestId('sent-line')[1].getAttribute('title')).toBe('Demo mailbox: no real email');
@@ -290,7 +326,18 @@ describe('second check on the evidence group screens (mock)', () => {
   async function pick(names: string[]) {
     await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 });
     for (const cb of screen.getAllByRole('checkbox') as HTMLInputElement[]) if (cb.checked) fireEvent.click(cb);
-    for (const n of names) fireEvent.click(screen.getByLabelText(`Shortlist ${n}`));
+    for (const n of names) {
+      const cb = screen.getByLabelText(`Shortlist ${n}`) as HTMLInputElement;
+      fireEvent.click(cb);
+      if (!cb.checked) {
+        const pane = await screen.findByTestId('evidence');
+        const why = await within(pane).findByLabelText(/Why \(20\+ characters\)/);
+        fireEvent.change(why, { target: { value: 'Verified missing skills in a work sample' } });
+        fireEvent.click(within(pane).getByText('Add to shortlist'));
+        expect(cb.checked).toBe(true);
+        fireEvent.click(within(pane).getByLabelText('Close'));
+      }
+    }
   }
 
   it('evidence pane: run for this CV goes pending then done', async () => {
@@ -305,16 +352,18 @@ describe('second check on the evidence group screens (mock)', () => {
     await waitFor(() => expect(within(pane).getAllByTestId('second-reason').length).toBeGreaterThan(0), { timeout: 5000 });
   }, 15000);
 
-  const sendBtn = () => screen.getByText('Send link').closest('button') as HTMLButtonElement;
+  const sendBtn = () => screen.getByText('Create links').closest('button') as HTMLButtonElement;
 
   it('modal: a flagged CV blocks the send and names who to review', async () => {
     mount('/jobs/job-1');
     await pick(['Nguyen Thi Lan', 'Do Quoc Bao']);
     fireEvent.click(screen.getByText('Send to Risk (2)'));
     const dlg = await screen.findByRole('dialog', { name: 'Review 1 flagged first' }, { timeout: 4000 });
-    expect(within(dlg).getByText('Do Quoc Bao')).toBeTruthy();
-    expect(within(dlg).getByText('Open flagged (1)')).toBeTruthy();
-    expect(within(dlg).queryByText('Send link')).toBeNull();
+    const candidate = within(dlg).getByRole('link', { name: 'Do Quoc Bao' });
+    expect(candidate.getAttribute('href')).toMatch(/\?cv=.+/);
+    expect(within(dlg).queryByText('Create links')).toBeNull();
+    fireEvent.click(candidate);
+    expect((await screen.findByTestId('evidence')).textContent).toContain('Do Quoc Bao');
   }, 20000);
 
   it('modal: removing the flagged name unblocks Send', async () => {
@@ -322,7 +371,13 @@ describe('second check on the evidence group screens (mock)', () => {
     await pick(['Nguyen Thi Lan', 'Do Quoc Bao']);
     fireEvent.click(screen.getByText('Send to Risk (2)'));
     const dlg = await screen.findByRole('dialog', { name: 'Review 1 flagged first' }, { timeout: 4000 });
-    fireEvent.click(within(dlg).getByLabelText('Remove Do Quoc Bao'));
+    const failed = vi.spyOn(api, 'removeFromShortlist').mockRejectedValueOnce(new Error('temporary failure'));
+    fireEvent.click(within(dlg).getByText('Remove from shortlist'));
+    await screen.findByText('Removal failed');
+    expect(within(dlg).getByText('Do Quoc Bao')).toBeTruthy();
+    expect(within(dlg).queryByText('Create links')).toBeNull();
+    failed.mockRestore();
+    fireEvent.click(within(dlg).getByText('Remove from shortlist'));
     await screen.findByRole('dialog', { name: 'Send to Risk · 1' }, { timeout: 4000 });
     await waitFor(() => expect(sendBtn().disabled).toBe(false), { timeout: 4000 });
   }, 20000);
@@ -344,7 +399,14 @@ describe('second check on the evidence group screens (mock)', () => {
     await screen.findByText('1 not second-checked', {}, { timeout: 4000 });
     await waitFor(() => expect(sendBtn().disabled).toBe(false), { timeout: 4000 });
     fireEvent.click(sendBtn());
-    await screen.findByRole('dialog', { name: 'Sent · 2' }, { timeout: 3000 });
+    const dialog = await screen.findByRole('dialog', { name: 'Second check unavailable' });
+    expect(within(dialog).getByText('Dang Kim Ngan')).toBeTruthy();
+    expect(screen.queryAllByTestId('sent-line')).toHaveLength(0);
+    fireEvent.click(within(dialog).getByText('Back'));
+    expect(screen.queryAllByTestId('sent-line')).toHaveLength(0);
+    fireEvent.click(sendBtn());
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Second check unavailable' })).getByText('Send anyway'));
+    await screen.findByRole('dialog', { name: 'Links ready · 2' }, { timeout: 3000 });
     expect(screen.getAllByTestId('sent-line').length).toBe(2);
   }, 20000);
 });

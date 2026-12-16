@@ -35,9 +35,15 @@ def shortlist(c, job, n=2, skip=0):
     rows = [r for r in c.get(f"/api/jobs/{job}/ranked").json()["rows"] if not (r.get("lock") or {}).get("blocks")]
     rows = rows[skip:skip + n]  # a person locked for another pod cannot be sent: test_locks covers that refusal
     sl = c.post("/api/shortlists", json={"job_id": job, "cv_ids": [r["cv_id"] for r in rows]}).json()
-    for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:  # a person clears the flag: these tests are about the send
-        assert c.post(f"/api/cvs/{why['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked by hand"}).status_code == 200
+    clear_flags(c, sl)
     return sl, rows
+
+
+def clear_flags(c, sl):
+    for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:
+        scope = next(it["integrity"]["review_scope"] for it in sl["items"] if it["cv_id"] == why["cv_id"])
+        review = {"decision": "cleared", "note": "checked by hand", "review_scope": scope}
+        assert c.post(f"/api/cvs/{why['cv_id']}/integrity/review", json=review).status_code == 200
 
 
 def events(c, name):
@@ -53,6 +59,7 @@ def mail(c):
 def test_tenant_lists_reviewers(hcm, sa):
     t = hcm.get("/api/tenant").json()
     assert [r["audience"] for r in t["guest"]["reviewers"]] == ["Branch Manager", "Risk Committee"]
+    assert t["hire_steps"]["required_reviewers"] == [r["audience"] for r in t["guest"]["reviewers"]]
     assert all(r["email"].endswith(".example") for r in t["guest"]["reviewers"]) and "mail_mock" in t["adapters"]
     s = sa.get("/api/tenant").json()
     assert [r["audience"] for r in s["guest"]["reviewers"]] == ["Client lead"] and s["guest"]["reviewers"][0]["email"].endswith(".example")
@@ -130,17 +137,21 @@ def test_two_reviewers_do_not_overwrite_each_other(hcm):
     assert hcm.post(f"/api/guest/{bm['token']}/answer", json={"ref": ref1, "action": "Request Changes / Hold", "reason": "wait", "revise": True}).status_code == 200
     v = hcm.get(f"/api/shortlists/{sl['id']}").json()
     assert v["items"][0]["decisions"][0]["action"] == "Request Changes / Hold" and len(events(hcm, "decision.logged")) == n0 + 1
-    # a revoked link that never answered is nobody: person 2 is decided once the remaining reviewer answers
+    # Revoking access cannot remove a required role. An earlier answer stays in the log.
     assert hcm.post(f"/api/guest/{rc['token']}/answer", json={"ref": ref2, "action": "Approve Candidate"}).status_code == 200
     rv = hcm.post(f"/api/links/{bm['id']}/revoke").json()
     assert rv["status"] == "revoked" and rv["audience"] == "Branch Manager" and rv["token"] is None
     v = hcm.get(f"/api/shortlists/{sl['id']}").json()
-    assert [x["audience"] for x in v["items"][1]["decisions"]] == ["Risk Committee"] and v["items"][1]["decided"] is True
+    it2 = v["items"][1]
+    assert it2["waiting"] == ["Branch Manager"] and not it2["decided"]
+    assert it2["decisions"][0]["link_status"] == "revoked" and it2["decisions"][0]["action"] is None
+    blocked = hcm.post(f"/api/submittals/{it2['submittal_id']}/status", json={"status": "INTERVIEW_FINAL", **IV})
+    assert blocked.status_code == 409 and blocked.json()["waiting"] == ["Branch Manager"]
     assert [x["link_status"] for x in v["items"][0]["decisions"]] == ["revoked", "active"]  # an answer given before the revoke stays in the log
     # the list page
     ls = hcm.get("/api/shortlists").json()
     me = next(x for x in ls if x["id"] == sl["id"])
-    assert me["job_id"] == "cb-ccm" and me["job_title"] and me["n_items"] == 2 and me["answered"] == 2 and me["decided"] == 2 and me["placed"] == 0
+    assert me["job_id"] == "cb-ccm" and me["job_title"] and me["n_items"] == 2 and me["answered"] == 2 and me["decided"] == 1 and me["placed"] == 0
     assert {r_["audience"]: r_["answered"] for r_ in me["reviewers"]} == {"Branch Manager": 1, "Risk Committee": 2}
     assert len(me["links"]) == 2 and all(l["token"] is None for l in me["links"])
     assert ls == sorted(ls, key=lambda x: -x["id"])
@@ -174,7 +185,10 @@ def test_old_single_link_reply_and_bad_recipients(hcm):
     ref = hcm.get(f"/api/guest/{old['token']}").json()["profiles"][0]["ref"]  # the person's number on this job, not their shortlist position
     assert ref != "Candidate #01" and hcm.post(f"/api/guest/{old['token']}/answer", json={"ref": ref, "action": "Approve Candidate"}).status_code == 200
     it = hcm.get(f"/api/shortlists/{sl['id']}").json()["items"][0]
-    assert [(d["audience"], d["action"]) for d in it["decisions"]] == [(None, "Approve Candidate")] and it["decided"] is True
+    assert not it["decided"] and it["waiting"] == ["Branch Manager", "Risk Committee"]
+    assert all(d["link_status"] == "missing" for d in it["decisions"])
+    blocked = hcm.post(f"/api/submittals/{it['submittal_id']}/status", json={"status": "INTERVIEW_FINAL", **IV})
+    assert blocked.status_code == 409 and blocked.json()["waiting"] == it["waiting"]
     assert it["answer"]["action"] == "Approve Candidate"  # the old field is still there
     as_role(hcm, "viewer")
     assert hcm.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": [BM]}).status_code == 403
@@ -242,8 +256,8 @@ def test_next_step_and_payroll_hold(hcm):
     assert again["submittals"][0]["submittal_id"] == sub["submittal_id"]
     go = lambda st, **kw: hcm.post(f"/api/submittals/{sub['submittal_id']}/status", json={"status": st, **kw})
     w = go("INTERVIEW_FINAL", **IV)  # nobody answered yet: the API refuses, and says who it waits for
-    assert w.status_code == 409 and w.json()["reason"] == "not_approved" and w.json()["waiting"] == ["Branch Manager", "Risk Committee", "reviewer"]
-    approve(hcm, [l["token"] for l in out["links"]] + [again["token"]], it["ref"])
+    assert w.status_code == 409 and w.json()["reason"] == "not_approved" and w.json()["waiting"] == ["Branch Manager", "Risk Committee"]
+    approve(hcm, [l["token"] for l in out["links"]], it["ref"])
     r = go("INTERVIEW_FINAL", **IV).json()
     assert r == {"id": sub["submittal_id"], "status": "INTERVIEW_FINAL", "global_lock_status": "SOFT_LOCKED", "next_status": "OFFER_ACCEPTED",
                  "moved": True, "sync": None, "interview": {"at": r["interview"]["at"], "place": "Branch 3, room 2"}, "offer": None}
@@ -346,8 +360,7 @@ def test_guest_extras_are_masked_and_job_counts(sa):
     rows = [r for r in rows if not (r.get("lock") or {}).get("blocks")]  # a send with a person locked elsewhere is refused
     pick = list({r["cv_id"]: r for r in rows[:4] + [r for r in rows if r["source_type"] == "internal_bench"][:1]}.values())
     sl = sa.post("/api/shortlists", json={"job_id": "si-java", "cv_ids": [r["cv_id"] for r in pick]}).json()
-    for why in sl["check"]["reasons"] if sl["check"]["status"] == "failed" else []:
-        sa.post(f"/api/cvs/{why['cv_id']}/integrity/review", json={"decision": "cleared", "note": "checked by hand"})
+    clear_flags(sa, sl)
     before = next(j for j in sa.get("/api/jobs").json() if j["id"] == "si-java")
     assert {"decided", "placed"} <= set(before)
     out = sa.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": [{"audience": "Client lead", "email": "lead@client-pod.example"}]}).json()

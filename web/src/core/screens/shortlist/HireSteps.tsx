@@ -25,7 +25,7 @@ type Offer = NonNullable<TenantConfig['hire_steps']>['offer'];
 export interface StepSend { interview?: { at: string; place?: string }; offer?: { amount?: number; start_date?: string } }
 
 /** The inline row for the next step that takes data: the interview (any tenant), the offer (amount or start date, from config). */
-export function StepRow({ it, offer, busy, onSend }: { it: FlowItem; offer: Offer | undefined; busy: boolean; onSend: (b: StepSend) => void }) {
+export function StepRow({ it, offer, reserve, busy, onSend }: { it: FlowItem; reserve?: boolean; offer: Offer | undefined; busy: boolean; onSend: (b: StepSend) => void }) {
   const [at, setAt] = useState(nextWorkday);
   const [place, setPlace] = useState('');
   const [amount, setAmount] = useState('');
@@ -33,9 +33,10 @@ export function StepRow({ it, offer, busy, onSend }: { it: FlowItem; offer: Offe
   if (it.next_status === 'INTERVIEW_FINAL') {
     return (
       <form className="sl-reject sl-step" data-testid="step" onSubmit={(e) => { e.preventDefault(); if (at) onSend({ interview: { at: new Date(at).toISOString(), ...(place.trim() ? { place: place.trim() } : {}) } }); }}>
+        {reserve && <span className="muted">{HIRE.reserve}</span>}
         <input className="input" type="datetime-local" required aria-label={HIRE.interviewTime} title={HIRE.interviewTime} value={at} onChange={(e) => setAt(e.target.value)} />
         <input className="input" maxLength={120} aria-label={HIRE.place} placeholder={HIRE.place} value={place} onChange={(e) => setPlace(e.target.value)} />
-        <Button size="sm" icon="clock" type="submit" busy={busy} disabled={!at}>{HIRE.setInterview}</Button>
+        <Button size="sm" icon="clock" type="submit" busy={busy} disabled={!at}>{reserve ? HIRE.finalInterview : HIRE.setInterview}</Button>
       </form>
     );
   }

@@ -2,6 +2,7 @@
 // DS literal strings (strip, band label, trust chips, Codility and English pills, action names) are not here: they stay English.
 export const en = {
   gFrom: 'From',
+  gNoAssessment: 'CV unreadable. No score assigned.',
   gFor: 'for',
   gScope: 'Guest link',
   gAnswered: (k: number, n: number) => `${k} of ${n} answered`,
@@ -47,6 +48,7 @@ export const en = {
 };
 /** Vietnamese: same keys as en (type-checked). Full diacritics, sentence case. */
 export const vi: typeof en = {
+  gNoAssessment: 'Không đọc được CV. Chưa chấm điểm.',
   gFrom: 'Từ',
   gFor: 'gửi',
   gScope: 'Liên kết khách',
