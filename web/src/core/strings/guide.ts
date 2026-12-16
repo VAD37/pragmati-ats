@@ -32,7 +32,7 @@ export const GUIDE = byLang(en, vi);
 
 const STEPS_EN: Record<Mode, Record<GuideKey, string>> = {
   with_hcm: { open: 'Open a job', evidence: "Read one candidate's evidence", send: 'Send to Risk', answer: 'Answer as Risk', newjob: 'Create a job from text', inspector: 'See guardrails and cost' },
-  standalone: { open: 'Open a demand', evidence: "Read one engineer's evidence", send: 'Send blind shortlist', answer: 'Answer as the client', newjob: 'Create a demand from text', inspector: 'See guardrails and cost' },
+  standalone: { open: 'Open a demand', evidence: "Read one engineer's evidence", send: 'Send blind shortlist', answer: 'Answer as client', newjob: 'Create a demand from text', inspector: 'See guardrails and cost' },
 };
 const STEPS_VI: typeof STEPS_EN = {
   with_hcm: { open: 'Mở một việc làm', evidence: 'Đọc bằng chứng của một ứng viên', send: 'Gửi Hội đồng rủi ro', answer: 'Trả lời thay Hội đồng rủi ro', newjob: 'Tạo việc làm từ văn bản', inspector: 'Xem rào chắn và chi phí' },

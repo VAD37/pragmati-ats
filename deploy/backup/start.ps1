@@ -54,12 +54,10 @@ $overrides = @{
     ATS_BACKUP_JUDGE_PORT = $JudgePort
     ATS_BACKUP_CARBON_PORT = $CarbonPort
     ATS_BACKUP_SILICO_PORT = $SilicoPort
-    ATS_BACKUP_JUDGE_URL = "http://localhost:$JudgePort"
     ATS_BACKUP_CARBON_URL = "http://localhost:$CarbonPort"
     ATS_BACKUP_SILICO_URL = "http://localhost:$SilicoPort"
 }
 if ($Public) {
-    $overrides.ATS_BACKUP_JUDGE_URL = 'https://ats-backup.vad37.com'
     $overrides.ATS_BACKUP_CARBON_URL = 'https://ats-carbon-backup.vad37.com'
     $overrides.ATS_BACKUP_SILICO_URL = 'https://ats-silico-backup.vad37.com'
 }

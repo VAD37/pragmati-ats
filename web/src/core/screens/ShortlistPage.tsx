@@ -68,13 +68,14 @@ const nextTip = (s: SubmittalStatus): string => (s === 'INTERVIEW_FINAL' ? S.evN
 /** Review links are usable independently of the demo mail adapter. */
 export const deliveryWord = (l: FlowLink): string => (l.status === 'revoked' ? S.revoked : !liveReviewLink(l) ? S.expired : MAIL.linkReady);
 
-/** The actions on one review link: two labelled safe ones, and revoke as an icon that asks once before it acts. */
-export function LinkActions({ url, onCopy, onRevoke }: { url: string | null; onCopy: () => void; onRevoke?: () => void }) {
+/** Copy a review link, open the demo reviewer view, or revoke after confirmation. */
+export function LinkActions({ url, onCopy, onRevoke, guideLabel }: { guideLabel?: string; url: string | null; onCopy: () => void; onRevoke?: () => void }) {
+  const { session } = useApp();
   const [ask, setAsk] = useState(false);
   return (
     <>
       {url && <Button size="sm" icon="copy" onClick={onCopy}>{S.copyLink}</Button>}
-      {url && <a className="btn btn-ghost btn-sm" href={absUrl(url)} target="_blank" rel="noopener noreferrer"><Icon name="external" />{S.openGuest}</a>}
+      {url && !session.pilot && <a className={`btn btn-sm ${guideLabel ? 'btn-primary' : 'btn-ghost'}`} data-primary={guideLabel ? '' : undefined} href={absUrl(url)} target="_blank" rel="noopener noreferrer"><Icon name="external" />{guideLabel ?? S.openGuest}</a>}
       {onRevoke && (ask
         ? <Button size="sm" variant="danger" onBlur={() => setAsk(false)} onClick={() => { setAsk(false); onRevoke(); }}><span data-ds="revoke">{EV_DS.revokeLink}</span></Button>
         : <Button variant="icon" size="sm" icon="trash" title={EV_DS.revokeLink} onClick={() => setAsk(true)} />)}
@@ -357,7 +358,7 @@ export function ShortlistPage() {
                   {isOpen && d && trail && (
                     <div className="sl-detail">
                       <div className="sl-detail-head">
-                        <span className="muted">{MAIL.demo}</span>
+                        <span className="muted">{session.pilot ? MAIL.manual : MAIL.demo}</span>
                         <span className="grow" />
                         <Menu label={S.evExport} icon="download" items={[{ id: 'csv', label: 'CSV', icon: 'file', onSelect: () => void exportCsv(d) }, { id: 'audit', label: LINKSEC.audit, icon: 'shield', onSelect: () => void exportCsv(d, true) }, { id: 'print', label: S.evPrint, icon: 'list', onSelect: print }]} />
                       </div>

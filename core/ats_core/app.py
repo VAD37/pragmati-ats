@@ -101,7 +101,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         r.get("audience") for r in tenant.guest.get("reviewers") or [] if isinstance(r, dict) and isinstance(r.get("audience"), str))
     ai_mode = os.environ.get("ATS_AI", "mock")
     criteria_lint.assert_rules(tenant.rules)  # a rule that caps a candidate may only read whitelisted fact kinds
-    pod_roles = frozenset((tenant.get("pod_isolation") or {}).get("roles") or [])  # roles limited to one pod, in the DB (app.pod)
+    pod_roles = pilot.pod_roles if pilot else frozenset((tenant.get("pod_isolation") or {}).get("roles") or [])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -110,6 +110,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         db = DB(database_url)
         db.pod_roles = pod_roles
         db.migrate()
+        if pilot:
+            try:
+                pilot.provision(db)
+            except Exception:
+                db.close()
+                raise
         resetmod.sync_rls_tiers(db, tenant)
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
         eng.sp_ai = sp_ai if sp_ai is not None else make_sp_ai(tenant)
@@ -291,7 +297,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         result = tenant.public() | {"hire_steps": steps.public(tenant), "upload_limits": limits}
         if pilot:
             result["pilot"] = True
-            result["guest"] = {**tenant.guest, "reviewers": pilot.destinations(role_of(request))}
+            result["guest"] = {**tenant.guest, "reviewers": pilot.destinations(request.state.grant)}
         return result
 
     @app.get("/api/tenant.js")
@@ -483,6 +489,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         unit = unit.strip()[:120] if isinstance(unit, str) and unit.strip() else None
         masked_jd = jobdraft.clean(jd, client_names())[0] if isinstance(jd, str) and jd.strip() else None
         pod = pod_of(request) if role in pod_roles else body_pod(body)
+        if pilot and pod_roles and pod is None:
+            raise HTTPException(400, "Choose an assigned pod")
         base = slug(title)
         with st(request).db.tx(role) as cur:
             try:
@@ -1069,8 +1077,6 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 raise HTTPException(400, str(e)) from None
             if s.ports.mail is None:
                 raise HTTPException(503, "mail delivery is not set up")
-        if pilot:
-            pilot.require_recipients(recips)
         base_url = linksec.public_base(request)  # never a host the client picked
         with s.db.tx(role) as cur:
             # Serialize sends so two partial sends cannot assign one destination to different required roles.
@@ -1084,6 +1090,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 except flow.RecipientError as e:
                     raise HTTPException(400, str(e)) from None
             job_row = views.get_job(cur, sl["job_id"])
+            if pilot:
+                pilot.require_recipients(request.state.grant, job_row, recips)
             cur.execute("SELECT cv_id, rationale FROM shortlist_items WHERE shortlist_id=%s ORDER BY position", (sid,))
             saved = {r["cv_id"]: r["rationale"] for r in cur.fetchall()}
             ids = list(saved)
@@ -1166,7 +1174,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         l = guestmod.find(cur, token)
         if not l:
             raise HTTPException(404, "link not found")
-        identity.require_recipient(request, l)
+        identity.require_recipient(cur, request, l)
         if guestmod.link_status(l) != "active":
             raise HTTPException(410, guestmod.gone_info(cur, l))
         return l
@@ -1471,6 +1479,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         ops_limited(request)
         body = await request.json()
         on = bool(body.get("ai_on"))
+        if pilot and on:
+            raise HTTPException(403, "AI reactivation is disabled in pilot")
         with st(request).db.tx(role) as cur:
             set_setting(cur, "ai_on", on)
             set_setting(cur, "kill_reason", None if on else body.get("reason"))

@@ -45,6 +45,8 @@ def test_carbon_named_send_uses_each_audience_template(hcm):
     assert b["subject"].startswith("Approve for interview: Corporate Credit Manager")
     assert "The committee checks" in r["body"] and "The committee checks" not in b["body"]
     assert "Approve each candidate for interview" in b["body"] and "Per candidate: approve" in r["body"]
+    assert "Link opens are logged" in r["body"]
+    assert "no account needed" not in r["body"] and "records nothing" not in r["html"]
     # job block from the job's criteria, answer-by and expiry in the tenant's time zone, the sender unit
     assert "Corporate Credit Manager · 8+ years" in r["body"] and "Must-haves: Corporate credit appraisal" in r["body"]
     assert re.search(r"Answer by \w{3} \d+ \w{3}, \d\d:\d\d ICT · Link expires", r["body"])

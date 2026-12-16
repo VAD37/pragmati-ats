@@ -32,6 +32,7 @@ def old_way(monkeypatch):
     real_many, real_ranked = views.ranked_many, views.ranked
 
     def one_by_one(cur, tenant, jobs, *a, **k):
+        k.pop("counts_only", None)  # Compare job counts against complete rows, including display metadata.
         return {j["id"]: real_many(cur, tenant, [j], *a, **k)[j["id"]] for j in jobs}
 
     def whole_job(cur, tenant, job, *a, cv_ids=None, **k):

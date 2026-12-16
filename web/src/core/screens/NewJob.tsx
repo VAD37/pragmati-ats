@@ -17,7 +17,7 @@ import { NO_ERRORS, formFromDraft, formFromJob, placeErrors, toBody, type Errors
 import '../styles/jobs.css';
 
 export function NewJob() {
-  const { cfg, term, toast, session } = useApp();
+  const { cfg, term, toast, session, podFilter } = useApp();
   const nav = useNavigate();
   const w = jobWords(cfg.tenant_mode, term);
   const [step, setStep] = useState(0);
@@ -26,6 +26,10 @@ export function NewJob() {
   const [copyId, setCopyId] = useState('');
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [form, setForm] = useState<Form | null>(null);
+  const fixedPod = session.pilot ? session.pods?.find((p) => p.id === session.pod) : undefined;
+  const pilotPods = session.pilot ? session.pods : undefined;
+  const chosenPod = fixedPod ?? pilotPods?.find((p) => p.name === form?.unit);
+  const podRequired = !!pilotPods?.length && !chosenPod;
   const [drafting, setDrafting] = useState(false);
   const [draftFailed, setDraftFailed] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
@@ -63,7 +67,7 @@ export function NewJob() {
         const job = await jobsApi.job(copyId);
         next = formFromJob(job) ?? { ...(await fromDraft(job.title, '')), source: 'similar', copiedTitle: job.title };
       }
-      setForm(next); setErrors(NO_ERRORS); setStep(1);
+      setForm(fixedPod ? { ...next, unit: fixedPod.name } : next); setErrors(NO_ERRORS); setStep(1);
     } catch { setDraftFailed(true); } finally { setDrafting(false); }
   };
   /** A row of the import drawer: its text fills step 1, then the draft goes on to criteria with the source's facts. */
@@ -76,11 +80,11 @@ export function NewJob() {
     } catch { toast(S.njImportFailed, 'err'); } finally { setPicking(null); }
   };
   const create = async (rank: boolean) => {
-    if (!form) return;
+    if (!form || podRequired) return;
     const { body, mustKeys, niceKeys } = toBody(form);
     setCreating(rank ? 'rank' : 'only');
     try {
-      const job = await jobsApi.create(body);
+      const job = await jobsApi.create(body, session.pilot ? session.pod ?? chosenPod?.id : podFilter);
       if (!session.pilot) guideDone('newjob');
       if (!rank) { nav(jobPath(job.id)); return; }
       const run = await jobsApi.scorePool(job.id).catch(() => null); // the job exists: land on it either way
@@ -109,7 +113,9 @@ export function NewJob() {
             jobs={jobs} busy={drafting} failed={draftFailed} sampleBusy={sampleBusy} onSample={session.pilot ? undefined : useSample} onDraft={() => void draft()}
             sourceName={sourceName} onImport={openImport} />
         : <StepCriteria form={form} onForm={(f) => { setForm(f); if (errors.title || errors.years || errors.mustHead || errors.form) setErrors((e) => ({ must: e.must, nice: e.nice })); }}
-            unitLabel={term('unit', 'Unit')} budgetLabel={cfg.ui.terminology.position_budget ? term('position_budget', S.njBudget) : null} units={units} errors={errors} onClearError={clearError} busy={creating} pool={pool} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}
+            unitLabel={term('unit', 'Unit')} budgetLabel={cfg.ui.terminology.position_budget ? term('position_budget', S.njBudget) : null} units={units}
+            fixedUnit={fixedPod?.name} podChoices={pilotPods?.map((p) => p.name)} podRequired={podRequired}
+            errors={errors} onClearError={clearError} busy={creating} pool={pool} onBack={() => setStep(0)} onCreate={(rank) => void create(rank)} />}
       {importOpen && sourceName && <ImportDrawer name={sourceName} list={source} failed={sourceFailed} busyRef={picking} onPick={(r) => void pick(r)} onRetry={loadSource} onClose={() => setImportOpen(false)} />}
     </div>
   );

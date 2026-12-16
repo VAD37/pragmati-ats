@@ -27,8 +27,8 @@ const when = (iso: string, t: Tenant) => {
 const TPL = {
   default: {
     brand: 'Carbon Bank · TalentFlow', accent: '#0f766e', sender: (u: string) => `HR Recruitment, ${u}`, people: 'Candidates', job: 'Requisition',
-    footer: 'Carbon Bank · Pragmati TalentFlow HCM · read-only link, no account needed',
-    note: 'Opening a link records nothing. A decision is saved only when you choose it on the page.',
+    footer: 'Carbon Bank · Pragmati TalentFlow HCM · For the assigned reviewer only',
+    note: 'Link opens are logged. Choose an action to save your decision.',
     aud: {
       'Branch Manager': { subject: (j: string, u: string) => `Approve for interview: ${j}, ${u}`, lead: (n: number, j: string, u: string) => `${n} ${n === 1 ? 'candidate' : 'candidates'} for ${j}, ${u}.`,
         ask: 'Approve each candidate for interview, hold, or decline.', facts: [], checks: [] as string[] },
@@ -39,7 +39,7 @@ const TPL = {
   },
   silico: {
     brand: 'SILICO TALENT', accent: '#2563eb', sender: (u: string) => `Silico Talent, ${u} delivery team`, people: 'Engineers', job: 'Role', footer: 'Silico Talent Platform',
-    note: 'Blind profiles: no names, contact details or employer names. Opening a link records nothing; an answer is saved when you choose it on the page.',
+    note: 'Names, contacts and employers are hidden. Link opens are logged. Choose an action to save your decision.',
     aud: {
       default: { subject: (j: string, _u: string, n = 0) => `${n} ${n === 1 ? 'engineer' : 'engineers'} for ${j}`, lead: (n: number, j: string, u: string) => `${n} ${n === 1 ? 'engineer' : 'engineers'} for ${j}, ${u}. Profiles are blind.`,
         ask: 'For each engineer: request an interview, hold, or pass.', facts: [] as string[], checks: [] as string[] },

@@ -111,22 +111,26 @@ def build(ctx: dict) -> dict:
             State.locked = bool(body["locked"])
         return {"ok": True, "locked": State.locked}
 
-    @router.post("/placements")
-    async def placements(request: Request):
+    app = ctx["get_app"]()
+    pilot = app is not None and bool(app.state.pilot)
+
+    def receive(payload: bytes, headers: httpx.Headers) -> tuple[int, dict]:
+        """Same signed simulation for the demo webhook and the private pilot outbox."""
         if State.locked:
-            return JSONResponse({"error": "ERP locked", "retry_after_s": 30}, status_code=423)
+            return 423, {"error": "ERP locked", "retry_after_s": 30}
         if in_lock_window(now_ict()):
-            return JSONResponse({"error": "maintenance window 01:00-01:30 ICT"}, status_code=423)
-        raw = await request.body()
-        if not verify(raw, request.headers.get("x-signature")):
-            return JSONResponse({"error": "bad signature"}, status_code=401)
-        ev = json.loads(raw)
-        eid = ev.get("event_id") or request.headers.get("idempotency-key")
+            return 423, {"error": "maintenance window 01:00-01:30 ICT"}
+        if not verify(payload, headers.get("x-signature")):
+            return 401, {"error": "bad signature"}
+        ev = json.loads(payload)
+        eid = ev.get("event_id") or headers.get("idempotency-key")
         if eid in State.seen:
             first = next((p for p in State.placements if p.get("event_id") == eid), None)
-            return JSONResponse({"error": "duplicate event id", "event_id": eid, **({"ref": first["ref"]} if first else {})}, status_code=409)
+            return 409, {"error": "duplicate event id", "event_id": eid, **({"ref": first["ref"]} if first else {})}
         State.seen[eid] = None
         ref = f"ERP-PL-{len(State.placements) + 1:04d}"
+        if pilot:
+            ref = "SIM-" + ref
         dref = ev.get("requisition_id") or ev.get("job_id")
         if dref:
             State.filled[dref] = State.filled.get(dref, 0) + 1
@@ -137,10 +141,15 @@ def build(ctx: dict) -> dict:
         while len(State.seen) > KEEP:
             State.seen.pop(next(iter(State.seen)))
         del State.placements[:-KEEP]
-        return {"ok": True, "event_id": eid, "ref": ref, "demand": rec["demand"]}
+        return 200, {"ok": True, "event_id": eid, "ref": ref, "demand": rec["demand"]}
+
+    @router.post("/placements")
+    async def placements(request: Request):
+        code, answer = receive(await request.body(), httpx.Headers(request.headers))
+        return JSONResponse(answer, status_code=code)
 
     class Hire:
-        name = "Bench ERP"
+        name = "Bench ERP (simulated)" if pilot and not os.environ.get("BENCH_ERP_URL") else "Bench ERP"
         lock_fault = "erp_lock"  # the Inspector fault that toggles the demo lock
         wants = ("start_", "interview_")  # the ERP books the engineer's start; it never gets pay
 
@@ -158,20 +167,24 @@ def build(ctx: dict) -> dict:
 
         async def deliver(self, payload: bytes, headers: dict) -> tuple[int, dict]:
             url = os.environ.get("BENCH_ERP_URL")
-            if url:
-                async with httpx.AsyncClient(timeout=5) as c:
-                    r = await c.post(url.rstrip("/") + "/placements", content=payload, headers=headers)
+            if pilot and not url:
+                # The pilot exposes no /mock routes. Keep simulated placements in-process.
+                code, ans = receive(payload, httpx.Headers(headers))
             else:
-                app = ctx["get_app"]()
-                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as c:
-                    r = await c.post("/mock/bench-erp/placements", content=payload, headers=headers)
-            try:
-                ans = r.json()
-            except Exception:  # noqa: BLE001
-                ans = {}
-            if r.status_code == 423 and not ans.get("retry_after_s"):
+                if url:
+                    async with httpx.AsyncClient(timeout=5) as c:
+                        r = await c.post(url.rstrip("/") + "/placements", content=payload, headers=headers)
+                else:
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://erp") as c:
+                        r = await c.post("/mock/bench-erp/placements", content=payload, headers=headers)
+                code = r.status_code
+                try:
+                    ans = r.json()
+                except Exception:  # noqa: BLE001
+                    ans = {}
+            if code == 423 and not ans.get("retry_after_s"):
                 ans = {**ans, "retry_after_s": seconds_to_window_end(now_ict())}  # core schedules the next try after the lock window
-            return r.status_code, ans
+            return code, ans
 
     class Bench:
         def list_rolloffs(self):

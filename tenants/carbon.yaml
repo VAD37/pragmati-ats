@@ -27,7 +27,7 @@ ui:
     send_shortlist: Send to Risk
     create_link: Create review link
     shortlist_title: Send {n} to Risk
-    guest_strip: Read-Only Scoped Review · Expires in {expiry} · Legal Name, CCCD & Compensation Masked per Decree 13
+    guest_strip: Candidate review · Expires in {expiry} · ID and salary hidden
     guest_sender: "HR, {unit}"  # guest page header: who sent the link
     guest_prepared: Prepared for Risk Committee · {unit} · {n} candidates
     people_plural: candidates
@@ -81,8 +81,8 @@ review_mail:  # the review email (core/ats_core/mailtpl.py): one template per re
     - "{role_title} · {years}+ years"
     - "Ref {source_ref}"
     - "Must-haves: {must_list}"
-  note: "Opening a link records nothing. A decision is saved only when you choose it on the page."
-  footer: ["Carbon Bank · Pragmati TalentFlow HCM · read-only link, no account needed"]
+  note: "Link opens are logged. Choose an action to save your decision."
+  footer: ["Carbon Bank · Pragmati TalentFlow HCM · For the assigned reviewer only"]
   templates:
     default:
       subject: "Shortlist for review: {job_title}"

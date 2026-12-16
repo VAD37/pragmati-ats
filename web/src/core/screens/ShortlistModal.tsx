@@ -7,7 +7,7 @@ import type { Row, SendNotice, ShortlistCheck } from '../types';
 import type { FlowLink, FlowShortlist, Position, Reviewer } from '../types.flow';
 import { useApp } from '../state';
 import { Button, ErrorState, Icon, Modal, Skeleton, Tag, WhyBox } from '../components/ui';
-import { guideDone, setGuideGuestUrl } from '../components/Guide';
+import { guideDone, setGuideGuestUrl, useGuideState } from '../components/Guide';
 import { absUrl, fmtTime, isKw } from '../util';
 import { poll } from '../poll';
 import { forgetLink, liveReviewLink, rememberLink } from '../reviewLinks';
@@ -17,6 +17,7 @@ import { KeywordConfirm } from './KeywordConfirm';
 import { LinkActions, deliveryWord } from './ShortlistPage';
 import { MailPreviewPanel, ViewEmail } from './mail/EmailView';
 import { MAIL } from '../strings/mail';
+import { guideSteps } from '../strings/guide';
 import { HIRE } from '../strings/hire';
 import '../styles/evidence.css';
 
@@ -28,6 +29,8 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   jobId: string; rows: Row[]; onClose: (sent?: boolean) => void; confirmed?: boolean; jobTitle?: string; onUntick?: (cvId: string) => void; shortlistId?: string; rationales?: Record<string, string>;
 }) {
   const { cfg, toast, term, session } = useApp();
+  const delivery = session.pilot ? MAIL.manual : MAIL.demo;
+  const guide = useGuideState();
   const viewer = session.role === 'viewer';
   const alwaysBlind = cfg.guest.always_blind;
   const [to, setTo] = useState<Reviewer[]>(() => (cfg.guest.reviewers ?? []).map((r) => ({ ...r })));
@@ -129,6 +132,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
         if (lb.needs_confirm_unchecked) setUncheckedAsk(lb.check);
       } else if (lb?.pending) setSl({ ...sl, check: { status: 'pending', reasons: [] } });
       else if (nc) setAsk({ count: nc.keyword_only_count, unchecked });
+      else if (session.pilot && e instanceof Error && e.message.includes('Choose an assigned pilot reviewer')) toast(MAIL.assignmentChanged, 'err');
       else { const st = (e as { status?: number } | null)?.status; toast(st === 503 ? S.mailOff : st === 400 ? S.badRecipients : S.linkErr, 'err'); }
     }
     setBusy(false);
@@ -168,6 +172,9 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   else if (links && stripped !== null && links.some((l) => l.blind)) after.push({ text: EV_DS.scanPass(stripped), ds: 'scan', tone: 'ok', title: S.evTipScan });
 
   // The sheet opens as a summary (names, recipients, expiry, scope) with one Edit; a missing or bad address opens the fields.
+  const guideLink = links?.find((link) => urls[String(link.id)] === guide.guestUrl && liveReviewLink(link));
+  const guided = !session.pilot && !held && !guide.closed && !guide.done.includes('answer') && guideLink;
+  const guideLabel = guided ? guideSteps(cfg.tenant_mode).find((step) => step.key === 'answer')?.title : undefined;
   const addresses = to.map((r) => r.email.trim().toLowerCase());
   const repeated = (address: string) => !!address && addresses.indexOf(address) !== addresses.lastIndexOf(address);
   const duplicateEmails = addresses.some(repeated);
@@ -194,7 +201,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
   return (
     <Modal width={560} title={title} onClose={() => onClose(!!links)} blocking={!!ask || !!uncheckedAsk || busy || !!removing}
       footer={links
-        ? <Button variant="primary" data-primary="" onClick={() => onClose(true)}>{S.done}</Button>
+        ? <Button variant={guideLabel ? undefined : 'primary'} data-primary={guideLabel ? undefined : ''} onClick={() => onClose(true)}>{S.done}</Button>
         : <>
           <Button disabled={busy || !!removing || !!ask || !!uncheckedAsk} onClick={() => onClose(false)}>{S.cancel}</Button>
           {viewer && <Tag>{S.evViewOnly}</Tag>}
@@ -206,7 +213,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
             {links.map((l) => {
               const live = liveReviewLink(l); const url = urls[String(l.id)];
               return (
-                <li key={l.id} className={live ? '' : 'off'} title={S.demoMail} data-testid="sent-line">
+                <li key={l.id} className={live ? '' : 'off'} title={session.pilot ? delivery : S.demoMail} data-testid="sent-line">
                   <div className="sm-sent-row" data-testid="row">
                     <span className="sm-sent-who">
                       <Icon name={live ? 'check' : 'x'} size={14} />
@@ -217,14 +224,14 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
                       <time data-quote className="num" {...fmtTime(l.delivery?.at ?? new Date().toISOString())} />
                     </span>
                     <span className="grow" />
-                    {live && url && !held && <LinkActions url={url} onCopy={() => void copy(l)} onRevoke={() => void revoke(l)} />}
+                    {live && url && !held && <LinkActions url={url} guideLabel={l === guideLink ? guideLabel : undefined} onCopy={() => void copy(l)} onRevoke={() => void revoke(l)} />}
                     {sl && <ViewEmail sid={sl.id} link={l} url={live && !held ? url ?? null : null} />}
                   </div>
                 </li>
               );
             })}
           </ul>
-          <span className="muted">{MAIL.demo}</span>
+          <span className="muted">{delivery}</span>
           <ul className="sm-facts">{after.map((f) => <li key={f.text} title={f.title} data-ds={f.ds} className={f.tone}>{f.text}</li>)}</ul>
           {/* contract T4: where the answers land */}
           <div className="sm-answers" data-testid="answers-in">{HIRE.answersIn} <RouterLink to={`/shortlist?job=${encodeURIComponent(jobId)}`} onClick={() => onClose(true)}>{term('nav_3', S.navLinks)}</RouterLink></div>
@@ -251,7 +258,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
           <div className="field">
             <div className="sm-to-head">
               <span className="field-label">{S.sendTo}</span>
-              <span className="muted">{MAIL.demo}</span>
+              <span className="muted">{delivery}</span>
               <span className="grow" />
               {sl && !viewer && to.length > 0 && <Button size="sm" icon="eye" aria-expanded={previewing} onClick={() => setPreviewing(!previewing)}>{previewing ? MAIL.hidePreview : MAIL.preview}</Button>}
               {!editing && !viewer && <Button size="sm" icon="sliders" onClick={() => setEditing(true)}>{S.evEdit}</Button>}
@@ -260,7 +267,7 @@ export function ShortlistModal({ jobId, rows, onClose, confirmed = false, jobTit
               {to.map((r, i) => (
                 <label key={r.audience} style={{ display: 'contents' }}>
                   <span data-quote>{r.audience}</span>
-                  {editing
+                  {editing && !session.pilot
                     ? <input className="input" type="email" value={r.email} aria-label={S.emailFor(r.audience)} aria-invalid={!EMAIL.test(addresses[i]) || repeated(addresses[i])} onChange={(e) => setTo(to.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))} />
                     : <strong className="sm-mail" data-quote>{r.email}</strong>}
                 </label>

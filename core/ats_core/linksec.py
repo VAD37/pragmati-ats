@@ -133,7 +133,7 @@ class Guard:
         with db.tx("admin") as cur:  # token-authenticated; no recruiter role involved
             row = guestmod.find(cur, token)
             if row is not None:
-                identity.require_recipient(request, row)
+                identity.require_recipient(cur, request, row)
             status = guestmod.link_status(row) if row else None
             info = None
             if row is not None and status != "active":
@@ -331,13 +331,13 @@ def register(app: FastAPI, tenant, *, st, writer, reader, limit, job_of) -> None
             old = cur.fetchone()
             if not old:  # RLS hides another pod's links: not yours reads the same as not found
                 raise HTTPException(404, "link not found")
-            if s.pilot:
-                s.pilot.require_recipients([old])
             hours = (body or {}).get("expiry_hours") if isinstance(body, dict) else None
             if hours is not None and hours not in WINDOWS:
                 raise HTTPException(400, "expiry_hours must be 24, 48 or 72")
             cur.execute("SELECT job_id FROM shortlists WHERE id=%s", (old["shortlist_id"],))
             job = job_of(cur, cur.fetchone()["job_id"])
+            if s.pilot:
+                s.pilot.require_recipients(request.state.grant, job, [old])
             try:
                 new, key = reissue(cur, old, job, int(hours or window_of(old, int(tenant.guest.get("default_hours", 72)))),
                                    public_base(request), role, tenant=tenant, ports=s.ports)

@@ -8,7 +8,7 @@ import jwt
 import pytest
 from ats_core import identity, reset
 from ats_core.config import load_tenant
-from conftest import drop, make_client, tenant_by_mode
+from conftest import ROOT, cv_text, drop, make_client, tenant_by_mode, wait_run
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from test_flow import OK, clear_desk, shortlist
@@ -54,30 +54,39 @@ def sign_in(monkeypatch):
 
 
 @contextmanager
-def pilot_client(mode, grants, people):
-    grants.write_text(json.dumps(people))
+def pilot_client(mode, grants, people, *, pods=None, seed=False):
+    grants.write_text(json.dumps({"people": people, "pods": pods or []}))
     app, _, name = make_client(mode)
     try:
         with TestClient(app, headers={"Origin": ORIGIN}) as c:
             s = app.state
-            reset.reset(s.db, s.engine, s.tenant, s.ports)
+            if seed:
+                reset.reset(s.db, s.engine, s.tenant, s.ports)
             c.app_ = app
             yield c
     finally:
         drop(name)
 
 
+@pytest.mark.parametrize(("mode", "example"), [("with_hcm", "bank"), ("standalone", "standalone")])
+def test_synthetic_deployment_examples(grants, mode, example):
+    grants.write_bytes((ROOT / "deploy" / "pilot" / f"{example}.example.json").read_bytes())
+    config = identity.configure(load_tenant(tenant_by_mode(mode)))
+    assert config is not None and len(config.reviewers) == 2
+
+
 def test_pilot_requires_complete_staff_and_reviewer_assignments(grants):
     tenant = load_tenant(tenant_by_mode("with_hcm"))
     for rows in [None, [], [STAFF, BRANCH], [STAFF, BRANCH, RISK, RISK], [STAFF | {"pod": "x"}, BRANCH, RISK]]:
         if rows is not None:
-            grants.write_text(json.dumps(rows))
+            grants.write_text(json.dumps({"people": rows}))
         with pytest.raises(RuntimeError):
             identity.configure(tenant)
 
 
 def test_pilot_shortlist_and_two_named_approvals(grants, sign_in):
-    with pilot_client("with_hcm", grants, [STAFF, BRANCH, RISK]) as c:
+    ops = person(7, "fde")
+    with pilot_client("with_hcm", grants, [STAFF, BRANCH, RISK, ops], seed=True) as c:
         clear_desk(c)
         assert c.get("/api/health").json() == {"ok": True}
         assert c.get("/api/session").status_code == 401
@@ -108,6 +117,9 @@ def test_pilot_shortlist_and_two_named_approvals(grants, sign_in):
             assert c.post(guest + "/answer", json=answer).status_code == 200
         sign_in(c, STAFF)
         assert c.get(path).json()["items"][0]["decided"]
+        sign_in(c, ops)
+        assert c.post("/api/inspector/kill", json={"ai_on": False}).json() == {"ai_on": False}
+        assert c.post("/api/inspector/kill", json={"ai_on": True}).status_code == 403
         with c.app_.state.db.tx() as cur:
             cur.execute("SELECT name, actor_subject::text AS subject FROM events"
                         " WHERE name IN ('guest.link_sent', 'guest.answered') AND actor_subject IS NOT NULL ORDER BY id")
@@ -117,11 +129,31 @@ def test_pilot_shortlist_and_two_named_approvals(grants, sign_in):
 
 
 def test_assigned_pod_drives_sessions_and_cached_job_lists(grants, sign_in):
-    leads = [person(4, "pod_lead", pod="pod-us"), person(5, "pod_lead", pod="pod-eu")]
-    with pilot_client("standalone", grants, [*leads, person(6, "guest", audience="Client lead")]) as c:
-        for lead in leads:
+    leads = [person(4, "recruiter", pod="pod-us"), person(5, "recruiter", pod="pod-eu")]
+    pods = [{"id": p["pod"], "name": p["pod"], "client_name": f"Client {i}"} for i, p in enumerate(leads)]
+    reviewers = [person(6 + i, "guest", audience="Client lead", pod=p["id"]) for i, p in enumerate(pods)]
+    with pilot_client("standalone", grants, [*leads, *reviewers], pods=pods) as c:
+        for lead, reviewer in zip(leads, reviewers, strict=True):
             sign_in(c, lead)
             session = c.get("/api/session").json()
             assert [p["id"] for p in session["pods"]] == [session["pod"]] == [lead["pod"]]
+            recipients = c.get("/api/tenant").json()["guest"]["reviewers"]
+            assert recipients == [{"audience": "Client lead", "email": reviewer["email"]}]
+            assert c.get("/api/jobs").json() == []
+            job = {"title": f"Engineer {lead['pod']}", "criteria": {"must_haves": [{"text": "Python"}]}}
+            r = c.post("/api/jobs", json=job)
+            assert r.status_code == 201, r.text
+            job_id = r.json()["id"]
+            upload = c.post(f"/api/jobs/{job_id}/cvs", files=[("files[]", ("cv.txt", cv_text(lead["pod"])))])
+            assert upload.status_code == 202, upload.text
+            wait_run(c, upload.json()["run_id"])
+            sl, _ = shortlist(c, job_id, 1)
+            sent = c.post(f"/api/shortlists/{sl['id']}/links", json={**OK, "recipients": recipients})
+            assert sent.status_code == 200, sent.text
+            sign_in(c, reviewer)
+            guest = c.get("/api/guest/" + sent.json()["links"][0]["token"])
+            assert guest.status_code == 200 and guest.json()["job_title"] == job["title"]
+        for lead in leads:
+            sign_in(c, lead)
             rows = c.get("/api/jobs").json()
-            assert rows and {job["pod_id"] for job in rows} == {lead["pod"]}
+            assert len(rows) == 1 and rows[0]["pod_id"] == lead["pod"]

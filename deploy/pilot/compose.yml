@@ -1,0 +1,48 @@
+# Synthetic trial on a dedicated host behind Access. The host's tunnel points at the loopback web port.
+name: ats-pilot-${ATS_PILOT_TENANT:?select a tenant}
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ats
+      POSTGRES_DB: pilot
+      POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?supply a dedicated pilot database password}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ats", "-d", "pilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes: [data:/var/lib/postgresql/data]
+  api:
+    build: {context: ../.., dockerfile: Dockerfile.api}
+    depends_on: {db: {condition: service_healthy}}
+    environment:
+      DATABASE_URL: postgresql://ats@db:5432/pilot
+      PGPASSWORD: ${PILOT_DB_PASSWORD:?supply a dedicated pilot database password}
+      APP_SECRET_KEY: ${PILOT_APP_SECRET_KEY:?supply an independent application key}
+      ATS_TENANT: ${ATS_PILOT_TENANT:?select a tenant}
+      ATS_AUTH_MODE: pilot
+      ATS_ACCESS_TEAM: ${ATS_ACCESS_TEAM:?set the Access team slug}
+      ATS_ACCESS_AUD: ${ATS_ACCESS_AUD:?set the Access application audience}
+      PUBLIC_URL: ${PUBLIC_URL:?set the HTTPS pilot origin}
+      ATS_PILOT_GRANTS_FILE: /etc/ats/grants.json
+      ATS_AI: mock
+      ATS_AUTOMATED_AI: "off"
+    volumes:
+      - type: bind
+        source: ${ATS_PILOT_GRANTS_FILE:?mount an external grants file}
+        target: /etc/ats/grants.json
+        read_only: true
+        bind: {create_host_path: false}
+  web:
+    build: {context: ../.., dockerfile: Dockerfile.web}
+    depends_on: {api: {condition: service_healthy}}
+    volumes:
+      - type: bind
+        source: ./Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind: {create_host_path: false}
+    ports: ["127.0.0.1:${PILOT_HTTP_PORT:-5812}:80"]
+volumes:
+  data:

@@ -23,7 +23,7 @@
 	# Keep request logs off so guest-link tokens stay out of proxy logs.
 	import version
 	handle /llms.txt {
-		redir {$ATS_BACKUP_JUDGE_URL:https://ats-backup.vad37.com}/llms.txt 302
+		redir {args[1]}/llms.txt 302
 	}
 	handle /api/* {
 		@upload path_regexp ^/api/jobs/[^/]+/cvs/?$
@@ -65,22 +65,44 @@
 	}
 }
 
-http://ats-carbon-backup.vad37.com, http://:8081 {
-	import tenant api-carbon
-}
-
-http://ats-silico-backup.vad37.com, http://:8082 {
-	import tenant api-silico
-}
-
-http://ats-backup.vad37.com, http://:8080 {
+(judge) {
 	encode zstd gzip
 	import version
 	header /llms.txt Access-Control-Allow-Origin *
 	handle {
+		vars {
+			carbon_origin {args[0]}
+			silico_origin {args[1]}
+		}
 		root * /srv/judge
+		@judge_docs path / /index.html /llms.txt
+		templates @judge_docs
 		file_server
 	}
+}
+
+http://ats-carbon-backup.vad37.com {
+	import tenant api-carbon https://ats-backup.vad37.com
+}
+
+http://ats-silico-backup.vad37.com {
+	import tenant api-silico https://ats-backup.vad37.com
+}
+
+http://ats-backup.vad37.com {
+	import judge https://ats-carbon-backup.vad37.com https://ats-silico-backup.vad37.com
+}
+
+http://:8081 {
+	import tenant api-carbon http://localhost:{$ATS_BACKUP_JUDGE_PORT:5380}
+}
+
+http://:8082 {
+	import tenant api-silico http://localhost:{$ATS_BACKUP_JUDGE_PORT:5380}
+}
+
+http://:8080 {
+	import judge http://localhost:{$ATS_BACKUP_CARBON_PORT:5381} http://localhost:{$ATS_BACKUP_SILICO_PORT:5382}
 }
 
 http:// {

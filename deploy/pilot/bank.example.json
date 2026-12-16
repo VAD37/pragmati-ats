@@ -1,0 +1,7 @@
+{
+  "people": [
+    {"subject":"00000000-0000-0000-0000-000000000001","email":"staff@pilot.example","role":"recruiter"},
+    {"subject":"00000000-0000-0000-0000-000000000002","email":"branch@pilot.example","role":"guest","audience":"Branch Manager"},
+    {"subject":"00000000-0000-0000-0000-000000000003","email":"risk@pilot.example","role":"guest","audience":"Risk Committee"}
+  ]
+}

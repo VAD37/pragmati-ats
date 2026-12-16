@@ -76,8 +76,9 @@ function Lines({ title, lines, onChange, errors, head, testId }: { title: string
   );
 }
 
-export function StepCriteria({ form, onForm, unitLabel, budgetLabel, units, errors, onClearError, busy, pool, onBack, onCreate }: {
+export function StepCriteria({ form, onForm, unitLabel, budgetLabel, units, fixedUnit, podChoices, podRequired, errors, onClearError, busy, pool, onBack, onCreate }: {
   form: Form; onForm: (f: Form) => void; unitLabel: string; /** set only where the tenant config names a position budget */ budgetLabel?: string | null; units: string[]; errors: Errors; onClearError: (list: 'must' | 'nice', key: number) => void;
+  fixedUnit?: string; podChoices?: string[]; podRequired?: boolean;
   busy: 'rank' | 'only' | null; /** CVs the rank run would cover, when the server says */ pool: number | null; onBack: () => void; onCreate: (rank: boolean) => void;
 }) {
   const id = useId();
@@ -98,8 +99,15 @@ export function StepCriteria({ form, onForm, unitLabel, budgetLabel, units, erro
             {errors.title && <span className="field-err" role="alert" title={errors.title} data-quote>{reasonLine(errors.title).text}</span>}
           </label>
           <label className="field"><span className="nj-label-row"><span className="field-label">{unitLabel}</span></span>
-            <input className="input" list={`${id}-units`} value={form.unit} onChange={(e) => onForm({ ...form, unit: e.target.value })} />
-            <datalist id={`${id}-units`}>{units.map((u) => <option key={u} value={u} />)}</datalist>
+            {fixedUnit ? <input className="input" value={fixedUnit} readOnly /> : podChoices?.length ? (
+              <select className="select" value={podChoices.includes(form.unit) ? form.unit : ''} onChange={(e) => onForm({ ...form, unit: e.target.value })} required>
+                <option value="" disabled>—</option>
+                {podChoices.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            ) : <>
+              <input className="input" list={`${id}-units`} value={form.unit} onChange={(e) => onForm({ ...form, unit: e.target.value })} />
+              <datalist id={`${id}-units`}>{units.map((u) => <option key={u} value={u} />)}</datalist>
+            </>}
           </label>
           {budgetLabel && (
             <label className="field"><span className="nj-label-row"><span className="field-label">{budgetLabel}</span></span>
@@ -134,8 +142,8 @@ export function StepCriteria({ form, onForm, unitLabel, budgetLabel, units, erro
         <span className="grow" />
         {errors.form && <span className="field-err" role="alert" title={errors.form} data-quote>{reasonLine(errors.form).text}</span>}
         {nErr > 0 ? <span className="nj-alert" role="status">{S.njFix(nErr)}</span> : pool !== null && <span className="nj-fact num" data-testid="pool-fact">{S.njPool(pool)}</span>}
-        <Button busy={busy === 'only'} disabled={busy !== null} onClick={() => onCreate(false)}>{S.njCreateOnly}</Button>
-        <Button variant="primary" data-primary icon="list" busy={busy === 'rank'} disabled={busy !== null} onClick={() => onCreate(true)}>{S.njCreateRank}</Button>
+        <Button busy={busy === 'only'} disabled={busy !== null || podRequired} onClick={() => onCreate(false)}>{S.njCreateOnly}</Button>
+        <Button variant="primary" data-primary icon="list" busy={busy === 'rank'} disabled={busy !== null || podRequired} onClick={() => onCreate(true)}>{S.njCreateRank}</Button>
       </div>
     </>
   );

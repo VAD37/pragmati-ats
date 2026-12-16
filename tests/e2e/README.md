@@ -14,3 +14,5 @@ E2E_TENANT=carbon E2E_BASE_URL=http://localhost:18081 npm run walk
 ```
 
 The walks create shortlists and review decisions. They require a loopback address and the mock AI and mail adapters. Browser requests to other origins are blocked. Reseed the disposable database before repeating a walk so it starts with the same open submissions.
+
+Set `E2E_SCREENSHOTS=1` to save viewport images of the same synthetic submission through recruiter and reviewer states under the Playwright output directory. The two workspaces use 1366×768 and 1440×900. Keep traces off so URLs stay out of artifacts.

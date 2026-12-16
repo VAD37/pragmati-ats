@@ -1,0 +1,12 @@
+{
+  "pods": [
+    {"id":"east","name":"East","client_name":"Example A"},
+    {"id":"west","name":"West","client_name":"Example B"}
+  ],
+  "people": [
+    {"subject":"00000000-0000-0000-0000-000000000001","email":"east.staff@pilot.example","role":"recruiter","pod":"east"},
+    {"subject":"00000000-0000-0000-0000-000000000002","email":"east.lead@pilot.example","role":"guest","audience":"Client lead","pod":"east"},
+    {"subject":"00000000-0000-0000-0000-000000000003","email":"west.staff@pilot.example","role":"pod_lead","pod":"west"},
+    {"subject":"00000000-0000-0000-0000-000000000004","email":"west.lead@pilot.example","role":"guest","audience":"Client lead","pod":"west"}
+  ]
+}

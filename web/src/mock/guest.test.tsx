@@ -19,7 +19,7 @@ describe('guest page (mock api)', () => {
   it('Carbon: packet body, DS strip, evidence with trust chips, one primary, no name', async () => {
     mount('/g/demo');
     await ready();
-    expect(text()).toContain('Read-Only Scoped Review · Expires in 71h');
+    expect(text()).toContain('Candidate review · Expires in 71h');
     expect(screen.getByTestId('page-title').textContent).toBe('FromHR, Hanoi Central BranchforRisk CommitteeCredit Director');
     expect(screen.getByText('Candidate 1 of 3')).toBeTruthy();
     expect(screen.getByTitle('Band A · Strong Criteria Match')).toBeTruthy();

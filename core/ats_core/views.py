@@ -9,7 +9,7 @@ from ats_core import second_pass as secondpass
 from ats_core.engine import criteria_of, load_extraction
 from ats_core.pipeline import Line, rules, score
 from ats_core.pipeline.parse import UNREADABLE_REASONS
-from ats_core.serial import build, to_dict
+from ats_core.serial import to_dict
 from ats_core.telemetry import emit
 
 DEFAULT_W = {"must_haves": 50, "years": 20, "skills": 20, "nice": 10}
@@ -24,7 +24,7 @@ def lines_for(cur, cv_ids: list[int]) -> dict[int, list[Line]]:
         return out
     cur.execute("SELECT cv_id, line_id, page, n, zone, masked_text FROM cv_lines WHERE cv_id = ANY(%s) ORDER BY cv_id, page, n", (cv_ids,))
     for r in cur.fetchall():
-        out[r["cv_id"]].append(build(Line, {"id": r["line_id"], "page": r["page"], "n": r["n"], "text": r["masked_text"], "zone": r["zone"]}))
+        out[r["cv_id"]].append(Line(id=r["line_id"], page=r["page"], n=r["n"], text=r["masked_text"], zone=r["zone"]))
     return out
 
 
@@ -132,13 +132,14 @@ def _job_keyed(cur, sql: str, job_ids: list[str]) -> dict[tuple[str, int], dict]
 
 
 def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band: str | None = None, min_score: float | None = None,
-                q: str | None = None, include_bench: bool = False, emit_event: bool = True, cv_ids: list[int] | None = None) -> dict[str, dict]:
+                q: str | None = None, include_bench: bool = False, emit_event: bool = True, cv_ids: list[int] | None = None,
+                *, counts_only: bool = False) -> dict[str, dict]:
     """{job_id: ranked(job)} for several jobs with one query per kind of fact, not one per job (the jobs list, the pool)."""
     job_ids = [j["id"] for j in jobs]
     only = " AND d.id = ANY(%s)" if cv_ids is not None else ""
     cur.execute(
-        "SELECT d.id, d.job_id, d.candidate_id, d.display_name, d.filename, d.source_type, d.agency, d.ingest, d.flags, d.extraction, d.parsed_meta,"
-        " c.source_type AS c_source FROM cv_documents d LEFT JOIN candidates c ON c.id=d.candidate_id WHERE d.job_id = ANY(%s)" + only + " ORDER BY d.id",
+        "SELECT d.id, d.job_id, d.candidate_id, d.display_name, d.filename, d.source_type, d.ingest, d.flags, d.extraction, d.parsed_meta"
+        " FROM cv_documents d WHERE d.job_id = ANY(%s)" + only + " ORDER BY d.id",
         (job_ids, *([list(cv_ids)] if cv_ids is not None else [])),
     )
     all_docs = cur.fetchall()
@@ -146,17 +147,20 @@ def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band
     ovr = _job_keyed(cur, "SELECT DISTINCT ON (job_id, cv_id) job_id, cv_id, band, reason, role FROM overrides WHERE job_id = ANY(%s)"
                           " ORDER BY job_id, cv_id, id DESC", job_ids)
     cands = sorted({d["candidate_id"] for d in all_docs if d["candidate_id"] is not None})
-    cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents WHERE candidate_id = ANY(%s)"
-                " GROUP BY candidate_id", (cands,))  # only these people: the same answer for them as the whole table
-    dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
+    # Job counts need the same scoring, lock warnings and both passes' review state. Skip display-only lookups.
     reviews = reviews_many(cur, job_ids)
-    ing = ingest_facts(cur, all_docs)
-    people = people_facts(cur, cands)
+    dups, ing, people, al = set(), {}, {}, {}
+    if not counts_only:
+        cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents WHERE candidate_id = ANY(%s)"
+                    " GROUP BY candidate_id", (cands,))  # only these people: the same answer for them as the whole table
+        dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
+        ing = ingest_facts(cur, all_docs)
+        people = people_facts(cur, cands)
+        al = _aliases_many(cur, tenant, job_ids)
     lock_rows = _lock_rows(cur, cands)  # one query; each job reads it from its own pod
     erased = {}
     if any("erased" in d["flags"] for d in all_docs):  # an erased person keeps the stored score; the text it was computed from is gone
         erased = _job_keyed(cur, "SELECT job_id, cv_id, score, band, bucket, reason FROM scores WHERE job_id = ANY(%s)", job_ids)
-    al = _aliases_many(cur, tenant, job_ids)
     second = secondpass.latest_many(cur, job_ids)
     # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
     sort_by = "checklist" if weights else tenant.sort_by
@@ -351,30 +355,28 @@ def band_counts(cur, tenant, job: dict) -> dict:
 
 def jobs_list(cur, tenant=None) -> list[dict]:
     """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
-    cur.execute("SELECT id, title, unit, pod_id, confidentiality, jsonb_array_length(demo_batch) AS demo_batch_size, created_at, created_by, source_ref FROM jobs"
-                " ORDER BY (created_by IS NOT NULL), CASE WHEN created_by IS NULL THEN id END, created_at DESC")
+    # Read each aggregate independently to avoid multiplying rows when a shortlist has several links.
+    cur.execute("""
+        SELECT j.id, j.title, j.unit, j.pod_id, j.confidentiality, jsonb_array_length(j.demo_batch) AS demo_batch_size,
+               j.created_at, j.created_by, j.source_ref, j.criteria,
+               coalesce(cv.n, 0) AS cv_count, coalesce(sent.n, 0) AS sent, coalesce(ans.n, 0) AS answered,
+               sent.job_id IS NOT NULL AS has_sent, coalesce(p.n, 0) AS placed,
+               EXISTS (SELECT 1 FROM scores WHERE job_id=j.id) AS pool_ranked
+          FROM jobs j
+          LEFT JOIN (SELECT job_id, count(*) AS n FROM cv_documents
+                      WHERE source_type <> 'internal_bench' GROUP BY job_id) cv ON cv.job_id=j.id
+          LEFT JOIN (SELECT s.job_id, count(DISTINCT si.cv_id) FILTER (WHERE NOT l.revoked AND l.expires_at > now()) AS n
+                       FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id
+                       LEFT JOIN shortlist_items si ON si.shortlist_id=s.id GROUP BY s.job_id) sent ON sent.job_id=j.id
+          LEFT JOIN (SELECT s.job_id, count(DISTINCT (a.link_id, a.ref)) AS n FROM guest_answers a
+                       JOIN guest_links l ON l.id=a.link_id JOIN shortlists s ON s.id=l.shortlist_id
+                      GROUP BY s.job_id) ans ON ans.job_id=j.id
+          LEFT JOIN (SELECT job_id, pod_id, count(*) AS n FROM submittals WHERE status='PLACED'
+                      GROUP BY job_id, pod_id) p ON p.job_id=j.id AND p.pod_id IS NOT DISTINCT FROM j.pod_id
+         ORDER BY (j.created_by IS NOT NULL), CASE WHEN j.created_by IS NULL THEN j.id END, j.created_at DESC
+    """)
     jobs = cur.fetchall()
-    ids = [j["id"] for j in jobs]
-    cur.execute("SELECT job_id, count(*) AS n FROM cv_documents WHERE job_id = ANY(%s) AND source_type<>'internal_bench' GROUP BY job_id", (ids,))
-    n_cvs = {r["job_id"]: r["n"] for r in cur.fetchall()}
-    cur.execute("SELECT s.job_id, count(DISTINCT si.cv_id) AS n FROM shortlist_items si JOIN shortlists s ON s.id=si.shortlist_id"
-                " JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id = ANY(%s) AND NOT l.revoked AND l.expires_at > now() GROUP BY s.job_id", (ids,))
-    sent = {r["job_id"]: r["n"] for r in cur.fetchall()}
-    cur.execute("SELECT s.job_id, count(DISTINCT (a.link_id, a.ref)) AS n FROM guest_answers a JOIN guest_links l ON l.id=a.link_id"
-                " JOIN shortlists s ON s.id=l.shortlist_id WHERE s.job_id = ANY(%s) GROUP BY s.job_id", (ids,))
-    answered = {r["job_id"]: r["n"] for r in cur.fetchall()}
-    cur.execute("SELECT DISTINCT job_id FROM scores WHERE job_id = ANY(%s)", (ids,))
-    scored = {r["job_id"] for r in cur.fetchall()}
-    cur.execute("SELECT DISTINCT s.job_id FROM shortlists s JOIN guest_links l ON l.shortlist_id=s.id WHERE s.job_id = ANY(%s)", (ids,))
-    has_sent = {r["job_id"] for r in cur.fetchall()}
-    cur.execute("SELECT sub.job_id, count(*) AS n FROM submittals sub JOIN jobs j ON j.id=sub.job_id WHERE sub.job_id = ANY(%s)"
-                " AND sub.pod_id IS NOT DISTINCT FROM j.pod_id AND sub.status='PLACED' GROUP BY sub.job_id", (ids,))
-    placed = {r["job_id"]: r["n"] for r in cur.fetchall()}
-    lists = {}
-    if tenant:  # every job's rows in one pass (one query per kind, not per job): counts from the same rows the list shows
-        cur.execute("SELECT * FROM jobs WHERE id = ANY(%s)", (ids,))
-        full = {r["id"]: r for r in cur.fetchall()}
-        lists = ranked_many(cur, tenant, [full[i] for i in ids if i in full], emit_event=False)
+    lists = ranked_many(cur, tenant, jobs, emit_event=False, counts_only=True) if tenant else {}
     out = []
     for j in jobs:
         flagged_open = 0
@@ -385,23 +387,24 @@ def jobs_list(cur, tenant=None) -> list[dict]:
                 flagged_open += bool(r["integrity"].get("review_scope")) and not r["integrity"].get("reviewed")
         else:
             bc = _stored_counts(cur, j["id"])
-        out.append({**j, "created_at": j["created_at"].isoformat() if j["created_at"] else None, "cv_count": n_cvs.get(j["id"], 0), "band_counts": bc,
-                    "flagged_open": int(flagged_open), "sent": sent.get(j["id"], 0), "answered": answered.get(j["id"], 0),
-                    "pool_ranked": j["id"] in scored,
-                    **_job_counts(cur, tenant, j["id"], has_sent, placed)})
+        j.pop("criteria")
+        sent = j.pop("has_sent")
+        j["created_at"] = j["created_at"].isoformat() if j["created_at"] else None
+        out.append({**j, "band_counts": bc, "flagged_open": int(flagged_open),
+                    **_job_counts(cur, tenant, j["id"], sent, j["placed"])})
     return out
 
 
-def _job_counts(cur, tenant, job_id: str, has_sent: set, placed: dict) -> dict:
+def _job_counts(cur, tenant, job_id: str, has_sent: bool, placed: int) -> dict:
     """flow.job_counts (decided: next step due; placed), read only for a job that sent a shortlist: with none, nobody is decided
     or awaited and `placed` is the job's placements in its pod, already counted for every job in one query."""
     from ats_core import flow
 
     if not tenant:
         return {"decided": 0, "placed": 0, "awaiting": 0, "waiting_shortlists": 0}
-    if job_id in has_sent:
+    if has_sent:
         return flow.job_counts(cur, tenant, job_id)
-    return {"decided": 0, "placed": placed.get(job_id, 0), "awaiting": 0, "waiting_shortlists": 0}
+    return {"decided": 0, "placed": placed, "awaiting": 0, "waiting_shortlists": 0}
 
 
 def _stored_counts(cur, job_id: str) -> dict:

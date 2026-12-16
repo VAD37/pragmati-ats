@@ -2,6 +2,16 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 
 const tenant = process.env.E2E_TENANT;
 
+const viewport = tenant === 'carbon' ? { width: 1366, height: 768 } : { width: 1440, height: 900 };
+test.use({ viewport });
+
+async function capture(page: Page, name: string) {
+  // Only synthetic, loopback UI. No address bar, clipboard contents, traces or guest URLs.
+  if (process.env.E2E_SCREENSHOTS === '1') {
+    await page.screenshot({ path: test.info().outputPath(`${tenant}-${name}.png`), animations: 'disabled' });
+  }
+}
+
 const carbon = {
   id: 'cb-ccm',
   title: 'Corporate Credit Manager',
@@ -48,6 +58,8 @@ test.beforeEach(async ({ baseURL, context, request }) => {
 async function sendOne(page: Page, job: typeof carbon | typeof silico) {
   await page.goto('/');
   await expect(page.getByTestId('role-switch').getByRole('button', { name: /Recruiter$/ })).toBeVisible();
+  await expect(page.getByTestId('list').getByTestId('row').first()).toBeVisible();
+  await capture(page, 'home');
   const ranked = page.waitForResponse((response) => new URL(response.url()).pathname === `/api/jobs/${job.id}/ranked`);
   await page.getByTestId('list').getByTestId('row').filter({ hasText: job.title }).click();
   await expect(page.getByTestId('page-title')).toHaveText(job.title);
@@ -60,6 +72,7 @@ async function sendOne(page: Page, job: typeof carbon | typeof silico) {
   const rowName = candidate?.alias ?? job.name;
   const list = page.getByTestId('list');
   await expect(list.getByRole('checkbox', { name: `Shortlist ${rowName}`, exact: true })).toBeVisible();
+  await capture(page, 'ranked');
   const preselected = list.getByRole('checkbox', { checked: true });
   for (let remaining = await preselected.count(); remaining > 0; remaining--) {
     await preselected.first().uncheck();
@@ -85,10 +98,14 @@ async function sendOne(page: Page, job: typeof carbon | typeof silico) {
 
   const receipts = modal.getByTestId('sent-line');
   await expect(receipts).toHaveCount(job.audiences.length);
+  await capture(page, 'links');
   const links = new Map<string, string>();
   for (const audience of job.audiences) {
     const receipt = receipts.filter({ hasText: audience });
-    const href = await receipt.getByRole('link', { name: 'Open as guest' }).getAttribute('href');
+    const expected = audience === 'Risk Committee' ? 'Answer as Risk' : audience === 'Client lead' ? 'Answer as client' : 'Open as guest';
+    const action = receipt.getByRole('link', { name: expected, exact: true });
+    if (expected !== 'Open as guest') await expect(action).toHaveAttribute('data-primary', '');
+    const href = await action.getAttribute('href');
     const link = new URL(href ?? '', page.url());
     expect(link.origin).toBe(new URL(page.url()).origin);
     expect(link.pathname).toMatch(/^\/g\/[^/]+$/);
@@ -101,7 +118,7 @@ async function sendOne(page: Page, job: typeof carbon | typeof silico) {
 
 async function withGuest(browser: Browser, link: string, audience: string, review: (page: Page) => Promise<void>) {
   const url = new URL(link);
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport });
   try {
     await keepRequestsLocal(context, url.origin);
     expect(await context.cookies()).toHaveLength(0);
@@ -111,6 +128,7 @@ async function withGuest(browser: Browser, link: string, audience: string, revie
     await expect(page.getByTestId('shell-nav')).toHaveCount(0);
     await expect(page.getByTestId('musthaves')).toBeVisible();
     await expect(page.getByText('0 of 1 answered', { exact: true })).toBeVisible();
+    await capture(page, audience.toLowerCase().replace(/ /g, '-'));
     await review(page);
   } finally {
     await context.close();
@@ -142,6 +160,7 @@ test.describe('Carbon', () => {
     await expect(risk.getByText('Pending', { exact: true })).toBeVisible();
     await expect(person.getByTestId('waiting')).toHaveText('Waiting: Risk Committee');
     await expect(person.getByTestId('step')).toHaveCount(0);
+    await capture(page, 'pending');
 
     await withGuest(browser, links.get('Risk Committee')!, 'Risk Committee', async (guest) => {
       await answer(guest, 'Approve Candidate');
@@ -182,6 +201,7 @@ test.describe('Silico', () => {
     await expect(decision.getByText('Interview requested', { exact: true })).toBeVisible();
     const stage = person.getByTestId('stage');
     await expect(stage).toContainText('Submitted');
+    await capture(page, 'interview-request');
     const interview = person.getByTestId('step');
     await interview.getByRole('textbox', { name: 'Place or link' }).fill('Local rehearsal room');
     await interview.getByRole('button', { name: 'Book final interview' }).click();
@@ -189,6 +209,7 @@ test.describe('Silico', () => {
     await expect(person.getByText('Reserved for this pod', { exact: true })).toBeVisible();
     await expect(person.getByTestId('step-facts')).toContainText('Local rehearsal room');
 
+    await capture(page, 'reserved');
     await person.getByRole('button', { name: 'Withdraw…', exact: true }).click();
     const withdrawal = person.getByTestId('withdraw');
     await expect(withdrawal).toContainText('Closes submission and releases this hold');

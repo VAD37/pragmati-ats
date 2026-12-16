@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2211,
-        "core_pct": 61.6,
-        "adapter_pct": 23.7,
-        "config_pct": 14.8
+        "loc": 2222,
+        "core_pct": 61.3,
+        "adapter_pct": 24.0,
+        "config_pct": 14.7
       },
       {
         "axis": "core_workflows",
-        "loc": 7500,
+        "loc": 7524,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,20 +79,20 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 3101,
+        "loc": 3150,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 5199,
+        "loc": 5203,
         "core_pct": 98.0,
         "adapter_pct": 0.0,
         "config_pct": 2.0
       }
     ],
-    "total_loc": 22204,
+    "total_loc": 22292,
     "total_core_pct": 95.7,
     "total_adapter_pct": 2.4,
     "total_config_pct": 1.9
@@ -1317,7 +1317,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1469
+      "loc": 1479
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1331,7 +1331,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 350
+      "loc": 353
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1401,7 +1401,7 @@
       "axis": "functional_modules",
       "class": "adapter",
       "note": "HCM, payroll, bench ERP, approval adapters",
-      "loc": 143
+      "loc": 154
     },
     {
       "path": "adapters/matrix_approval/**",
@@ -1464,7 +1464,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 243
+      "loc": 241
     },
     {
       "path": "web/src/core/types*.ts",
@@ -1548,14 +1548,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 291
+      "loc": 298
     },
     {
       "path": "web/src/core/screens/ShortlistPage.tsx",
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 387
+      "loc": 388
     },
     {
       "path": "web/src/core/screens/UploadDrawer.tsx",
@@ -1674,7 +1674,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "opt-in Access identity, tenant grants and reviewer binding before cached reads",
-      "loc": 118
+      "loc": 156
     },
     {
       "path": "core/ats_core/security.py",
@@ -1709,7 +1709,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1927
+      "loc": 1931
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1751,14 +1751,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "create a job from pasted text",
-      "loc": 112
+      "loc": 118
     },
     {
       "path": "web/src/core/screens/newjob/**",
       "axis": "core_workflows",
       "class": "core",
       "note": "new-job steps and model",
-      "loc": 319
+      "loc": 327
     },
     {
       "path": "web/src/core/screens/guest/**",
@@ -1870,7 +1870,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "review email preview in the send modal and the sent email drawer",
-      "loc": 113
+      "loc": 115
     }
   ],
   "warnings": [],

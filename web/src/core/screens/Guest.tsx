@@ -162,7 +162,7 @@ export function GuestPage() {
 
   return (
     <div className="gp" data-layout={layout}>
-      <div className="gp-strip" role="status" data-ds="guest-strip" title={fmtTime(g.expires_at).text}><Icon name="lock" size={14} /><span className="num">{term('guest_strip', 'Read-Only Scoped Review · Expires in {expiry}').replace('{expiry}', countdown(g.expires_at, now))}</span></div>
+      <div className="gp-strip" role="status" data-ds="guest-strip" title={fmtTime(g.expires_at).text}><Icon name="lock" size={14} /><span className="num">{term('guest_strip', 'Candidate review · Expires in {expiry}').replace('{expiry}', countdown(g.expires_at, now))}</span></div>
       <header className="gp-head">
         <div className="gp-in">
           {Mark}

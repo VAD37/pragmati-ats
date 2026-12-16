@@ -18,7 +18,7 @@ On first start the script writes four independent random credentials to `%LOCALA
 | `http://localhost:5381` | Carbon Bank |
 | `http://localhost:5382` | Silico |
 
-Use `-JudgePort`, `-CarbonPort`, and `-SilicoPort` to choose other loopback ports. The judge page lists the public backup links. Use the table for a local preview. The separate offline stack can keep its original ports `5301` and `5302`.
+Use `-JudgePort`, `-CarbonPort`, and `-SilicoPort` to choose other loopback ports. The judge page and endpoint guide use the tenant links for the listener you open. The separate offline stack can keep its original ports `5301` and `5302`.
 
 
 ## Build over Windows SSH

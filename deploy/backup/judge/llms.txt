@@ -4,9 +4,9 @@ Independent demo data for Carbon Bank and Silico. Cached screening results are
 replayed. Uncached interactive first-pass requests use mock AI. Second checks
 use saved results when available. The exports are read-only and need no login.
 
-- [Carbon Bank demo](https://ats-carbon-backup.vad37.com/)
-- [Carbon Bank telemetry](https://ats-carbon-backup.vad37.com/api/telemetry/export?what=all&format=json)
-- [Carbon Bank event registry](https://ats-carbon-backup.vad37.com/api/telemetry/registry)
-- [Silico demo](https://ats-silico-backup.vad37.com/)
-- [Silico telemetry](https://ats-silico-backup.vad37.com/api/telemetry/export?what=all&format=json)
-- [Silico event registry](https://ats-silico-backup.vad37.com/api/telemetry/registry)
+- [Carbon Bank demo]({{placeholder "http.vars.carbon_origin"}}/)
+- [Carbon Bank telemetry]({{placeholder "http.vars.carbon_origin"}}/api/telemetry/export?what=all&format=json)
+- [Carbon Bank event registry]({{placeholder "http.vars.carbon_origin"}}/api/telemetry/registry)
+- [Silico demo]({{placeholder "http.vars.silico_origin"}}/)
+- [Silico telemetry]({{placeholder "http.vars.silico_origin"}}/api/telemetry/export?what=all&format=json)
+- [Silico event registry]({{placeholder "http.vars.silico_origin"}}/api/telemetry/registry)

@@ -37,8 +37,23 @@ foreach ($site in 'judge', 'carbon', 'silico') {
 }
 $judge = (Get-BackupPage "$($bases.judge)/").Content
 $agentGuide = (Get-BackupPage "$($bases.judge)/llms.txt").Content
-if ("$judge $agentGuide" -match 'https?://ats(?:-carbon|-silico)?\.vad37\.com') {
-    throw 'The backup judge page or endpoint guide still links to the primary deployment.'
+$judgeLinks = @([regex]::Matches($judge, 'href="([^"]+)"') | ForEach-Object {
+    [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value)
+})
+$guideLinks = @([regex]::Matches($agentGuide, '\]\(([^)\s]+)\)') | ForEach-Object {
+    $_.Groups[1].Value
+})
+$expectedJudge = @('/llms.txt', '/deploy-version')
+$expectedGuide = @()
+foreach ($tenant in 'carbon', 'silico') {
+    $origin = $bases[$tenant]
+    $export = "$origin/api/telemetry/export?what=all&format=json"
+    $expectedJudge += @("$origin/", $export)
+    $expectedGuide += @("$origin/", $export, "$origin/api/telemetry/registry")
+}
+if ((Compare-Object -ReferenceObject $expectedJudge -DifferenceObject $judgeLinks) -or
+    (Compare-Object -ReferenceObject $expectedGuide -DifferenceObject $guideLinks)) {
+    throw "Judge or endpoint guide links did not match the origins served at $($bases.judge)."
 }
 foreach ($tenant in 'carbon', 'silico') {
     $base = $bases[$tenant]
@@ -66,9 +81,6 @@ foreach ($tenant in 'carbon', 'silico') {
     $probe = [guid]::NewGuid().ToString('N')
     $bundle = (Get-BackupPage "$base/api/telemetry/export?what=all&format=json&probe=$probe").Content | ConvertFrom-Json
     if ($bundle.meta.tenant -ne $tenant -or -not $bundle.registry) { throw "$tenant telemetry is missing or misrouted." }
-    if ($judge -notmatch [regex]::Escape($publicBases[$tenant]) -or $agentGuide -notmatch [regex]::Escape($publicBases[$tenant])) {
-        throw "The judge page or endpoint guide lacks the public $tenant backup URL."
-    }
     Write-Host "OK $tenant $base ($($health.commit), mock AI, seeded rankings, telemetry)"
 }
-Write-Host "OK judge $($bases.judge) ($Release, backup links only)"
+Write-Host "OK judge $($bases.judge) ($Release, tenant demo and telemetry links)"

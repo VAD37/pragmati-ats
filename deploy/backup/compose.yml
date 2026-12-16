@@ -88,7 +88,9 @@ services:
         GIT_COMMIT: ${ATS_BACKUP_RELEASE:?set ATS_BACKUP_RELEASE to the application commit}
     restart: unless-stopped
     environment:
-      ATS_BACKUP_JUDGE_URL: ${ATS_BACKUP_JUDGE_URL:-https://ats-backup.vad37.com}
+      ATS_BACKUP_JUDGE_PORT: ${ATS_BACKUP_JUDGE_PORT:-5380}
+      ATS_BACKUP_CARBON_PORT: ${ATS_BACKUP_CARBON_PORT:-5381}
+      ATS_BACKUP_SILICO_PORT: ${ATS_BACKUP_SILICO_PORT:-5382}
     ports:
       - 127.0.0.1:${ATS_BACKUP_JUDGE_PORT:-5380}:8080
       - 127.0.0.1:${ATS_BACKUP_CARBON_PORT:-5381}:8081

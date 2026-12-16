@@ -26,7 +26,7 @@ ui:
     send_shortlist: Send blind shortlist
     create_link: Create client link
     shortlist_title: Send {n} engineers to the client, blind
-    guest_strip: Scoped Read-Only Shortlist · Expires in {expiry} · Candidate Identity & Contact Info Stripped Server-Side (Anti-Poaching & GDPR Compliant)
+    guest_strip: Shortlist review · Expires in {expiry} · Names and contacts hidden
     guest_sender: Silico Talent  # guest page header: who sent the link
     guest_prepared: Prepared for {unit} · {n} engineers
     people_plural: engineers
@@ -80,7 +80,7 @@ review_mail:  # the review email (core/ats_core/mailtpl.py): white label, blind 
     - "{role_title} · {years}+ years"
     - "Demand {source_ref}"
     - "Must-haves: {must_list}"
-  note: "Blind profiles: no names, contact details or employer names. Opening a link records nothing; an answer is saved when you choose it on the page."
+  note: "Names, contacts and employers are hidden. Link opens are logged. Choose an action to save your decision."
   footer: ["Silico Talent Platform"]
   templates:
     Client lead: &client
