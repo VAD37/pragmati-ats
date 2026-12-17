@@ -30,7 +30,7 @@ log = logging.getLogger("ats.second_pass")
 STALE_PENDING_S = 900  # a pending row older than this belongs to a run that died: shown as unavailable, a new request may run it again
 DISAGREE_POINTS = 15
 UNAVAILABLE_LABEL = {
-    "ai_off": "The second check needs an AI call, and this demo server makes none.",
+    "ai_off": "No saved second check was available.",
     "budget": "The AI spending limit was reached, so the second check did not run.",
     "ai_quota": "The AI provider's usage limit is reached, so the second check did not run.",
     "ai_error": "The AI provider returned an error, so the second check did not run.",
@@ -302,7 +302,8 @@ def run(engine, job: dict, todo: list[int], run_id: int, trigger: str, shortlist
 
 def _one_safe(engine, job, cv_id, run_id, ai):
     try:
-        one(engine, job, cv_id, run_id, ai)
+        with engine.cache.hold_cv(cv_id):
+            one(engine, job, cv_id, run_id, ai)
     except Exception:  # one CV never stops the run; it shows as unavailable
         log.exception("second check failed for cv-%s", cv_id)
         sp = engine.tenant.second_pass
@@ -324,7 +325,7 @@ def one(engine, job: dict, cv_id: int, run_id: int, ai) -> dict:
     flags = list(d["flags"] or [])
     ctx = engine.make_ctx(ai=ai, second=True)
     t0 = time.monotonic()
-    with screening_run(engine.db, run_id):
+    with screening_run(engine.db, run_id, tenant=engine.tenant):
         ex = assess(masked, crit, ctx)
     latency = getattr(ex, "latency_ms", 0) or int((time.monotonic() - t0) * 1000)
     row = {"status": "done", "score": None, "band": None, "reasons": [], "findings": [], "fallback_reason": ex.fallback_reason}

@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+from psycopg.errors import LockNotAvailable
+
 from ats_core import files
 from ats_core.db import J
 from ats_core.telemetry import emit
@@ -31,7 +33,10 @@ def record_hash(cand: dict, docs: list[dict], lines: dict[int, list[dict]]) -> s
 
 
 def erase(cur, tenant, engine, cid: int, role: str, confirm_name: str | None = None) -> dict:
-    cur.execute("SELECT * FROM candidates WHERE id=%s FOR UPDATE", (cid,))
+    try:
+        cur.execute("SELECT * FROM candidates WHERE id=%s FOR UPDATE NOWAIT", (cid,))
+    except LockNotAvailable:
+        raise ErasureError(409, "Candidate is being processed. Retry erasure after the run finishes.") from None
     cand = cur.fetchone()
     if not cand:
         raise ErasureError(404, "candidate not found")

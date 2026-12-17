@@ -111,17 +111,28 @@ def test_reset_replays_saved_answers_without_provider_requests(sa, monkeypatch):
     monkeypatch.setattr(app.engine, "ai_mode", "anthropic")
     monkeypatch.setenv("ATS_AUTOMATED_AI", "on")
 
+    from ats_core.reset import cv_bytes
+
+    with app.db.tx() as cur:
+        job = cur.execute("SELECT * FROM jobs WHERE id='si-java'").fetchone()
+    # A renamed private upload must not be mistaken for a built-in sample.
+    private = app.engine.ingest_cv(job, "unlisted.txt", candidate("user upload"), ai=MockAI())
+    with app.db.tx() as cur:
+        user_keys = [row["cache_key"] for row in cur.execute(
+            "SELECT cache_key FROM cv_assessment_cache WHERE cv_id=%s", (private,)).fetchall()]
+    assert user_keys and all(app.engine.cache.get(k) for k in user_keys)
+
     def ingest():
-        with app.db.tx() as cur:
-            job = cur.execute("SELECT * FROM jobs WHERE id='si-java'").fetchone()
-        rid = app.engine.create_run(job["id"], ["repeat.txt"], emit_upload=False)
-        app.engine.run_sync(rid, job, [("repeat.txt", candidate("survives reset"), None)])
+        name = job["demo_batch"][0]
+        rid = app.engine.create_run(job["id"], [name], emit_upload=False)
+        app.engine.run_sync(rid, job, [(name, cv_bytes(app.tenant, name), None)])
         with app.db.tx() as cur:
             return cur.execute("SELECT cache_hit, billed FROM ai_calls WHERE run_id=%s", (rid,)).fetchone()
 
     assert ingest() == {"cache_hit": False, "billed": True}
     reset = sa.post("/api/admin/reset?wait=1")
     assert reset.status_code == 200 and len(provider.requests) == 1
+    assert not any(app.engine.cache.get(k) for k in user_keys)
     assert ingest() == {"cache_hit": True, "billed": False}
     assert len(provider.requests) == 1
 
@@ -198,3 +209,44 @@ def test_manual_second_check_only_and_budget(sa, monkeypatch):
     monkeypatch.setattr(app.engine.sp_ai, "effort", "high")
     assert sa.post(f"/api/candidates/{cid}/erase", json={}).status_code == 200
     assert all(app.engine.cache.get(key) is None for key in keys)
+
+
+def test_late_second_check_cannot_repopulate_erased_or_reset_data(sa, monkeypatch):
+    from threading import Event
+
+    app = sa.app.state
+    entered, resume = Event(), Event()
+
+    class SlowProvider(Provider):
+        def create(self, **kw):
+            entered.set()
+            assert resume.wait(timeout=15)
+            return super().create(**kw)
+
+    monkeypatch.setenv("ATS_SECOND_PASS_SYNC", "0")
+    monkeypatch.setenv("ATS_MANUAL_SECOND_AI", "on")
+    model = app.tenant.second_pass["model"]
+    monkeypatch.setattr(app.engine, "sp_ai", AnthropicAI(model=model, max_tokens=3000, client=SlowProvider()))
+    upload = sa.post("/api/jobs/si-java/cvs", files={"files": ("late.txt", candidate("late reply"), "text/plain")})
+    cv_id = wait_run(sa, upload.json()["run_id"])["items"][0]["cv_id"]
+    with app.db.tx() as cur:
+        cid = cur.execute("SELECT candidate_id FROM cv_documents WHERE id=%s", (cv_id,)).fetchone()["candidate_id"]
+    erase = f"/api/candidates/{cid}/erase"
+    result = sa.post("/api/jobs/si-java/second-pass", json={"cv_ids": [cv_id]})
+    assert result.status_code == 202
+    try:
+        assert entered.wait(timeout=5)
+        assert sa.post(erase, json={}).status_code == 409
+        for url in ("/api/admin/reset", "/api/admin/reset?wait=1"):
+            assert sa.post(url).status_code == 409
+    finally:
+        resume.set()
+    assert wait_run(sa, result.json()["run_id"])["status"] == "done"
+    with app.db.tx() as cur:
+        keys = [r["cache_key"] for r in cur.execute(
+            "SELECT cache_key FROM cv_assessment_cache WHERE cv_id=%s", (cv_id,)).fetchall()]
+    assert keys and all(app.engine.cache.get(k) for k in keys)
+    assert sa.post(erase, json={}).status_code == 200
+    assert not any(app.engine.cache.get(k) for k in keys)
+    with app.db.tx() as cur:
+        assert not cur.execute("SELECT id FROM second_pass WHERE cv_id=%s AND reasons<>'[]'::jsonb", (cv_id,)).fetchall()

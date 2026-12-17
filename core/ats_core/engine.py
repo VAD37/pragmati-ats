@@ -272,7 +272,7 @@ class Engine:
         ctx = self.make_ctx(ai=ai)
         t0 = time.time()
         crit = criteria_of(job["criteria"])
-        with screening_run(self.db, run_id):
+        with screening_run(self.db, run_id, tenant=self.tenant):
             ex = assess(masked, crit, ctx)
         latency = getattr(ex, "latency_ms", 0) or int((time.time() - t0) * 1000)
         sc = score(ex, crit, masked.lines, sort_by=self.tenant.sort_by,
@@ -305,7 +305,7 @@ class Engine:
             dhash = dedupe_hash(doc, name, sha)  # one hash for lookup and insert
             # Concurrent submissions of the same person must both reach the duplicate checks.
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("candidate:" + dhash,))
-            cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s", (dhash,))
+            cur.execute("SELECT id, display_name, source_type, agency, agency_ownership_expires_at FROM candidates WHERE dedupe_hash=%s FOR KEY SHARE", (dhash,))
             cand = cur.fetchone()
             if cand is not None:
                 name = cand["display_name"]  # same contact and same name tokens: the same person
@@ -536,6 +536,10 @@ class Engine:
         return [r for r in cur.fetchall() if r["reason"] in self.RESCORABLE]
 
     def rescore_cv(self, job: dict, cv_id: int, run_id: int, credited: bool) -> tuple[str, str, str]:
+        with self.cache.hold_cv(cv_id):
+            return self._rescore_cv(job, cv_id, run_id, credited)
+
+    def _rescore_cv(self, job: dict, cv_id: int, run_id: int, credited: bool) -> tuple[str, str, str]:
         from ats_core import views
 
         crit = criteria_of(job["criteria"])
@@ -548,7 +552,7 @@ class Engine:
         pm = d["parsed_meta"] or {}
         masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=False, pages=pm.get("pages", 1), names=pm.get("names", []))
         ctx = self.make_ctx(ignore_budget=credited)
-        with screening_run(self.db, run_id):
+        with screening_run(self.db, run_id, tenant=self.tenant, credited=credited):
             ex = assess(masked, crit, ctx)
         sc = score(ex, crit, lines, sort_by=self.tenant.sort_by, doc_flags=[*(d["flags"] or []), *(["hidden_text"] if pm.get("hidden_spans") else [])])
         with self.db.tx() as cur:
@@ -701,6 +705,10 @@ class Engine:
         """Copy CVs (document + lines, no score) into the job. The unique pool index makes a second copy of one candidate a no-op."""
         out = []
         for sid in src_ids:
+            cur.execute("SELECT c.id FROM candidates c JOIN cv_documents d ON d.candidate_id=c.id "
+                        "WHERE d.id=%s AND c.erased_at IS NULL FOR KEY SHARE OF c", (sid,))
+            if not cur.fetchone():
+                continue
             cur.execute(
                 "INSERT INTO cv_documents(job_id, candidate_id, filename, raw_sha256, display_name, source_type, agency, ingest, flags, extraction,"
                 " parsed_meta, pii_counts, run_id) SELECT %s, candidate_id, filename, raw_sha256, display_name, source_type, agency, ingest,"
@@ -716,6 +724,10 @@ class Engine:
         return out
 
     def score_pool_cv(self, job: dict, cv_id: int, run_id: int, ai=None) -> None:
+        with self.cache.hold_cv(cv_id):
+            return self._score_pool_cv(job, cv_id, run_id, ai)
+
+    def _score_pool_cv(self, job: dict, cv_id: int, run_id: int, ai=None) -> None:
         """Assess + score one copied CV for this job (as ingest_cv does, from the stored masked lines)."""
         from ats_core import views
 
@@ -728,7 +740,7 @@ class Engine:
         masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=bool(pm.get("needs_ocr")) and not lines,
                            pages=pm.get("pages", 1), names=pm.get("names", []))
         ctx = self.make_ctx(ai=ai)
-        with screening_run(self.db, run_id):
+        with screening_run(self.db, run_id, tenant=self.tenant):
             ex = assess(masked, crit, ctx)
         flags = list(d["flags"] or [])
         sc = score(ex, crit, lines, sort_by=self.tenant.sort_by, doc_flags=[*flags, *(["hidden_text"] if pm.get("hidden_spans") else [])])

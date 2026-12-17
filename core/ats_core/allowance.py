@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from decimal import Decimal
 
 from ats_core import support
 from ats_core.db import set_setting, setting
@@ -57,6 +58,48 @@ def cap(cur, tenant) -> float:
     hard = os.environ.get("AI_HARD_CAP_USD")
     ceiling = float(hard) if hard not in (None, "") else max(tenant.budget_usd, base)
     return round(min(base + approved_this_month(cur), ceiling), 6)
+
+
+def reserve_screening(cur, tenant, credited: bool, microusd: int) -> str | None:
+    """Reserve room against one durable ICT monthly bucket before sending a real screening attempt."""
+    kind = "credited" if credited else "regular"
+    key = f"screening_allowance:{month(cur)}:{kind}"
+    cur.execute(
+        "INSERT INTO settings(key, value)"
+        " SELECT %s, jsonb_build_object('last_existing_call', COALESCE(MAX(id), 0), 'committed_microusd', 0) FROM ai_calls"
+        " ON CONFLICT DO NOTHING",
+        (key,),
+    )
+    state = _locked_screening_state(cur, key)
+    # The reservation record includes actual usage on settlement, and still covers unknown outcomes.
+    # Count old calls and drafts from ai_calls; newly reserved CV calls already belong to the bucket.
+    cur.execute(
+        f"SELECT COALESCE(SUM(cost_usd) FILTER (WHERE id<=%(cutoff)s OR screened_by='job_draft' OR provider IS DISTINCT FROM 'anthropic'), 0) AS untracked,"
+        f" COALESCE(SUM(cost_usd), 0) AS reported FROM ai_calls WHERE ts >= {_MONTH_START} AND credited=%(credited)s",
+        {"tz": TZ, "cutoff": state["last_existing_call"], "credited": credited},
+    )
+    ledger = cur.fetchone()
+    limit = credited_cap(tenant) if credited else cap(cur, tenant)
+    limit_microusd = int(Decimal(str(limit)) * 1_000_000)
+    exposure = max(int(ledger["reported"] * 1_000_000),
+                   int(ledger["untracked"] * 1_000_000) + state["committed_microusd"])
+    if exposure + microusd > limit_microusd:
+        return None
+    state["committed_microusd"] += microusd
+    set_setting(cur, key, state)
+    return key
+
+
+def _locked_screening_state(cur, key: str) -> dict:
+    cur.execute("SELECT value FROM settings WHERE key=%s FOR UPDATE", (key,))
+    return cur.fetchone()["value"]
+
+
+def settle_screening(cur, key: str, held: int, used: int) -> None:
+    """Change the reservation to confirmed usage in its original month."""
+    state = _locked_screening_state(cur, key)
+    state["committed_microusd"] += used - held
+    set_setting(cur, key, state)
 
 
 def approved_this_month(cur) -> float:

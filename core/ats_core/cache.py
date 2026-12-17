@@ -32,6 +32,23 @@ class DbCache:
             conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
             yield
 
+    @contextmanager
+    def hold_cv(self, cv_id: int):
+        """Keep erasure from racing an assessment of a stored CV.
+
+        Erasure takes FOR UPDATE before reading the documents and cache links.
+        Hold a compatible reader lock through the final commit on a separate
+        connection so a slow provider cannot exhaust the normal query pool.
+        """
+        with psycopg.connect(self.db.url) as conn:
+            conn.execute("SET LOCAL ROLE ats_app")
+            conn.execute("SET LOCAL app.role = 'admin'")
+            row = conn.execute("SELECT c.id FROM candidates c JOIN cv_documents d ON d.candidate_id=c.id "
+                               "WHERE d.id=%s AND c.erased_at IS NULL FOR KEY SHARE OF c", (cv_id,)).fetchone()
+            if row is None:
+                raise ValueError("Candidate no longer available")
+            yield
+
     def get(self, key):
         with self.db.tx() as cur:
             cur.execute("SELECT facts FROM extraction_cache WHERE key=%s", (key,))

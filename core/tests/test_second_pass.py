@@ -347,7 +347,7 @@ def test_live_replays_the_cache_only(sp, monkeypatch):
     a = c.get(f"/api/cvs/{hit}?job_id={JOB}").json()["second_pass"]
     b = c.get(f"/api/cvs/{miss}?job_id={JOB}").json()["second_pass"]
     assert a["status"] == "done" and a["cached"] is True and a["cost_usd"] == 0
-    assert b["status"] == "unavailable" and b["unavailable_reason"] == "ai_off" and "makes none" in b["unavailable_label"]
+    assert b["status"] == "unavailable" and b["unavailable_reason"] == "ai_off" and "No saved second check" in b["unavailable_label"]
     assert c.get("/api/inspector/metrics").json()["budget"]["spent_usd"] == spent
 
 

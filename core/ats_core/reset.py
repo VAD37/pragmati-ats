@@ -1,6 +1,7 @@
 """Deterministic demo reset: truncate demo tables (keep extraction_cache, ai_calls), load seed, score preloaded files."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -50,6 +51,19 @@ def profile_seed(seed: dict, profile: dict) -> dict:
 
 def cv_bytes(tenant: Tenant, name: str) -> bytes:
     return (fixtures_dir() / "cvs" / tenant.name / name).read_bytes()
+
+
+def _purge_uploaded_assessments(cur, tenant: Tenant):
+    """Destructive demo reset removes CV links. Retain replies only for known synthetic file bytes."""
+    root = fixtures_dir()
+    folders = [root / "cvs" / tenant.name, root / "legacy_pdf" / tenant.name]
+    if tenant.get("showcase_pool"):
+        folders.append(root / tenant["showcase_pool"] / "cvs")
+    keep = [hashlib.sha256(p.read_bytes()).hexdigest() for folder in folders for p in folder.rglob("*")
+            if p.is_file() and p.suffix.lower() in (".txt", ".docx", ".pdf")]
+    cur.execute("DELETE FROM extraction_cache WHERE key NOT LIKE 'fixture:%%' AND key IN "
+                "(SELECT a.cache_key FROM cv_assessment_cache a JOIN cv_documents d ON d.id=a.cv_id "
+                "WHERE NOT (d.raw_sha256 = ANY(%s)))", (keep,))
 
 
 def cache_path(tenant: Tenant):
@@ -122,6 +136,7 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None, ai=None) -> dict:
             if name.endswith(".txt"):
                 meta.setdefault(name, {})["demo_original"] = True
     with db.tx(None) as cur:
+        _purge_uploaded_assessments(cur, tenant)
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")
         cur.execute("UPDATE ai_calls SET run_id=NULL, cv_id=NULL")
         for k, v in (("ai_on", True), ("fault", None), ("kill_reason", None), ("budget_held", False), ("provider_hold", None), ("test_cap_usd", None), ("degraded", None), ("file_meta", meta),

@@ -18,8 +18,8 @@ TERMINAL = {"done", "partial", "failed"}
 BUDGET_MS = 300
 
 
-def client(timeout=30):
-    return httpx.Client(base_url=URL, timeout=timeout, trust_env=False)
+def client(timeout=30, cookies=None):
+    return httpx.Client(base_url=URL, timeout=timeout, trust_env=False, cookies=cookies)
 
 
 def response(r, expected=200):
@@ -55,8 +55,9 @@ class ReadSample:
 
 
 class Readers:
-    def __init__(self, routes):
+    def __init__(self, routes, cookies):
         self.routes = routes
+        self.cookies = cookies
         self.stop = threading.Event()
         self.lock = threading.Lock()
         self.samples = []
@@ -92,7 +93,7 @@ class Readers:
                     self.stop.set()
 
     def continuously(self, worker):
-        with client() as c:
+        with client(cookies=self.cookies) as c:
             if self.stop.wait(0.13 * worker):
                 return
             while not self.stop.is_set():
@@ -112,7 +113,7 @@ class Readers:
         ]
         start = time.monotonic() + 1.2 * worker
         schedule = [start, start + 0.5, start + 1.0]
-        with client() as c:
+        with client(cookies=self.cookies) as c:
             while not self.stop.is_set():
                 i = min(range(len(schedule)), key=schedule.__getitem__)
                 if self.stop.wait(max(0, schedule[i] - time.monotonic())):
@@ -247,12 +248,13 @@ def reading(readers, users, action):
                 f.result()
 
 
-def wave(c, routes, users, count, verified):
-    readers = Readers(routes)
+def wave(c, routes, users, count, verified, cookies):
+    readers = Readers(routes, cookies)
     prepared = workload(len(verified), count)
-    for _ in range(5):
-        for key in ("jobs", "shortlists", "ranked"):
-            readers.take(c, key)
+    with client(cookies=cookies) as baseline:
+        for _ in range(5):
+            for key in ("jobs", "shortlists", "ranked"):
+                readers.take(baseline, key)
     idle_end = time.monotonic()
     with reading(readers, users, readers.continuously):
         start, end, result = upload(c, routes["job"], len(verified), count, verified, prepared)
@@ -276,8 +278,8 @@ def wave(c, routes, users, count, verified):
     return passed
 
 
-def demo(c, routes, users, seconds):
-    readers = Readers(routes)
+def demo(c, routes, users, seconds, cookies):
+    readers = Readers(routes, cookies)
     verified = set()
     with reading(readers, users, readers.demo):
         start = time.monotonic()
@@ -328,6 +330,7 @@ def main():
     parser.add_argument("mode", choices=["smoke", "matrix", "endurance", "demo"])
     parser.add_argument("--demo-seconds", type=int, default=1800)
     parser.add_argument("--demo-users", type=int, choices=range(1, 6), default=5)
+    parser.add_argument("--read-role", choices=("recruiter", "viewer"), default="recruiter")
     args = parser.parse_args()
     if args.mode == "demo" and not 15 <= args.demo_seconds <= 3600:
         parser.error("--demo-seconds must be 15-3600")
@@ -337,8 +340,14 @@ def main():
             raise RuntimeError("Refusing to drive a non-mock API")
         response(c.post("/api/session", json={"role": "fde"}))
         response(c.post("/api/admin/reset?wait=1"))
-        jobs = response(c.get("/api/jobs"))
-        sl = response(c.get("/api/shortlists?all=1"))
+        with client(180) as reader:
+            if args.read_role == "recruiter":
+                session = response(reader.get("/api/session"))
+                if session["role"] != args.read_role or "ats_role" not in reader.cookies:
+                    raise RuntimeError(f"Expected a recruiter demo session, got {session['role']}")
+            jobs = response(reader.get("/api/jobs"))
+            sl = response(reader.get("/api/shortlists?all=1"))
+            cookies = dict(reader.cookies)
         if not jobs or not sl:
             raise RuntimeError("Reset did not create the expected demo seed")
         job = max(jobs, key=lambda j: j["cv_count"])["id"]
@@ -356,6 +365,7 @@ def main():
             seed_shortlists=len(sl),
             health=health,
             n_importers=1,
+            read_role=args.read_role,
         )
         if args.mode == "demo":
             routes.update(
@@ -363,14 +373,14 @@ def main():
                 metrics="/api/inspector/metrics",
                 health="/api/health",
             )
-            return 0 if demo(c, routes, args.demo_users, args.demo_seconds) else 3
+            return 0 if demo(c, routes, args.demo_users, args.demo_seconds, cookies) else 3
         batches = {
             "smoke": [(8, 1)],
             "matrix": [(25, 1), (150, 3), (200, 5)],
             "endurance": [(25, 1), (150, 3)] + [(200, 5)] * 5,
         }
         verified = set()
-        gates = [wave(c, routes, users, count, verified) for count, users in batches[args.mode]]
+        gates = [wave(c, routes, users, count, verified, cookies) for count, users in batches[args.mode]]
         log(
             "complete",
             mode=args.mode,

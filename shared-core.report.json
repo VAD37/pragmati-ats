@@ -65,21 +65,21 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 7695,
+        "loc": 7775,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 4357,
+        "loc": 4373,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 3272,
+        "loc": 3293,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,7 +92,7 @@
         "config_pct": 2.0
       }
     ],
-    "total_loc": 22793,
+    "total_loc": 22910,
     "total_core_pct": 95.8,
     "total_adapter_pct": 2.3,
     "total_config_pct": 1.9
@@ -1213,7 +1213,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "extraction cache",
-      "loc": 45
+      "loc": 60
     },
     {
       "path": "core/ats_core/metrics.py",
@@ -1234,7 +1234,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 710
+      "loc": 720
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1262,7 +1262,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 250
+      "loc": 263
     },
     {
       "path": "core/ats_core/showcase.py",
@@ -1297,14 +1297,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "screening run reservations and settlement",
-      "loc": 64
+      "loc": 80
     },
     {
       "path": "core/ats_core/allowance.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "monthly AI allowance and requests",
-      "loc": 106
+      "loc": 143
     },
     {
       "path": "core/ats_core/support.py",
@@ -1325,7 +1325,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1480
+      "loc": 1501
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1451,7 +1451,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "second check (stronger model, own score) and the shortlist integrity gate",
-      "loc": 333
+      "loc": 334
     },
     {
       "path": "adapters/jobboard_mock/**",
@@ -1668,7 +1668,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 117
+      "loc": 121
     },
     {
       "path": "core/ats_core/prices.py",

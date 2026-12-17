@@ -192,12 +192,26 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return await call_next(request)
 
     read_cache = readcache.ReadCache()
+    writes = 0
 
     @app.middleware("http")
     async def polled_reads(request: Request, call_next):
         # outermost: a kept answer returns before any DB work. Keyed by role and pod, emptied by every write (readcache.py)
         pod = request.state.grant.pod if pilot else request.cookies.get("ats_pod") if pod_roles else None
-        return await read_cache.serve(request, call_next, (role_of(request), pod))
+        # The demo uses one event loop. Reset recycles IDs, so it must never
+        # overlap an upload or a late provider response for the previous seed.
+        nonlocal writes
+        modifying = request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path not in (
+            "/api/admin/reset", "/api/session", "/api/events")
+        if modifying:
+            if _reset_lock.locked():
+                return JSONResponse({"detail": "Demo reset in progress. Try again shortly."}, status_code=409)
+            writes += 1
+        try:
+            return await read_cache.serve(request, call_next, (role_of(request), pod))
+        finally:
+            if modifying:
+                writes -= 1
 
     # H1: body caps before anything reads a body (outermost; the proxy has the same caps). 413 past the route's cap.
     app.add_middleware(security.BodyLimit, limit_for=security.body_caps(imports.max_total_bytes(tenant)))
@@ -1550,16 +1564,24 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         return {"ok": True}
 
     @app.post("/api/admin/reset")
-    def admin_reset(request: Request, wait: int = 0, role: str = Depends(need("fde"))):
+    async def admin_reset(request: Request, wait: int = 0, role: str = Depends(need("fde"))):
         """202 and a background reset (a `demo.reset` event marks the end); GET polls `running`. ?wait=1 runs inline.
         Rate-limited per IP and site-wide: with open role switching anyone can press it."""
+        s = st(request)
+        if writes or any(not task.done() for task in s.tasks):
+            raise HTTPException(409, "A run is in progress. Retry reset when it finishes.")
         limited(reset_limit, request)
         limited(reset_all, request, "all")
-        s = st(request)
-        if wait:
-            return resetmod.reset(s.db, s.engine, tenant, s.ports)
         if not _reset_lock.acquire(blocking=False):
             return JSONResponse({"ok": True, "running": True}, status_code=202)
+        if wait:
+            def reset_inline():
+                try:
+                    return resetmod.reset(s.db, s.engine, tenant, s.ports)
+                finally:
+                    _reset_lock.release()
+
+            return await asyncio.to_thread(reset_inline)
 
         def work():
             try:

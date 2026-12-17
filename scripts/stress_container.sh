@@ -18,6 +18,8 @@ db="$run-db"
 api="$run-api"
 client="$run-driver"
 cache=${STRESS_CACHE_SECONDS:-20}
+showcase_pool=${STRESS_SHOWCASE_POOL:-off}
+case $showcase_pool in on|off) ;; *) echo "STRESS_SHOWCASE_POOL must be on or off" >&2; exit 2 ;; esac
 api_cpu=${STRESS_API_CPU:-1.2}
 db_cpu=${STRESS_DB_CPU:-0.65}
 driver_cpu=${STRESS_DRIVER_CPU:-0.35}
@@ -103,8 +105,8 @@ host_sample() {
   uname -sm
   docker info --format 'Docker host architecture={{.Architecture}} CPUs={{.NCPU}} memory_bytes={{.MemTotal}} cgroup={{.CgroupVersion}}'
   docker image inspect "$image" "$db_image" --format 'Image {{.Id}} platform={{.Os}}/{{.Architecture}} tags={{.RepoTags}}'
-  printf 'tenant=%s mode=%s api_cpu=%s db_cpu=%s driver_cpu=%s api_mem=%s db_mem=%s response_cache_s=%s pi_guard=%s\n' \
-    "$tenant" "$mode" "$api_cpu" "$db_cpu" "$driver_cpu" "$api_mem" "$db_mem" "$cache" "$allow_rpi"
+  printf 'tenant=%s mode=%s api_cpu=%s db_cpu=%s driver_cpu=%s api_mem=%s db_mem=%s response_cache_s=%s showcase_pool=%s pi_guard=%s\n' \
+    "$tenant" "$mode" "$api_cpu" "$db_cpu" "$driver_cpu" "$api_mem" "$db_mem" "$cache" "$showcase_pool" "$allow_rpi"
 } | tee "$out/environment.txt"
 
 if [[ $allow_rpi == yes ]]; then
@@ -135,7 +137,7 @@ docker run --pull=never -d --name "$api" --label "$owned" --network "container:$
   --cpus "$api_cpu" --memory "$api_mem" --memory-swap "$api_mem" \
   --no-healthcheck -e ATS_TENANT="$tenant" -e ATS_AI=mock -e ANTHROPIC_API_KEY= \
   -e APP_SECRET_KEY=synthetic -e PORT=8000 -e ATS_PROBE_LOOP=0 -e ATS_OUTBOX_LOOP=1 \
-  -e ATS_AUTOMATED_AI=off -e ATS_READ_CACHE_S="$cache" \
+  -e ATS_AUTOMATED_AI=off -e ATS_READ_CACHE_S="$cache" -e ATS_SHOWCASE_POOL="$showcase_pool" \
   -e DATABASE_URL=postgresql://ats:synthetic@127.0.0.1:5432/ats_stress \
   "$image" >/dev/null
 for i in {1..120}; do
