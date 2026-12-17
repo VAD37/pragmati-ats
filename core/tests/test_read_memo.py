@@ -32,11 +32,20 @@ def old_way(monkeypatch):
     real_many, real_ranked = views.ranked_many, views.ranked
 
     def one_by_one(cur, tenant, jobs, *a, **k):
-        k.pop("counts_only", None)  # Compare job counts against complete rows, including display metadata.
         return {j["id"]: real_many(cur, tenant, [j], *a, **k)[j["id"]] for j in jobs}
 
     def whole_job(cur, tenant, job, *a, cv_ids=None, **k):
         return real_ranked(cur, tenant, job, *a, **k)
+
+    def ranked_counts(cur, tenant, jobs):
+        counts = {}
+        for j in jobs:
+            bc, flagged = dict.fromkeys("ABCD", 0), 0
+            for r in real_many(cur, tenant, [j], emit_event=False)[j["id"]]["rows"]:
+                bc[r["band"]] += 1
+                flagged += bool(r["integrity"].get("review_scope")) and not r["integrity"].get("reviewed")
+            counts[j["id"]] = (bc, flagged)
+        return counts
 
     @contextmanager
     def on():
@@ -44,6 +53,7 @@ def old_way(monkeypatch):
             m.setattr(views, "SCORED", memo.Memo(0))  # nothing kept: every row scored again
             m.setattr(guest, "BLIND", memo.Memo(0))
             m.setattr(views, "ranked_many", one_by_one)
+            m.setattr(views, "_job_rank_counts", ranked_counts)
             m.setattr(views, "ranked", whole_job)
             yield
 
@@ -117,7 +127,7 @@ def test_jobs_reads_lines_only_for_changed_cvs(c, monkeypatch, old_way):
         with db.tx("fde") as cur:
             return views.jobs_list(cur, c.app_.state.tenant)
 
-    monkeypatch.setattr(views, "SCORED", memo.Memo(4096))
+    monkeypatch.setattr(views, "JOB_BANDS", memo.Memo(4096))
     baseline = jobs()
     fetched = []
     original = views.lines_for
@@ -150,3 +160,93 @@ def test_jobs_reads_lines_only_for_changed_cvs(c, monkeypatch, old_way):
     finally:
         replace(line["masked_text"])
     assert jobs() == baseline
+
+
+def test_warm_jobs_counts_follow_overrides_and_review_scope(c, monkeypatch):
+    db = c.app_.state.db
+    tenant = c.app_.state.tenant
+    from ats_core.db import J
+
+    def read_job():
+        with db.tx("fde") as cur:
+            return next(j for j in views.jobs_list(cur, tenant) if j["id"] == job_id)
+
+    job_id = max(c.get("/api/jobs").json(), key=lambda j: j["cv_count"])["id"]
+    rows = c.get(f"/api/jobs/{job_id}/ranked").json()["rows"]
+    row = next(r for r in rows if not r["integrity"].get("review_scope") and r["second_pass"]["status"] == "none")
+    cv_id = row["cv_id"]
+    target_band = "A" if row["band"] != "A" else "D"
+    baseline = read_job()
+    findings = [{"kind": "keyword_block", "label": "test finding", "line_refs": ["p1 L1"]}]
+
+    def insert_check():
+        with db.tx("fde") as cur:
+            cur.execute("INSERT INTO second_pass(job_id, cv_id, model, prompt_version, findings) VALUES (%s,%s,'mock','test',%s)",
+                        (job_id, cv_id, J(findings)))
+
+    def unexpected_lines(*_args):
+        pytest.fail("a second check or a review should never reload the first pass's lines")
+
+    monkeypatch.setattr(views, "lines_for", unexpected_lines)
+    try:
+        with db.tx("fde") as cur:
+            cur.execute("INSERT INTO overrides(job_id, cv_id, band, reason, role) VALUES (%s,%s,%s,'memo test','fde')",
+                        (job_id, cv_id, target_band))
+        insert_check()
+        flagged = read_job()
+        expected = dict(baseline["band_counts"])
+        expected[row["band"]] -= 1
+        expected[target_band] += 1
+        assert flagged["band_counts"] == expected
+        assert flagged["flagged_open"] == baseline["flagged_open"] + 1
+
+        from ats_core.second_pass import finding_keys, review_scope
+        scope = review_scope(finding_keys({"findings": findings}))
+        with db.tx("fde") as cur:
+            cur.execute("INSERT INTO integrity_reviews(job_id, cv_id, decision, role, note, finding_scope)"
+                        " VALUES (%s,%s,'cleared','fde','memo test',%s)", (job_id, cv_id, scope))
+        assert read_job()["flagged_open"] == baseline["flagged_open"]
+
+        findings[0]["line_refs"] = ["p1 L2"]
+        insert_check()
+        assert read_job()["flagged_open"] == baseline["flagged_open"] + 1
+    finally:
+        with db.tx("fde") as cur:
+            cur.execute("DELETE FROM second_pass WHERE job_id=%s AND cv_id=%s AND model='mock' AND prompt_version='test'", (job_id, cv_id))
+            cur.execute("DELETE FROM integrity_reviews WHERE job_id=%s AND cv_id=%s AND note='memo test'", (job_id, cv_id))
+            cur.execute("DELETE FROM overrides WHERE job_id=%s AND cv_id=%s AND reason='memo test'", (job_id, cv_id))
+    assert read_job() == baseline
+
+
+def test_shared_score_memo_coalesces_concurrent_misses(monkeypatch):
+    from concurrent.futures import Future, ThreadPoolExecutor
+    from threading import Event
+
+    computing, waiting, release = Event(), Event(), Event()
+
+    class ObservedFuture(Future):
+        def result(self, timeout=None):
+            waiting.set()
+            return super().result(timeout)
+
+    monkeypatch.setattr(memo, "Future", ObservedFuture)
+    cache = memo.Memo()
+
+    def compute():
+        computing.set()
+        assert release.wait(5)
+        return "score"
+
+    def repeated_compute():
+        pytest.fail("the second reader should use the score already being computed")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(cache.get, "inputs", compute)
+        try:
+            assert computing.wait(5)
+            second = pool.submit(cache.get, "inputs", repeated_compute)
+            assert waiting.wait(5)
+        finally:
+            release.set()
+        assert first.result(5) == second.result(5) == "score"
+    assert cache.misses == cache.hits == 1

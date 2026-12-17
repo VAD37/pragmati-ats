@@ -27,11 +27,47 @@ describe('ranked list (mock api)', () => {
     expect(within(rowOf('Pham Thu Ha')).getAllByTestId('tag').map((t) => t.textContent)).toEqual(['5 yrs', 'Missing 3 must-haves', 'Agency-owned']);
     expect(within(rowOf('Do Quoc Bao')).getByTestId('flag').textContent).toBe('Possible manipulation');
     expect(within(rowOf('Scan_Teller_0412.pdf')).getByTestId('band-chip').textContent).toBe('No text');
-    expect(screen.getByRole('button', { name: /^Send.*\(2\)$/ })).toBeTruthy(); // the count lives on the send button only
+    expect(screen.getByRole('button', { name: /^Send.*\(2\)$/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Send.*\(2\)$/ }).hasAttribute('data-primary')).toBe(true);
     fireEvent.click(screen.getByLabelText('Shortlist Le Hoang Nam'));
     expect(screen.getByRole('button', { name: /^Send.*\(3\)$/ })).toBeTruthy();
     expect(rowOf('Le Hoang Nam').className).toContain('ticked');
+  });
+
+  it('default checkboxes count for both actions, and zero leaves both actions visible and disabled', async () => {
+    const second = vi.spyOn(api, 'secondPass');
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Second AI check (2)' }));
+    const confirm = within(await screen.findByRole('dialog', { name: 'Second AI check' }));
+    expect(confirm.getByText('2 already checked · skipped')).toBeTruthy();
+    expect(confirm.queryByRole('button', { name: 'Run' })).toBeNull();
+    fireEvent.click(confirm.getByRole('button', { name: 'Done' }));
+    expect(second.mock.calls).toEqual([['job-1', ['cv-01', 'cv-02'], true]]);
+    for (const row of within(screen.getByTestId('list')).getAllByRole<HTMLInputElement>('checkbox', { checked: true })) fireEvent.click(row);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Second AI check' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send to Risk' }).disabled).toBe(true);
+  });
+
+  it('search hides rows without changing the names authorized by the spend confirmation', async () => {
+    const second = vi.spyOn(api, 'secondPass').mockResolvedValue({ n: 1, already_done: 1, estimate_usd: 0.3, todo_cv_ids: ['cv-03'] });
+    mount();
+    await screen.findByText('Nguyen Thi Lan');
+    fireEvent.click(screen.getByLabelText('Shortlist Tran Minh Quan'));
+    fireEvent.click(screen.getByLabelText('Shortlist Le Hoang Nam'));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nguyen' } });
+    expect(screen.getAllByTestId('row')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Second AI check (2)' }));
+    const confirm = within(await screen.findByRole('dialog', { name: 'Second AI check · 1 CV' }));
+    const names = within(confirm.getByRole('list', { name: 'CVs to check' })).getAllByRole('listitem');
+    expect(names.map((name) => name.textContent)).toEqual(['Le Hoang Nam']);
+    expect(confirm.getByText('1 already checked · skipped')).toBeTruthy();
+    expect(second.mock.calls).toEqual([['job-1', ['cv-01', 'cv-03'], true]]);
+    fireEvent.click(confirm.getByRole('button', { name: 'Confirm Batch Spend' }));
+    await waitFor(() => expect(second.mock.calls).toEqual([['job-1', ['cv-01', 'cv-03'], true], ['job-1', ['cv-03']]]));
+    fireEvent.click(screen.getByRole('button', { name: 'Send to Risk (2)' }));
+    const send = within(await screen.findByRole('dialog', { name: 'Send to Risk · 2' }));
+    expect(send.getByText('Nguyen Thi Lan')).toBeTruthy();
+    expect(send.getByText('Le Hoang Nam')).toBeTruthy();
   });
 
   it('band tabs and the Flagged tab filter the same rows', async () => {
@@ -59,9 +95,9 @@ describe('ranked list (mock api)', () => {
     await waitFor(() => expect(screen.getAllByTestId('row').length).toBe(9), { timeout: 3000 });
   });
 
-  it('Import CVs › job board row: drawer runs, ends on the result and View ranked list; Show flagged lands on the tab', async () => {
+  it('Add CVs › job board row: drawer runs, ends on the result and View ranked list; Show flagged lands on the tab', async () => {
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Import CVs' }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
     const drawer = await screen.findByTestId('drawer');
     const row = (await within(drawer).findByText('VietJobs board', {}, { timeout: 3000 })).closest('[data-testid="import-source"]') as HTMLElement;
     expect(row.textContent).toContain('11 waiting');
@@ -75,9 +111,9 @@ describe('ranked list (mock api)', () => {
     expect(screen.queryByTestId('drawer')).toBeNull();
   }, 20000);
 
-  it('Import CVs shows the drop target, the source, the source rows, recent imports and one primary', async () => {
+  it('Add CVs shows the drop target, the source, the source rows, recent imports and one primary', async () => {
     mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Import CVs' }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
     const drawer = await screen.findByTestId('drawer');
     expect(within(drawer).getByText('Drop files or a .zip')).toBeTruthy();
     expect(within(drawer).getByLabelText('Source')).toBeTruthy();

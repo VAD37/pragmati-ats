@@ -111,7 +111,9 @@ def _drop_cache(cur, tenant, engine, docs, lines) -> None:
     from ats_core.pipeline import MaskedDoc, assess_key
     from ats_core.pipeline.parse import Line
 
-    keys = []
+    ids = [d["id"] for d in docs]
+    cur.execute("DELETE FROM cv_assessment_cache WHERE cv_id = ANY(%s) RETURNING cache_key", (ids,))
+    keys = [r["cache_key"] for r in cur.fetchall()]
     for d in docs:
         cur.execute("SELECT criteria FROM jobs WHERE id=%s", (d["job_id"],))
         j = cur.fetchone()
@@ -120,7 +122,7 @@ def _drop_cache(cur, tenant, engine, docs, lines) -> None:
         pm = d["parsed_meta"] or {}
         ml = [Line(id=x["id"], page=1, n=i, text=x["masked"]) for i, x in enumerate(lines.get(d["id"], []))]
         md = MaskedDoc(lines=ml, counts={}, needs_ocr=False, pages=pm.get("pages", 1))
-        keys.append(assess_key(md, criteria_of(j["criteria"]), tenant.model))
+        keys.append(assess_key(md, criteria_of(j["criteria"]), tenant.model, tenant.prompt))
         sp = tenant.second_pass
         keys.append(assess_key(md, criteria_of(j["criteria"]), sp["model"], sp["prompt"]))  # the second check's cached reply too
     if keys:

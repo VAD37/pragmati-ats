@@ -2,10 +2,14 @@
 
 /* ---- AI-EvidenceCard (DS 5.3.3): white body, AI border, 3px AI accent on the left, tinted header band ---- */
 .ev-card { border: 1px solid var(--prg-ai-border); border-left: 3px solid var(--prg-ai-accent); border-radius: var(--prg-radius-md); background: var(--prg-bg-surface); min-width: 0; }
-.ev-card-head { display: flex; flex-direction: column; gap: var(--prg-space-2); padding: var(--prg-space-3); background: var(--prg-ai-bg); border-bottom: 1px solid var(--prg-ai-border); border-radius: 0 var(--prg-radius-md) 0 0; }
+.ev-card-head { position: relative; display: flex; flex-direction: column; gap: var(--prg-space-2); padding: var(--prg-space-3); padding-right: calc(var(--prg-space-3) + var(--prg-control-height)); background: var(--prg-ai-bg); border-bottom: 1px solid var(--prg-ai-border); border-radius: 0 var(--prg-radius-md) 0 0; }
 .ev-card-score { display: flex; flex-wrap: wrap; align-items: center; gap: var(--prg-space-2); min-width: 0; }
 .ev-card-score > strong { font-size: var(--prg-text-section); line-height: var(--prg-lh-compact); min-width: 0; }
-.ev-card-score .score { font-size: var(--prg-text-section); height: 28px; padding: 0 var(--prg-space-2); }
+.ev-card-score .score { order: -2; font-size: var(--prg-text-section); height: 28px; padding: 0 var(--prg-space-2); }
+.ev-card-score > :is(.ev-compare, .ev-second-action, .sc-line) { order: -1; }
+.ev-card-score > .menu-wrap { position: absolute; top: var(--prg-space-2); right: var(--prg-space-2); }
+.ev-card-score .ev-second-action:not(:disabled) { border-color: var(--prg-ai-border); color: var(--prg-ai-accent); background: var(--prg-bg-surface); }
+.ev-card-score .ev-second-action:not(:disabled):hover { border-color: var(--prg-ai-accent); }
 .ev-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ev-card-body { display: flex; flex-direction: column; gap: var(--prg-space-4); padding: var(--prg-space-3); }
 .ev-card-body > .seg { align-self: flex-start; }

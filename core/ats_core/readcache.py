@@ -14,6 +14,7 @@ import asyncio
 import os
 import re
 import time
+from contextlib import contextmanager
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -21,6 +22,34 @@ from starlette.responses import Response
 PATHS = re.compile(r"^/api/(jobs|shortlists(/\d+)?|inspector/metrics)$")
 MAX_ENTRIES = 256
 _version = 0
+_imports = 0
+RANKED = re.compile(r"^/api/jobs/[^/]+/ranked$")
+IMPORT_TTL = 2.0
+_PROGRESS = frozenset({"file.triaged", "pii.masked", "guardrail.shown", "cv.instruction_flagged", "cv.integrity_flagged",
+                       "ai.call", "extraction.cached", "ai.fallback"})
+
+
+@contextmanager
+def importing():
+    """One API worker per tenant. Only coalesce progress during a live batch.
+    POSTs (including erasure), review/lock changes and the final commit still invalidate immediately.
+    The /runs receipt is always live. No cross-request cache for ranked pages outside imports.
+    """
+    global _imports
+    _imports += 1
+    bump()
+    try:
+        yield
+    finally:
+        _imports -= 1
+        bump()
+
+
+def event(name, props):
+    if _imports and (name == "list.filtered" or (name in _PROGRESS and (props or {}).get("run_id") is not None)):
+        return
+    bump()
+
 
 
 def bump() -> None:
@@ -63,7 +92,10 @@ class ReadCache:
             finally:
                 bump()  # after the handler, so the change is committed before anybody caches a new answer
         ttl = ttl_s()
-        if not ttl or not PATHS.match(request.url.path):
+        if _imports:
+            ttl = min(ttl, IMPORT_TTL)
+        ranked = bool(_imports and RANKED.match(request.url.path) and request.url.query in ("", "include_bench=1", "include_bench=true"))
+        if not ttl or not (ranked or PATHS.match(request.url.path)):
             return await call_next(request)
         key = (request.url.path, request.url.query, *who)
         hit = self.get(key)
@@ -80,5 +112,9 @@ class ReadCache:
             it = getattr(resp, "body_iterator", None)  # a streamed reply from the stack below; a plain Response already has .body
             body = b"".join([chunk async for chunk in it]) if it is not None else resp.body
             media = resp.headers.get("content-type", "application/json")
-            self.put(key, version, ttl, body, media)
+            # Never let dozens of large filtered lists consume the worker memory budget.
+            if len(body) <= 4_000_000 and version == _version:
+                if ranked and sum(len(x[2]) for x in self.kept.values()) + len(body) > 12_000_000:
+                    self.kept.clear()
+                self.put(key, version, ttl, body, media)
             return Response(body, media_type=media, headers={"X-Read-Cache": "miss"})

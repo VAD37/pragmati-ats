@@ -2,7 +2,7 @@
 
 Its score is its own: stored in `second_pass`, shown next to the first pass, never averaged with it, never used to rank.
 It runs on every shortlisted CV (when `on_shortlist`) and on any CV a person asks for. On a node with ATS_AUTOMATED_AI=off it
-replays fixtures/ai_cache only: a CV with no recorded reply is `unavailable` (`ai_off`) and nothing is sent.
+replays saved replies on shortlist creation. A deployment can explicitly allow manual requests to fill a cache miss.
 A refusal or an unsure reply goes through the existing capped keyword path (`ai_unassessed`); there is no fallback to another model.
 
 The shortlist check joins both passes: a CV with a possible-manipulation finding that no person has cleared fails the shortlist.
@@ -12,26 +12,26 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
-from ats_core import degraded, integrity
+from ats_core import allowance, degraded, integrity
 from ats_core.config import automated_ai
-from ats_core.db import J
+from ats_core.db import J, setting
 from ats_core.engine import criteria_of
-from ats_core.pipeline import MaskedDoc, assess, assess_key, score
-from ats_core.pipeline.assess import UNASSESSED
-from ats_core.pipeline.extract import NoAutomatedAI
+from ats_core.pipeline import MaskedDoc, assess, score
+from ats_core.pipeline.assess import UNASSESSED, assessment_keys, cached_assessment
+from ats_core.pipeline.extract import NoAutomatedAI, prompt_doc
+from ats_core.run_budget import LIMIT_MICROUSD, screening_run
 from ats_core.telemetry import emit
 
 log = logging.getLogger("ats.second_pass")
-CONCURRENCY = 4
 STALE_PENDING_S = 900  # a pending row older than this belongs to a run that died: shown as unavailable, a new request may run it again
 DISAGREE_POINTS = 15
 UNAVAILABLE_LABEL = {
     "ai_off": "The second check needs an AI call, and this demo server makes none.",
-    "budget": "This month's AI allowance is used up, so the second check did not run.",
+    "budget": "The AI spending limit was reached, so the second check did not run.",
     "ai_quota": "The AI provider's usage limit is reached, so the second check did not run.",
     "ai_error": "The AI provider returned an error, so the second check did not run.",
     "ai_timeout": "The AI provider did not answer in time, so the second check did not run.",
@@ -83,7 +83,7 @@ def status_of(row: dict | None) -> str:
 
 def is_current(row: dict | None, sp: dict) -> bool:
     """A result (or a live run) from the configured model and prompt: a new request skips it."""
-    return bool(row) and status_of(row) in ("done", "pending") and row["model"] == sp["model"] and row["prompt_version"] == sp["prompt"]
+    return bool(row) and status_of(row) in ("done", "pending") and row["model"] == sp["model"] and row["prompt_version"] == sp["prompt"] and row["effort"] == sp["effort"]
 
 
 def shape(row: dict | None, tenant, first_score, first_band, reviewed: dict | None = None) -> dict:
@@ -125,6 +125,14 @@ def _finding_key(finding: dict) -> tuple:
     return finding["kind"], finding["label"], tuple(sorted(finding.get("line_refs") or []))
 
 
+def finding_keys(report: dict) -> frozenset[tuple]:
+    return frozenset(_finding_key(f) for f in report.get("findings") or [])
+
+
+def review_scope(keys: frozenset[tuple]) -> str | None:
+    return hashlib.sha256(json.dumps(sorted(keys), ensure_ascii=False).encode()).hexdigest() if keys else None
+
+
 def findings(first: dict, second: dict) -> list[tuple[dict, str]]:
     """Both sets of evidence, merging a repeated finding only when its label and citations match."""
     found = {}
@@ -137,8 +145,7 @@ def findings(first: dict, second: dict) -> list[tuple[dict, str]]:
 def bind_review(first: dict, second: dict, review: dict | None) -> None:
     """Expose the evidence revision and keep a clearance only while it covers that revision."""
     report = second["integrity"]
-    keys = sorted(_finding_key(f) for f, _ in findings(first, report))
-    scope = hashlib.sha256(json.dumps(keys, ensure_ascii=False).encode()).hexdigest() if keys else None
+    scope = review_scope(finding_keys(first) | finding_keys(report))
     if scope:
         first["review_scope"] = scope
     current = None
@@ -208,11 +215,18 @@ def emit_check(cur, tenant, sid: int, job_id: str, chk: dict, actor: str | None 
 
 
 # ---- planning and estimates ----------------------------------------------------------------------
-def plan(cur, tenant, job_id: str, cv_ids: list[int]) -> tuple[list[int], list[int]]:
+def plan(cur, engine, job: dict, cv_ids: list[int]) -> tuple[list[int], list[int]]:
     """(to run, already done): a CV with a current result or a live run from the same model and prompt is skipped."""
-    got = latest(cur, job_id)
-    sp = tenant.second_pass
-    done = [i for i in cv_ids if is_current(got.get(i), sp)]
+    got = latest(cur, job["id"])
+    sp = engine.tenant.second_pass
+    crit = criteria_of(job["criteria"])
+    done = []
+    for i in cv_ids:
+        row = got.get(i)
+        if is_current(row, sp):
+            key = row.get("request_key")
+            if key is None or key in check_keys(engine, _masked(cur, i)[0], crit):
+                done.append(i)
     return [i for i in cv_ids if i not in done], done
 
 
@@ -230,27 +244,31 @@ def _masked(cur, cv_id: int):
     return m, d
 
 
-def cached_ids(cur, engine, job: dict, cv_ids: list[int]) -> list[int]:
-    """CVs whose second-check reply (or recorded unassessed outcome) is already in the AI cache: replaying them costs $0."""
-    sp = engine.tenant.second_pass
+def provider_enabled(trigger: str) -> bool:
+    return automated_ai() or (trigger == "manual" and os.environ.get("ATS_MANUAL_SECOND_AI", "").lower() == "on")
+
+
+def check_keys(engine, masked: MaskedDoc, crit) -> tuple[str, ...]:
+    if masked is None or masked.needs_ocr or not any(line.text.strip() for line in masked.lines):
+        return ()
+    return assessment_keys(masked, prompt_doc(masked), crit, engine.cache_context(second=True))
+
+
+def estimate(cur, engine, job: dict, todo: list[int], trigger: str) -> dict:
     crit = criteria_of(job["criteria"])
-    out = []
-    for i in cv_ids:
-        m, _ = _masked(cur, i)
-        if m is None or not m.lines:
-            continue
-        hit = engine.cache.get(assess_key(m, crit, sp["model"], sp["prompt"]))
-        if hit and (hit.get("items") is not None or hit.get("unassessed")):
-            out.append(i)
-    return out
-
-
-def estimate(cur, engine, job: dict, todo: list[int]) -> dict:
-    """{n, cached, estimate_usd}. On a node with ATS_AUTOMATED_AI=off nothing is sent: the estimate is $0 and uncached CVs come back unavailable."""
-    cached = cached_ids(cur, engine, job, todo)
-    cold = len(todo) - len(cached)
-    est = round(cold * engine.tenant.est_second_pass_per_cv(), 4) if automated_ai() else 0.0
-    return {"n": len(todo), "cached": len(cached), "cold": cold, "estimate_usd": est, "cache_only": not automated_ai()}
+    by_cv = {i: check_keys(engine, _masked(cur, i)[0], crit) for i in todo}
+    ctx = engine.cache_context(second=True)
+    flat = list({key for keys in by_cv.values() for key in keys})
+    rows = engine.cache.get_many(flat, cur) if flat else {}
+    cached = {i for i, keys in by_cv.items() if any(cached_assessment(rows.get(key), key, ctx) for key in keys)}
+    cold = {keys[0] for i, keys in by_cv.items() if keys and i not in cached}
+    can_spend = (provider_enabled(trigger) and engine.sp_ai is not None and setting(cur, "ai_on", True)
+                 and not setting(cur, "provider_hold") and not setting(cur, "fault")
+                 and engine.spent(cur) < allowance.cap(cur, engine.tenant))
+    est = min(LIMIT_MICROUSD / 1_000_000, round(len(cold) * engine.tenant.est_second_pass_per_cv(), 4)) if can_spend else 0.0
+    return {"n": len(todo), "cached": len(cached), "cached_cv_ids": [i for i in todo if i in cached],
+            "cold": sum(bool(keys) and i not in cached for i, keys in by_cv.items()), "estimate_usd": est,
+            "cache_only": not can_spend}
 
 
 # ---- running ------------------------------------------------------------------------------------
@@ -258,23 +276,27 @@ def start(engine, job: dict, todo: list[int], role: str, trigger: str, shortlist
     """Create the run and its pending rows (so a shortlist shows `pending` at once) and emit second_pass.started."""
     sp = engine.tenant.second_pass
     rid = engine.create_run(job["id"], [f"cv-{i}" for i in todo], role, emit_upload=False)
+    crit = criteria_of(job["criteria"])
     with engine.db.tx(role) as cur:
         cur.execute("UPDATE runs SET kind='second_pass' WHERE id=%s", (rid,))
         for i in todo:
-            cur.execute("INSERT INTO second_pass(job_id, cv_id, status, model, prompt_version, effort, run_id) VALUES (%s,%s,'pending',%s,%s,%s,%s)",
-                        (job["id"], i, sp["model"], sp["prompt"], sp["effort"], rid))
+            keys = check_keys(engine, _masked(cur, i)[0], crit)
+            cur.execute("INSERT INTO second_pass(job_id, cv_id, status, model, prompt_version, effort, run_id, request_key)"
+                        " VALUES (%s,%s,'pending',%s,%s,%s,%s,%s)",
+                        (job["id"], i, sp["model"], sp["prompt"], sp["effort"], rid, keys[0] if keys else None))
         emit(cur, "second_pass.started", {"job_id": job["id"], "run_id": rid, "n": len(todo), "model": sp["model"], "estimate_usd": est["estimate_usd"],
                                           "cached": est["cached"], "trigger": trigger, **({"shortlist_id": shortlist_id} if shortlist_id else {})}, actor=role)
     return rid
 
 
-def run(engine, job: dict, todo: list[int], run_id: int, trigger: str, shortlist_id: int | None = None, actor: str | None = None) -> dict:
-    """Second check on each CV (a few at a time), then the roll-up event and, for a shortlist, its check."""
-    ai = engine.sp_ai if automated_ai() and getattr(engine, "sp_ai", None) is not None else NoAutomatedAI()
+def run(engine, job: dict, todo: list[int], run_id: int, trigger: str, shortlist_id: int | None = None,
+        actor: str | None = None, *, replay_only: bool = False) -> dict:
+    """Settle each request against the run's budget before reserving the next one."""
+    ai = engine.sp_ai if not replay_only and provider_enabled(trigger) and engine.sp_ai is not None else NoAutomatedAI()
     with engine.db.tx() as cur:  # no run.started: that event and run.finished describe first-pass scoring runs
         cur.execute("UPDATE runs SET status='running' WHERE id=%s", (run_id,))
-    with ThreadPoolExecutor(CONCURRENCY) as pool:
-        list(pool.map(lambda i: _one_safe(engine, job, i, run_id, ai), todo))
+    for i in todo:
+        _one_safe(engine, job, i, run_id, ai)
     return finish(engine, job, run_id, trigger, shortlist_id, actor)
 
 
@@ -300,10 +322,10 @@ def one(engine, job: dict, cv_id: int, run_id: int, ai) -> dict:
         masked, d = _masked(cur, cv_id)
     pm = d["parsed_meta"] or {}
     flags = list(d["flags"] or [])
-    ctx = engine.make_ctx(ai=ai)
-    ctx.model, ctx.prompt = sp["model"], sp["prompt"]
+    ctx = engine.make_ctx(ai=ai, second=True)
     t0 = time.monotonic()
-    ex = assess(masked, crit, ctx)
+    with screening_run(engine.db, run_id):
+        ex = assess(masked, crit, ctx)
     latency = getattr(ex, "latency_ms", 0) or int((time.monotonic() - t0) * 1000)
     row = {"status": "done", "score": None, "band": None, "reasons": [], "findings": [], "fallback_reason": ex.fallback_reason}
     if ex.screened_by == "needs_person":
@@ -316,11 +338,13 @@ def one(engine, job: dict, cv_id: int, run_id: int, ai) -> dict:
         integ = integrity.report(pm.get("integrity_scan"), sc, masked.lines, crit, flags, strict_kb=True)
         row.update(score=sc.score, band=sc.band, findings=integ["findings"], reasons=_reasons(sc))
     cost = 0.0 if ex.cache_hit else float(ex.cost_usd or 0)
+    keys = check_keys(engine, masked, crit)
     with engine.db.tx() as cur:
+        engine.cache.link(cur, cv_id, ex.cache_key)
         cur.execute("INSERT INTO second_pass(job_id, cv_id, status, model, prompt_version, effort, score, band, reasons, findings, fallback_reason,"
-                    " cost_usd, cached, run_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    " cost_usd, cached, run_id, request_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     (job["id"], cv_id, row["status"], sp["model"], sp["prompt"], sp["effort"], row["score"], row["band"], J(row["reasons"]),
-                     J(row["findings"]), row["fallback_reason"], cost, ex.cache_hit, run_id))
+                     J(row["findings"]), row["fallback_reason"], cost, ex.cache_hit, run_id, keys[0] if keys else None))
         # the allowance counts this spend (ai_calls); screened_by marks it so first-pass metrics leave it out
         cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason,"
                     " provider) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'second_pass',%s,%s)",

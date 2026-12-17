@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import defaultdict
+from functools import partial
 
 from ats_core import integrity, memo, ranking
 from ats_core import second_pass as secondpass
@@ -94,7 +95,7 @@ SCORED = memo.Memo(4096)  # (sc, fallback_reason, facts, integrity report JSON) 
 
 
 def _line_digest(lns: list[Line]) -> str:
-    # Match _count_hits. Lengths are UTF-8 bytes so punctuation and newlines are unambiguous.
+    # Match _line_digests. Lengths in UTF-8 bytes make the field boundaries unambiguous.
     digest = hashlib.sha256()
     for ln in lns:
         digest.update(f"{ln.page}:{ln.n}:".encode())
@@ -105,15 +106,8 @@ def _line_digest(lns: list[Line]) -> str:
     return digest.hexdigest()
 
 
-def _score_key(d, criteria, line_digest, weights, sort_by, dflags):
-    return memo.digest(d["extraction"], criteria, line_digest, weights, sort_by, dflags, d["flags"],
-                       (d["parsed_meta"] or {}).get("integrity_scan"), rules.today().isoformat())
-
-
-def _count_hits(cur, docs, jobs, weights, sort_by):
-    """Read one digest per visible CV. Only a miss needs the full masked lines in Python.
-    _scored always keys a miss from the actual lines fetched, even if a concurrent edit intervenes."""
-    if not docs:
+def _line_digests(cur, cv_ids: list[int]) -> dict[int, str]:
+    if not cv_ids:
         return {}
     cur.execute("""
         SELECT cv_id, encode(sha256(convert_to(string_agg(
@@ -121,11 +115,21 @@ def _count_hits(cur, docs, jobs, weights, sort_by):
                    octet_length(zone) || ':' || zone || octet_length(masked_text) || ':' || masked_text,
                    '' ORDER BY page, n), 'UTF8')), 'hex') AS digest
           FROM cv_lines WHERE cv_id = ANY(%s) GROUP BY cv_id
-    """, ([d["id"] for d in docs],))
-    digests = {r["cv_id"]: r["digest"] for r in cur.fetchall()}
+    """, (cv_ids,))
+    return {r["cv_id"]: r["digest"] for r in cur.fetchall()}
+
+
+def _score_key(d, criteria, line_digest, weights, sort_by, dflags):
+    return memo.digest(d["extraction"], criteria, line_digest, weights, sort_by, dflags, d["flags"],
+                       (d["parsed_meta"] or {}).get("integrity_scan"), rules.today().isoformat())
+
+
+def _ranked_score_hits(cur, docs, jobs, weights, sort_by):
+    # Fetch the full line text only when the score inputs have changed.
+    digests = _line_digests(cur, [d["id"] for d in docs])
     criteria = {j["id"]: j["criteria"] for j in jobs}
-    hits = {}
     empty = _line_digest([])
+    hits = {}
     for d in docs:
         flags = [*d["flags"], *(["hidden_text"] if (d["parsed_meta"] or {}).get("hidden_spans") else [])]
         key = _score_key(d, criteria[d["job_id"]], digests.get(d["id"], empty), weights, sort_by, flags)
@@ -168,14 +172,13 @@ def ranked(cur, tenant, job: dict, weights: dict | None = None, band: str | None
     return ranked_many(cur, tenant, [job], weights, band, min_score, q, include_bench, emit_event, cv_ids)[job["id"]]
 
 
-def _job_keyed(cur, sql: str, job_ids: list[str]) -> dict[tuple[str, int], dict]:
-    cur.execute(sql, (job_ids,))
+def _job_keyed(cur, sql: str, ids: list[str] | list[int]) -> dict[tuple[str, int], dict]:
+    cur.execute(sql, (ids,))
     return {(r["job_id"], r["cv_id"]): r for r in cur.fetchall()}
 
 
 def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band: str | None = None, min_score: float | None = None,
-                q: str | None = None, include_bench: bool = False, emit_event: bool = True, cv_ids: list[int] | None = None,
-                *, counts_only: bool = False) -> dict[str, dict]:
+                q: str | None = None, include_bench: bool = False, emit_event: bool = True, cv_ids: list[int] | None = None) -> dict[str, dict]:
     """{job_id: ranked(job)} for several jobs with one query per kind of fact, not one per job (the jobs list, the pool)."""
     job_ids = [j["id"] for j in jobs]
     only = " AND d.id = ANY(%s)" if cv_ids is not None else ""
@@ -187,24 +190,20 @@ def ranked_many(cur, tenant, jobs: list[dict], weights: dict | None = None, band
     all_docs = cur.fetchall()
     # the slider re-sort is the optional "Checklist view": weights in the query mean the checklist arithmetic, at $0
     sort_by = "checklist" if weights else tenant.sort_by
-    if counts_only:
-        all_docs = [d for d in all_docs if d["extraction"] is not None and (include_bench or d["source_type"] != "internal_bench")]
-    hits = _count_hits(cur, all_docs, jobs, weights, sort_by) if counts_only else {}
-    missing = [d["id"] for d in all_docs if d["id"] not in hits]
+    live = [d for d in all_docs if d["extraction"] is not None]
+    hits = _ranked_score_hits(cur, live, jobs, weights, sort_by)
+    missing = [d["id"] for d in live if d["id"] not in hits]
     lines = lines_for(cur, missing) if missing else {}
     ovr = _job_keyed(cur, "SELECT DISTINCT ON (job_id, cv_id) job_id, cv_id, band, reason, role FROM overrides WHERE job_id = ANY(%s)"
                           " ORDER BY job_id, cv_id, id DESC", job_ids)
     cands = sorted({d["candidate_id"] for d in all_docs if d["candidate_id"] is not None})
-    # Job counts need the same scoring, lock warnings and both passes' review state. Skip display-only lookups.
     reviews = reviews_many(cur, job_ids)
-    dups, ing, people, al = set(), {}, {}, {}
-    if not counts_only:
-        cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents WHERE candidate_id = ANY(%s)"
-                    " GROUP BY candidate_id", (cands,))  # only these people: the same answer for them as the whole table
-        dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
-        ing = ingest_facts(cur, all_docs)
-        people = people_facts(cur, cands)
-        al = _aliases_many(cur, tenant, job_ids)
+    cur.execute("SELECT candidate_id, count(DISTINCT (source_type, COALESCE(agency,''))) AS n FROM cv_documents WHERE candidate_id = ANY(%s)"
+                " GROUP BY candidate_id", (cands,))  # only these people: the same answer for them as the whole table
+    dups = {r["candidate_id"] for r in cur.fetchall() if r["n"] > 1}
+    ing = ingest_facts(cur, all_docs)
+    people = people_facts(cur, cands)
+    al = _aliases_many(cur, tenant, job_ids)
     lock_rows = _lock_rows(cur, cands)  # one query; each job reads it from its own pod
     erased = {}
     if any("erased" in d["flags"] for d in all_docs):  # an erased person keeps the stored score; the text it was computed from is gone
@@ -400,6 +399,98 @@ def band_counts(cur, tenant, job: dict) -> dict:
     return bc
 
 
+# A Jobs read needs a base band and the first pass's finding keys. Cache these by content, and
+# combine them with current overrides, reviews, second checks and locks on every read.
+JOB_BANDS = memo.Memo(4096)
+_DOCUMENT_DIGEST = """
+    encode(sha256(convert_to(jsonb_build_array(
+        d.extraction, d.flags, d.parsed_meta->'integrity_scan', d.parsed_meta->'hidden_spans'
+    )::text, 'UTF8')), 'hex') AS document_digest
+"""
+
+
+def _job_band(document, job, tenant, lines):
+    pm = document["parsed_meta"] or {}
+    flags = [*document["flags"], *(["hidden_text"] if pm.get("hidden_spans") else [])]
+    sc, _, facts, report = _scored(
+        document, job["criteria"], criteria_of(job["criteria"]), lines, None, tenant.sort_by, flags,
+    )
+    row = {"cv_id": document["id"], "band": sc.band, "bucket": sc.bucket, "reason": sc.reason, "flags": flags}
+    ranking.apply_rules([row], {document["id"]: facts}, tenant.rules)
+    return row["band"], secondpass.finding_keys(report)
+
+
+def _job_rank_counts(cur, tenant, jobs: list[dict]) -> dict:
+    """Read compact score inputs for visible CVs. Only new or edited inputs need their JSON and lines."""
+    if not jobs:
+        return {}
+    by_id = {j["id"]: j for j in jobs}
+    keys = {j["id"]: memo.digest(j["criteria"], tenant.sort_by, tenant.rules, rules.today().isoformat()) for j in jobs}
+    job_ids = list(by_id)
+    cur.execute(f"""
+        SELECT d.id, d.job_id, d.candidate_id, d.flags ? 'erased' AS erased, {_DOCUMENT_DIGEST}
+          FROM cv_documents d
+         WHERE d.job_id = ANY(%s) AND d.extraction IS NOT NULL AND d.source_type <> 'internal_bench'
+         ORDER BY d.id
+    """, (job_ids,))
+    docs = cur.fetchall()
+    erased_ids = [d["id"] for d in docs if d["erased"]]
+    erased = _job_keyed(cur, "SELECT job_id, cv_id, band FROM scores WHERE cv_id = ANY(%s)", erased_ids) if erased_ids else {}
+    live = [d for d in docs if (d["job_id"], d["id"]) not in erased]
+    digests = _line_digests(cur, [d["id"] for d in live])
+    bands = {cv_id: (r["band"], frozenset()) for (_, cv_id), r in erased.items()}
+    empty = _line_digest([])
+    missing = []
+    for d in live:
+        key = keys[d["job_id"]] + d["document_digest"] + digests.get(d["id"], empty)
+        cached = JOB_BANDS.lookup(key)
+        if cached is None:
+            missing.append(d["id"])
+        else:
+            bands[d["id"]] = cached
+    if missing:
+        cur.execute(f"""
+            SELECT d.id, d.job_id, d.extraction, d.flags, d.parsed_meta, {_DOCUMENT_DIGEST}
+              FROM cv_documents d
+             WHERE d.id = ANY(%s) AND d.job_id = ANY(%s) AND d.extraction IS NOT NULL
+               AND d.source_type <> 'internal_bench'
+        """, (missing, job_ids))
+        fresh = cur.fetchall()
+        lines = lines_for(cur, [d["id"] for d in fresh])
+        for d in fresh:
+            cv_id, jid = d["id"], d["job_id"]
+            # Use the inputs we actually loaded. An edit between statements must never poison the old key.
+            key = keys[jid] + d["document_digest"] + _line_digest(lines[cv_id])
+            bands[cv_id] = JOB_BANDS.get(key, partial(_job_band, d, by_id[jid], tenant, lines[cv_id]))
+
+    overrides = _job_keyed(cur, "SELECT DISTINCT ON (job_id, cv_id) job_id, cv_id, band FROM overrides WHERE job_id = ANY(%s)"
+                          " ORDER BY job_id, cv_id, id DESC", job_ids)
+    reviews = reviews_many(cur, job_ids)
+    second = secondpass.latest_many(cur, job_ids)
+    lock_rows = _lock_rows(cur, [d["candidate_id"] for d in live])
+    held = {j["id"]: _locks_from(lock_rows, tenant, [r["cid"] for r in lock_rows], j.get("pod_id")) for j in jobs}
+    shown = defaultdict(list)
+    counts = {jid: (dict.fromkeys(BUCKET_OF_BAND, 0), 0) for jid in job_ids}
+    for d in docs:
+        jid, cv_id = d["job_id"], d["id"]
+        if cv_id not in bands:  # a CV can be removed while its cache miss is being loaded
+            continue
+        band, first = bands[cv_id]
+        band_counts, flagged = counts[jid]
+        band_counts[(overrides.get((jid, cv_id)) or {}).get("band", band)] += 1
+        check = second.get(jid, {}).get(cv_id)
+        combined = first | secondpass.finding_keys(check) if check and check["status"] == "done" else first
+        if combined:
+            review = reviews.get((jid, cv_id))
+            if not review or (review["decision"] != "confirmed" and review.get("finding_scope") != secondpass.review_scope(combined)):
+                counts[jid] = (band_counts, flagged + 1)
+        lock = held[jid].get(d["candidate_id"])
+        if lock and (jid, cv_id) not in erased:
+            shown[jid].append({"candidate_id": d["candidate_id"], "lock": lock})
+    _warn_locks(cur, shown)
+    return counts
+
+
 def jobs_list(cur, tenant=None) -> list[dict]:
     """Seeded jobs by id, then jobs made in the demo, newest first. Per job: counts the list screen needs, from cheap queries."""
     # Read each aggregate independently to avoid multiplying rows when a shortlist has several links.
@@ -423,17 +514,10 @@ def jobs_list(cur, tenant=None) -> list[dict]:
          ORDER BY (j.created_by IS NOT NULL), CASE WHEN j.created_by IS NULL THEN j.id END, j.created_at DESC
     """)
     jobs = cur.fetchall()
-    lists = ranked_many(cur, tenant, jobs, emit_event=False, counts_only=True) if tenant else {}
+    counts = _job_rank_counts(cur, tenant, jobs) if tenant else {}
     out = []
     for j in jobs:
-        flagged_open = 0
-        if tenant:
-            bc = {"A": 0, "B": 0, "C": 0, "D": 0}
-            for r in lists[j["id"]]["rows"]:
-                bc[r["band"]] += 1
-                flagged_open += bool(r["integrity"].get("review_scope")) and not r["integrity"].get("reviewed")
-        else:
-            bc = _stored_counts(cur, j["id"])
+        bc, flagged_open = counts[j["id"]] if tenant else (_stored_counts(cur, j["id"]), 0)
         j.pop("criteria")
         sent = j.pop("has_sent")
         j["created_at"] = j["created_at"].isoformat() if j["created_at"] else None

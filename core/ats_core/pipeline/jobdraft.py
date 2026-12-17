@@ -15,6 +15,8 @@ from .mask import EMAIL, SALARY, URL, mask_text
 TEXT_MAX = 20000
 TEXT_MIN = 30
 DRAFT_PROMPT = "job_draft_v1"
+DRAFT_EFFORT = "low"
+DRAFT_MAX_TOKENS = 1500
 MAX_MUST, MAX_NICE, MAX_SKILLS = 30, 10, 40  # the UI is built for 15 must-haves; 30 is the abuse cap
 PHONE = re.compile(r"(?<![\w+])\+?\d[\d\s().-]{7,}\d(?!\d)")
 CONTACT = re.compile(r"(?i)\b(contact|apply (?:to|at|via)|send (?:your )?cv|hotline|zalo|liên hệ|lien he|ứng tuyển qua|nộp hồ sơ)\b")

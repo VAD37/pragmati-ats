@@ -28,7 +28,7 @@ describe('automated intake (mock api + screens)', () => {
     localStorage.setItem('mock_tenant', 'silico');
     render(<MemoryRouter initialEntries={['/jobs/job-1']}><App /></MemoryRouter>);
     await screen.findAllByText('Active Demands', {}, { timeout: 3000 });
-    fireEvent.click(await screen.findByRole('button', { name: 'Import CVs' }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
     const drawer = await screen.findByTestId('drawer');
     await waitFor(() => expect(within(drawer).getAllByTestId('import-source').length).toBeGreaterThan(0), { timeout: 3000 });
     expect(within(drawer).queryByText('VietJobs board')).toBeNull(); // no feed row; the agency and mailbox rows are their own adapters

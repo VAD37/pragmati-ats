@@ -1,0 +1,25 @@
+# Cohort order, slots 3 and 8. First role title | earlier responsibility
+Software Engineering Intern | Wrote a reconciliation script comparing reviewer assignments before and after migration. Tested that unresolved disputes stayed assigned to their original operator.
+Junior Payments Developer | Added an import check for a voucher issuer that sometimes supplied redemption labels more than once in the same file.
+Systems Support Engineer | Ran connection tests before moving older applications behind a service proxy. Wrote down which workloads still used a host IP instead of the published hostname.
+Junior Operations Engineer | Recorded unused switch ports and network addresses at a lab site before teams transferred test nodes to new racks.
+Support Engineer | Probed media processing workers during an overnight test stream and isolated a bad retry case to a single storage volume.
+Infrastructure Support Analyst | Logged connection failures after a change to employee Wi-Fi and wrote a checklist for teams using old print controller software.
+Associate Web Developer | Reworked page titles and links in a municipal web directory so each venue page made sense when opened from search engines.
+Front-end Intern | Fixed focus when customers left the shopping basket to check their receipt address. Documented the problem using two browser profiles.
+Data Operations Associate | Added row totals and rejection reasons while processing historical street lighting data for a migration.
+Reporting Intern | Reconciled figures between account age reports and the trial balance. Flagged loan records that used different customer codes in the two files.
+Junior Application Developer | Added subject filters and appointment reminders to a small tutoring system. Verified that volunteers with multiple schools received only one reminder per session.
+Software Developer Intern | Added a clear error state for consultation files that opened in an unsupported spreadsheet format or had no meter account digits.
+Junior API Developer | Introduced a read-only sign-in for event timing staff and recorded the minimum fields they needed for bib pickup morning.
+Software Support Engineer | Maintained a compatibility list for attachment formats accepted by managed school laptops and recorded how each operating system reported blocked files.
+Cloud Support Associate | Went through a campus asset spreadsheet to match deployed DNS names with the staff member who maintained each service.
+Systems Operations Intern | Assisted with backup key rotation in two test offices. Verified the older encryption key stayed reachable through the documented retention period.
+Junior Unity Developer | Added a level-preview panel for puzzle designers that displayed memory and lighting information from development builds.
+Gameplay Prototype Developer | Built a classroom exercise with simple reset controls and watched instructors use it on low-spec desktops during practice.
+Online Services Intern | Fixed a navigation bug in a test locker that failed to show paid items before the user's profile data finished loading.
+Junior Server Developer | Added an endpoint reporting room assignment for tournament officials testing multiple rounds across two regions.
+Associate Insurance Developer | Corrected a missing date-of-birth check in an adviser dashboard and tested how existing customer records appeared after verification.
+Junior Integration Developer | Kept an inbound transfer register for accounting files and added a checksum comparison before files were marked ready.
+Software QA Trainee | Reproduced accessibility and sign-in defects reported from kiosks. Logged a short device and software inventory against each report.
+Manual Test Engineer | Compared timestamps on appointment letters and confirmation messages after the application started displaying clinic opening hours in a new timezone.

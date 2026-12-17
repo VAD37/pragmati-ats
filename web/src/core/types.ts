@@ -78,13 +78,16 @@ export interface IntegrityReview { decision: 'confirmed' | 'cleared'; by: string
 export interface Integrity { status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null; review_scope?: string }
 export interface IntegrityRow { cv_id: string; display_name: string; score: number; band: Band; status: 'clear' | 'flagged'; findings: Finding[]; reviewed?: IntegrityReview | null }
 export interface IntegrityReport { flagged: IntegrityRow[]; cleared: number; reviewed: number }
-export interface SecondReason { text: string; line_ids?: string[]; line_refs?: string[] }
+export interface SecondReason { text: string; kind?: string; verdict?: Verdict; line_ids?: string[]; line_refs?: string[] }
 export interface SecondPass {
   status: 'none' | 'pending' | 'done' | 'unavailable'; model?: string; label?: string; score?: number; band?: Band; delta?: number; disagrees?: boolean;
   reasons?: (SecondReason | string)[]; integrity?: Integrity; cost_usd?: number; cached?: boolean; at?: string; unavailable_reason?: 'ai_off' | 'budget' | 'ai_quota' | 'ai_error' | string;
   unavailable_label?: string;
 }
-export interface SecondPassEstimate { run_id?: string; n: number; cached?: number; estimate_usd: number; already_done?: number }
+export interface SecondPassEstimate {
+  run_id?: string; n: number; cached?: number; cold?: number; cache_only?: boolean; estimate_usd: number; already_done?: number;
+  todo_cv_ids?: (string | number)[]; cached_cv_ids?: (string | number)[];
+}
 export interface CheckReason { cv_id: string; display_name: string; kind: string; label: string; source: 'first_pass' | 'second_pass' }
 export interface ShortlistCheck { status: 'passed' | 'pending' | 'failed' | 'unavailable'; reasons: CheckReason[] }
 export interface PullResult { run_id: string | number | null; received: number; already_ingested: number }

@@ -10,7 +10,7 @@ from ats_core import criteria_lint, flow, handoff
 from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
-from ats_core.engine import Engine
+from ats_core.engine import Engine, provider_of
 from ats_core.fixture_profiles import selected_profile
 from ats_core.locks import recompute
 from ats_core.pipeline.extract import NoAutomatedAI
@@ -52,19 +52,6 @@ def cv_bytes(tenant: Tenant, name: str) -> bytes:
     return (fixtures_dir() / "cvs" / tenant.name / name).read_bytes()
 
 
-def cold_demo_batches(db: DB, engine: Engine, tenant: Tenant, seed: dict) -> int:
-    """Make each job's demo batch cold again: drop its extraction-cache entries. Preloaded files stay cached, so reset costs ~$0."""
-    keep, drop = set(), set()
-    for j in seed.get("jobs", []):
-        for names, bucket in ((j.get("preloaded", []), keep), (j.get("demo_batch", []), drop)):
-            for f in names:
-                try:
-                    bucket.add(engine.extraction_key(f, cv_bytes(tenant, f), j["criteria"]))
-                except FileNotFoundError:
-                    log.warning("demo file missing: %s", f)
-    return engine.cache.delete(sorted(drop - keep))
-
-
 def cache_path(tenant: Tenant):
     return fixtures_dir() / "ai_cache" / f"{tenant.name}.json"
 
@@ -77,10 +64,10 @@ def load_fixture_cache(engine: Engine, tenant: Tenant) -> int:
     data = json.loads(p.read_text(encoding="utf-8"))
     entries = data.get("entries", {})
     for k, v in entries.items():
-        engine.cache.put(k, v)
+        engine.cache.put_fixture(k, v)
     for k, reason in (data.get("unassessed") or {}).items():  # the model read the CV and could not assess it: replay that, not a stale miss
         if k not in entries:
-            engine.cache.put(k, {"unassessed": reason})
+            engine.cache.put_fixture(k, {"unassessed": reason})
     return len(entries)
 
 
@@ -97,20 +84,26 @@ def emit_stale(db: DB) -> int:
 
 
 def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
-    """With ATS_AUTOMATED_AI=off the engine's AI client is swapped for one that refuses, so a reset can never spend: cache hit or rules only."""
-    saved = engine.ai
-    if not automated_ai():
-        engine.ai = NoAutomatedAI()
-    try:
-        out = _reset(db, engine, tenant, ports)
-        if not automated_ai():
-            out["stale"] = emit_stale(db)
-        return out
-    finally:
-        engine.ai = saved
+    """Real providers never run on reset. A local mock may still simulate a fresh assessment."""
+    replay = not automated_ai() or engine.ai_mode != "mock" or provider_of(engine.ai) == "anthropic"
+    out = _reset(db, engine, tenant, ports, NoAutomatedAI() if replay else None)
+    if replay:
+        out["stale"] = emit_stale(db)
+    from ats_core.showcase import add_pool, upgrade_originals
+    upgrade_originals(db, tenant)
+    if expanded_pool(tenant):
+        out["pool"] = add_pool(engine)
+    return out
 
 
-def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
+def expanded_pool(tenant: Tenant) -> bool:
+    return (os.environ.get("ATS_SHOWCASE_POOL") == "on"
+            and os.environ.get("ATS_AUTH_MODE", "demo") == "demo"
+            and selected_profile(tenant) is None
+            and bool(tenant.get("showcase_pool")))
+
+
+def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None, ai=None) -> dict:
     seed = read_seed(tenant)
     profile = selected_profile(tenant)
     if profile is not None:
@@ -124,6 +117,10 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
         if callable(clear):
             clear()
     meta = {c["file"]: {k: v for k, v in c.items() if k != "file"} for c in seed.get("candidates", [])}
+    for job in seed["jobs"]:
+        for name in job.get("demo_batch", []):
+            if name.endswith(".txt"):
+                meta.setdefault(name, {})["demo_original"] = True
     with db.tx(None) as cur:
         cur.execute(f"TRUNCATE {TRUNC} RESTART IDENTITY CASCADE")
         cur.execute("UPDATE ai_calls SET run_id=NULL, cv_id=NULL")
@@ -140,7 +137,6 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
                  J(j.get("preloaded", [])), J(j.get("demo_batch", []))))
     sync_rls_tiers(db, tenant)
     load_fixture_cache(engine, tenant)
-    cold_demo_batches(db, engine, tenant, seed)
     with db.tx() as cur:
         cur.execute("SELECT * FROM jobs ORDER BY id")
         jobs = cur.fetchall()
@@ -156,12 +152,12 @@ def _reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
         files = [(f, cv_bytes(tenant, f), meta.get(f)) for f in job["preloaded"] if f not in skip]
         if files:
             rid = engine.create_run(job["id"], [f[0] for f in files], emit_upload=False)
-            engine.run_sync(rid, job, files)
+            engine.run_sync(rid, job, files, ai=ai)
         if job["confidentiality"] == "standard":
             for b in (b for b in rolloffs if feeds(b, job)):
                 m = {**{k: v for k, v in meta.get(b["file"], {}).items() if k == "display_name"}, "source_type": "internal_bench", "engineer_ref": b["external_id"], "rolloff_date": b["rolloff_date"],
                      "bench_rolloff_date": b["rolloff_date"], "skills": b.get("skills", [])}
-                engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m)
+                engine.ingest_cv(job, b["file"], cv_bytes(tenant, b["file"]), None, m, ai=ai)
     with db.tx(None) as cur:
         for s in seed.get("submittals", []):
             cur.execute("SELECT candidate_id FROM cv_documents WHERE filename=%s AND job_id=%s LIMIT 1", (s["file"], s["job_id"]))

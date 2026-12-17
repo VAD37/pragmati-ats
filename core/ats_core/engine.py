@@ -26,7 +26,8 @@ from ats_core.pipeline import (  # noqa: F401  (contract signatures)
     scan_injection,
     score,
 )
-from ats_core.pipeline.extract import AINotAllowed, AIQuota, AITimeout
+from ats_core.pipeline.assess import assessment_keys, fingerprint
+from ats_core.pipeline.extract import AINotAllowed, AIQuota, AIRefusal, AITimeout, NoAutomatedAI, prompt_doc
 from ats_core.pipeline.mask import find_names
 from ats_core.pipeline.parse import UNREADABLE_REASONS
 from ats_core.run_budget import screening_run
@@ -125,14 +126,14 @@ class Engine:
     def __init__(self, tenant: Tenant, db: DB, ai=None, ai_mode: str = "mock"):
         self.tenant, self.db, self.ai, self.ai_mode = tenant, db, ai, ai_mode
         self.sp_ai = None  # the second-check client (tenant second_pass model); set by the app
-        self.cache = DbCache(db)
+        self.cache = DbCache(db, tenant.name)
         self._sem: asyncio.Semaphore | None = None
 
     # ---- controls -------------------------------------------------------------------------
     def spent(self, cur) -> float:
         return allowance.month_spent(cur)
 
-    def make_ctx(self, ignore_budget: bool = False, ai=None) -> PipelineCtx:
+    def make_ctx(self, ignore_budget: bool = False, ai=None, *, second: bool = False) -> PipelineCtx:
         """Kill switch > provider hold > allowance > injected fault. Each fallback carries its own reason."""
         with self.db.tx() as cur:
             ai_on = bool(setting(cur, "ai_on", True))
@@ -152,8 +153,22 @@ class Engine:
             elif held or credit_stop:
                 fault = "budget"
             degraded.sync(cur)
-        return PipelineCtx(ai=ai if ai is not None else self.ai, ai_enabled=ai_on, fault=fault or None, cache=self.cache, model=self.tenant.model,
-                           prompt=self.tenant.prompt)
+        ctx = self.cache_context(ai=ai, second=second)
+        ctx.ai_enabled, ctx.fault = ai_on, fault or None
+        return ctx
+
+    def cache_context(self, ai=None, *, second: bool = False) -> PipelineCtx:
+        sp = self.tenant.second_pass if second else {}
+        configured = self.sp_ai if second else self.ai
+        client = configured if ai is None else ai
+        cache_client = configured if isinstance(client, NoAutomatedAI) else client
+        provider = provider_of(cache_client) or self.ai_mode
+        return PipelineCtx(ai=client, ai_enabled=True, fault=None, cache=self.cache,
+                           model=getattr(cache_client, "model", sp.get("model", self.tenant.model)),
+                           prompt=sp.get("prompt", self.tenant.prompt),
+                           cache_scope=(self.tenant.name, "second" if second else "first", provider),
+                           effort=getattr(cache_client, "effort", sp.get("effort", "low")),
+                           max_tokens=getattr(cache_client, "max_tokens", sp.get("max_tokens", 3000)))
 
     def probe_ai(self, actor: str | None = None, automated: bool = False) -> dict:
         """One tiny call. Never while the kill switch is on. Success ends a provider incident (unless a provider_limit fault is still set)."""
@@ -224,11 +239,11 @@ class Engine:
     def extraction_key(self, filename: str, data: bytes, criteria: dict) -> str:
         return assess_key(self._preview_doc(filename, data), criteria_of(criteria), self.tenant.model, self.tenant.prompt)
 
-    def preview_key(self, filename: str, data: bytes, criteria: dict) -> str | None:
+    def preview_keys(self, filename: str, data: bytes, criteria: dict) -> tuple[str, ...]:
         masked = self._preview_doc(filename, data)
         if masked.needs_ocr or not any(line.text.strip() for line in masked.lines):
-            return None
-        return assess_key(masked, criteria_of(criteria), self.tenant.model, self.tenant.prompt)
+            return ()
+        return assessment_keys(masked, prompt_doc(masked), criteria_of(criteria), self.cache_context())
 
     # ---- one CV ---------------------------------------------------------------------------
     @staticmethod
@@ -275,6 +290,11 @@ class Engine:
         integ = integrity.report(found, sc, masked.lines, crit, flags)
         partial = ex.fallback_reason == "low_confidence" or (not doc.needs_ocr and len(doc.lines) < 3)
         ingest = "needs_ocr" if doc.needs_ocr else ("partial" if partial else "complete")
+        # The built-in sample's line transcript preserves the original evidence IDs.
+        # Only explicitly seeded samples can attach their typeset PDF as the original.
+        if meta.get("demo_original"):
+            from ats_core.fixture_profiles import sample_original
+            filename, data = sample_original(self.tenant, filename, data)
         sha = hashlib.sha256(data).hexdigest()
         src = meta.get("source_type") or "external_direct"
         agency = meta.get("agency")
@@ -335,6 +355,7 @@ class Engine:
                  J(counts), run_id),
             )
             cv_id = cur.fetchone()["id"]
+            self.cache.link(cur, cv_id, ex.cache_key)
             files.store(cur, sha, filename, data)  # the original bytes, for "open the original" (content-addressed: one row per file)
             for ml in masked.lines:
                 rl = raw_lines.get(ml.id)
@@ -472,13 +493,13 @@ class Engine:
         cur.execute("SELECT kind FROM runs WHERE id=%s", (run_id,))
         return (cur.fetchone() or {}).get("kind") == "rescore"
 
-    def run_sync(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]]):
+    def run_sync(self, run_id: int, job: dict, files: list[tuple[str, bytes, dict | None]], ai=None):
         ids = self.start_run(run_id)
         if ids is None:
             return
         try:
             for item_id, file in zip(ids, files, strict=True):
-                self.process_item(run_id, item_id, job, *file)
+                self.process_item(run_id, item_id, job, *file, ai=ai)
         finally:
             self.finish_run(run_id)
 
@@ -490,18 +511,21 @@ class Engine:
             async with self._sem:
                 await asyncio.to_thread(self.process_item, run_id, item_id, job, *file, ai)
 
-        try:
-            ids = await asyncio.to_thread(self.start_run, run_id)
-            if ids is None:
-                return
-            work = list(zip(ids, files, strict=True))
-            # Drain siblings even when one failed outside its normal error handler.
-            results = await asyncio.gather(*(one(*pair) for pair in work), return_exceptions=True)
-            if any(isinstance(r, BaseException) for r in results):
-                log.error("Import %s had worker failures", run_id)
-        except Exception:
-            log.exception("Import %s interrupted", run_id)
-        await asyncio.to_thread(self.finish_run, run_id)
+        from ats_core.readcache import importing
+
+        with importing():
+            try:
+                ids = await asyncio.to_thread(self.start_run, run_id)
+                if ids is None:
+                    return
+                work = list(zip(ids, files, strict=True))
+                # Drain siblings even when one failed outside its normal error handler.
+                results = await asyncio.gather(*(one(*pair) for pair in work), return_exceptions=True)
+                if any(isinstance(r, BaseException) for r in results):
+                    log.error("Import %s had worker failures", run_id)
+            except Exception:
+                log.exception("Import %s interrupted", run_id)
+            await asyncio.to_thread(self.finish_run, run_id)
 
     # ---- re-score keyword rows once the AI is back ---------------------------------------------
     RESCORABLE = ("ai_off", "ai_quota", "budget", "ai_timeout", "ai_error")  # low_confidence / refusal are the CV itself: a re-score will not fix it
@@ -529,6 +553,7 @@ class Engine:
         sc = score(ex, crit, lines, sort_by=self.tenant.sort_by, doc_flags=[*(d["flags"] or []), *(["hidden_text"] if pm.get("hidden_spans") else [])])
         with self.db.tx() as cur:
             cur.execute("UPDATE cv_documents SET extraction=%s WHERE id=%s", (J(to_dict(ex)), cv_id))
+            self.cache.link(cur, cv_id, ex.cache_key)
             cur.execute("UPDATE scores SET score=%s, band=%s, bucket=%s, reason=%s, rule_version=%s, detail=%s, screened_by=%s WHERE cv_id=%s AND job_id=%s",
                         (sc.score, sc.band, sc.bucket, sc.reason, sc.rule_version, J(to_dict(sc)), sc.screened_by, cv_id, job["id"]))
             cur.execute("INSERT INTO ai_calls(run_id, job_id, cv_id, model, tokens_in, tokens_out, cost_usd, cache_hit, latency_ms, screened_by, fallback_reason, credited,"
@@ -587,36 +612,9 @@ class Engine:
         the keyword draft. Never raises for an AI problem: `fallback_reason` says why the AI was not used."""
         cleaned, dropped = jobdraft.clean(text, names)
         model = self.tenant.model
-        key = jobdraft.draft_key(cleaned, model)
         ctx = self.make_ctx()
-        raw, reason, cost, hit, usage = None, None, 0.0, False, {}
-        cached = self.cache.get(key) if ctx.ai_enabled else None
-        if cached and isinstance(cached.get("draft"), dict):
-            raw, hit = cached["draft"], True
-        elif not ctx.ai_enabled:
-            reason = "ai_off"
-        elif ctx.fault:
-            reason = {"budget": "budget", "provider_limit": "ai_quota"}.get(ctx.fault, "fault")
-        elif getattr(ctx.ai, "draft_criteria", None) is None:
-            reason = "no_ai"
-        else:
-            try:
-                got = ctx.ai.draft_criteria(cleaned)
-                usage = got.pop("usage", {}) or {}
-                raw = got
-                self.cache.put(key, {"draft": raw, "model": model, "cost_usd": usage.get("cost_usd", 0)})
-            except AINotAllowed:
-                reason = "ai_off"
-            except AIQuota:
-                reason = "ai_quota"
-                with self.db.tx() as cur:
-                    degraded.open_provider(cur)
-            except AITimeout as e:
-                reason, usage = "ai_timeout", getattr(e, "usage", None) or {}
-            except Exception as e:  # noqa: BLE001  any AI failure falls back to keywords
-                log.warning("job draft AI call failed: %s", type(e).__name__)
-                reason, usage = "ai_error", getattr(e, "usage", None) or {}
-            cost = float(usage.get("cost_usd") or 0)
+        raw, reason, hit, usage = self._draft_reply(cleaned, ctx)
+        cost = float(usage.get("cost_usd") or 0)
         source = "ai" if raw is not None else "keywords"
         crit = jobdraft.normalize(raw) if raw is not None else None
         if crit is None or not jobdraft.enough(crit):
@@ -631,6 +629,59 @@ class Engine:
             emit(cur, "job.drafted", {"source": source, "cost_usd": cost, "cached": hit, "masked": dropped, "reason": reason}, actor=actor)
         return {"title": crit["title"], "criteria": crit, "source": source, "fallback_reason": None if source == "ai" else reason,
                 "cost_usd": round(cost, 6), "cached": hit, "masked": dropped, "cleaned": cleaned}
+
+    def _draft_reply(self, cleaned: str, ctx: PipelineCtx) -> tuple[dict | None, str | None, bool, dict]:
+        if not ctx.ai_enabled:
+            return None, "ai_off", False, {}
+        recipe = fingerprint(jobdraft.DRAFT_SYSTEM, jobdraft.DRAFT_SCHEMA)
+        key = fingerprint("job-draft-v1", ctx.cache_scope, ctx.model, recipe, jobdraft.DRAFT_EFFORT,
+                          jobdraft.DRAFT_MAX_TOKENS, jobdraft.render_user(cleaned))
+        fixture = self.cache.fixture_key(jobdraft.draft_key(cleaned, ctx.model))
+
+        def replay():
+            cached = self.cache.get(key)
+            if (not cached and jobdraft.DRAFT_EFFORT == "low" and jobdraft.DRAFT_MAX_TOKENS == 1500
+                    and recipe == "702c6ce4d9ec7baf2fa4ede479b1189a87520d2fbc330bc249208373eb15f7a1"):
+                cached = self.cache.get(fixture)
+            if cached and isinstance(cached.get("draft"), dict):
+                return cached["draft"], None, True, {}
+            if cached and cached.get("draft_failure"):
+                return None, cached["draft_failure"], True, {}
+            return None
+
+        if (stored := replay()) is not None:
+            return stored
+        if ctx.fault:
+            return None, {"budget": "budget", "provider_limit": "ai_quota"}.get(ctx.fault, "fault"), False, {}
+        if getattr(ctx.ai, "draft_criteria", None) is None:
+            return None, "no_ai", False, {}
+        with self.cache.claim(key):
+            if (stored := replay()) is not None:
+                return stored
+            usage = {}
+            try:
+                got = ctx.ai.draft_criteria(cleaned)
+                usage = got.get("usage") or {}
+                raw = jobdraft.normalize(got)
+                self.cache.put(key, {"draft": raw, "model": ctx.model, "cost_usd": usage.get("cost_usd", 0)})
+                return raw, None, False, usage
+            except AINotAllowed:
+                return None, "ai_off", False, {}
+            except AIQuota:
+                with self.db.tx() as cur:
+                    degraded.open_provider(cur)
+                return None, "ai_quota", False, {}
+            except AITimeout as e:
+                return None, "ai_timeout", False, getattr(e, "usage", None) or {}
+            except AIRefusal as e:
+                self.cache.put(key, {"draft_failure": "ai_error"})
+                return None, "ai_error", False, getattr(e, "usage", None) or {}
+            except Exception as e:  # noqa: BLE001  any AI failure falls back to keywords
+                usage = getattr(e, "usage", None) or usage
+                if usage.get("tokens_in") or usage.get("tokens_out") or usage.get("cost_usd"):
+                    self.cache.put(key, {"draft_failure": "ai_error"})
+                log.warning("job draft AI call failed: %s", type(e).__name__)
+                return None, "ai_error", False, usage
 
     def pool_plan(self, cur, job: dict) -> tuple[list[dict], int]:
         """(source CVs to copy, candidates already in this job). Source = the latest scored CV per candidate in the jobs the caller sees."""
@@ -664,7 +715,7 @@ class Engine:
             out.append(r["id"])
         return out
 
-    def score_pool_cv(self, job: dict, cv_id: int, run_id: int) -> None:
+    def score_pool_cv(self, job: dict, cv_id: int, run_id: int, ai=None) -> None:
         """Assess + score one copied CV for this job (as ingest_cv does, from the stored masked lines)."""
         from ats_core import views
 
@@ -676,7 +727,7 @@ class Engine:
         pm = d["parsed_meta"] or {}
         masked = MaskedDoc(lines=lines, counts=d["pii_counts"] or {}, needs_ocr=bool(pm.get("needs_ocr")) and not lines,
                            pages=pm.get("pages", 1), names=pm.get("names", []))
-        ctx = self.make_ctx()
+        ctx = self.make_ctx(ai=ai)
         with screening_run(self.db, run_id):
             ex = assess(masked, crit, ctx)
         flags = list(d["flags"] or [])
@@ -685,6 +736,7 @@ class Engine:
         with self.db.tx() as cur:
             cur.execute("UPDATE cv_documents SET extraction=%s, parsed_meta=parsed_meta || %s WHERE id=%s",
                         (J(to_dict(ex)), J({"integrity_status": integ["status"]}), cv_id))
+            self.cache.link(cur, cv_id, ex.cache_key)
             cur.execute(
                 "INSERT INTO scores(cv_id, job_id, score, band, bucket, reason, rule_version, detail, screened_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)"
                 " ON CONFLICT (cv_id, job_id) DO UPDATE SET score=EXCLUDED.score, band=EXCLUDED.band, bucket=EXCLUDED.bucket, reason=EXCLUDED.reason,"
@@ -707,11 +759,11 @@ class Engine:
                 kinds = integrity.summary_kinds(integ)
                 emit(cur, "cv.integrity_flagged", {**base, "kinds": kinds, "n": len(integ["findings"]), "what": integrity.short(kinds)})
 
-    def score_pool_run(self, run_id: int, job: dict, cv_ids: list[int]) -> None:
+    def score_pool_run(self, run_id: int, job: dict, cv_ids: list[int], ai=None) -> None:
         self.start_run(run_id)
         for cid in cv_ids:
             try:
-                self.score_pool_cv(job, cid, run_id)
+                self.score_pool_cv(job, cid, run_id, ai=ai)
                 with self.db.tx() as cur:
                     cur.execute("UPDATE run_items SET stage='scored', ingest='complete' WHERE run_id=%s AND cv_id=%s", (run_id, cid))
             except Exception as e:

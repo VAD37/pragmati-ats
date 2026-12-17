@@ -69,7 +69,9 @@ export const api = {
   shortlist: (id: string) => get<Shortlist>(`/api/shortlists/${id}`),
   createLink: (sid: string, expiry_hours: number, blind: boolean, confirm_keyword_only = false, confirm_unchecked = false) => post<Link>(`/api/shortlists/${sid}/links`, { expiry_hours, blind, ...(confirm_keyword_only ? { confirm_keyword_only: true } : {}), ...(confirm_unchecked ? { confirm_unchecked: true } : {}) }),
   removeFromShortlist: (sid: string, cv: string) => req<FlowShortlist>('DELETE', `/api/shortlists/${sid}/items/${encodeURIComponent(cv)}`),
-  secondPass: (job: string, cv_ids: string[], dry_run = false) => post<SecondPassEstimate>(`/api/jobs/${job}/second-pass`, dry_run ? { cv_ids, dry_run: true } : { cv_ids }),
+  secondPass: (job: string, ids: string[], dry_run = false) => post<SecondPassEstimate>(`/api/jobs/${job}/second-pass`, {
+    cv_ids: MOCK ? ids : ids.map(Number), ...(dry_run ? { dry_run: true } : {}),
+  }),
   rescoreAi: (job: string) => post<{ run_id: string; n: number; est_cost_usd: number }>(`/api/jobs/${job}/rescore-ai`, { scope: 'fallback' }),
   allowance: () => get<Allowance>('/api/allowance'),
   requestAllowance: (amount_usd: number, reason: string) => post<AllowanceRequest>('/api/allowance/requests', { amount_usd, reason }),

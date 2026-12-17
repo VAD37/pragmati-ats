@@ -1,6 +1,8 @@
 # Status
 
-Updated: 14 Dec 2026 17:40 GMT+7. Next updates: 15 Dec 12:00 and 20:00 (freeze).
+17 Dec 2026 release candidate. The last verified live baseline is `7a2c183`. The new Silico package includes 120 synthetic PDFs with recorded Haiku assessments. Manual second checks are available from the ranked list within the tenant cap. Keep the separate 120-profile pilot local. See [deployment and replay](README.md) for operational details.
+
+## Historical snapshot from 14 Dec 2026
 
 | Deployment | URL | Commit | State |
 |---|---|---|---|
@@ -13,7 +15,7 @@ Updated: 14 Dec 2026 17:40 GMT+7. Next updates: 15 Dec 12:00 and 20:00 (freeze).
 - Reset cost $0.00 on both tenants. The seed check found every preloaded CV.
 - Live smoke, GET only: both tenants green. The MCP handshake works.
 
-## Zero AI cost on live
+## Historical demo spending rules
 - **The live deployment calls the AI only when a person acts.** This is `ATS_AUTOMATED_AI=off`: no probe loop, no automatic re-score, and a reset never calls the AI.
 - **Demo data:** Haiku results recorded once, locally, for $0.02 (`fixtures/ai_cache/`), and replayed on every reset.
 - **Remaining live spend:**

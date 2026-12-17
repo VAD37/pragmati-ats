@@ -411,7 +411,7 @@ def _lookup(cur, name: str, p: dict) -> tuple[str | None, dict]:
 def emit(cur, name: str, props: dict | None = None, actor: str | None = None) -> int:
     if name not in REGISTRY:
         raise UnknownEvent(name)
-    readcache.bump()  # an event means state changed (also from background runs, which no request wraps)
+    readcache.event(name, props)
     p = {"tenant": TENANT["name"] or os.environ.get("ATS_TENANT", "unknown"), **(props or {})}
     for k in ("file", "filename", "display_name", "name_guess"):
         p.pop(k, None)  # candidate names live in filenames; they never reach an event

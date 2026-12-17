@@ -4,6 +4,8 @@
 Run LOCALLY, never on the node:
     ATS_DEV_AI_CAP_USD=0.50 ANTHROPIC_API_KEY=... uv run python scripts/build_fixture_cache.py [carbon|silico|all] [--second-pass] --confirm-spend
 
+--showcase-pool selects only the 120 synthetic Silico PDFs and their assigned jobs.
+
 --new-job records the "Use sample" path of the new-job flow: the draft for fixtures/sample_jd/<tenant>.json (one small call, keyed by
 the masked job text + job_draft_v1 + model) and the first-pass scores of every pool CV against the criteria that draft gives, so on live
 "Use sample" -> Confirm -> "Rank the pool" replays at $0. If the person edits the criteria, the pool is scored fresh (inside AI_BUDGET_USD).
@@ -90,6 +92,21 @@ def pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
     return out + intake_pairs(tenant)
 
 
+def showcase_pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
+    from ats_core.config import fixtures_dir
+
+    root = fixtures_dir() / tenant["showcase_pool"]
+    jobs = {j["id"]: j["criteria"] for j in read_seed(tenant)["jobs"]}
+    out = []
+    for person in json.loads((root / "manifest.json").read_text(encoding="utf-8"))["candidates"]:
+        path = (root / person["file"]).resolve()
+        if not path.is_relative_to(root.resolve()) or path.suffix.lower() != ".pdf":
+            raise ValueError("Unexpected showcase document")
+        job = person["job_id"]
+        out.append((job, path.name, path.read_bytes(), jobs[job]))
+    return out
+
+
 def intake_pairs(tenant: Tenant) -> list[tuple[str, str, bytes, dict]]:
     """The job-board feed (fixtures/intake/<tenant>.json): a pull on live replays these replies, so it costs $0.
     The name is the feed file name, exactly as the pull hands it to the engine (it feeds the masking, so the cache key)."""
@@ -174,13 +191,14 @@ def recorded(tenant: Tenant, out_dir: Path | None = None) -> set[str]:
     return set(old.get("entries") or {}) | set(old.get("unassessed") or {})
 
 
-def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None, new_job: dict | None = None) -> tuple[int, list[tuple]]:
+def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None, new_job: dict | None = None,
+           *, showcase: bool = False) -> tuple[int, list[tuple]]:
     """(pairs in all, [(job, name, data, crit, masked, key)] for the pairs whose key is not in the file yet).
     new_job: criteria of the sample new job; every pool CV is paired with it instead of its own job."""
     eng = Engine(tenant, None)
     model, prompt = mode_of(tenant, second)
     have = recorded(tenant, out_dir)
-    ps = pairs(tenant)
+    ps = showcase_pairs(tenant) if showcase else pairs(tenant)
     if new_job is not None:
         ps = list({name: ("new-job", name, data, new_job) for _j, name, data, _c in ps}.values())
     out = []
@@ -194,17 +212,19 @@ def misses(tenant: Tenant, second: bool = False, out_dir: Path | None = None, ne
     return len(ps), out
 
 
-def estimate(tenant: Tenant, second: bool = False, out_dir: Path | None = None, new_job: dict | None = None) -> tuple[int, int, float]:
+def estimate(tenant: Tenant, second: bool = False, out_dir: Path | None = None, new_job: dict | None = None,
+           *, showcase: bool = False) -> tuple[int, int, float]:
     """(pairs in all, misses, dollars for the misses only)."""
     model, _ = mode_of(tenant, second)
-    n, todo = misses(tenant, second, out_dir, new_job)
+    n, todo = misses(tenant, second, out_dir, new_job, showcase=showcase)
     out_tokens = OUT_TOKENS_EST_SECOND if second else OUT_TOKENS_EST
     usd = sum(ai_ledger.estimate_usd(model, sum(len(ln.text) for ln in m.lines) + 1500 + 200 * len(crit.get("skills", [])), out_tokens)
               for _, _, _, crit, m, _ in todo)
     return n, len(todo), usd
 
 
-def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False, new_job: dict | None = None) -> dict:
+def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False, new_job: dict | None = None,
+           *, showcase: bool = False) -> dict:
     """Run the real assess path for every pair and MERGE into the existing file: earlier entries are kept, a pair that came back as a good
     AI answer is overwritten, a failed call (quota, timeout, error) changes nothing. A pair the model read and could not assess
     (low confidence, refusal) is recorded under `unassessed`, so a live reset replays that outcome instead of reporting a stale cache."""
@@ -215,7 +235,7 @@ def build(tenant: Tenant, ai, out_dir: Path | None = None, second: bool = False,
     old = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     entries, unassessed = dict(old.get("entries") or {}), dict(old.get("unassessed") or {})
     ok, bad, kept = 0, [], len(entries)
-    _, todo = misses(tenant, second, out_dir, new_job)  # a pair already in the file is never re-called
+    _, todo = misses(tenant, second, out_dir, new_job, showcase=showcase)  # a pair already in the file is never re-called
     for job_id, name, _data, crit, masked, key in todo:
         c = criteria_of(crit)
         ex = assess(masked, c, ctx)
@@ -247,7 +267,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--confirm-spend", action="store_true", help="actually call the model (the estimate is printed either way)")
     ap.add_argument("--second-pass", action="store_true", help="record the tenant's second check (second_pass block) instead of the first pass")
     ap.add_argument("--new-job", action="store_true", help="record the sample-JD draft and the pool scored against its criteria (first pass)")
+    ap.add_argument("--showcase-pool", action="store_true", help="only Silico showcase PDFs against their assigned jobs")
     a = ap.parse_args(argv[1:])
+    if a.showcase_pool and (a.tenant != "silico" or a.new_job or a.second_pass):
+        ap.error("--showcase-pool requires silico and selects the assigned first pass only")
     if a.new_job and a.second_pass:
         print("--new-job records the first pass only", file=sys.stderr)
         return 2
@@ -265,7 +288,7 @@ def main(argv: list[str]) -> int:
                 print(f"{t.name}: sample draft not recorded yet: 1 call (~${ai_ledger.estimate_usd(t.model, len(cleaned) + 1200, 600):.4f}); "
                       "the pool estimate below uses the keyword draft, the real one follows the recorded draft")
             crits[t.name] = new_job_criteria(cleaned, raw)
-        n, miss, usd = estimate(t, a.second_pass, new_job=crits.get(t.name))
+        n, miss, usd = estimate(t, a.second_pass, new_job=crits.get(t.name), showcase=a.showcase_pool)
         total += usd
         model, prompt = mode_of(t, a.second_pass)
         print(f"{t.name}: {n} CV x job pairs, {miss} not in the file yet (only these are sent), model {model} {prompt}, estimate ${usd:.4f}")
@@ -286,7 +309,7 @@ def main(argv: list[str]) -> int:
         if a.new_job:
             cleaned, _key, _raw = sample_draft(t)
             nj = new_job_criteria(cleaned, record_draft(t, ai))
-        rep = build(t, ai, second=a.second_pass, new_job=nj)
+        rep = build(t, ai, second=a.second_pass, new_job=nj, showcase=a.showcase_pool)
         print(f"{t.name}: {rep['sent']} sent, {rep['ok']} fresh, {rep['entries']} entries in all ({rep['kept']} before) -> {rep['path']}")
         for f in rep["failed"]:
             print(f"  NOT cached {f}")

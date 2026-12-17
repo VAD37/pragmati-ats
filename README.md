@@ -174,7 +174,12 @@ It never sees names, emails, phones or IDs (masked first), outputs a score or ba
 
 ### Cost on live
 
-The live node runs with `ATS_AUTOMATED_AI=off`: no code path calls the AI unless a person did something in that request. There is no provider probe loop (FDE "Probe now" only), no automatic re-score after an incident (press "Re-score with AI"), and a reset never calls the model. Resets replay `fixtures/ai_cache/<tenant>.json`, real-model replies recorded locally with `ATS_DEV_AI_CAP_USD=0.50 uv run python scripts/build_fixture_cache.py all --confirm-spend` (synthetic CVs, ledger-capped, rebuild after any prompt, mask or criteria change). A stale key scores that CV by keyword rules with a warn event, and `scripts/seed_check.py` counts those rows. `scripts/demo-reset.sh` fails if a reset moved the AI spend. The one thing that spends on live is a person dropping the demo batch, capped by `AI_BUDGET_USD`. `scripts/e2e.sh live` is a GET-only smoke; full walks run locally with mock AI.
+The public demo uses `ATS_AUTOMATED_AI=off` and `ATS_MANUAL_SECOND_AI=on`. Background scoring, showcase loads and resets replay recorded results at zero provider cost. A person can run a second check directly on the shortlist. Interactive requests that miss the cache can spend up to the existing tenant budget. A keyword score describes the scoring method, even when the provider is available.
+
+PostgreSQL keeps masked assessment and job draft responses across API restarts and demo resets. Tenant, model, provider, request settings, prompt, schema, criteria and masked content determine reuse. A simultaneous identical request waits for the first response. Removing a CV through erasure also removes linked runtime assessments. Preserve the DB volume across deploys. An interrupted call with no durable result may be billed again.
+
+For a new public Silico demo set `ATS_SHOWCASE_POOL=on`. Run `python -m ats_core.showcase` inside each demo API to upgrade the original samples and add configured PDFs without resetting existing work. Repeating the command skips loaded files. To audit the synthetic package locally run `ATS_DEV_AI_CAP_USD=0.50 uv run python scripts/build_fixture_cache.py silico --showcase-pool`. Estimate mode exits 2 without making calls. Only use `--confirm-spend` for an approved manual refresh of misses. Keep private profiles out of the package. See [the separate local pilot](silver/private_pilot.md) and [synthetic CV generator](fixtures/synthetic_pool/README.md).
+
 
 ### Silver benchmark
 

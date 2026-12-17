@@ -257,9 +257,18 @@ function spOf(s: Seed, shown: number): SecondPass {
   const score = Math.max(0, Math.min(100, seed?.score ?? def + ((h % 25) - 10)));
   const found = spFlag(s);
   const delta = score - shown;
+  const engineering = tenantId() === 'silico';
+  const criterion = MUST[tenantId()][1];
+  const verdict = s.must[1] === 'met' ? 'partial' : 'met';
+  const reasons = [
+    { kind: 'must_have', text: `${criterion}: ${verdict}`, verdict, line_ids: [engineering ? 'p1.L3' : 'p1.L4'] },
+    engineering
+      ? { kind: 'fit', text: 'The CV names production Go and Kubernetes. It gives measured latency for a service.', line_ids: ['p1.L3', 'p1.L5'] }
+      : { kind: 'fit', text: 'Basel reporting and portfolio size have figures. The years in the role are unstated.', line_ids: ['p1.L4', 'p1.L5'] },
+  ];
   return {
     status: 'done', ...SP_BASE, score, band: bandOf(score), delta, disagrees: bandOf(score) !== bandOf(shown) || Math.abs(delta) >= 15,
-    reasons: [{ text: 'Credit analysis and Basel reporting are described with figures.', line_ids: ['p1.L2', 'p1.L4'] }, { text: 'Portfolio size is stated, but the years are not dated.', line_ids: ['p1.L5'] }],
+    reasons,
     integrity: { status: found.length ? 'flagged' : 'clear', findings: found }, cost_usd: 0.012, cached: false, at: new Date().toISOString(),
   };
 }
@@ -782,10 +791,10 @@ async function route(t: Tenant, method: string, path: string, body?: unknown, fi
     const cvIds = (b.cv_ids as string[]) ?? [];
     if (cvIds.length > (CONFIG[t].second_pass?.max_cvs ?? 20)) throw Object.assign(new Error('too many'), { status: 400 });
     const seeds = seedsOf(t).filter((x) => cvIds.includes(x.id));
-    const done = seeds.filter((x) => spOf(x, 0).status !== 'none');
-    const todo = seeds.filter((x) => spOf(x, 0).status === 'none');
+    const done = seeds.filter((x) => ['done', 'pending'].includes(spOf(x, 0).status));
+    const todo = seeds.filter((x) => !done.includes(x));
     const estimate_usd = Math.round(todo.length * 0.012 * 100) / 100;
-    if (b.dry_run) return { n: todo.length, cached: 0, estimate_usd, already_done: done.length };
+    if (b.dry_run) return { n: todo.length, cached: 0, estimate_usd, already_done: done.length, todo_cv_ids: todo.map((row) => row.id), cached_cv_ids: [] };
     todo.forEach((x) => { state.spStart[x.id] = Date.now(); });
     ev('second_pass.started', { n: todo.length, model: 'Sonnet', estimate_usd, trigger: 'manual' });
     return { run_id: `sp-${++state.runSeq}`, n: todo.length, cached: 0, estimate_usd, already_done: done.length, __status: 202 };

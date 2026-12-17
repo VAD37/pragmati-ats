@@ -1,5 +1,6 @@
 """No API calls. Real run rows and the Anthropic adapter with a local messages double."""
 import asyncio
+import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -60,17 +61,19 @@ def test_parallel_holds_and_scope_cleanup(job_engine):
 
 
 class Messages:
-    def __init__(self, timeout=False):
+    def __init__(self, timeout=False, valid=False):
         self.messages = self
         self.calls = 0
         self.timeout = timeout
+        self.valid = valid
 
     def create(self, **kwargs):
         self.calls += 1
         if self.timeout:
             raise anthropic.APITimeoutError(request=httpx.Request("POST", "https://example.invalid"))
         # A malformed reply is still billed.
-        return SimpleNamespace(usage=SimpleNamespace(input_tokens=1000, output_tokens=400), stop_reason="end_turn", content=[])
+        content = [SimpleNamespace(type="text", text=json.dumps({"items": [], "confidence": 0.9}))] if self.valid else []
+        return SimpleNamespace(usage=SimpleNamespace(input_tokens=1000, output_tokens=400), stop_reason="end_turn", content=content)
 
 
 def test_retry_needs_fresh_hold(job_engine, monkeypatch):
@@ -92,7 +95,10 @@ def test_cache_then_cold_fallback_and_rescore(job_engine, monkeypatch):
     warm = ("warm.txt", cv_text("warmcache"), None)
     cold = ("cold.txt", cv_text("coldtest") + b"Performed integration tests on the order database.\n", None)
     seed = engine.create_run(job["id"], [warm[0]])
+    provider = Messages(valid=True)
+    monkeypatch.setattr(engine, "ai", AnthropicAI(client=provider))
     engine.run_sync(seed, job, [warm])
+    assert provider.calls == 1
     fake = Messages()
     monkeypatch.setattr(engine, "ai", AnthropicAI(client=fake))
     rid = engine.create_run(job["id"], [warm[0], cold[0]])
@@ -143,7 +149,11 @@ def test_async_upload_exhausted(job_engine, monkeypatch):
 def test_unscoped_engine_ingest_only_uses_cache(job_engine, monkeypatch):
     job, engine = job_engine
     doc = cv_text("cachedseed") + b"Conducted quarterly database security audits.\n"
-    engine.ingest_cv(job, "cachedseed.txt", doc)
+    seed = engine.create_run(job["id"], ["cachedseed.txt"])
+    provider = Messages(valid=True)
+    monkeypatch.setattr(engine, "ai", AnthropicAI(client=provider))
+    engine.run_sync(seed, job, [("cachedseed.txt", doc, None)])
+    assert provider.calls == 1
     fake = Messages()
     monkeypatch.setattr(engine, "ai", AnthropicAI(client=fake))
     hit = engine.ingest_cv(job, "cachedseed.txt", doc)

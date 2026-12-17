@@ -121,6 +121,9 @@ class PipelineCtx:
     cache: ExtractionCache = field(default_factory=DictCache)
     model: str = DEFAULT_MODEL
     prompt: str = "assess_v1"  # assess prompt version; assess_v2 also returns `fit`
+    cache_scope: tuple[str, str, str] | None = None  # tenant, operation, provider
+    effort: str = "low"
+    max_tokens: int = 3000
 
 
 def cache_key(masked: MaskedDoc, prompt_version: str, model: str) -> str:
@@ -323,10 +326,11 @@ class AnthropicAI:
 
     def draft_criteria(self, cleaned: str) -> dict:
         """One small call: masked job text -> draft criteria JSON (jobdraft.DRAFT_SCHEMA)."""
-        from .jobdraft import DRAFT_SCHEMA, DRAFT_SYSTEM, render_user
+        from .jobdraft import DRAFT_EFFORT, DRAFT_MAX_TOKENS, DRAFT_SCHEMA, DRAFT_SYSTEM, render_user
 
-        resp = self._create(model=self.model, max_tokens=1500, system=DRAFT_SYSTEM, messages=[{"role": "user", "content": render_user(cleaned)}],
-                            output_config={"effort": "low", "format": {"type": "json_schema", "schema": DRAFT_SCHEMA}})
+        resp = self._create(model=self.model, max_tokens=DRAFT_MAX_TOKENS, system=DRAFT_SYSTEM,
+                            messages=[{"role": "user", "content": render_user(cleaned)}],
+                            output_config={"effort": DRAFT_EFFORT, "format": {"type": "json_schema", "schema": DRAFT_SCHEMA}})
         tin, tout = resp.usage.input_tokens, resp.usage.output_tokens
         usage = {"tokens_in": tin, "tokens_out": tout, "cost_usd": cost_usd(self.model, tin, tout)}
         if resp.stop_reason == "refusal":

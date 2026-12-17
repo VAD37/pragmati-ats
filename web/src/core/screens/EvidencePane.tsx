@@ -13,7 +13,7 @@ import { DS, S, SECOND, roleLabel } from '../strings';
 import { EV_DS } from '../strings/evidence';
 import { IntegrityReport } from './IntegrityReport';
 import { OriginalFile } from './evidence/OriginalFile';
-import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection } from './SecondCheck';
+import { SECOND_ROLES, SecondCheckConfirm, SecondCheckSection, SecondCheckStatus } from './SecondCheck';
 import { SecondChip } from './listSecond';
 import '../styles/evidence.css';
 
@@ -133,6 +133,9 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
   const finding = findingOf(ev);
   const partial = (ev.ingest_facts?.status ?? ev.ingest) === 'partial';
   const sp = ev.second_pass;
+  const secondEnabled = cfg.second_pass?.enabled !== false;
+  const canRunSecond = secondEnabled && SECOND_ROLES.includes(session.role) && !manual && sp?.unavailable_reason !== 'no_text' &&
+    (sp?.status == null || sp.status === 'none' || sp.status === 'unavailable');
   const canErase = (session.role === 'fde' || session.role === 'admin') && ev.candidate_id != null && !ev.flags.includes('erased');
   const needWhy = (lowerBand || current === 'C' || current === 'D') && !shortlisted;
   const blockCause = lock === 'hard' || lock === 'placed' || ev.lock?.blocks ? <span className="tag" data-ds="lock">{EV_DS.hardLock}</span> : viewer ? <Tag>{S.evViewOnly}</Tag> : null;
@@ -167,12 +170,19 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
     catch { toast(S.eraseFailed, 'err'); }
     setBusy(false);
   };
-  const askSecond = async () => { try { setSecondAsk(await api.secondPass(jobId, [cvId], true)); } catch { toast(SECOND.estimateErr, 'err'); } };
-  const runSecond = async () => {
+  const askSecond = async () => {
+    if (!canRunSecond || secondBusy) return;
     setSecondBusy(true);
-    try { await api.secondPass(jobId, [cvId]); setSecondAsk(null); load(); onChanged(); }
+    try { setSecondAsk(await api.secondPass(jobId, [cvId], true)); }
+    catch { toast(SECOND.estimateErr, 'err'); }
+    finally { setSecondBusy(false); }
+  };
+  const runSecond = async (ids: string[]) => {
+    if (!secondEnabled || !SECOND_ROLES.includes(session.role) || !ids.length || secondBusy) return;
+    setSecondBusy(true);
+    try { await api.secondPass(jobId, ids); setSecondAsk(null); load(); onChanged(); }
     catch { toast(SECOND.startErr, 'err'); }
-    setSecondBusy(false);
+    finally { setSecondBusy(false); }
   };
 
   /** Blind summary draft (SIL 4.1): the criteria the CV meets, in the job's own words. The recruiter edits it before the client sees it. */
@@ -217,21 +227,23 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
         <header className="ev-card-head">
           <div className="ev-card-score">
             <BandChip band={current} score={manual ? null : ev.score.score} keyword={kw && !manual} />
-            <SecondChip sp={sp} size="md" />
+            {secondEnabled && sp?.status === 'done' && <SecondChip sp={sp} size="md" />}
             {ev.codility && <span className={`ingest mono num ${ev.codility.pass ? '' : 'ingest-warn'}`} data-ds="codility" title={S.evTipCodility}>{EV_DS.codility(ev.codility.pass, ev.codility.score, ev.codility.age_days)}</span>}
             {(ev.lock || ev.codility) && lock !== 'soft' && <span className={`ingest mono ${lock === 'hard' ? 'ingest-lock' : ''}`} data-ds="pod-lock" title={lock === 'hard' ? EV_DS.hardLockedWhy : undefined}>{lock === 'hard' ? EV_DS.hardLocked : lock === 'placed' ? EV_DS.placed : EV_DS.available}</span>}
             {ev.bench_rolloff_date && <span className="ingest mono num" data-ds="bench" title={S.evTipBench}>{EV_DS.bench(benchDays, dsDate(ev.bench_rolloff_date))}</span>}
             {ev.agency && <span className="ingest mono num" data-ds="agency" title={S.evTipAgency}>{EV_DS.agency(ev.agency, ev.owned_until ? dsDate(ev.owned_until) : '--')}</span>}
             {lock === 'soft' && <span className="ev-collision" role="note" data-ds="collision">{EV_DS.softLocked}{ev.lock?.message ? ` · ${ev.lock.message}` : ''}</span>}
-            {sp?.status === 'done' && cfg.second_pass?.enabled !== false && (
+            {secondEnabled && sp?.status === 'done' && (
               <button className="ev-compare" type="button" onClick={() => {
                 const header = secondSection.current?.querySelector<HTMLButtonElement>('button[aria-expanded]');
                 if (header?.getAttribute('aria-expanded') === 'false') header.click();
-                header?.focus();
-                header?.scrollIntoView?.({ block: 'start' });
+                header?.focus({ preventScroll: true });
+                // Scroll after the disclosure has added its reasons to the layout.
+                requestAnimationFrame(() => header?.scrollIntoView?.({ block: 'start' }));
               }}>{S.compareScores}</button>
             )}
-            <span className="grow" />
+            {secondEnabled && <SecondCheckStatus sp={sp} />}
+            {canRunSecond && <Button size="sm" className="ev-second-action" icon="shield" busy={secondBusy} onClick={() => void askSecond()}>{S.secTitle}</Button>}
             <Menu label={S.more} icon="more" iconOnly items={menu} />
           </div>
         </header>
@@ -245,7 +257,6 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
           )}
           {manual && <Facts title={S.noReadable} tone="lock" icon="file" items={[S.needsOcr]} />}
           {partial && <div className="ev-line ev-line-warn"><Ingest ev={ev} onRaw={() => setTab('masked')} /></div>}
-          {kw && !manual && <Facts title={S.keywordRules} icon="filter" />}
           {(ev.overridden_band || ev.flags.includes('years_inconsistent') || ev.flags.includes('duplicate')) && (
             <div className="row wrap">
               {ev.overridden_band && <Tag icon="sliders" title={ev.override?.reason ?? undefined}>{S.bandWas(ev.original_band, ev.overridden_band)}{ev.override ? ` · ${roleLabel(ev.override.by_role)} · ${fmtTime(ev.override.at).text}` : ''}</Tag>}
@@ -289,8 +300,8 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
         </div>
       </section>
       <div className="ev-more" ref={secondSection}>
-        {cfg.second_pass?.enabled !== false && (
-          <SecondCheckSection sp={sp} canRun={SECOND_ROLES.includes(session.role)} runBusy={secondBusy} onRun={() => void askSecond()} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />
+        {secondEnabled && sp?.status === 'done' && (
+          <SecondCheckSection sp={sp} first={musts} onJump={jump} review={rev} busy={busy} onReview={(d, n) => void review(d, n)} />
         )}
         {isFde && (
           <Disclosure label={S.audit} icon="activity">
@@ -329,7 +340,7 @@ export function EvidencePane({ cvId, jobId, shortlisted, lowerBand, askWhy, onSh
           <ul className="facts-list">{S.eraseFacts.map((f) => <li key={f}>{f}</li>)}</ul>
         </Modal>
       )}
-      {secondAsk && <SecondCheckConfirm n={1} est={secondAsk} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
+      {secondAsk && <SecondCheckConfirm people={[ev]} est={secondAsk} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={(ids) => void runSecond(ids)} />}
       {blindOpen && (
         <Drawer title={`${S.blindCv} · ${ev.display_name}`} width={960} testId="drawer" onClose={() => setBlindOpen(false)}
           footer={<>

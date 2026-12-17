@@ -90,3 +90,9 @@ Changes made from that evidence include named flag counts, linked jobs and candi
 The repeated cold read used browser captures of a single submission per tenant. Both workflows scored 10/12 for the six common actions. Readers found the role, send, reviewer and answer controls. They had to infer the exact change to the default selection and how to return from the guest tab. The browser test now also captures the actual single selection, Carbon approval and Silico release. These captures are synthetic. No timed human test was performed.
 
 Strict checks passed on 14 gated states per tenant with zero required skips. Ranked Carbon had 22 words and eight actions above the list, Silico 23 and nine. Row word maxima were ten and eight respectively. The production frontend build and 169 tests passed. Cold reviews used independent Codex agents. Owner review and a timed walkthrough remain unverified.
+
+## 17 Dec 2026 · Second check and original documents
+
+Recruiters had to open filters to find a second check. Both tenants now show it on the list and on the candidate. Cold screenshot readers flagged a count that included skipped people and a comparison that left the changed criterion unclear. The confirmation now names runnable people and separates skipped rows. The pane pairs both scores with their difference and the supporting lines. A fresh reader found the controls and identified the changed evidence. These were agent readings without human timing.
+
+The strict mock check measured 26 words and nine controls above Carbon rows and 27 and ten on Silico. Both evidence panes had six controls. Zero failures or required skips.

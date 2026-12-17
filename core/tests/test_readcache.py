@@ -75,3 +75,45 @@ def test_reads_that_arrive_together_compute_once():
 
     out = asyncio.run(go())
     assert calls == 1 and all(r.body == b"[]" for r in out)
+
+
+def test_import_snapshots_follow_writes_and_batch_end(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("ATS_READ_CACHE_S", "20")
+    rc = readcache.ReadCache()
+    get = SimpleNamespace(method="GET", url=SimpleNamespace(path="/api/jobs/test/ranked", query="include_bench=1"))
+    counter = 0
+
+    async def fetch(_):
+        nonlocal counter
+        counter += 1
+        return Response(str(counter).encode(), media_type="application/json")
+
+    async def read(role="recruiter", pod="a"):
+        return (await rc.serve(get, fetch, (role, pod))).body
+
+    async def go():
+        assert await read() != await read()
+        with readcache.importing():
+            one = await read()
+            readcache.event("file.triaged", {"run_id": 3})
+            assert await read() == one
+            assert await read(pod="b") != one and await read(role="viewer") != one
+            await rc.serve(SimpleNamespace(method="POST"), fetch, ("admin", "a"))
+            two = await read()
+            assert two != one
+            readcache.event("cv.integrity_reviewed", {})
+            assert await read() != two
+            with readcache.importing():
+                nested = await read()
+                assert await read() == nested
+            assert await read() != nested
+            monkeypatch.setattr(readcache, "IMPORT_TTL", 0.001)
+            readcache.bump()
+            old = await read()
+            await asyncio.sleep(0.01)
+            assert await read() != old
+        assert await read() != await read()
+
+    asyncio.run(go())

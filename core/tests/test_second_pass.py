@@ -77,13 +77,14 @@ def forget(c, ids):
     """Drop the second-check rows and their cached replies for these CVs, so the next check really asks the (fake) model."""
     from ats_core import second_pass as secondpass
     from ats_core.engine import criteria_of
-    from ats_core.pipeline import assess_key
 
-    with c.app.state.db.tx() as cur:
+    eng = c.app.state.engine
+    with eng.db.tx() as cur:
         cur.execute("DELETE FROM second_pass WHERE cv_id = ANY(%s)", (list(ids),))
         job = cur.execute("SELECT * FROM jobs WHERE id=%s", (JOB,)).fetchone()
-        keys = [assess_key(secondpass._masked(cur, i)[0], criteria_of(job["criteria"]), SONNET, "assess_v2") for i in ids]
-    c.app.state.engine.cache.delete(keys)
+        crit = criteria_of(job["criteria"])
+        keys = [key for i in ids for key in secondpass.check_keys(eng, secondpass._masked(cur, i)[0], crit)]
+    eng.cache.delete(keys)
 
 
 def flagged_and_clean(c, n_clean=2):
@@ -322,7 +323,6 @@ def test_live_replays_the_cache_only(sp, monkeypatch):
     """ATS_AUTOMATED_AI=off: no AI call, even on a person's request. A recorded reply replays at $0; anything else is unavailable (ai_off)."""
     from ats_core import second_pass as secondpass
     from ats_core.engine import criteria_of
-    from ats_core.pipeline import assess_key
 
     c = sp
     monkeypatch.setenv("ATS_AUTOMATED_AI", "off")
@@ -336,7 +336,7 @@ def test_live_replays_the_cache_only(sp, monkeypatch):
     crit = criteria_of(job["criteria"])
     reply = {**FakeSonnet().assess(m, crit, "assess_v2"), "model": SONNET}
     reply.pop("usage")
-    eng.cache.put(assess_key(m, crit, SONNET, "assess_v2"), reply)
+    eng.cache.put(secondpass.check_keys(eng, m, crit)[0], reply)
     calls = c.fake.calls
     d = c.post(f"/api/jobs/{JOB}/second-pass", json={"cv_ids": [hit, miss], "dry_run": True}).json()
     assert d["cached"] == 1 and d["estimate_usd"] == 0 and d["cache_only"] is True

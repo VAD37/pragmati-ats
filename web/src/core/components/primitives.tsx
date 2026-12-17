@@ -31,7 +31,7 @@ export function Button({ variant = 'ghost', icon, size = 'md', busy, children, c
 
 /* ---------- Score chip, tag, flag ---------- */
 /** The one place a band shows in a row: the percentage in the locked band colour. Letter and DS label sit in the title.
- *  `keyword` (scored by rules while AI is paused): a muted slate 'Keyword Match' chip, the keyword score in the title only. */
+ *  `keyword`: a muted slate 'Keyword Match' chip, the keyword score in the title only. */
 export function BandChip({ band, score, size = 'md', keyword, why }: { band: Band; score?: number | null; size?: 'sm' | 'md'; keyword?: boolean; why?: string }) {
   const text = keyword ? DEG.chip : score == null ? band : `${Math.round(score)}%`;
   const label = `Band ${band} · ${BAND_TEXT[band]}${score == null ? '' : ` · ${Math.round(score)}%`}${keyword ? ' · keyword match' : ''}`;

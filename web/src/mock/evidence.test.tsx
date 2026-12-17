@@ -110,12 +110,34 @@ describe('evidence group screens (mock)', () => {
     fireEvent.click(await screen.findByText('Nguyen Thi Lan', {}, { timeout: 3000 }));
     const pane = within(await screen.findByTestId('evidence'));
     const compare = await pane.findByRole('button', { name: 'Compare scores' });
+    expect(pane.getByText('96%')).toBeTruthy();
+    expect(pane.getByText('2nd 78%')).toBeTruthy();
     fireEvent.click(compare);
     const header = within(pane.getByTestId('second-section')).getByRole('button', { name: /Second AI check/ });
     expect(header.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).toBe(header);
+    const changed = within(pane.getAllByTestId('second-reason')[0]);
+    expect(changed.getByText('Basel II / III')).toBeTruthy();
+    expect(changed.getByText('First: Met')).toBeTruthy();
+    expect(changed.getByText('Second: Partly met')).toBeTruthy();
     fireEvent.click(compare);
     expect(header.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('a low-confidence keyword score does not say AI was paused', async () => {
+    const actual = await api.evidence('cv-03', 'job-1');
+    const stub = vi.spyOn(api, 'evidence').mockResolvedValue({
+      ...actual,
+      score: { ...actual.score, screened_by: 'rules_only' },
+      extraction: { ...actual.extraction, screened_by: 'rules_only', fallback_reason: 'low_confidence' },
+    });
+    try {
+      mount('/jobs/job-1');
+      fireEvent.click(await screen.findByText('Le Hoang Nam'));
+      const pane = within(await screen.findByTestId('evidence'));
+      expect(await pane.findByText('Keyword Match')).toBeTruthy();
+      expect(pane.queryByText(/AI paused/)).toBeNull();
+    } finally { stub.mockRestore(); }
   });
 
   it('pane: band C needs 20+ characters before the shortlist button works', async () => {
@@ -399,12 +421,18 @@ describe('second check on the evidence group screens (mock)', () => {
     mount('/jobs/job-1');
     fireEvent.click(await screen.findByText('Le Hoang Nam', {}, { timeout: 3000 }));
     const pane = await screen.findByTestId('evidence');
-    fireEvent.click(await within(pane).findByText('Second AI check'));
-    fireEvent.click(await within(pane).findByText('Run second check'));
+    const estimate = vi.spyOn(api, 'secondPass');
+    fireEvent.click(await within(pane).findByRole('button', { name: 'Second AI check' }));
     const dlg = await screen.findByRole('dialog', { name: 'Second AI check · 1 CV' });
-    fireEvent.click(within(dlg).getByTestId('second-confirm').closest('[role="dialog"]')!.querySelector('[data-primary]') as HTMLButtonElement);
+    expect(within(dlg).getByText('Le Hoang Nam')).toBeTruthy();
+    expect(estimate.mock.calls).toEqual([['job-1', ['cv-03'], true]]);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Run' }));
     await within(pane).findByTestId('second-pending', {}, { timeout: 3000 });
-    await waitFor(() => expect(within(pane).getAllByTestId('second-reason').length).toBeGreaterThan(0), { timeout: 5000 });
+    expect(within(pane).queryByRole('button', { name: 'Second AI check' })).toBeNull();
+    fireEvent.click(await within(pane).findByRole('button', { name: 'Compare scores' }, { timeout: 5000 }));
+    expect(within(pane).getAllByTestId('second-reason').length).toBeGreaterThan(0);
+    expect(estimate.mock.calls).toEqual([['job-1', ['cv-03'], true], ['job-1', ['cv-03']]]);
+    estimate.mockRestore();
   }, 15000);
 
   const sendBtn = () => screen.getByText('Create links').closest('button') as HTMLButtonElement;

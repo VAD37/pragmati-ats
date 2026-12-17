@@ -106,7 +106,7 @@ def lock_source(cur, job_id, key):
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"intake:{job_id}:{key}",))
 
 
-def claim_batch(s, job, role, key, label, items, seed_meta, base, *, board_pull=False):
+def claim_batch(s, job, role, key, label, items, seed_meta, base, *, board_pull=False, limit=None):
     """Recheck after fetching. The claims, ordered receipts, run and event commit together."""
     job_id = job["id"]
     with s.db.tx(role) as cur:
@@ -119,6 +119,8 @@ def claim_batch(s, job, role, key, label, items, seed_meta, base, *, board_pull=
             if i["key"] not in seen:
                 got.append(i)
                 seen.add(i["key"])
+                if len(got) == limit:
+                    break
         if not got:
             return None, 0, already
         rid, ids = s.engine.insert_run(cur, job_id, [i["file"] for i in got], key)
@@ -171,7 +173,7 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
             up = cur.fetchone()["at"]
         out = [{"key": "upload", "label": "Upload", "waiting": None, "last_pull_at": up.isoformat() if up else None}]
         for key, port, label in sources(s.ports):
-            keys = [i["key"] for i in port.items(job_id)]
+            keys = {i["key"] for i in port.items(job_id)}
             took = [seen[key, k] for k in keys if (key, k) in seen]
             out.append({"key": key, "label": label, "waiting": len(keys) - len(took),
                         "last_pull_at": max(took).isoformat() if took else None})
@@ -191,7 +193,7 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
         s = request.app.state
         by_key = {k: (p, label) for k, p, label in sources(s.ports)}
         key = body.get("source")
-        if key not in by_key:
+        if not isinstance(key, str) or key not in by_key:
             raise HTTPException(404, f"unknown source; one of: {', '.join(by_key) or 'none'}")
         cap = max_files(tenant)
         lim = body.get("limit")
@@ -201,12 +203,16 @@ def register_cv(app: FastAPI, tenant: Tenant, h) -> None:
         with s.db.tx(role) as cur:
             j = h.job_or_404(cur, job_id)
             seen = frozenset(k for src, k in seen_keys(cur, job_id) if src == key)
-        items = [i for i in await asyncio.to_thread(port.fetch_new, job_id, seen) if i["key"] not in seen][: lim or cap]
+        try:
+            items = await asyncio.to_thread(port.fetch_new, job_id, seen)
+        except (ConnectionError, TimeoutError):
+            raise HTTPException(503, "CV source unavailable. Try again.") from None
+        items = [i for i in items if i["key"] not in seen]
         if not items:
             return JSONResponse({"batch_id": None, "n": 0, "source": key}, status_code=200)
         seed_meta = await h.meta(s)
         base = port.meta() if hasattr(port, "meta") else {"source_type": "external_direct"}
-        rid, n, _ = claim_batch(s, j, role, key, label, items, seed_meta, base)
+        rid, n, _ = claim_batch(s, j, role, key, label, items, seed_meta, base, limit=lim or cap)
         return JSONResponse({"batch_id": rid, "n": n, "source": key}, status_code=202 if rid else 200)
 
     @app.get("/api/jobs/{job_id}/batches")

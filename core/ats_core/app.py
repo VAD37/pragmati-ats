@@ -47,7 +47,7 @@ from ats_core.config import ROOT, Tenant, automated_ai, fixtures_dir, load_tenan
 from ats_core.db import CURRENT_POD, DB, J, set_setting, setting
 from ats_core.engine import Engine
 from ats_core.pipeline import AnthropicAI, MockAI, jobdraft
-from ats_core.pipeline.assess import UNASSESSED
+from ats_core.pipeline.assess import cached_assessment
 from ats_core.pipeline.extract import FAULT_REASON, NoAutomatedAI
 from ats_core.ports import load_adapters
 from ats_core.run_budget import LIMIT_MICROUSD
@@ -119,6 +119,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         resetmod.sync_rls_tiers(db, tenant)
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
         eng.sp_ai = sp_ai if sp_ai is not None else make_sp_ai(tenant)
+        resetmod.load_fixture_cache(eng, tenant)
         log.info("AI mode=%s model=%s tenant budget hard stop $%.2f (AI_BUDGET_USD): new CVs use keyword rules once spent; "
                  "a provider usage-limit 400 maps to ai_quota and opens a persistent hold (probe every 5 min)", ai_mode, tenant.model, tenant.budget_usd)
         app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
@@ -570,9 +571,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             return out
 
     def batch_estimate(s, job, n, files=None):
-        # Estimate each uncached document independently. Concurrent copies may race the cache.
-        keys = [s.engine.preview_key(name, data, job["criteria"]) for name, data in files] if files is not None else []
-        manual = keys.count(None)
+        keys = [s.engine.preview_keys(name, data, job["criteria"]) for name, data in files] if files is not None else []
+        manual = keys.count(())
         with s.db.tx() as cur:
             # A slow_ai window describes earlier calls. Only active controls prevent a new call.
             deg = degraded.current(cur)
@@ -586,20 +586,20 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 blocked = "tenant_budget"
             elif fault in FAULT_REASON:
                 blocked = fault
-            hits = set()
-            if keys:
-                cur.execute("SELECT key, facts FROM extraction_cache WHERE key = ANY(%s)", ([k for k in keys if k],))
-                hits = {row["key"] for row in cur.fetchall() if row["facts"].get("items") is not None
-                        or row["facts"].get("unassessed") in UNASSESSED}
-        cached = sum(key in hits for key in keys)
+            flat_keys = list({key for document_keys in keys for key in document_keys})
+            rows = s.engine.cache.get_many(flat_keys, cur) if flat_keys else {}
+        ctx = s.engine.cache_context()
+        hits = {document_keys for document_keys in keys if any(cached_assessment(rows.get(key), key, ctx) for key in document_keys)}
+        cached = sum(document_keys in hits for document_keys in keys)
         cold = n - manual - cached
+        uncached_calls = len({document_keys[0] for document_keys in keys if document_keys and document_keys not in hits}) if files is not None else cold
         limit = LIMIT_MICROUSD / 1_000_000
         result = {"n_files": n, "manual_files": manual, "cached_files": cached, "cold_files": cold,
                   "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd"), "run_limit_usd": limit}
         if blocked:
             return result | {"est_cost_usd": 0.0, "cold": False, "modal": False, "modal_kind": "degraded_notice",
                              "degraded": True, "cause": blocked}
-        result.update(degraded=bool(deg), est_cost_usd=min(limit, round(cold * tenant.est_cost_per_cv(), 4)),
+        result.update(degraded=bool(deg), est_cost_usd=min(limit, round(uncached_calls * tenant.est_cost_per_cv(), 4)),
                       cold=cold > 0, modal=tenant.cost.get("cold_batch_modal") == "always" and cold > 0)
         if deg:
             result["cause"] = deg["cause"]
@@ -947,7 +947,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         sp, started = tenant.second_pass, None
         if sp["enabled"] and sp["on_shortlist"] and ids:  # the second check starts with the shortlist, on CVs without a current result
             with s.db.tx(role) as cur:
-                todo, done = secondpass.plan(cur, tenant, j["id"], job_cv_ids(cur, j["id"], ids))
+                todo, done = secondpass.plan(cur, s.engine, j, job_cv_ids(cur, j["id"], ids))
             todo = todo[: sp["max_cvs"]]
             started = {"run_id": None, "pending": 0, "already_done": len(done)}
             if todo:
@@ -966,9 +966,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
     async def launch_second_pass(s, job: dict, todo: list[int], role: str, trigger: str, sid: int | None = None) -> dict:
         """Pending rows and second_pass.started now; the checks run in the background (inline with ATS_SECOND_PASS_SYNC=1, tests only)."""
         with s.db.tx(role) as cur:
-            est = secondpass.estimate(cur, s.engine, job, todo)
+            est = secondpass.estimate(cur, s.engine, job, todo, trigger)
         rid = await asyncio.to_thread(secondpass.start, s.engine, job, todo, role, trigger, sid, est)
-        work = asyncio.to_thread(secondpass.run, s.engine, job, todo, rid, trigger, sid, role)
+        work = asyncio.to_thread(secondpass.run, s.engine, job, todo, rid, trigger, sid, role,
+                                 replay_only=est["cache_only"] or not est["cold"])
         if os.environ.get("ATS_SECOND_PASS_SYNC") == "1":
             await work
             return {"run_id": rid, "pending": 0, **est}
@@ -983,7 +984,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     @app.post("/api/jobs/{job_id}/second-pass")
     async def run_second_pass(job_id: str, request: Request, role: str = Depends(need(*tenant.second_pass["roles"]))):
-        """A person asks for the second check on one CV or a batch. dry_run: the estimate only. Live (ATS_AUTOMATED_AI=off): cache replay only."""
+        """A person asks for the second check on one CV or a batch. dry_run: the estimate only. A deployment can allow a manual cache miss to use the provider."""
         second_pass_on()
         write_limited(request)
         body = {}
@@ -1002,10 +1003,10 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             mine = job_cv_ids(cur, job_id, ids)
             if len(mine) != len(ids):
                 raise HTTPException(404, "cv not found for this job")
-            todo, done = secondpass.plan(cur, tenant, job_id, ids)
-            est = secondpass.estimate(cur, s.engine, j, todo)
+            todo, done = secondpass.plan(cur, s.engine, j, ids)
+            est = secondpass.estimate(cur, s.engine, j, todo, "manual")
         if body.get("dry_run") is True:
-            return {"run_id": None, "dry_run": True, **est, "already_done": len(done)}
+            return {"run_id": None, "dry_run": True, **est, "todo_cv_ids": todo, "already_done": len(done)}
         if not todo:
             return JSONResponse({"run_id": None, **est, "already_done": len(done)}, status_code=202)
         got = await launch_second_pass(s, j, todo, role, "manual")

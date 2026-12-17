@@ -15,7 +15,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 async function open() {
   render(<MemoryRouter initialEntries={['/jobs/job-1']}><App /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: 'Import CVs' }, { timeout: 3000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add CVs' }, { timeout: 3000 }));
   return within(await screen.findByTestId('drawer'));
 }
 const drop = () => fireEvent.drop(screen.getByTestId('dropzone'), { dataTransfer: { files: [new File(['fixture'], 'batch.zip')] } });

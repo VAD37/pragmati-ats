@@ -15,7 +15,7 @@ export function JobRoute() {
     setGone('');
     listApi.job(id).catch((e: unknown) => { if ((e as { status?: number } | null)?.status === 404) setGone(id); });
   }, [id]);
-  if (gone !== id) return <RankedList />;
+  if (gone !== id) return <RankedList key={id} />;
   return (
     <div className="page" data-testid="job-gone">
       <EmptyState icon="file" title={S.jobGone(term('job_word', 'job'))} action={<Link className="btn btn-secondary" to="/">{term('nav_1', S.navJobs)}</Link>} />

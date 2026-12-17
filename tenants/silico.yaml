@@ -114,6 +114,7 @@ second_pass:
   model: claude-sonnet-5-5
   effort: low            # output_config.effort; no `thinking` field (Sonnet 5.5 rejects disabled thinking)
   prompt: assess_v2
+  max_tokens: 3000      # fits the screening run ceiling with normal CV inputs
   on_shortlist: true     # run on every shortlisted CV when the shortlist is made
   max_cvs: 20            # per request
   label: "Second check"
@@ -161,3 +162,6 @@ employer_aliases:
 rls:
   restricted_tiers: []
   restricted_readers: [fde, admin]
+
+# Only enabled by the demo stacks. The private pilot starts empty.
+showcase_pool: synthetic_pool

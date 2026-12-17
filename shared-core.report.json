@@ -58,43 +58,43 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2222,
-        "core_pct": 61.3,
-        "adapter_pct": 24.0,
+        "loc": 2245,
+        "core_pct": 61.5,
+        "adapter_pct": 23.8,
         "config_pct": 14.7
       },
       {
         "axis": "core_workflows",
-        "loc": 7529,
+        "loc": 7695,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "backend_ai_services",
-        "loc": 4193,
+        "loc": 4357,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "api_contracts",
-        "loc": 3150,
+        "loc": 3272,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
       },
       {
         "axis": "base_ui_components",
-        "loc": 5203,
+        "loc": 5224,
         "core_pct": 98.0,
         "adapter_pct": 0.0,
         "config_pct": 2.0
       }
     ],
-    "total_loc": 22297,
-    "total_core_pct": 95.7,
-    "total_adapter_pct": 2.4,
+    "total_loc": 22793,
+    "total_core_pct": 95.8,
+    "total_adapter_pct": 2.3,
     "total_config_pct": 1.9
   },
   "capabilities": [
@@ -434,6 +434,7 @@
       "tenant": null,
       "evidence": [
         "core/ats_core/reset.py",
+        "core/ats_core/showcase.py",
         "core/ats_core/fixture_profiles.py"
       ]
     },
@@ -1205,14 +1206,14 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "parse, mask, redact, rules, extract (AI port), score, guard",
-      "loc": 2760
+      "loc": 2829
     },
     {
       "path": "core/ats_core/cache.py",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "extraction cache",
-      "loc": 24
+      "loc": 45
     },
     {
       "path": "core/ats_core/metrics.py",
@@ -1233,7 +1234,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "run engine",
-      "loc": 663
+      "loc": 710
     },
     {
       "path": "core/ats_core/guest.py",
@@ -1261,14 +1262,21 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 254
+      "loc": 250
+    },
+    {
+      "path": "core/ats_core/showcase.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "idempotent demo seed and typeset sample upgrades",
+      "loc": 81
     },
     {
       "path": "core/ats_core/fixture_profiles.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "demo fixture selection",
-      "loc": 21
+      "loc": 39
     },
     {
       "path": "core/ats_core/outbox.py",
@@ -1317,7 +1325,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1479
+      "loc": 1480
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1331,7 +1339,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "ranked/job views",
-      "loc": 353
+      "loc": 469
     },
     {
       "path": "core/ats_core/__init__.py",
@@ -1394,7 +1402,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "job import and bulk CV import: sources, zip upload, batches",
-      "loc": 284
+      "loc": 290
     },
     {
       "path": "adapters/bench_erp/**",
@@ -1443,7 +1451,7 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "second check (stronger model, own score) and the shortlist integrity gate",
-      "loc": 315
+      "loc": 333
     },
     {
       "path": "adapters/jobboard_mock/**",
@@ -1457,21 +1465,21 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 327
+      "loc": 331
     },
     {
       "path": "web/src/core/api*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 241
+      "loc": 243
     },
     {
       "path": "web/src/core/types*.ts",
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 420
+      "loc": 423
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1485,7 +1493,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 331
+      "loc": 342
     },
     {
       "path": "web/src/core/screens/IntegrityReport.tsx",
@@ -1506,7 +1514,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 124
+      "loc": 130
     },
     {
       "path": "web/src/core/screens/listSecond.tsx",
@@ -1541,7 +1549,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 396
+      "loc": 401
     },
     {
       "path": "web/src/core/screens/ShortlistModal.tsx",
@@ -1611,7 +1619,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "design tokens, base and per-screen-group styles; tenant overrides live in web/src/tenant",
-      "loc": 1287
+      "loc": 1300
     },
     {
       "path": "web/src/main.tsx",
@@ -1639,7 +1647,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 497
+      "loc": 510
     },
     {
       "path": "adapters/__init__.py",
@@ -1660,7 +1668,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "candidate erasure with receipt",
-      "loc": 115
+      "loc": 117
     },
     {
       "path": "core/ats_core/prices.py",
@@ -1709,7 +1717,7 @@
       "axis": "base_ui_components",
       "class": "core",
       "note": "per-screen-group strings, EN | VI tables, language store",
-      "loc": 1931
+      "loc": 1939
     },
     {
       "path": "web/src/core/screens/Kit.tsx",
@@ -1814,14 +1822,14 @@
       "axis": "backend_ai_services",
       "class": "core",
       "note": "short cache for the polled read routes: one compute per role and pod until a write",
-      "loc": 70
+      "loc": 101
     },
     {
       "path": "core/ats_core/memo.py",
       "axis": "backend_ai_services",
       "class": "core",
       "note": "content-keyed memo: a score, integrity report or blind profile computed once per distinct input",
-      "loc": 43
+      "loc": 68
     },
     {
       "path": "core/ats_core/flow.py",

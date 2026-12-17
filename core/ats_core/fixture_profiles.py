@@ -25,3 +25,27 @@ def select_items(tenant: Tenant, job_id: str, source: str, items: list[dict]) ->
     keys = profile["sources"].get(source, {}).get(job_id, [])
     by_key = {item["key"]: item for item in items}
     return [by_key[key] for key in keys]
+
+
+def demo_pdfs(tenant: Tenant):
+    """Only the ten built-in text samples have a corresponding typeset original."""
+    from hashlib import sha256
+
+    if os.environ.get("ATS_AUTH_MODE", "demo") != "demo":
+        return
+    root = fixtures_dir()
+    for path in sorted((root / "legacy_pdf" / tenant.name).glob("*.pdf")):
+        source = root / "cvs" / tenant.name / path.with_suffix(".txt").name
+        if source.is_file():
+            yield source.name, sha256(source.read_bytes()).hexdigest(), path
+
+
+def sample_original(tenant: Tenant, filename: str, data: bytes) -> tuple[str, bytes]:
+    """Match both name and exact sample bytes. Never change an uploaded file based on its name."""
+    from hashlib import sha256
+
+    if filename.endswith(".txt"):
+        for name, digest, path in demo_pdfs(tenant):
+            if name == filename and sha256(data).hexdigest() == digest:
+                return path.name, path.read_bytes()
+    return filename, data

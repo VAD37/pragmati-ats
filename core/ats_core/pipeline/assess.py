@@ -9,6 +9,7 @@ import json
 import math
 import re
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -24,6 +25,7 @@ from .extract import (
     AITimeout,
     Extraction,
     Fact,
+    NoAutomatedAI,
     PipelineCtx,
     prompt_doc,
 )
@@ -83,6 +85,7 @@ class Assessment(Extraction):
     fit: int | None = None  # assess_v2: the model's holistic 0-100 judgement; code never recomputes it (score.py only caps it)
     fit_reason: str = ""
     fit_line_ids: list[str] = field(default_factory=list)
+    cache_key: str | None = field(default=None, repr=False, compare=False)
 
 
 def crit_items(c: Criteria) -> list[tuple[str, str, str]]:
@@ -102,6 +105,50 @@ def assess_key(masked: MaskedDoc, crit: Criteria, model: str, prompt: str = PROM
     text = "\n".join(f"{ln.id}\t{ln.text}" for ln in masked.lines)
     key = f"{text}|{criteria_hash(crit)}|{prompt}|{model}" + screening_revision(masked.lines)
     return hashlib.sha256(key.encode()).hexdigest()
+
+
+# Recorded fixture files predate request fingerprints. Their replies apply only to
+# these prompt/schema digests and the options used by the fixture recorder.
+_FIXTURE_PROMPTS = {
+    "assess_v1": ("7da11c87fd75c28a08227ab4365004b37145a50a48d3c9c5be6d8022a5d06dba",
+                  "96a4c6e2a315eb9866c74fc431546824c430059284336659a9129056116248c5"),
+    "assess_v2": ("aeac022334c1b92120a8251945b80655f6fc9cec4ab41aef6fc411b55541e3d2",
+                  "6d5bb4f4dc250b8c3e77ece4047ec615d6b8367fdf6bad98c165f868c94897b0"),
+}
+
+
+def fingerprint(*parts) -> str:
+    return hashlib.sha256(json.dumps(parts, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def assessment_keys(masked: MaskedDoc, sent: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> tuple[str, ...]:
+    if ctx.cache_scope is None:  # in-memory benchmarks and the standalone fixture recorder
+        return (assess_key(masked, crit, ctx.model, ctx.prompt),)
+    system = hashlib.sha256(prompt_path(ctx.prompt).read_text(encoding="utf-8").encode()).hexdigest()
+    schema = hashlib.sha256(json.dumps(schema_for(ctx.prompt), sort_keys=True).encode()).hexdigest()
+    tenant, operation, provider = ctx.cache_scope
+    keywords = [crit.must_haves, crit.nice_to_haves] if provider == "mock" else None
+    key = fingerprint("assessment-v1", ctx.cache_scope, ctx.model, ctx.prompt, system, schema, ctx.effort,
+                      ctx.max_tokens, render_user(sent, crit), keywords)
+    fixture_profile = ("claude-sonnet-5-5", "assess_v2") if operation == "second" else ("claude-haiku-5-5", ctx.prompt)
+    if ((ctx.model, ctx.prompt) == fixture_profile and ctx.max_tokens > 0 and ctx.effort == "low"
+            and (system, schema) == _FIXTURE_PROMPTS.get(ctx.prompt)):
+        # A completed recorded reply fits a changed token ceiling when its recorded
+        # output fits. Incomplete replies have no usage and require the original cap.
+        legacy = assess_key(masked, crit, ctx.model, ctx.prompt)
+        return key, f"fixture:{tenant}:{legacy}"
+    return (key,)
+
+
+def cached_assessment(value: dict | None, key: str, ctx: PipelineCtx) -> bool:
+    if not value:
+        return False
+    if key.startswith("fixture:"):
+        if value.get("items") is not None:
+            return 0 < int(value.get("tokens_out", 0)) <= ctx.max_tokens
+        original_cap = 8000 if ctx.cache_scope[1] == "second" else 3000
+        return value.get("unassessed") in UNASSESSED and ctx.max_tokens == original_cap
+    return value.get("items") is not None or value.get("unassessed") in UNASSESSED
 
 
 def render_user(sent: MaskedDoc, c: Criteria) -> str:
@@ -178,10 +225,11 @@ def _build(masked: MaskedDoc, d: dict, screened_by: str, model: str | None, t0: 
         fit=d.get("fit"), fit_reason=d.get("fit_reason") or "", fit_line_ids=list(d.get("fit_line_ids") or []))
 
 
-def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float, usage: dict | None = None, model: str | None = None) -> Assessment:
+def _rules_only(masked: MaskedDoc, crit: Criteria, reason: str | None, t0: float, usage: dict | None = None,
+                model: str | None = None, *, hit: bool = False, prompt: str = PROMPT_VERSION) -> Assessment:
     """Keyword result. If the provider billed a reply we could not use (low confidence, partial, refusal), its tokens and cost are kept."""
     billed = bool(usage) and float(usage.get("cost_usd", 0.0)) > 0
-    return _build(masked, rules_data(masked.lines, crit), "rules_only", model if billed else None, t0, reason=reason, usage=usage if billed else None)
+    return _build(masked, rules_data(masked.lines, crit), "rules_only", model if billed else None, t0, hit=hit, reason=reason, usage=usage if billed else None, prompt=prompt)
 
 
 def _validate(raw, ids: set[str], crit: Criteria) -> dict | None:
@@ -249,16 +297,42 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
         return Assessment([], "other", 0.0, "needs_person", 0.0, None, PROMPT_VERSION, fallback_reason="no_text", items=[])
     if not ctx.ai_enabled or ctx.ai is None:
         return _rules_only(masked, crit, "ai_off", t0)
+    if ctx.fault in ("ai_timeout", "low_confidence"):
+        return _rules_only(masked, crit, FAULT_REASON[ctx.fault], t0)
+    sent = prompt_doc(masked)
+    keys = assessment_keys(masked, sent, crit, ctx)
+
+    def replay() -> Assessment | None:
+        for key in keys:
+            cached = ctx.cache.get(key)
+            if cached_assessment(cached, key, ctx):
+                if cached.get("items") is not None:
+                    result = _build(masked, cached, "ai", cached.get("model"), t0, hit=True, prompt=ctx.prompt)
+                else:
+                    result = _rules_only(masked, crit, cached["unassessed"], t0, hit=True, prompt=ctx.prompt)
+                result.cache_key = key
+                return result
+        return None
+
+    if (hit := replay()) is not None:
+        return hit
     if ctx.fault in FAULT_REASON:
         return _rules_only(masked, crit, FAULT_REASON[ctx.fault], t0)
-    pv = getattr(ctx, "prompt", PROMPT_VERSION)
-    key = assess_key(masked, crit, ctx.model, pv)
-    cached = ctx.cache.get(key)
-    if cached and cached.get("items") is not None:
-        return _build(masked, cached, "ai", cached.get("model"), t0, hit=True, prompt=pv)
-    if cached and cached.get("unassessed") in UNASSESSED:  # a recorded outcome (fixture cache): the AI read this CV and could not assess it
-        return _rules_only(masked, crit, cached["unassessed"], t0)
-    sent = prompt_doc(masked)
+    if isinstance(ctx.ai, NoAutomatedAI):
+        return _rules_only(masked, crit, "ai_off", t0)
+
+    claim = getattr(ctx.cache, "claim", None)
+    with claim(keys[0]) if claim is not None else nullcontext():
+        if claim is not None and (hit := replay()) is not None:
+            return hit
+        result = _assess_miss(masked, sent, crit, ctx, keys[0], t0)
+        if result.screened_by == "ai" or result.fallback_reason in UNASSESSED:
+            result.cache_key = keys[0]
+        return result
+
+
+def _assess_miss(masked: MaskedDoc, sent: MaskedDoc, crit: Criteria, ctx: PipelineCtx, key: str, t0: float) -> Assessment:
+    pv = ctx.prompt
     try:
         raw = ctx.ai.assess(sent, crit, pv)
     except RunLimit:
@@ -270,13 +344,15 @@ def assess(masked: MaskedDoc, crit: Criteria, ctx: PipelineCtx) -> Assessment:
     except AIQuota:
         return _rules_only(masked, crit, "ai_quota", t0)
     except AIRefusal as e:  # the model read this CV and refused: score.py caps the keyword score and flags the row
-        return _rules_only(masked, crit, "refusal", t0, getattr(e, "usage", None), ctx.model)
+        ctx.cache.put(key, {"unassessed": "refusal"})
+        return _rules_only(masked, crit, "refusal", t0, getattr(e, "usage", None), ctx.model, prompt=pv)
     except Exception as e:  # noqa: BLE001  AIError or anything the adapter leaks
         return _rules_only(masked, crit, "ai_error", t0, getattr(e, "usage", None), ctx.model)
     u = raw.get("usage", {}) if isinstance(raw, dict) else {}
     d = _validate(raw, {ln.id for ln in sent.lines}, crit)
     if d is None or d["confidence"] < MIN_CONFIDENCE:
-        return _rules_only(masked, crit, "low_confidence", t0, u, ctx.model)
+        ctx.cache.put(key, {"unassessed": "low_confidence"})
+        return _rules_only(masked, crit, "low_confidence", t0, u, ctx.model, prompt=pv)
     ctx.cache.put(key, {**d, "model": ctx.model, "tokens_in": int(u.get("tokens_in", 0)), "tokens_out": int(u.get("tokens_out", 0)),
                         "cost_usd": float(u.get("cost_usd", 0.0))})
     return _build(masked, d, "ai", ctx.model, t0, usage=u, prompt=pv)

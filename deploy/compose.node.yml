@@ -32,6 +32,7 @@ x-api: &api
 
 x-api-env: &api-env
   ATS_AI: ${ATS_AI:-anthropic}
+  ATS_MANUAL_SECOND_AI: ${ATS_MANUAL_SECOND_AI:-on}  # an explicit request, separate from automatic shortlist checks
   ATS_AUTOMATED_AI: ${ATS_AUTOMATED_AI:-off}   # live spends only when a human acts: no probe loop, no auto re-score, reset replays fixtures/ai_cache
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   AI_BUDGET_USD: ${AI_BUDGET_USD:-5}
@@ -62,6 +63,7 @@ services:
     environment:
       <<: *api-env
       ATS_TENANT: silico
+      ATS_SHOWCASE_POOL: "on"
       ATS_SIBLING_URL: ${ATS_SIBLING_URL_SILICO:-}   # empty: the tenant yaml's ui.sibling url
       DATABASE_URL: postgresql://${POSTGRES_USER:-ats}:${POSTGRES_PASSWORD}@db-silico:5432/${POSTGRES_DB:-ats}
     depends_on:

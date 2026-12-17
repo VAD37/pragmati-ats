@@ -1,0 +1,13 @@
+# Names ordered within each scenario group
+Trịnh Gia Thy | Nguyễn Nhật Thuận | Võ Bảo Trâm | Maya Pillai | Rowan Keene | Tạ Tiến Cường | Đỗ Lê Uyên Phương | Võ Anh Khôi | Eliana Monteiro | Samir Nair
+Nguyễn Thái Duy | Huỳnh Mỹ Hạnh | Trần Duy Đăng | Noelle Tan | Jonah Eldridge | Đinh Nguyên Khoa | Phan Anh Thư | Lý Trọng Nhân | Lina Haddad | Devika Shah
+Trương Hữu Tài | Đặng Diệu An | Lê Tú Vi | Idris Okafor | Hina Rahman | Lương Đức Nghĩa | Bùi Tiến Phát | Đào Linh Đan | Silas Laurent | Mika Wong
+Nguyễn Thiên Kim | Vũ Đăng Quân | Phạm Tú Oanh | Leila Mensah | Bram Smit | Trần Thành Danh | Hà Kiều Trang | Hồ Thụy Linh | Nia Kaur | Alba Medina
+Lê Bảo Quyên | Phan Quang Lâm | Bạch Đức Toàn | Camilo Rivas | Leyla Kaya | Đặng Gia Minh | Phạm Ngọc Thanh | Đoàn Tiểu My | Amira El-Sayed | Priya Raman
+Trần Hạnh Nguyên | Nguyễn Mạnh Chiến | Vũ Nhã Quỳnh | Eli Ferreira | Inez Calder | Lâm Trọng Vinh | Trịnh Thùy Châu | Đỗ Tuấn Kiệt | Ren Santos | Sachi Mehta
+Hồ Thị Minh Tâm | Đinh Sỹ Huy | Cao Bảo Tú | Hana Alvi | Finn Mercer | Ngô Công Thành | Bùi Khánh Giang | Phạm Nam Phong | Yasmin Bakar | Hugo Sampaio
+Tạ Minh Châu | Lê Đức Vũ | Nguyễn Như Ngọc | Caleb Okoro | Tessa Adler | Hoàng Đình Phú | Trần Bích Hà | Vũ Thiên Phúc | Mina Nordin | Vikram Rao
+Đặng Anh Kỳ | Phạm Hà Uyên | Trương Vĩnh Lộc | Yuki Mori | Camille Benoit | Phan Tuấn Vỹ | Lý Thanh Vy | Nguyễn Bá Hùng | Nat Reyes | Samira Khan
+Huỳnh Khánh Thi | Bùi Quốc Việt | Châu Hải Đăng | Hana Seo | Logan Pritchard | Trần Lâm Bảo | Đoàn Ánh Dương | Võ Thành Công | Malik Idrissi | Ingrid Larsen
+Vũ Thanh Hằng | Lê Minh Phương | Hoàng Mai Lam | Anika Bose | Leo Archer | Nguyễn Duy Mạnh | Đặng Thiên Thảo | Lê Gia Luân | Adaeze Eze | Rishi Narang
+Cao Thanh Tùng | Trần Hải Vy | Phạm Vân Khánh | Salma Fernandes | Travis Hale | Đinh Đức Phúc | Bạch Yến Nhi | Huỳnh Nhật Trường | Yara Khalil | Noor Menon

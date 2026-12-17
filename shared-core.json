@@ -337,6 +337,7 @@
    "tenant": null,
    "evidence": [
     "core/ats_core/reset.py",
+    "core/ats_core/showcase.py",
     "core/ats_core/fixture_profiles.py"
    ]
   },
@@ -1156,6 +1157,12 @@
    "axis": "core_workflows",
    "class": "core",
    "note": "demo reset"
+  },
+  {
+   "path": "core/ats_core/showcase.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "idempotent demo seed and typeset sample upgrades"
   },
   {
    "path": "core/ats_core/fixture_profiles.py",

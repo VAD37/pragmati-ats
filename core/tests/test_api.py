@@ -247,7 +247,7 @@ def test_send_notices_from_ports(hcm):
     assert [x["kind"] for x in n] == ["sync_locked"]
 
 
-def test_reset_makes_demo_batch_cold_and_keeps_preloaded_cached(hcm):
+def test_reset_preserves_warm_demo_batch_and_preloaded_cache(hcm):
     from ats_core import reset as resetmod
 
     s = hcm.app_.state
@@ -259,8 +259,8 @@ def test_reset_makes_demo_batch_cold_and_keeps_preloaded_cached(hcm):
     s.engine.cache.put(demo, {"model": "x", "cost_usd": 0.01})  # a rehearsal warmed the batch
     assert s.engine.cache.get(demo)
     hcm.post("/api/admin/reset?wait=1")
-    assert s.engine.cache.get(demo) is None
-    assert s.engine.cache.get(pre) is not None
+    assert s.engine.cache.get(demo) == {"model": "x", "cost_usd": 0.01}
+    assert s.engine.cache.get(s.engine.cache.fixture_key(pre)) is not None
 
 
 def test_display_names_never_file_names(sa):

@@ -73,6 +73,7 @@ services:
     environment:
       <<: *api-env
       ATS_TENANT: silico
+      ATS_SHOWCASE_POOL: "on"
       APP_SECRET_KEY: ${ATS_BACKUP_APP_SILICO:?initialize Windows backup secrets}
       DATABASE_URL: postgresql://ats:${ATS_BACKUP_DB_SILICO}@db-silico:5432/ats
       PUBLIC_URL: ${ATS_BACKUP_SILICO_URL:-https://ats-silico-backup.vad37.com}

@@ -58,7 +58,7 @@ export function RankedList() {
   const [shortlisting, setShortlisting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [confirmAsk, setConfirmAsk] = useState(false);
-  const [secondAsk, setSecondAsk] = useState<{ ids: string[]; est: SecondPassEstimate } | null>(null);
+  const [secondAsk, setSecondAsk] = useState<{ rows: ListRow[]; est: SecondPassEstimate } | null>(null);
   const [secondBusy, setSecondBusy] = useState(false);
   const [pool, setPool] = useState<{ runId: string; done: number; n: number } | null>(null);
   const [poolErr, setPoolErr] = useState(false);
@@ -74,7 +74,7 @@ export function RankedList() {
 
   useEffect(() => {
     setQ(''); setRationales({}); setAskWhy(null); baseline.current = {};
-    setJob(null); setData(null); setPicked(null); setMine(new Set()); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
+    setJob(null); setData(null); setPicked(null); setOpen(null); setView('all'); setBands([]); setTotal(null); touchedRef.current = false; setTouched(false);
     listApi.job(id).then(setJob).catch(() => undefined);
     api.jobs().then((j) => setSummary(j.find((x) => x.id === id) ?? null)).catch(() => undefined);
   }, [id]);
@@ -121,12 +121,10 @@ export function RankedList() {
     [bandOf(r), r.overridden_band ?? baseline.current[r.cv_id]].some((b) => b === 'C' || b === 'D')
   ).map((r) => r.cv_id)), [all]);
   const sel = useMemo(() => {
-    const ids = new Set(all.filter((r) => picked ? picked.has(r.cv_id) : preTick(r)).map((r) => r.cv_id));
+    const ids = new Set(all.filter((r) => picked ? picked.has(r.cv_id) && !lockBlocks(r) : preTick(r)).map((r) => r.cv_id));
     for (const cv of lower) if (!rationales[cv]) ids.delete(cv);
     return ids;
   }, [picked, all, lower, rationales]);
-  // the second check counts only rows ticked in this visit, not the ones that load pre-ticked
-  const [mine, setMine] = useState<Set<string>>(new Set());
   const tick = useCallback((cv: string, on: boolean, rationale?: string) => {
     if (on && all.some((r) => r.cv_id === cv && lockBlocks(r))) return; // another pod holds them (contract S2)
     if (on && lower.has(cv) && !rationale) { setAskWhy(cv); setOpen(cv); return; }
@@ -135,7 +133,6 @@ export function RankedList() {
       if (on && rationale) next[cv] = rationale; else delete next[cv];
       return next;
     });
-    setMine((m) => { const n = new Set(m); if (on) n.add(cv); else n.delete(cv); return n; });
     setPicked((cur) => {
       const n = new Set(cur ?? all.filter(preTick).map((r) => r.cv_id));
       if (on) n.add(cv); else n.delete(cv);
@@ -143,7 +140,6 @@ export function RankedList() {
     });
   }, [all, lower]);
   const sendRows = all.filter((r) => sel.has(r.cv_id));
-  const mineN = [...sel].filter((x) => mine.has(x)).length;
   const keywordPicked = sendRows.filter(isKw);
   const codilityRow = sendRows.find(codilityFail);
   const send = useCallback(() => { if (keywordPicked.length && !confirmed) setConfirmAsk(true); else setShortlisting(true); }, [keywordPicked.length, confirmed]);
@@ -188,16 +184,25 @@ export function RankedList() {
   const secondRole = SECOND_ROLES.includes(session.role);
   const anyPending = all.some((r) => r.second_pass?.status === 'pending');
   useEffect(() => { if (!anyPending) return; const t = setTimeout(load, 1000); return () => clearTimeout(t); }, [anyPending, data, load]);
+  const secondDisabled = !sendRows.length || sendRows.length > secondMax;
   const askSecond = async () => {
-    const ids = [...sel].filter((x) => mine.has(x));
-    try { setSecondAsk({ ids, est: await api.secondPass(id, ids, true) }); } catch { toast(S.secStartErr, 'err'); }
-  };
-  const runSecond = async () => {
-    if (!secondAsk) return;
+    if (!secondOn || !secondRole || secondDisabled || secondBusy) return;
     setSecondBusy(true);
-    try { await api.secondPass(id, secondAsk.ids); setSecondAsk(null); toast(S.secStarted); load(); }
+    try { setSecondAsk({ rows: sendRows, est: await api.secondPass(id, sendRows.map((row) => row.cv_id), true) }); }
     catch { toast(S.secStartErr, 'err'); }
-    setSecondBusy(false);
+    finally { setSecondBusy(false); }
+  };
+  const runSecond = async (ids: string[]) => {
+    if (!secondOn || !secondRole || !ids.length || secondBusy) return;
+    setSecondBusy(true);
+    try {
+      const run = await api.secondPass(id, ids);
+      setSecondAsk(null);
+      if (run.n > 0) toast(S.secStarted);
+      load();
+    }
+    catch { toast(S.secStartErr, 'err'); }
+    finally { setSecondBusy(false); }
   };
 
   // AI back after a pause: the shell banner asks this screen to re-score the keyword rows.
@@ -292,7 +297,7 @@ export function RankedList() {
         }
         primary={<>
           {viewOnly && <Tag icon="eye">{S.viewOnly}</Tag>}
-          {secondOn && secondRole && mineN > 0 && <Button icon="shield" data-testid="second-run" disabled={mineN > secondMax} title={mineN > secondMax ? S.secMax(secondMax) : S.secTitle} onClick={() => void askSecond()}>{S.secondMenu(mineN)}</Button>}
+          {secondOn && secondRole && <Button icon="shield" data-testid="second-run" busy={secondBusy} disabled={secondDisabled} title={sel.size > secondMax ? S.secMax(secondMax) : undefined} onClick={() => void askSecond()}>{S.sendCount(S.secTitle, sel.size)}</Button>}
           <Button variant="primary" data-primary icon="send" disabled={!sel.size || viewOnly} title={viewOnly ? S.viewOnly : undefined} onClick={send}>{S.sendCount(term('send_shortlist', S.send), sel.size)}</Button>
         </>} />
 
@@ -346,12 +351,12 @@ export function RankedList() {
           </Card>
         </div>
 
-        {open && <EvidencePane cvId={open} jobId={id} shortlisted={sel.has(open)} lowerBand={lower.has(open)} askWhy={askWhy === open} onShortlist={(on, why) => tick(open, on, why)} onClose={() => { setAskWhy(null); setOpen(null); }} onChanged={load} />}
+        {open && <EvidencePane key={open} cvId={open} jobId={id} shortlisted={sel.has(open)} lowerBand={lower.has(open)} askWhy={askWhy === open} onShortlist={(on, why) => tick(open, on, why)} onClose={() => { setAskWhy(null); setOpen(null); }} onChanged={load} />}
       </div>
 
       {drag && <div className="jl-drop" data-testid="drop-overlay"><Icon name="upload" size={20} />{S.dropOverlay}</div>}
       {add && <UploadDrawer jobId={id} start={add} demo={!session.pilot && summary?.demo_batch_size !== 0} onClose={() => setAdd(null)} onDone={(_r: Run) => load()} onLeave={watch} onShowFlagged={() => { setAdd(null); setBands([]); setView('flagged'); }} />}
-      {secondAsk && <SecondCheckConfirm n={secondAsk.ids.length} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={() => void runSecond()} />}
+      {secondAsk && <SecondCheckConfirm people={secondAsk.rows} est={secondAsk.est} model={shortModel(cfg.second_pass?.model ?? 'sonnet')} busy={secondBusy} onCancel={() => setSecondAsk(null)} onRun={(ids) => void runSecond(ids)} />}
       {confirmAsk && <KeywordConfirm k={keywordPicked.length} n={sel.size} onWait={() => setConfirmAsk(false)} onSend={() => { setConfirmAsk(false); setConfirmed(true); setShortlisting(true); }} />}
       {shortlisting && (
         <ShortlistModal jobId={id} rationales={rationales} confirmed={confirmed} jobTitle={title} rows={sendRows}
