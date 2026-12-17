@@ -1159,6 +1159,12 @@
    "note": "demo reset"
   },
   {
+   "path": "core/ats_core/demo_pool.py",
+   "axis": "core_workflows",
+   "class": "core",
+   "note": "optional demo-only PDF enrollment and replay"
+  },
+  {
    "path": "core/ats_core/showcase.py",
    "axis": "core_workflows",
    "class": "core",

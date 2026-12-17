@@ -58,14 +58,14 @@
     "axes": [
       {
         "axis": "functional_modules",
-        "loc": 2245,
-        "core_pct": 61.5,
-        "adapter_pct": 23.8,
+        "loc": 2267,
+        "core_pct": 61.8,
+        "adapter_pct": 23.6,
         "config_pct": 14.7
       },
       {
         "axis": "core_workflows",
-        "loc": 7775,
+        "loc": 8023,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,7 +79,7 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 3293,
+        "loc": 3294,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,7 +92,7 @@
         "config_pct": 2.0
       }
     ],
-    "total_loc": 22910,
+    "total_loc": 23181,
     "total_core_pct": 95.8,
     "total_adapter_pct": 2.3,
     "total_config_pct": 1.9
@@ -1262,7 +1262,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "demo reset",
-      "loc": 263
+      "loc": 268
+    },
+    {
+      "path": "core/ats_core/demo_pool.py",
+      "axis": "core_workflows",
+      "class": "core",
+      "note": "optional demo-only PDF enrollment and replay",
+      "loc": 238
     },
     {
       "path": "core/ats_core/showcase.py",
@@ -1465,7 +1472,7 @@
       "axis": "functional_modules",
       "class": "config",
       "note": "tenant config",
-      "loc": 331
+      "loc": 333
     },
     {
       "path": "web/src/core/api*.ts",
@@ -1479,7 +1486,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "wire types (types.ts and per-screen-group types.*.ts)",
-      "loc": 423
+      "loc": 424
     },
     {
       "path": "web/src/core/screens/CorePanel.tsx",
@@ -1514,7 +1521,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "",
-      "loc": 130
+      "loc": 135
     },
     {
       "path": "web/src/core/screens/listSecond.tsx",
@@ -1647,7 +1654,7 @@
       "axis": "functional_modules",
       "class": "core",
       "note": "schema, RLS, telemetry reader",
-      "loc": 510
+      "loc": 530
     },
     {
       "path": "adapters/__init__.py",

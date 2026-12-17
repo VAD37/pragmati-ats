@@ -6,8 +6,9 @@ import json
 import logging
 import os
 import sys
+from contextlib import nullcontext
 
-from ats_core import criteria_lint, flow, handoff
+from ats_core import criteria_lint, demo_pool, flow, handoff
 from ats_core import guest as guestmod
 from ats_core.config import Tenant, automated_ai, fixtures_dir, load_tenant
 from ats_core.db import DB, J, set_setting
@@ -99,15 +100,19 @@ def emit_stale(db: DB) -> int:
 
 def reset(db: DB, engine: Engine, tenant: Tenant, ports=None) -> dict:
     """Real providers never run on reset. A local mock may still simulate a fresh assessment."""
-    replay = not automated_ai() or engine.ai_mode != "mock" or provider_of(engine.ai) == "anthropic"
-    out = _reset(db, engine, tenant, ports, NoAutomatedAI() if replay else None)
-    if replay:
-        out["stale"] = emit_stale(db)
-    from ats_core.showcase import add_pool, upgrade_originals
-    upgrade_originals(db, tenant)
-    if expanded_pool(tenant):
-        out["pool"] = add_pool(engine)
-    return out
+    enabled = demo_pool.enabled(tenant)
+    with demo_pool.lock(db) if enabled else nullcontext():
+        replay = not automated_ai() or engine.ai_mode != "mock" or provider_of(engine.ai) == "anthropic"
+        out = _reset(db, engine, tenant, ports, NoAutomatedAI() if replay else None)
+        if replay:
+            out["stale"] = emit_stale(db)
+        from ats_core.showcase import add_pool, upgrade_originals
+        upgrade_originals(db, tenant)
+        if expanded_pool(tenant):
+            out["pool"] = add_pool(engine)
+        if enabled and (package := demo_pool.saved(engine)) is not None:
+            out["demo_pool"] = demo_pool.apply(engine, package)
+        return out
 
 
 def expanded_pool(tenant: Tenant) -> bool:
