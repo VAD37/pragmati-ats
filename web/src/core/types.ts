@@ -7,6 +7,7 @@ export interface TenantUIConfig {
   shellLayout: 'rail' | 'topnav';
   density: 'compact' | 'comfortable';
   showCoreHcmChrome: boolean;
+  showSharedCoreNav?: boolean;
   showRecruiterFinOpsPopups: boolean;
   terminology: Record<string, string>;
   brand: { productName: string; wordmark?: string };

@@ -5,6 +5,7 @@ ui:
   shellLayout: rail
   density: compact
   showCoreHcmChrome: true
+  showSharedCoreNav: false
   hcmModules: [PeopleCore, VN-PaySync, TimeGrid, PerfCycle 360]
   showRecruiterFinOpsPopups: true
   terminology:

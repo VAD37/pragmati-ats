@@ -75,8 +75,8 @@ Shared states, used everywhere unless a screen says otherwise:
 ### C1. Shell, role switch, Guide (foundation agent)
 
 Persona: all. Question: "Where am I, and who am I viewing as?"
-- Carbon: left rail 220 px. Wordmark, then `{jobs}` → `/`, `{links}` → `/shortlist`, FDE only `Shared core` → `/core`. The four HCM modules are icon-only, muted, not clickable, name in `title`.
-- Silico: 56 px top nav. `SILICO TALENT`, pod switcher (pod name + lock icon, `title="Pod Isolation Active"`), `{jobs}`, `{links}`. FDE only: `Shared core`.
+- Carbon: left rail 220 px. Wordmark, then `{jobs}` → `/`, `{links}` → `/shortlist`. The four HCM modules are icon-only, muted, not clickable, name in `title`.
+- Silico: 56 px top nav. `SILICO TALENT`, pod switcher (pod name + lock icon, `title="Pod Isolation Active"`), `{jobs}`, `{links}`. FDE can open `Shared core` from the role menu (demo) or toolbar (pilot).
 - Top bar, right, in order: quota pill (Carbon, FDE only, `AI Quota: $4.20 / $25 (17%)`), security chip (Carbon `PII masked · RLS active`; Silico none, the lock icon covers it), `Guide`, `Viewing as` select (`Recruiter`, `FDE`), FDE only `Inspector`.
 - Carbon breadcrumb: `TalentFlow ATS / {jobs} / {job title}`.
 - Banner slot under the top bar: degraded states only (C12).
@@ -274,7 +274,7 @@ Errors: `Events did not load` + `Retry`; a failed switch: toast `Switch failed`.
 
 ### C11. Shared core `/core` (I: CorePanel)
 
-Persona: P-J through P-FDE. Question: "How much is shared?" FDE only.
+Persona: P-J through P-FDE. Question: "How much is shared?" On Carbon, judges open `/core` directly. Silico FDE navigation is described in C1.
 1. h1 `Shared core`.
 2. One big number `70.5%`, beside it `target 60–75%`.
 3. One stacked bar: shared, Carbon, Silico, with a legend.
@@ -757,7 +757,7 @@ These amendments supersede conflicting labels in S and C. Existing budgets and t
 ## Y. Second AI check beside shortlist actions (17 Dec)
 
 - RankedList (P-CR at 1366×768, P-SR at 1440×900). Which CVs am I checking or sending? `Add CVs`, `Second AI check ({n})`, primary `Send to Risk ({n})` or `Send blind shortlist ({n})` by tenant, adjacent in the page header. Zero leaves both selection actions visible and disabled, with unnumbered labels. Both actions use the checked rows for this job, including the default checkboxes. Filters and search change only what is visible. The second check is available to its existing roles and tenant settings, subject to the configured batch limit. Existing send gates apply.
-- EvidencePane (P-CR, P-SR). Why this score, and what did the second check say? `Second AI check` beside the first score opens confirmation for this CV in one click. `Check running` or `Not run · {cause}` appears in the same area. When a result exists, the first score and `2nd {n}%` sit together and `Compare scores` opens the cited reasons. The comparison starts with the point difference and up to three changed criteria. Each shows its first and second verdict and the available citations. `Add to shortlist` remains the primary. A keyword-scored CV carries `Keyword Match`. Tenant-wide AI availability stays in the existing shell banner.
+- EvidencePane (P-CR, P-SR). Why this score, and what did the second check say? `Second AI check` beside the first score opens confirmation for this CV in one click. `Check running` or `Not run · {cause}` appears in the same area. When a result exists, the first score and `2nd {n}%` sit together and `Compare scores` opens the cited reasons. The comparison starts with the point difference and up to three changed criteria. Each shows its first and second verdict and the available citations. The cited fit reason is shown once. A summary appears when it adds information. `Add to shortlist` remains the primary. A keyword-scored CV carries `Keyword Match`. Tenant-wide AI availability stays in the existing shell banner.
 - SecondCheck confirmation (P-CR, P-SR). Which CVs am I authorizing? `Second AI check · {n} CVs`, where n is the number of names the preview can check. Model, `{k} already checked · skipped` when applicable, and estimated cost where enabled. In cache-only mode, names cover cache hits and the unavailable count covers the rest. Primary `Run` or `Confirm Batch Spend` at the existing threshold, and `Cancel`. With no checks to run, the heading has no count and `Done` closes the dialog. The launch uses the named CVs from the preview. The API retains authorization and launch controls.
 - Existing budgets apply. RankedList ≤ 30 words and ≤ 10 controls above the rows, evidence ≤ 45 words and ≤ 7 controls above the criteria, one primary per surface. Use the existing teal or cobalt primary, slate neutrals, and indigo evidence frame with tenant typography. Counts align within the header controls. C4, C6, P2 and earlier labels yield to these states.
 - Contract-only cold read passed with a Carbon recruiter, a Silico recruiter and a jury reader. All three found the two selection actions with the default checkboxes and the one-click candidate check.

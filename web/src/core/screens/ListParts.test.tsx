@@ -61,6 +61,26 @@ describe('second AI check', () => {
     fireEvent.click(within(sec).getByText('p.1 · L4'));
     expect(jumps).toEqual(['p1.L4']);
   });
+  it('shows a cited fit reason once and keeps summaries with additional information', () => {
+    const fit = 'Long dated backend career; no cloud evidence.';
+    const summary = `78 · B · ${fit} · 1/1 must-haves`;
+    const uniqueSummary = `${summary} · fit capped at 78 (incomplete dates)`;
+    const jumps: string[] = [];
+    section({ ...done, reasons: [
+      { kind: 'fit', text: fit, line_ids: ['p1.L4'] },
+      { kind: 'must_have', text: 'Java: met', verdict: 'met', line_ids: ['p1.L5'] },
+      { kind: 'summary', text: summary, line_ids: [] },
+      { kind: 'summary', text: uniqueSummary, line_ids: [] },
+    ] }, jumps);
+    openIt();
+    const sec = within(screen.getByTestId('second-section'));
+    expect(sec.getByText(fit)).toBeTruthy();
+    expect(sec.queryByText(summary)).toBeNull();
+    expect(sec.getByText(uniqueSummary)).toBeTruthy();
+    expect(sec.getByText('Java: met')).toBeTruthy();
+    fireEvent.click(sec.getByRole('button', { name: 'p.1 · L4' }));
+    expect(jumps).toEqual(['p1.L4']);
+  });
   it('opens by itself on an undecided finding and marks it as from the second check', () => {
     section({ ...done, integrity: { status: 'flagged', findings: [finding] } });
     expect(screen.getByTestId('second-integrity').textContent).toContain('· second check');

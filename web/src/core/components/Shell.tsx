@@ -52,7 +52,7 @@ function RoleMenu() {
               <span className="grow">{rl(r)}</span>{r === session.role && <Icon name="check" />}
             </button>
           ))}
-          {isFde && cfg.ui.shellLayout === 'topnav' && <Link to="/core" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon name="layers" /><span className="grow">{S.sharedCore}</span></Link>}
+          {isFde && cfg.ui.showSharedCoreNav && cfg.ui.shellLayout === 'topnav' && <Link to="/core" role="menuitem" className="menu-item" onClick={() => setOpen(false)}><Icon name="layers" /><span className="grow">{S.sharedCore}</span></Link>}
         </div>
       )}
     </div>
@@ -111,7 +111,7 @@ function Tools({ rail, guide }: { rail: boolean; guide: GuideMode }) {
       <LangToggle />
       {!session.pilot && <GuideButton mode={guide} />}
       <RoleMenu />
-      {session.pilot && isFde && !rail && <Link to="/core" className="btn btn-ghost btn-sm" title={S.sharedCore}><Icon name="layers" size={14} /><span className="tool-label">{S.sharedCore}</span></Link>}
+      {session.pilot && isFde && cfg.ui.showSharedCoreNav && !rail && <Link to="/core" className="btn btn-ghost btn-sm" title={S.sharedCore}><Icon name="layers" size={14} /><span className="tool-label">{S.sharedCore}</span></Link>}
       {isFde && <button type="button" className="btn btn-ghost btn-sm" data-testid="inspector-open" title={S.navInspector} aria-pressed={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}><Icon name="activity" size={14} /><span className="tool-label">{S.navInspector}</span></button>}
     </>
   );
@@ -156,7 +156,7 @@ function useNav(unread = 0): { main: NavEntry[]; modules: NavEntry[] } {
   const at = (p: string) => pathname.startsWith(p);
   const jobs: NavEntry = { to: '/', icon: 'briefcase', label: term('job_plural', term('nav_1', S.navJobs)), on: pathname === '/' || at('/jobs') };
   const links: NavEntry = { to: '/shortlist', icon: 'send', label: term('nav_3', S.navLinks), on: at('/shortlist'), count: unread };
-  const core: NavEntry[] = isFde ? [{ to: '/core', icon: 'layers', label: S.sharedCore, on: at('/core') }] : [];
+  const core: NavEntry[] = isFde && cfg.ui.showSharedCoreNav ? [{ to: '/core', icon: 'layers', label: S.sharedCore, on: at('/core') }] : [];
   const handoffs: NavEntry = { to: '/handoffs', icon: 'refresh', label: term('nav_4', S.navSync), on: at('/handoffs') }; // contract U: payroll or ERP hand-offs, one screen
   if (cfg.ui.shellLayout === 'topnav') {
     return { main: [jobs, { to: '/pool', icon: 'users', label: term('nav_2', S.navPool), on: at('/pool') }, links, handoffs], modules: [] }; // Shared core sits in the role menu here: the 56px bar holds the four SIL links

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { api } from '../api';
-import type { CheckReason, Row, IntegrityReview, MustHave, SecondPass, SecondPassEstimate, ShortlistCheck } from '../types';
+import type { CheckReason, Row, IntegrityReview, MustHave, SecondPass, SecondPassEstimate, SecondReason, ShortlistCheck } from '../types';
 import { useApp } from '../state';
 import { Button, Facts, Icon, Modal } from '../components/ui';
 import { S } from '../strings';
@@ -59,7 +59,12 @@ export function SecondCheckSection({ sp, first, onJump, review, busy, onReview }
   const id = useId();
   const label = sp.score != null && sp.band ? S.secHead(sp.score, sp.band) : S.secTitle;
   const verdictLabels: Record<string, string> = { met: S.metWord, partial: S.partly, not_found: S.evMissing };
-  const reasons = (sp.reasons ?? []).map((raw) => typeof raw === 'string' ? { text: raw } : raw);
+  const reasons: SecondReason[] = (sp.reasons ?? []).map((raw) => typeof raw === 'string' ? { text: raw } : raw);
+  const fit = reasons.find((reason) => reason.kind === 'fit');
+  const criteria = reasons.filter((reason) => reason.kind === 'must_have');
+  const met = criteria.filter((reason) => reason.verdict === 'met').length;
+  const repeatedSummary = fit && `${sp.score} · ${sp.band} · ${fit.text} · ${met}/${criteria.length} must-haves`.toLowerCase();
+  const shown = reasons.filter((reason) => reason.kind !== 'summary' || reasonLines(reason).length > 0 || reason.text.toLowerCase() !== repeatedSummary);
   const changed = reasons.flatMap((reason) => {
     const verdict = reason.verdict;
     if (reason.kind !== 'must_have' || !verdict || !verdictLabels[verdict]) return [];
@@ -92,7 +97,7 @@ export function SecondCheckSection({ sp, first, onJump, review, busy, onReview }
                   </div>
                 </li>
               ))}
-              {reasons.filter((reason) => !changed.some((item) => item.reason === reason)).map((reason, i) => (
+              {shown.filter((reason) => !changed.some((item) => item.reason === reason)).map((reason, i) => (
                 <li key={i} data-testid="second-reason"><span className="fb-item"><span data-quote>{reason.text}</span>{citations(reasonLines(reason))}</span></li>
               ))}
             </ul>

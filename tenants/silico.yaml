@@ -6,6 +6,7 @@ ui:
   shellLayout: topnav
   density: comfortable
   showCoreHcmChrome: false
+  showSharedCoreNav: true
   showRecruiterFinOpsPopups: false
   benchStaffing: true      # Engineer column and Bench tag on the ranked list
   terminology:

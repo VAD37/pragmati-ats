@@ -47,6 +47,39 @@ describe('pilot boot and navigation', () => {
     expect(jobs).not.toHaveBeenCalled();
   });
 
+  it.each(['recruiter', 'fde', 'admin', 'branch_manager', 'risk_committee', 'exec_hr', 'viewer'])(
+    'keeps Shared core out of Carbon navigation for %s', async (role) => {
+      vi.spyOn(api, 'session').mockResolvedValue({ role, roles: [role] });
+      const { container } = mount();
+      const roleSwitch = await screen.findByTestId('role-switch');
+      fireEvent.click(within(roleSwitch).getByRole('button'));
+      expect(container.querySelector('a[href="/core"]')).toBeNull();
+    },
+  );
+
+  it('keeps the Carbon judge deep link in the pilot', async () => {
+    await pilot();
+    vi.spyOn(api, 'session').mockResolvedValue({ role: 'fde', roles: ['fde'], pilot: true });
+    const { container } = mount('/core');
+    await screen.findByRole('heading', { name: 'Shared core' });
+    expect(container.querySelector('a[href="/core"]')).toBeNull();
+  });
+
+  it('keeps the Silico demo link in the FDE role menu', async () => {
+    localStorage.setItem('mock_tenant', 'silico');
+    vi.spyOn(api, 'session').mockResolvedValue({ role: 'fde', roles: ['fde'] });
+    const { container } = mount();
+    fireEvent.click(within(await screen.findByTestId('role-switch')).getByRole('button'));
+    expect(container.querySelector('a[role="menuitem"][href="/core"]')?.textContent).toBe('Shared core');
+  });
+
+  it('keeps the Silico pilot link in the FDE toolbar', async () => {
+    await pilot('silico');
+    vi.spyOn(api, 'session').mockResolvedValue({ role: 'fde', roles: ['fde'], pilot: true });
+    mount();
+    expect((await screen.findByRole('link', { name: 'Shared core' })).getAttribute('href')).toBe('/core');
+  });
+
   it('shows the assigned role and pod without demo controls', async () => {
     await pilot('silico');
     vi.spyOn(api, 'session').mockResolvedValue({

@@ -81,7 +81,7 @@ Tenant rules applied after scoring by core (`ats_core/ranking.py`, api builder),
 
 ## Tenant config (`tenants/<name>.yaml`)
 
-Fields: `id` (theme id used for `data-tenant`; carbon has none → `default`), `tenant_mode` (`with_hcm`|`standalone`), `ui` = SIL §5.2 `TenantUIConfig` (`shellLayout: rail|topnav`, `density: compact|comfortable`, `showCoreHcmChrome`, `showRecruiterFinOpsPopups`, `terminology: {job, unit, hiring_manager, ...}`, `brand: {productName, wordmark}`, `guestActions: [...]`), `adapters: [..]`, `rules: [..]`, `cost: {cold_batch_modal_usd: 0.25 | null, recruiter_cost_per_hour_usd, build_vs_buy: {...}}`, `roles: [...]`, `ai: {model, budget_usd}`, `employer_aliases: {...}`, `rls: {restricted_tiers: [...]}`.
+Fields: `id` (theme id used for `data-tenant`; carbon has none → `default`), `tenant_mode` (`with_hcm`|`standalone`), `ui` = SIL §5.2 `TenantUIConfig` (`shellLayout: rail|topnav`, `density: compact|comfortable`, `showCoreHcmChrome`, `showSharedCoreNav` (opt in to the FDE shell link), `showRecruiterFinOpsPopups`, `terminology: {job, unit, hiring_manager, ...}`, `brand: {productName, wordmark}`, `guestActions: [...]`), `adapters: [..]`, `rules: [..]`, `cost: {cold_batch_modal_usd: 0.25 | null, recruiter_cost_per_hour_usd, build_vs_buy: {...}}`, `roles: [...]`, `ai: {model, budget_usd}`, `employer_aliases: {...}`, `rls: {restricted_tiers: [...]}`.
 
 ## HTTP API (api builder implements, web builder consumes). JSON, cookie session `ats_role`.
 
