@@ -90,13 +90,19 @@ export const api = {
   fault: (fault: string | null) => post<{ fault: string | null }>('/api/inspector/fault', { fault }),
   manifest: () => get<Manifest>('/api/core/manifest'),
   reset: async () => {
-    await post<{ ok: boolean }>('/api/admin/reset');
-    for (let i = 0; i < 120; i++) {
-      const s = await get<{ running: boolean }>('/api/admin/reset').catch(() => ({ running: false }));
-      if (!s.running) return { ok: true };
-      await new Promise((r) => setTimeout(r, 500));
+    const start = await post<{ ok: boolean; running?: boolean }>('/api/admin/reset');
+    if (!start.running && start.ok) return { ok: true };
+    // A four-core demo node can take several minutes to restore the PDF pool.
+    const deadline = Date.now() + 15 * 60_000;
+    while (Date.now() < deadline) {
+      const state = await get<{ running: boolean; ok: boolean }>('/api/admin/reset');
+      if (!state.running) {
+        if (state.ok) return { ok: true };
+        throw new ApiError(500, 'Incomplete demo reset');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
-    return { ok: true };
+    throw new ApiError(504, 'Demo reset still running');
   },
   locks: (id: string) => get<{ status: string; message: string }>(`/api/candidates/${id}/locks`),
 };

@@ -1563,6 +1563,8 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
             emit(cur, name, {**props, "source": "ui"})
         return {"ok": True}
 
+    reset_complete = False
+
     @app.post("/api/admin/reset")
     async def admin_reset(request: Request, wait: int = 0, role: str = Depends(need("fde"))):
         """202 and a background reset (a `demo.reset` event marks the end); GET polls `running`. ?wait=1 runs inline.
@@ -1574,29 +1576,35 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         limited(reset_all, request, "all")
         if not _reset_lock.acquire(blocking=False):
             return JSONResponse({"ok": True, "running": True}, status_code=202)
-        if wait:
-            def reset_inline():
-                try:
-                    return resetmod.reset(s.db, s.engine, tenant, s.ports)
-                finally:
-                    _reset_lock.release()
+        nonlocal reset_complete
+        reset_complete = False
 
-            return await asyncio.to_thread(reset_inline)
+        def restore():
+            nonlocal reset_complete
+            try:
+                result = resetmod.reset(s.db, s.engine, tenant, s.ports)
+                if not result.get("demo_pool", {}).get("ok", True):
+                    raise RuntimeError("Incomplete demo package replay")
+                reset_complete = True
+                return result
+            finally:
+                _reset_lock.release()
+
+        if wait:
+            return await asyncio.to_thread(restore)
 
         def work():
             try:
-                resetmod.reset(s.db, s.engine, tenant, s.ports)
+                restore()
             except Exception:
                 logging.getLogger("ats.reset").exception("background reset failed")
-            finally:
-                _reset_lock.release()
 
         threading.Thread(target=work, daemon=True, name="demo-reset").start()
         return JSONResponse({"ok": True, "running": True}, status_code=202)
 
     @app.get("/api/admin/reset")
     def admin_reset_status(role: str = Depends(need("fde"))):
-        return {"running": _reset_lock.locked()}
+        return {"running": _reset_lock.locked(), "ok": reset_complete}
 
     imports.register(app, tenant, need=need, writer=writer, limited=limited, job_or_404=job_or_404, launch=launch, meta=_meta, intake_on=intake_on)
     if pilot:  # outermost: establish identity before the read cache or any role/pod lookup

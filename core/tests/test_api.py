@@ -193,7 +193,23 @@ def test_reset_async_returns_202(sa):
         time.sleep(0.3)
     else:
         raise AssertionError("reset never finished")
+    assert sa.get("/api/admin/reset").json()["ok"] is True
     assert "demo.reset" in [e["name"] for e in sa.get("/api/inspector/events").json()]
+
+
+def test_incomplete_package_does_not_report_success(sa, monkeypatch):
+    import time
+
+    from ats_core import reset
+
+    monkeypatch.setattr(reset, "reset", lambda *args: {"demo_pool": {"ok": False}})
+    assert sa.post("/api/admin/reset").status_code == 202
+    for _ in range(100):
+        status = sa.get("/api/admin/reset").json()
+        if not status["running"]:
+            break
+        time.sleep(0.01)
+    assert status == {"running": False, "ok": False}
 
 
 def test_reset_deterministic(sa):
