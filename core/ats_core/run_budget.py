@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 from typing import TYPE_CHECKING
 
+from .allowance import provider_only
 from .prices import price
 
 if TYPE_CHECKING:
@@ -65,6 +66,12 @@ def reserve(request: dict) -> int | _MonthlyHold:
             monthly_key = reserve_screening(cur, tenant, credited, hold)
             if monthly_key is None:
                 raise RunLimit
+        if provider_only():
+            # Keep the monthly ledger. Do not write the legacy per-run column with its 99000 CHECK.
+            cur.execute("SELECT id FROM runs WHERE id=%s AND status='running' AND NOT screening_blocked FOR UPDATE", (run_id,))
+            if cur.fetchone() is None:
+                raise RunLimit
+            return _MonthlyHold(hold, monthly_key) if monthly_key is not None else hold
         cur.execute(
             "UPDATE runs SET committed_microusd=committed_microusd+%s "
             "WHERE id=%s AND status='running' AND NOT screening_blocked AND committed_microusd<=%s",
@@ -91,6 +98,8 @@ def settle(hold: int | _MonthlyHold, model: str, usage) -> None:
         if not 0 <= used <= amount:
             # Unexpected provider accounting. Prevent any further dispatch in this run.
             cur.execute("UPDATE runs SET screening_blocked=true WHERE id=%s", (run_id,))
+            return
+        if provider_only():
             return
         cur.execute(
             "UPDATE runs SET committed_microusd=committed_microusd-%s WHERE id=%s",

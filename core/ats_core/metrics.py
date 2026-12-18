@@ -79,7 +79,7 @@ def compute(cur, tenant) -> dict:
         "guardrail_caught": min(caught, seeded) if seeded else caught,
         "guardrail_seeded": seeded,
         "override_rate": _f(ovr),
-        "budget": {"spent_usd": round(spent, 6), "cap_usd": allowance.cap(cur, tenant)},
+        "budget": {"spent_usd": round(spent, 6), "cap_usd": None if allowance.provider_only() else allowance.cap(cur, tenant)},
         "second_pass": second_pass_spend(cur, tenant),
         **real_spend(cur),
         **degraded.shares(cur),

@@ -264,8 +264,8 @@ def estimate(cur, engine, job: dict, todo: list[int], trigger: str) -> dict:
     cold = {keys[0] for i, keys in by_cv.items() if keys and i not in cached}
     can_spend = (provider_enabled(trigger) and engine.sp_ai is not None and setting(cur, "ai_on", True)
                  and not setting(cur, "provider_hold") and not setting(cur, "fault")
-                 and engine.spent(cur) < allowance.cap(cur, engine.tenant))
-    est = min(LIMIT_MICROUSD / 1_000_000, round(len(cold) * engine.tenant.est_second_pass_per_cv(), 4)) if can_spend else 0.0
+                 and (allowance.provider_only() or engine.spent(cur) < allowance.cap(cur, engine.tenant)))
+    est = min(float("inf") if allowance.provider_only() else LIMIT_MICROUSD / 1_000_000, round(len(cold) * engine.tenant.est_second_pass_per_cv(), 4)) if can_spend else 0.0
     return {"n": len(todo), "cached": len(cached), "cached_cv_ids": [i for i in todo if i in cached],
             "cold": sum(bool(keys) and i not in cached for i, keys in by_cv.items()), "estimate_usd": est,
             "cache_only": not can_spend}

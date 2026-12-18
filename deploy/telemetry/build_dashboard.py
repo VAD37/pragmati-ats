@@ -44,14 +44,10 @@ P.append(stat("Real spend, range", 0, y, f"SELECT COALESCE(sum(cost_usd),0)::flo
   desc="Sum of cost_usd over billed calls in the time range: the call reached the AI provider (provider = anthropic, or a pre-117 priced row), was not a cache hit, and used tokens. Mock calls are never counted."))
 P.append(stat("Real spend, all time", 4, y, f"SELECT COALESCE(sum(cost_usd),0)::float AS \"billed $\" FROM tv_ai_calls WHERE {BILLED}",
   unit="currencyUSD", decimals=4, steps=[{"color": "green", "value": None}], desc="Same as the left tile, over all rows this deployment has stored."))
-P.append(panel("Allowance this month", "gauge", 8, y, 4, 4,
-  f"SELECT COALESCE(sum(cost_usd) FILTER (WHERE NOT credited),0)::float AS \"used this ICT month\" FROM tv_ai_calls WHERE ts >= {MONTH}",
-  unit="currencyUSD", desc="What the hard stop counts (ICT calendar month, credited re-scores left out). Max is the `AI budget cap` variable (AI_BUDGET_USD). In mock mode the app also counts mock prices here, so it can exceed real spend.",
-  thresholds=[{"color": "green", "value": None}, {"color": "orange", "value": "${budget}"}],
-  extra={"min": 0, "max": "${budget}", "decimals": 2}, opts={"reduceOptions": {"calcs": ["lastNotNull"]}, "showThresholdMarkers": True}))
-P.append(stat("Left this month", 12, y, f"SELECT (${{budget}} - COALESCE(sum(cost_usd) FILTER (WHERE NOT credited),0))::float AS \"$ left\" FROM tv_ai_calls WHERE ts >= {MONTH}",
-  unit="currencyUSD", decimals=2, w=3, steps=[{"color": "red", "value": None}, {"color": "orange", "value": 0.5}, {"color": "green", "value": 1}],
-  desc="Cap minus what the hard stop counts this month. At $0 new CVs use keyword rules."))
+P.append(stat("Billed this month", 8, y, f"SELECT COALESCE(sum(cost_usd),0)::float FROM tv_ai_calls WHERE {BILLED} AND ts >= {MONTH}",
+  unit="currencyUSD", decimals=4, w=4, desc="Billed calls since midnight on the first day of the month in Vietnam."))
+P.append(stat("Models billed", 12, y, f"SELECT count(DISTINCT (provider,model)) FROM tv_ai_calls WHERE {BILLED} AND {TF}",
+  decimals=0, w=3, desc="Distinct provider and model pairs in the selected period."))
 P.append(stat("Billed calls", 15, y, f"SELECT count(*)::float AS \"calls\" FROM tv_ai_calls WHERE {BILLED} AND {TF}", decimals=0, w=3))
 P.append(stat("Tokens in / out", 18, y, f"SELECT COALESCE(sum(tokens_in),0)::float AS \"in\", COALESCE(sum(tokens_out),0)::float AS \"out\" FROM tv_ai_calls WHERE {BILLED} AND {TF}",
   unit="short", decimals=0, w=3))
@@ -63,9 +59,9 @@ FROM tv_ai_calls WHERE {BILLED} AND {TF} GROUP BY 1, 2 ORDER BY 1""",
   fmt="time_series", unit="currencyUSD", desc="Billed $ per hour, stacked by why the call was made: first-pass scoring, second check, job draft, pool ranking, re-score, other.",
   extra={"decimals": 4, "custom": {"drawStyle": "bars", "fillOpacity": 70, "stacking": {"mode": "normal", "group": "A"}, "lineWidth": 1}},
   opts={"legend": {"displayMode": "table", "placement": "right", "calcs": ["sum"]}, "tooltip": {"mode": "multi", "sort": "desc"}}))
-P.append(panel("Real spend by model and purpose", "table", 12, y, 12, 8,
-  f"""SELECT COALESCE(model,'(none)') AS "Model", COALESCE(purpose,'other') AS "Purpose", count(*) AS "Billed calls", sum(cost_usd)::float AS "Spend ($)", avg(cost_usd)::float AS "$ per call"
-FROM tv_ai_calls WHERE {BILLED} AND {TF} GROUP BY 1, 2 ORDER BY 4 DESC""",
+P.append(panel("Billed cost by provider, model and purpose", "table", 12, y, 12, 8,
+  f"""SELECT COALESCE(provider,'unrecorded') AS "Provider", COALESCE(model,'(none)') AS "Model", COALESCE(purpose,'other') AS "Purpose", count(*) AS "Billed calls", sum(cost_usd)::float AS "Spend ($)", avg(cost_usd)::float AS "$ per call"
+FROM tv_ai_calls WHERE {BILLED} AND {TF} GROUP BY 1, 2, 3 ORDER BY 5 DESC""",
   opts={**TBL, "footer": {"show": True, "reducer": ["sum"], "fields": ["Billed calls", "Spend ($)"]}},
   overrides=[ov("Spend ($)", unit="currencyUSD", decimals=4), ov("$ per call", unit="currencyUSD", decimals=5), ov("Model", **{"custom.width": 150})])); y += 8
 P.append(panel("Real $ per run", "stat", 0, y, 5, 4,
@@ -207,7 +203,6 @@ dash = {"uid": "ats-telemetry", "title": "ATS telemetry", "tags": ["ats"], "time
   "editable": False, "refresh": "30s", "time": {"from": "now-7d", "to": "now"}, "graphTooltip": 1,
   "templating": {"list": [
     {"name": "tenant", "label": "Tenant", "type": "datasource", "query": "grafana-postgresql-datasource", "pluginId": "postgres", "current": {"text": "carbon", "value": "carbon"}, "options": [], "includeAll": False, "refresh": 1},
-    {"name": "budget", "label": "AI budget cap ($)", "type": "textbox", "query": "5", "current": {"text": "5", "value": "5"}, "options": [{"selected": True, "text": "5", "value": "5"}]},
     {"name": "level", "label": "Levels", "type": "custom", "multi": True, "includeAll": True, "allValue": "", "query": "info,cost,guard,warn",
      "current": {"text": ["All"], "value": ["$__all"]}, "options": []}]},
   "panels": P}

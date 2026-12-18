@@ -120,8 +120,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         eng = Engine(tenant, db, ai if ai is not None else make_ai(tenant), ai_mode)
         eng.sp_ai = sp_ai if sp_ai is not None else make_sp_ai(tenant)
         resetmod.load_fixture_cache(eng, tenant)
-        log.info("AI mode=%s model=%s tenant budget hard stop $%.2f (AI_BUDGET_USD): new CVs use keyword rules once spent; "
-                 "a provider usage-limit 400 maps to ai_quota and opens a persistent hold (probe every 5 min)", ai_mode, tenant.model, tenant.budget_usd)
+        log.info("AI mode=%s model=%s provider_only=%s", ai_mode, tenant.model, allowance.provider_only())
         app.state.db, app.state.engine, app.state.tenant = db, eng, tenant
         app.state.ports = load_adapters(tenant.adapters, {"tenant": tenant, "get_app": lambda: app})
         for r in app.state.ports.routers:
@@ -596,7 +595,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
                 blocked = "kill_switch"
             elif setting(cur, "provider_hold") or fault == "provider_limit":
                 blocked = "provider_limit"
-            elif s.engine.spent(cur) >= allowance.cap(cur, tenant):
+            elif not allowance.provider_only() and s.engine.spent(cur) >= allowance.cap(cur, tenant):
                 blocked = "tenant_budget"
             elif fault in FAULT_REASON:
                 blocked = fault
@@ -609,12 +608,12 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         uncached_calls = len({document_keys[0] for document_keys in keys if document_keys and document_keys not in hits}) if files is not None else cold
         limit = LIMIT_MICROUSD / 1_000_000
         result = {"n_files": n, "manual_files": manual, "cached_files": cached, "cold_files": cold,
-                  "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd"), "run_limit_usd": limit}
+                  "ceiling_usd": tenant.cost.get("cold_batch_ceiling_usd"), "run_limit_usd": None if allowance.provider_only() else limit}
         if blocked:
             return result | {"est_cost_usd": 0.0, "cold": False, "modal": False, "modal_kind": "degraded_notice",
                              "degraded": True, "cause": blocked}
-        result.update(degraded=bool(deg), est_cost_usd=min(limit, round(uncached_calls * tenant.est_cost_per_cv(), 4)),
-                      cold=cold > 0, modal=tenant.cost.get("cold_batch_modal") == "always" and cold > 0)
+        result.update(degraded=bool(deg), est_cost_usd=min(float("inf") if allowance.provider_only() else limit, round(uncached_calls * tenant.est_cost_per_cv(), 4)),
+                      cold=cold > 0, modal=not allowance.provider_only() and tenant.cost.get("cold_batch_modal") == "always" and cold > 0)
         if deg:
             result["cause"] = deg["cause"]
         if files is not None and result["modal"]:
@@ -638,7 +637,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
 
     async def launch(s, job, files, role, confirmation=None):
         ai = None
-        if tenant.cost.get("cold_batch_modal") == "always" and s.engine.ai_mode == "anthropic":
+        if not allowance.provider_only() and tenant.cost.get("cold_batch_modal") == "always" and s.engine.ai_mode == "anthropic":
             estimate = await asyncio.to_thread(batch_estimate, s, job, len(files), [(n, d) for n, d, _ in files])
             if not estimate["modal"]:
                 # A hold can clear or a cache entry disappear after the check. Keep this run free.
@@ -1423,7 +1422,7 @@ def create_app(tenant: Tenant | None = None, database_url: str | None = None, ai
         n_cred = sum(1 for r in rows if r["reason"] == "ai_quota")  # incident rows are credited, the rest count against the allowance
         with s.db.tx(role) as cur:
             left, cleft = max(0.0, allowance.cap(cur, tenant) - allowance.month_spent(cur)), allowance.credited_left(cur, tenant)
-        if (len(rows) - n_cred) * est_cv > left or n_cred * est_cv > cleft:
+        if not allowance.provider_only() and ((len(rows) - n_cred) * est_cv > left or n_cred * est_cv > cleft):
             return JSONResponse({"detail": "estimate is over what is left of the AI allowance", "est_cost_usd": round(len(rows) * est_cv, 4),
                                  "allowance_left_usd": round(left, 4), "credited_left_usd": round(cleft, 4)}, status_code=409)
         rid = s.engine.create_run(job_id, [f"cv-{r['id']}" for r in rows], role, emit_upload=False)

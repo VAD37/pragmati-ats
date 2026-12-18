@@ -180,3 +180,22 @@ def test_reference_workload_then_exhaustion(job_engine):
             for _ in range(100):
                 run_budget.settle(run_budget.reserve(request), DEFAULT_MODEL, usage)
         assert 76_500 < spent(engine, rid) <= 99_000
+
+
+def test_provider_only_preserves_run_state_and_spend_tracking(job_engine, monkeypatch):
+    job, engine = job_engine
+    rid = engine.create_run(job["id"], [])
+    engine.start_run(rid)
+    prefill(engine, rid, 0)
+    monkeypatch.setenv("AI_BUDGET_USD", "0")
+    monkeypatch.setenv("ATS_AI_PROVIDER_ONLY", "on")
+    request = {"model": DEFAULT_MODEL, "max_tokens": 3000, "messages": []}
+    with run_budget.screening_run(engine.db, rid, tenant=engine.tenant):
+        hold = run_budget.reserve(request)
+        assert hold.amount > 0
+        run_budget.settle(hold, DEFAULT_MODEL, SimpleNamespace(input_tokens=100, output_tokens=20))
+        assert spent(engine, rid) == run_budget.LIMIT_MICROUSD
+        with engine.db.tx() as cur:
+            cur.execute("UPDATE runs SET screening_blocked=true WHERE id=%s", (rid,))
+        with pytest.raises(run_budget.RunLimit):
+            run_budget.reserve(request)

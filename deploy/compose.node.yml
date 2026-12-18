@@ -31,6 +31,7 @@ x-api: &api
   networks: [internal]
 
 x-api-env: &api-env
+  ATS_AI_PROVIDER_ONLY: ${ATS_AI_PROVIDER_ONLY:-off}
   ATS_AI: ${ATS_AI:-anthropic}
   ATS_MANUAL_SECOND_AI: ${ATS_MANUAL_SECOND_AI:-on}  # an explicit request, separate from automatic shortlist checks
   ATS_AUTOMATED_AI: ${ATS_AUTOMATED_AI:-off}   # live spends only when a human acts: no probe loop, no auto re-score, reset replays fixtures/ai_cache
@@ -85,6 +86,8 @@ services:
 
   # Must be named `proxy`: the tunnel ingress points at http://proxy:80.
   proxy:
+    environment:
+      ATS_HOST: ${ATS_HOST:-ats}
     build:
       context: ..
       dockerfile: Dockerfile.web

@@ -31,23 +31,6 @@
     "refresh": 1
    },
    {
-    "name": "budget",
-    "label": "AI budget cap ($)",
-    "type": "textbox",
-    "query": "5",
-    "current": {
-     "text": "5",
-     "value": "5"
-    },
-    "options": [
-     {
-      "selected": true,
-      "text": "5",
-      "value": "5"
-     }
-    ]
-   },
-   {
     "name": "level",
     "label": "Levels",
     "type": "custom",
@@ -193,9 +176,9 @@
   },
   {
    "id": 4,
-   "title": "Allowance this month",
-   "type": "gauge",
-   "description": "What the hard stop counts (ICT calendar month, credited re-scores left out). Max is the `AI budget cap` variable (AI_BUDGET_USD). In mock mode the app also counts mock prices here, so it can exceed real spend.",
+   "title": "Billed this month",
+   "type": "stat",
+   "description": "Billed calls since midnight on the first day of the month in Vietnam.",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
@@ -216,7 +199,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(sum(cost_usd) FILTER (WHERE NOT credited),0)::float AS \"used this ICT month\" FROM tv_ai_calls WHERE ts >= (date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')"
+     "rawSql": "SELECT COALESCE(sum(cost_usd),0)::float FROM tv_ai_calls WHERE billed AND ts >= (date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')"
     }
    ],
    "fieldConfig": {
@@ -226,35 +209,31 @@
       "mode": "absolute",
       "steps": [
        {
-        "color": "green",
+        "color": "blue",
         "value": null
-       },
-       {
-        "color": "orange",
-        "value": "${budget}"
        }
       ]
      },
-     "min": 0,
-     "max": "${budget}",
-     "decimals": 2
+     "decimals": 4
     },
     "overrides": []
    },
    "options": {
+    "colorMode": "background",
+    "graphMode": "none",
     "reduceOptions": {
      "calcs": [
       "lastNotNull"
-     ]
-    },
-    "showThresholdMarkers": true
+     ],
+     "values": false
+    }
    }
   },
   {
    "id": 5,
-   "title": "Left this month",
+   "title": "Models billed",
    "type": "stat",
-   "description": "Cap minus what the hard stop counts this month. At $0 new CVs use keyword rules.",
+   "description": "Distinct provider and model pairs in the selected period.",
    "datasource": {
     "type": "postgres",
     "uid": "${tenant}"
@@ -275,30 +254,21 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT (${budget} - COALESCE(sum(cost_usd) FILTER (WHERE NOT credited),0))::float AS \"$ left\" FROM tv_ai_calls WHERE ts >= (date_trunc('month', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')"
+     "rawSql": "SELECT count(DISTINCT (provider,model)) FROM tv_ai_calls WHERE billed AND $__timeFilter(ts)"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "currencyUSD",
      "thresholds": {
       "mode": "absolute",
       "steps": [
        {
-        "color": "red",
+        "color": "blue",
         "value": null
-       },
-       {
-        "color": "orange",
-        "value": 0.5
-       },
-       {
-        "color": "green",
-        "value": 1
        }
       ]
      },
-     "decimals": 2
+     "decimals": 0
     },
     "overrides": []
    },
@@ -537,7 +507,7 @@
   },
   {
    "id": 10,
-   "title": "Real spend by model and purpose",
+   "title": "Billed cost by provider, model and purpose",
    "type": "table",
    "description": "",
    "datasource": {
@@ -560,7 +530,7 @@
      "format": "table",
      "rawQuery": true,
      "editorMode": "code",
-     "rawSql": "SELECT COALESCE(model,'(none)') AS \"Model\", COALESCE(purpose,'other') AS \"Purpose\", count(*) AS \"Billed calls\", sum(cost_usd)::float AS \"Spend ($)\", avg(cost_usd)::float AS \"$ per call\"\nFROM tv_ai_calls WHERE billed AND $__timeFilter(ts) GROUP BY 1, 2 ORDER BY 4 DESC"
+     "rawSql": "SELECT COALESCE(provider,'unrecorded') AS \"Provider\", COALESCE(model,'(none)') AS \"Model\", COALESCE(purpose,'other') AS \"Purpose\", count(*) AS \"Billed calls\", sum(cost_usd)::float AS \"Spend ($)\", avg(cost_usd)::float AS \"$ per call\"\nFROM tv_ai_calls WHERE billed AND $__timeFilter(ts) GROUP BY 1, 2, 3 ORDER BY 5 DESC"
     }
    ],
    "fieldConfig": {

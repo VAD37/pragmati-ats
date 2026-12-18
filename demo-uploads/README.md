@@ -1,6 +1,6 @@
 # Weekend demo
 
-Keep the ZIPs closed. Open the job, choose Import CVs and drop one archive. For fresh CVs on Carbon, review the estimate and choose Confirm Batch Spend. Silico started immediately in the local test. If a spending prompt appears, review it before confirming. Wait for the batch to finish, then open the ranked list and compare the evidence.
+Keep the ZIPs closed. Open the job, choose Import CVs and drop one archive. Both live pilot sites start screening on drop. In capped training mode, Carbon asks you to confirm the batch first. Wait for the batch to finish, then open the ranked list and compare the evidence.
 
 | Drop this file | In this job | What to compare |
 | --- | --- | --- |

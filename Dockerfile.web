@@ -10,6 +10,7 @@ FROM caddy:2
 ARG GIT_COMMIT=dev
 COPY --from=build /src/web/dist /srv/www
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
-COPY deploy/judge /srv/judge
+COPY deploy/judge /srv/judge/ats
+RUN cp -r /srv/judge/ats /srv/judge/ats2 && sed -i -e 's/ats-carbon\.vad37/ats2-carbon.vad37/g' -e 's/ats-silico\.vad37/ats2-silico.vad37/g' -e 's/ats\.vad37/ats2.vad37/g' /srv/judge/ats2/index.html /srv/judge/ats2/llms.txt /srv/judge/ats2/agents.md
 RUN printf '%s\n' "$GIT_COMMIT" > /srv/deploy-version
 EXPOSE 80

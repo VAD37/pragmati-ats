@@ -21,6 +21,11 @@ class AllowanceError(Exception):
         self.status, self.msg = status, msg
 
 
+def provider_only() -> bool:
+    """Explicit demo opt-in. Keep provider controls and spend records."""
+    return os.environ.get("ATS_AI_PROVIDER_ONLY") == "on"
+
+
 def limits(tenant) -> tuple[float, float]:
     a = tenant.raw.get("allowance") or {}
     return float(a.get("max_request_usd", MAX_REQUEST_USD)), float(a.get("max_month_usd", MAX_MONTH_USD))
@@ -83,7 +88,7 @@ def reserve_screening(cur, tenant, credited: bool, microusd: int) -> str | None:
     limit_microusd = int(Decimal(str(limit)) * 1_000_000)
     exposure = max(int(ledger["reported"] * 1_000_000),
                    int(ledger["untracked"] * 1_000_000) + state["committed_microusd"])
-    if exposure + microusd > limit_microusd:
+    if not provider_only() and exposure + microusd > limit_microusd:
         return None
     state["committed_microusd"] += microusd
     set_setting(cur, key, state)
@@ -122,7 +127,7 @@ def overview(cur, tenant) -> dict:
     cur.execute("SELECT * FROM allowance_requests ORDER BY id DESC LIMIT 50")
     reqs = [row_view(cur, r, tenant) for r in cur.fetchall()]
     per, mon = limits(tenant)
-    return {"month": month(cur), "spent_usd": round(month_spent(cur), 6), "cap_usd": cap(cur, tenant), "requests": reqs,
+    return {"month": month(cur), "spent_usd": round(month_spent(cur), 6), "cap_usd": None if provider_only() else cap(cur, tenant), "requests": reqs,
             "warn_usd": tenant.warn_usd, "warned": warned_month(cur) == month(cur),
             "max_request_usd": per, "max_month_usd": mon, "approved_month_usd": approved_this_month(cur),
             "credited_usd": round(month_credited(cur), 6), "credited_cap_usd": credited_cap(tenant)}
@@ -135,7 +140,7 @@ def warned_month(cur) -> str | None:
 def check_warn(cur, tenant, spent: float, cap_usd: float) -> bool:
     """AI_BUDGET_WARN_USD crossed: emit budget.warned once per ICT month. True when it fired now."""
     w = tenant.warn_usd
-    if w is None or spent < w or spent >= cap_usd:  # past the cap budget.held says it
+    if provider_only() or w is None or spent < w or spent >= cap_usd:  # past the cap budget.held says it
         return False
     m = month(cur)
     if warned_month(cur) == m:

@@ -67,15 +67,15 @@
 	}
 }
 
-http://ats-carbon.vad37.com {
+http://{$ATS_HOST:ats}-carbon.vad37.com {
 	import site api-carbon
 }
 
-http://ats-silico.vad37.com {
+http://{$ATS_HOST:ats}-silico.vad37.com {
 	import site api-silico
 }
 
-http://ats.vad37.com {
+http://{$ATS_HOST:ats}.vad37.com {
 	encode zstd gzip
 	handle /deploy-version {
 		root * /srv
@@ -97,7 +97,7 @@ http://ats.vad37.com {
 	header /agents.md Content-Type "text/markdown; charset=utf-8"
 	# Judge landing page.
 	handle {
-		root * /srv/judge
+		root * /srv/judge/{$ATS_HOST:ats}
 		file_server
 	}
 }

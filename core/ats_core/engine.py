@@ -139,8 +139,8 @@ class Engine:
             ai_on = bool(setting(cur, "ai_on", True))
             fault = setting(cur, "fault")
             spent, cap = self.spent(cur), allowance.cap(cur, self.tenant)
-            held = spent >= cap and not ignore_budget
-            credit_stop = ignore_budget and allowance.credited_left(cur, self.tenant) <= 0  # credited ledger has its own monthly cap
+            held = not allowance.provider_only() and spent >= cap and not ignore_budget
+            credit_stop = not allowance.provider_only() and ignore_budget and allowance.credited_left(cur, self.tenant) <= 0  # credited ledger has its own monthly cap
             allowance.check_warn(cur, self.tenant, spent, cap)
             if held and not setting(cur, "budget_held", False):
                 set_setting(cur, "budget_held", True)
