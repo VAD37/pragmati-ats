@@ -86,8 +86,6 @@ services:
 
   # Must be named `proxy`: the tunnel ingress points at http://proxy:80.
   proxy:
-    environment:
-      ATS_HOST: ${ATS_HOST:-ats}
     build:
       context: ..
       dockerfile: Dockerfile.web

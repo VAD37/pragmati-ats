@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 8023,
+        "loc": 8035,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -79,7 +79,7 @@
       },
       {
         "axis": "api_contracts",
-        "loc": 3294,
+        "loc": 3305,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,7 +92,7 @@
         "config_pct": 2.0
       }
     ],
-    "total_loc": 23181,
+    "total_loc": 23204,
     "total_core_pct": 95.8,
     "total_adapter_pct": 2.3,
     "total_config_pct": 1.9
@@ -1304,14 +1304,14 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "screening run reservations and settlement",
-      "loc": 80
+      "loc": 89
     },
     {
       "path": "core/ats_core/allowance.py",
       "axis": "core_workflows",
       "class": "core",
       "note": "monthly AI allowance and requests",
-      "loc": 143
+      "loc": 146
     },
     {
       "path": "core/ats_core/support.py",
@@ -1332,7 +1332,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "FastAPI routes",
-      "loc": 1501
+      "loc": 1506
     },
     {
       "path": "core/ats_core/serial.py",
@@ -1479,7 +1479,7 @@
       "axis": "api_contracts",
       "class": "core",
       "note": "HTTP client and per-screen-group calls (api.ts, api.jobs.ts, api.list.ts, ...)",
-      "loc": 243
+      "loc": 249
     },
     {
       "path": "web/src/core/types*.ts",
