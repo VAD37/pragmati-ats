@@ -5,6 +5,7 @@ Usage: deploy_check.py [commit] [--timeout-min 20]   (commit defaults to GITHUB_
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -53,9 +54,13 @@ def main(argv: list[str]) -> int:
     sick = set(HOSTS)
     while sick and time.time() < deadline:
         for h in sorted(sick):
-            code, _ = get(f"{h}/api/health")
+            code, payload = get(f"{h}/api/health")
             print(f"health {h} {code}", flush=True)
-            if code == 200:
+            try:
+                health = json.loads(payload)
+            except ValueError:
+                continue
+            if code == 200 and isinstance(health, dict) and health.get("ok") and health.get("commit") == commit:
                 sick.discard(h)
         if sick:
             time.sleep(10)

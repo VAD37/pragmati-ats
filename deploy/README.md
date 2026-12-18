@@ -6,23 +6,11 @@ Two URLs, one image pair: `ats-carbon.vad37.com` and `ats-silico.vad37.com`. Clo
 
 1. Push to `main`. CI (`.github/workflows/ci.yml`) runs python, web, shared-core and guard-eval checks on every push.
 2. Green: job `promote` fast-forwards branch `live` to the tested commit.
-3. On rpi5, a systemd user timer (`ats-deployer.timer`, every 60 s) runs `deploy/deployer.sh`: `git fetch origin live`; if it moved, `reset --hard` and `docker compose -p ats -f deploy/compose.node.yml -f deploy/compose.telemetry.yml --env-file .env up -d --build`. Log: `~/pragmati-ats/deploy.log`.
-4. Job `deploy-check` polls `/deploy-version` on both hosts until it shows the commit (20 min), then needs `/api/health` 200 on both.
+3. A Windows scheduled task runs a trusted copy of `deploy/deploy-pc.ps1` every minute under the Docker Desktop account. It pulls only fast-forward changes from the public release branch. Keep the checkout clean. The PC uses project `ats-pc`, its own primary.env under LocalAppData/PragmatiATS and its existing dedicated tunnel on `ats-pc_edge`.
+4. GitHub checks both public tenant web and API revisions. Local health checks also cover Grafana and MCP. A failed rollout restores the previous app images. Database migrations must remain backward compatible.
 
-Node: `~/pragmati-ats` (read-only deploy key `~/.ssh/ats_deploy`), `.env` (chmod 600, never in git; keys in `.env.example`). Reach it with `ssh "$NODE"`.
-
-## Reset demo data
-
-From the Mac: `scripts/demo-reset.sh carbon|silico|all` (runs `python -m ats_core.reset` in the api container).
+The official address is https://ats.vad37.com on the PC. The Pi serves https://ats2.vad37.com and its own two tenants. Its deploy timer is disabled. Update it explicitly after a stable PC release. Keep its database volumes, tunnel, reviewer origins and Grafana root URL independent. With ATS_AI_PROVIDER_ONLY=on both tenants charge the configured provider directly without an app spending ceiling or batch confirmation. Keep the provider account limit appropriate for public use.
 
 ## Roll back
 
-Move `live` to an older good commit, then wait up to 60 s:
-`git push -f origin <good-sha>:refs/heads/live` (CI moves it forward again on the next green main push; fix main first).
-Stop the timer to freeze: `systemctl --user stop ats-deployer.timer`.
-
-## Handy
-
-- Status: `ssh "$NODE" 'docker compose -p ats ps'`
-- Logs: `... 'docker compose -p ats logs --tail 50 api-carbon'`
-- Never `docker * prune`: the Pi also runs other stacks.
+Revert the offending change on main and let the checks promote the new commit. For an emergency freeze disable the Windows Pragmati ATS Primary Deploy task. The Pi stays pinned. Neither deployment copies or resets tenant data.
