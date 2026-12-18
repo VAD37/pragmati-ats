@@ -65,7 +65,7 @@
       },
       {
         "axis": "core_workflows",
-        "loc": 8035,
+        "loc": 8038,
         "core_pct": 100.0,
         "adapter_pct": 0.0,
         "config_pct": 0.0
@@ -92,7 +92,7 @@
         "config_pct": 2.0
       }
     ],
-    "total_loc": 23204,
+    "total_loc": 23207,
     "total_core_pct": 95.8,
     "total_adapter_pct": 2.3,
     "total_config_pct": 1.9
@@ -1808,7 +1808,7 @@
       "axis": "core_workflows",
       "class": "core",
       "note": "link security line on a reviewer link: scope, expiry, opens, reissue",
-      "loc": 138
+      "loc": 141
     },
     {
       "path": "core/ats_core/pool.py",
